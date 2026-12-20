@@ -4,13 +4,13 @@ import { TOILET_NAMES, normalizeLang } from './i18n.js'
 // Opening center: (260, 342), base y: 590, rim width: x in [128, 392], tank: x in [365, 595].
 
 export const TOILETS = [
-  { id: 'classic', name: 'Sứ Cổ Điển' },
-  { id: 'golden', name: 'Hoàng Kim 24K' },
-  { id: 'smart', name: 'Thông Minh Nhật' },
+  { id: 'classic', name: 'Classic Porcelain' },
+  { id: 'golden', name: '24K Golden Throne' },
+  { id: 'smart', name: 'Smart Bidet' },
   { id: 'cyber', name: 'Cyberpunk Neon' },
-  { id: 'crystal', name: 'Pha Lê Băng' },
-  { id: 'rustic', name: 'Gỗ Mộc Cổ' },
-  { id: 'jade', name: 'Ngọc Bích Hoàng Gia' },
+  { id: 'crystal', name: 'Ice Crystal' },
+  { id: 'rustic', name: 'Rustic Oak' },
+  { id: 'jade', name: 'Royal Jade' },
 ]
 
 export function defaultToilet(index) {
@@ -22,7 +22,7 @@ export function pickRandomToilet(prevId, rand = Math.random) {
   return pool[Math.floor(rand() * pool.length) % pool.length].id
 }
 
-export function toiletName(id, lang = 'vi') {
+export function toiletName(id, lang = 'en') {
   const names = TOILET_NAMES[normalizeLang(lang)]
   return names[id] || names.classic
 }

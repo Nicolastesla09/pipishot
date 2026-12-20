@@ -3,7 +3,7 @@ import { RANK_NAMES, normalizeLang } from './i18n.js'
 
 const tierFloors = [0, 500, 2100, 5000, 10000, 18000, 30000, 50000]
 
-export function rank(points, lang = 'vi') {
+export function rank(points, lang = 'en') {
   const names = RANK_NAMES[normalizeLang(lang)]
   const index = tierFloors.filter((min) => points >= min).length - 1
   const floor = tierFloors[index]
@@ -43,7 +43,7 @@ export function career(stored) {
   return { best, records, seed }
 }
 export const total = (data) => data.records.reduce((n, r) => n + r.points, 0)
-export function recordWin(data, g, lang = 'vi') {
+export function recordWin(data, g, lang = 'en') {
   if (!g.rating) return
   const before = total(data)
   const time = Math.round((g.time - g.began) * 10) / 10

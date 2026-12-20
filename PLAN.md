@@ -1,16 +1,17 @@
-# Pipi Shot · Kế hoạch nâng cấp 3.0
+# Pipi Shot · Engineering Plan (4.0)
 
-## Lối chơi
+## Gameplay & Systems
 
-1. Mở góc từ 0° đến 180°. Rút đường chấm vàng xuống đoạn đầu quỹ đạo. Bỏ dấu dự báo điểm hứng của bồn di động. Người chơi quan sát gió, tập bắn từng nhịp và học từ điểm rơi.
-2. Gắn các vùng va chạm vào bộ khớp của người que. Kiểm tra trúng đầu, thân và chân, sau đó trở về tư thế ngắm. Tách phản ứng nhân vật khỏi logic ghi điểm.
-3. Tách nước trong lượt và sức thận. Sức thấp làm giảm tốc độ phóng. Nhả nút để hồi sức. Cho ba bình mỗi lượt và hỗ trợ dùng bình bằng phím B hoặc ngón tay thứ hai.
-4. Tính giao điểm của đường bay với đường bao bồn, tường, bệ và sàn. Cho giọt bám theo bồn, trượt, rơi, nảy, lăn và tụ thành vũng. Chỉ tính điểm cho hạt gốc đi xuống qua mặt nước.
-5. Đổi cảnh qua mỗi màn. Tăng dần yêu cầu vào bồn, rút ngắn đường ngắm và phối hợp gió, độ cao, chướng ngại và chuyển động. Tạo tham số từ số màn để lượt chơi lại có cùng điều kiện ban đầu.
-6. Mở màn kế tiếp khi đủ sao. Hiển thị những màn đã mở, phân trang khi cần. Lưu điểm tốt nhất của mỗi màn, tính hạng tổng và chuyển sao cũ sang bản mới trên cùng thiết bị.
+1. **Ballistics & Weather Physics**: Support `0°–180°` launch angles with live `v` (`vₓ`, `vᵧ`) and `a` (`aₓ`, `aᵧ`) telemetry, dynamic gusting wind, and 5 active weather modifiers (`wind`, `sandstorm`, `fog`, `cold`, `heat`) affecting drag, launch speed, upward thermals, hand sway/shivering, and stamina drain.
+2. **Billiards Bank-Shot Obstacles**: Add swept two-sided segment collisions (`ceiling`, `backwall`, `cushion`) with damped reflections (capped at 4 bounces per drop), bounce markers on the preview arc, impact glow flashes, sparks, and crisp clack audio.
+3. **20 Curated Encounters + Shuffled Progression**: Provide 20 progressively harder stages across 10 environments plus endless procedural stages beyond. Shuffle stage order per career seed within progressive difficulty tiers, omit `/20` totals, and only show unlocked stages in the picker.
+4. **Stickman Rig, Moods & Multilingual Speech**: Drive articulated IK limbs and capsule self-collision zones (`head`, `body`, `leg`). Add 5 random win moods, 5 random lose moods, weather-driven expressions, and comic speech bubbles in **EN / VI / ES** (defaulting to English).
+5. **7 Randomized Toilet Skins**: Combine the rendered porcelain toilet with 6 cached procedural 640×640 skins calibrated to the exact ceramic collider, rotating randomly without back-to-back repeats when changing stages.
+6. **Procedural Audio & Mobile Haptics**: Synthesize Web Audio effects (spray jet, splashes, billiard bounce, weather ambient bed, flush sweep, win/lose tunes) and `navigator.vibrate` haptics with a persisted toggle.
+7. **Full EN / VI / ES Localization**: Centralize all UI strings, rooms, weather descriptions, toilet names, rank tiers, and character dialogue with instant live switching from the HUD pill and Pause modal.
 
-## Kiểm tra và bàn giao
+## Verification
 
-- Chạy `npm test` để so sánh với phương trình ném xiên, kiểm tra va chạm, sức thận, trạng thái nhân vật, điểm và khả năng vượt các màn đại diện. Kiểm tra lượt giữ nút mặc định không tự thắng.
-- Dùng `npm run build`, `npm start` và `node tests/browser.cjs` để thử màn hình ngang và dọc, chuột, bàn phím, cảm ứng đa điểm, lưu tiến độ, chuyển cảnh, xem bảng hạng và chơi ngoại tuyến.
-- Đóng gói HTML độc lập, mã nguồn, dữ liệu hình ảnh, kịch bản kiểm tra và hướng dẫn. Cài lại gói từ tệp khóa trong thư mục sạch, dựng lại game rồi đối chiếu từng byte với bản tải xuống và bản phục vụ trên cổng 3000.
+- `npm test` — Validates analytic projectile motion, weather/drag/gusts, swept ceramic/bumper reflections, telemetry, stamina/bottles, secondary runoff, IK limb invariants, EN/VI/ES translations, seeded shuffling, hidden future stages, random moods, toilet rotation, and automated solving of all 20 campaign stages plus representative endless stages.
+- `npm run build` — Bundles `src/`, fonts, and embedded assets into the standalone `dist/index.html`.
+- `npm start` + optional `node tests/browser.cjs` — Serves `dist/index.html` (default port `3000`, configurable via `PORT`) and verifies responsive desktop/mobile layouts, input, persistence, and offline loading when Playwright/Chromium is available.

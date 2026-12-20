@@ -1,7 +1,7 @@
 export const LANGS = ['en', 'vi', 'es']
 
 export function normalizeLang(code) {
-  return LANGS.includes(code) ? code : 'vi'
+  return LANGS.includes(code) ? code : 'en'
 }
 
 export const ROOM_NAMES = {
@@ -356,12 +356,12 @@ export function t(lang, key, vars = {}) {
   return str
 }
 
-export function roomName(room, lang = 'vi') {
+export function roomName(room, lang = 'en') {
   const list = ROOM_NAMES[normalizeLang(lang)]
   return list[room % list.length] || list[0]
 }
 
-export function weatherMeta(weather, lang = 'vi') {
+export function weatherMeta(weather, lang = 'en') {
   const dict = WEATHER_I18N[normalizeLang(lang)]
   const icons = {
     calm: 'target',
@@ -375,6 +375,6 @@ export function weatherMeta(weather, lang = 'vi') {
   return { ...dict[key], icon: icons[key] }
 }
 
-export function formatNumber(n, lang = 'vi') {
+export function formatNumber(n, lang = 'en') {
   return n.toLocaleString(LOCALE[normalizeLang(lang)])
 }

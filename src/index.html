@@ -1,72 +1,72 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#09272b">
-  <title>Pipi Shot · Game ngắm bắn</title>
+  <title>Pipi Shot · Precision Aim Game</title>
   <link rel="icon" href="data:,">
   <style>/* STYLES */</style>
 </head>
 <body>
   <main>
-    <section id="field" aria-label="Phòng tắm">
+    <section id="field" aria-label="Bathroom">
       <img id="rooms" hidden src="ROOMS_DATA" alt="">
       <img id="sky" hidden src="SKY_DATA" alt="">
       <img id="portrait" hidden src="PORTRAIT_DATA" alt="">
       <img id="bowl" hidden src="BOWL_DATA" alt="">
-      <canvas id="scene" aria-label="Người que ở bên trái, bồn ở bên phải. Kéo ngang chỉnh lực và kéo dọc chỉnh góc."></canvas>
+      <canvas id="scene" aria-label="Stickman on the left, toilet on the right. Drag horizontally for power and vertically for angle."></canvas>
       <header>
         <h1><img id="logo" alt="Pipi Shot"></h1>
         <div class="level">
-          <button class="level-select stepped" aria-label="Chọn màn" id="select"><i data-icon="flag"></i><span id="levelName">Màn 01</span><i data-icon="down"></i></button>
+          <button class="level-select stepped" aria-label="Select stage" id="select"><i data-icon="flag"></i><span id="levelName">Stage 01</span><i data-icon="down"></i></button>
           <div class="progress">
-            <div id="stars" class="stars" role="img" aria-label="0 trên 3 sao"></div>
-            <div id="tip" title="Lượng nước đã vào bồn và mục tiêu qua màn"><i data-icon="target"></i><span></span></div>
+            <div id="stars" class="stars" role="img" aria-label="0 of 3 stars"></div>
+            <div id="tip" title="Water landed in the bowl vs target goal"><i data-icon="target"></i><span></span></div>
           </div>
         </div>
         <div class="tools">
-          <button id="ranking" class="tool stepped" title="Xếp hạng" aria-label="Xếp hạng" data-icon="trophy"></button>
-          <button id="sound" class="tool stepped" title="Âm thanh (M)" aria-label="Âm thanh"></button>
-          <button id="reset" class="tool stepped" title="Chơi lại (R)" aria-label="Chơi lại" data-icon="again"></button>
-          <button id="pause" class="tool stepped" title="Tạm dừng (Esc)" aria-label="Tạm dừng" data-icon="pause"></button>
+          <button id="ranking" class="tool stepped" title="Ranking" aria-label="Ranking" data-icon="trophy"></button>
+          <button id="sound" class="tool stepped" title="Sound (M)" aria-label="Sound"></button>
+          <button id="reset" class="tool stepped" title="Retry (R)" aria-label="Retry" data-icon="again"></button>
+          <button id="pause" class="tool stepped" title="Pause (Esc)" aria-label="Pause" data-icon="pause"></button>
         </div>
       </header>
       <div id="lang" class="lang-switch" role="group" aria-label="Language">
-        <button type="button" data-lang="en" aria-pressed="false">EN</button>
-        <button type="button" data-lang="vi" aria-pressed="true">VI</button>
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="vi" aria-pressed="false">VI</button>
         <button type="button" data-lang="es" aria-pressed="false">ES</button>
       </div>
       <div id="env-hud">
         <div id="wind" hidden></div>
-        <div id="physics" aria-live="off" title="Vận tốc (v) và gia tốc (a) thực tế"></div>
+        <div id="physics" aria-live="off" title="Live velocity (v) and acceleration (a)"></div>
       </div>
     </section>
-    <section class="deck" aria-label="Điều khiển">
+    <section class="deck" aria-label="Controls">
       <div class="meters">
-        <div class="gauge" id="tank" role="meter" title="Nước còn lại" aria-label="Nước còn lại" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="gauge" id="tank" role="meter" title="Water left" aria-label="Water left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
           <i data-icon="drop"></i><div class="liquid"><div></div></div><span>100%</span>
         </div>
-        <div class="gauge" id="stamina" role="meter" title="Sức thận · Nhả nút bắn để hồi" aria-label="Sức thận" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="gauge" id="stamina" role="meter" title="Stamina" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
           <i data-icon="kidney"></i><div class="liquid"><div></div></div><span>100%</span>
         </div>
-        <button id="drink" class="stepped" aria-keyshortcuts="B" aria-label="Uống nước" title="Uống nước hồi sức (B)">
+        <button id="drink" class="stepped" aria-keyshortcuts="B" aria-label="Drink water" title="Drink (B)">
           <i data-icon="bottle"></i><i data-icon="bottle"></i><i data-icon="bottle"></i>
         </button>
         <div id="notice" role="status"></div>
       </div>
       <div class="controls">
         <div class="adjust angle">
-          <label for="angle"><i data-icon="angle"></i><span id="angleLabel">Góc bắn</span><output for="angle" id="degrees">48°</output></label>
-          <input id="angle" type="range" aria-label="Góc bắn" title="Góc bắn từ 0° đến 180°" min="0" max="180" value="48">
+          <label for="angle"><i data-icon="angle"></i><span id="angleLabel">Angle</span><output for="angle" id="degrees">48°</output></label>
+          <input id="angle" type="range" aria-label="Angle" title="Launch angle from 0° to 180°" min="0" max="180" value="48">
         </div>
         <div class="adjust power">
-          <label for="power"><i data-icon="bolt"></i><span id="powerLabel">Áp lực</span><output for="power" id="percent">68%</output></label>
-          <input id="power" type="range" aria-label="Áp lực" min="10" max="100" value="68">
+          <label for="power"><i data-icon="bolt"></i><span id="powerLabel">Power</span><output for="power" id="percent">68%</output></label>
+          <input id="power" type="range" aria-label="Power" min="10" max="100" value="68">
         </div>
-        <button id="fire" class="stepped big" aria-label="Giữ để bắn" aria-keyshortcuts="Space"><i data-icon="spray"></i><span id="fireText">Giữ để bắn</span></button>
+        <button id="fire" class="stepped big" aria-label="Hold to Fire" aria-keyshortcuts="Space"><i data-icon="spray"></i><span id="fireText">Hold to Fire</span></button>
       </div>
-      <div class="hints" id="hints"><i data-icon="drag"></i><span id="dragHint">Kéo để ngắm</span><span class="keys"><b></b><span id="holdHint">Giữ</span> <kbd>Space</kbd> <span id="fireKeyHint">để bắn</span><b></b><kbd>B</kbd> <span id="drinkKeyHint">uống nước</span></span></div>
+      <div class="hints" id="hints"><i data-icon="drag"></i><span id="dragHint">Drag to aim</span><span class="keys"><b></b><span id="holdHint">Hold</span> <kbd>Space</kbd> <span id="fireKeyHint">to fire</span><b></b><kbd>B</kbd> <span id="drinkKeyHint">drink</span></span></div>
     </section>
     <dialog aria-labelledby="dialog-title"><div id="panel"></div></dialog>
   </main>

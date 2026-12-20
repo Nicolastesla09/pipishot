@@ -23,7 +23,7 @@ const auxBtns = (lang) =>
   button('select', t(lang, 'selectStage')) +
   '</div>'
 
-export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'vi') {
+export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en') {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
   const bankNote = game.level.bumpers?.length
@@ -87,7 +87,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'vi') {
 }
 
 export const PAGE_SIZE = 10
-export function selectMenu(data, game, page, lang = game.lang || 'vi') {
+export function selectMenu(data, game, page, lang = game.lang || 'en') {
   const { best } = data
   const start = page * PAGE_SIZE
   const unlockedCount = best.length + 1
@@ -127,7 +127,7 @@ export function selectMenu(data, game, page, lang = game.lang || 'vi') {
   )
 }
 
-export function ranking(data, canSave, lang = 'vi') {
+export function ranking(data, canSave, lang = 'en') {
   const r = rank(total(data), lang)
   const top = data.records
     .map((run, i) => ({ ...run, i }))
@@ -195,7 +195,7 @@ function advice(g, lang) {
   return t(lang, 'adviceShort')
 }
 
-export function results(game, data, lang = game.lang || 'vi') {
+export function results(game, data, lang = game.lang || 'en') {
   const won = game.rating > 0,
     score = game.score
   const summary = t(lang, 'sum' + game.rating)

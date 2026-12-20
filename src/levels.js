@@ -3,15 +3,15 @@ import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 // Levels are a deterministic function of (stage index, career seed), including on retry.
 export const TOTAL_LEVELS = 20
 
-export const LOCATIONS = ROOM_NAMES.vi
+export const LOCATIONS = ROOM_NAMES.en
 
 export const WEATHER_META = {
-  calm: { ...weatherMeta('calm', 'vi') },
-  wind: { ...weatherMeta('wind', 'vi') },
-  sandstorm: { ...weatherMeta('sandstorm', 'vi') },
-  fog: { ...weatherMeta('fog', 'vi') },
-  cold: { ...weatherMeta('cold', 'vi') },
-  heat: { ...weatherMeta('heat', 'vi') },
+  calm: { ...weatherMeta('calm', 'en') },
+  wind: { ...weatherMeta('wind', 'en') },
+  sandstorm: { ...weatherMeta('sandstorm', 'en') },
+  fog: { ...weatherMeta('fog', 'en') },
+  cold: { ...weatherMeta('cold', 'en') },
+  heat: { ...weatherMeta('heat', 'en') },
 }
 
 // 20 curated, progressively harder stages across all 10 rooms, 5 active weather types,
@@ -281,7 +281,7 @@ function getOrder(seed) {
   return orderCache.get(seed)
 }
 
-function cloneLevel(def, lang = 'vi') {
+function cloneLevel(def, lang = 'en') {
   return {
     ...def,
     name: roomName(def.room, lang),
@@ -345,6 +345,6 @@ function rawLevel(index, seed = 0) {
   }
 }
 
-export function levelAt(index, seed = 0, lang = 'vi') {
+export function levelAt(index, seed = 0, lang = 'en') {
   return cloneLevel(rawLevel(index, seed), lang)
 }
