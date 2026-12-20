@@ -161,7 +161,7 @@ test('EN/VI/ES translations and seeded stage shuffling keep rooms unique and dif
     assert.ok(t(lang, 'zoomOut').length > 0)
     assert.ok(t(lang, 'zoomFit').length > 0)
     assert.ok(roomName(0, lang).length > 0)
-    assert.ok(toiletName('golden', lang).length > 0)
+    assert.ok(toiletName('portal', lang).length > 0)
     assert.ok(pickSpeech('win', lang).length > 0)
     assert.ok(rank(2100, lang).name.length > 0)
     const pauseHtml = pauseMenu(g, true, lang)
@@ -210,8 +210,14 @@ test('random win/lose moods, English speech, and non-repeating random toilets', 
   assert.ok(WIN_MOODS.includes(winGame.endMood))
   assert.ok(winGame.endQuote.length > 0)
 
-  // Toilet rotation never repeats previous id
-  assert.equal(TOILETS.length, 7)
+  // Toilet rotation spans Past -> Present -> Future and never repeats previous id
+  assert.deepEqual(
+    TOILETS.map((t) => t.id),
+    ['stone', 'roman', 'victorian', 'classic', 'smart', 'hover', 'portal'],
+  )
+  for (const lang of ['en', 'vi', 'es']) {
+    assert.ok(TOILETS.every((t) => toiletName(t.id, lang).length > 0))
+  }
   let prev = TOILETS[0].id
   for (let i = 0; i < 40; i++) {
     const next = pickRandomToilet(prev)

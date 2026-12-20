@@ -1,16 +1,17 @@
 import { TOILET_NAMES, normalizeLang } from './i18n.js'
 
-// 7 distinct toilet designs calibrated identically to porcelain.png (640x640).
-// Opening center: (260, 342), base y: 590, rim width: x in [128, 392], tank: x in [365, 595].
+// 7 distinct toilet structures spanning Past -> Present -> Speculative Future.
+// Every sprite is calibrated identically to porcelain.png (640x640):
+// Opening center: (260, 342), rim water radius: 132px, floor contact y: 590.
 
 export const TOILETS = [
-  { id: 'classic', name: 'Classic Porcelain' },
-  { id: 'golden', name: '24K Golden Throne' },
-  { id: 'smart', name: 'Smart Bidet' },
-  { id: 'cyber', name: 'Cyberpunk Neon' },
-  { id: 'crystal', name: 'Ice Crystal' },
-  { id: 'rustic', name: 'Rustic Oak' },
-  { id: 'jade', name: 'Royal Jade' },
+  { id: 'stone', name: 'Prehistoric Stone' },
+  { id: 'roman', name: 'Roman Marble Bench' },
+  { id: 'victorian', name: 'Victorian Pull-Chain' },
+  { id: 'classic', name: 'Modern Porcelain' },
+  { id: 'smart', name: 'Tankless Smart Bidet' },
+  { id: 'hover', name: 'Anti-Grav Hover Pod 2150' },
+  { id: 'portal', name: 'Quantum Wormhole 3000' },
 ]
 
 export function defaultToilet(index) {
@@ -37,316 +38,604 @@ function makeCanvas() {
   return el
 }
 
-const THEMES = {
-  golden: {
-    outline: '#5c3c05',
-    body: ['#fff6b3', '#f5c736', '#c88c11', '#7d4f04'],
-    tank: ['#fff4aa', '#eebd2b', '#b87d0d', '#6e4504'],
-    lid: ['#fff9cc', '#ffd54a', '#b8820f'],
-    rim: ['#fff9d6', '#ffd23b', '#9e6b0a'],
-    water: ['#165a78', '#22a3c4', '#7cecff'],
-    accent: '#fff3a0',
-    glow: '#ffcf33',
-    handle: ['#ffffff', '#ffe57a', '#a87008'],
-  },
-  smart: {
-    outline: '#2b3b44',
-    body: ['#f7fbfd', '#dce7ee', '#b2c4cf', '#7c919e'],
-    tank: ['#ffffff', '#e6eff4', '#bfd0da', '#8da0ac'],
-    lid: ['#f2f8fb', '#cfdbe3', '#96a9b5'],
-    rim: ['#eef6fa', '#c5d6e0', '#8fa3af'],
-    water: ['#0c638c', '#18a8d8', '#8af2ff'],
-    accent: '#30e6ff',
-    glow: '#35e8ff',
-    handle: ['#30e6ff', '#0b7ea8', '#083a4f'],
-  },
-  cyber: {
-    outline: '#140826',
-    body: ['#3a2b5c', '#251c42', '#17112c', '#0e091d'],
-    tank: ['#4b3575', '#2a1f4a', '#191230', '#0c081a'],
-    lid: ['#593c8c', '#2b1c4f', '#150e2b'],
-    rim: ['#ff3ea5', '#6e28e6', '#21e6ff'],
-    water: ['#053d5c', '#00d9ff', '#ff6fe8'],
-    accent: '#28f3ff',
-    glow: '#ff3ea5',
-    handle: ['#28f3ff', '#ff3ea5', '#5f1bc9'],
-  },
-  crystal: {
-    outline: '#2b6a88',
-    body: ['#eaffff', '#b8f0ff', '#71cceb', '#3891b8'],
-    tank: ['#f2ffff', '#c7f5ff', '#7fd4f2', '#439bc2'],
-    lid: ['#f7ffff', '#ccf7ff', '#62b8de'],
-    rim: ['#ffffff', '#d7f9ff', '#5cbce3'],
-    water: ['#0d5278', '#2bb5e0', '#c4fbff'],
-    accent: '#ffffff',
-    glow: '#9cf4ff',
-    handle: ['#ffffff', '#94ecff', '#2a85ab'],
-  },
-  rustic: {
-    outline: '#2e190b',
-    body: ['#a66b38', '#7d4a22', '#573114', '#381d0b'],
-    tank: ['#b87941', '#875126', '#5c3416', '#3a1f0c'],
-    lid: ['#c4884d', '#8a5528', '#4f2c12'],
-    rim: ['#d19b63', '#8c582b', '#523015'],
-    water: ['#1b4f5c', '#2c828f', '#7fd0cc'],
-    accent: '#e3b868',
-    glow: '#c98e3e',
-    handle: ['#f2d28b', '#b88332', '#593b0f'],
-  },
-  jade: {
-    outline: '#0d3629',
-    body: ['#93f2cb', '#3ebd90', '#1e7d5d', '#0e4735'],
-    tank: ['#a8f7d6', '#46c99a', '#218765', '#104f3b'],
-    lid: ['#c0fce4', '#4ecfa0', '#1b6e52'],
-    rim: ['#ffe89e', '#d6aa38', '#7a5a12'],
-    water: ['#0b4d4f', '#1c9e99', '#8af7e8'],
-    accent: '#ffdf75',
-    glow: '#46f0b6',
-    handle: ['#fff1b0', '#e0b33a', '#85610d'],
-  },
+function grad(c, x0, y0, x1, y1, colors) {
+  const g = c.createLinearGradient(x0, y0, x1, y1)
+  colors.forEach((col, i) => g.addColorStop(i / (colors.length - 1), col))
+  return g
+}
+
+function drawStone(c) {
+  // PREHISTORIC PAST: Carved rough boulder basin + stacked stone blocks + standing totem slab
+  // Standing monolith slab (replaces tank)
+  c.beginPath()
+  c.moveTo(410, 588)
+  c.lineTo(400, 145)
+  c.lineTo(438, 62)
+  c.lineTo(525, 48)
+  c.lineTo(582, 118)
+  c.lineTo(568, 586)
+  c.closePath()
+  c.fillStyle = grad(c, 400, 50, 582, 580, ['#9c9488', '#787166', '#524c44', '#38332e'])
+  c.fill()
+  c.lineWidth = 6
+  c.strokeStyle = '#29241f'
+  c.stroke()
+
+  // Glowing ochre cave-art spiral on monolith
+  c.save()
+  c.strokeStyle = '#e89d42'
+  c.lineWidth = 5
+  c.beginPath()
+  for (let a = 0; a < Math.PI * 5; a += 0.2) {
+    const r = 4 + a * 3.1
+    const px = 492 + Math.cos(a) * r
+    const py = 185 + Math.sin(a) * r
+    if (a === 0) c.moveTo(px, py)
+    else c.lineTo(px, py)
+  }
+  c.stroke()
+  // Cracks on stone
+  c.strokeStyle = '#2c2722'
+  c.lineWidth = 3.5
+  c.beginPath()
+  c.moveTo(438, 62)
+  c.lineTo(454, 128)
+  c.lineTo(440, 178)
+  c.moveTo(552, 240)
+  c.lineTo(516, 286)
+  c.stroke()
+  c.restore()
+
+  // Stacked rough base blocks
+  for (const [x, y, w, h, r] of [
+    [160, 492, 290, 96, 24],
+    [186, 422, 248, 82, 20],
+  ]) {
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fillStyle = grad(c, x, y, x + w, y + h, ['#8d8579', '#665f55', '#423c35'])
+    c.fill()
+    c.lineWidth = 5.5
+    c.strokeStyle = '#26211d'
+    c.stroke()
+  }
+
+  // Carved boulder basin
+  c.beginPath()
+  c.moveTo(82, 342)
+  c.lineTo(106, 422)
+  c.lineTo(162, 466)
+  c.lineTo(430, 456)
+  c.lineTo(458, 360)
+  c.lineTo(426, 326)
+  c.closePath()
+  c.fillStyle = grad(c, 82, 326, 458, 466, ['#a39b8e', '#756e62', '#47423b'])
+  c.fill()
+  c.lineWidth = 6
+  c.strokeStyle = '#26211d'
+  c.stroke()
+
+  // Moss patches
+  c.fillStyle = '#5f8f45cc'
+  for (const [mx, my, rx, ry] of [
+    [138, 426, 28, 12],
+    [432, 336, 30, 14],
+    [468, 558, 44, 15],
+  ]) {
+    c.beginPath()
+    c.ellipse(mx, my, rx, ry, -0.1, 0, Math.PI * 2)
+    c.fill()
+  }
+
+  // Stone rim & murky spring pool opening
+  c.beginPath()
+  c.ellipse(260, 342, 168, 33, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 92, 315, 428, 370, ['#bfb7a8', '#8c8476', '#4f4940'])
+  c.fill()
+  c.lineWidth = 5.5
+  c.strokeStyle = '#26211d'
+  c.stroke()
+
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#224f52', '#3d8f8b', '#98e0d8'])
+  c.fill()
+  c.lineWidth = 4
+  c.strokeStyle = '#29241f'
+  c.stroke()
+}
+
+function drawRoman(c) {
+  // CLASSICAL ANTIQUITY: Corinthian fluted marble columns + sculpted marble bench + lion spout
+  // Classical arched marble backdrop
+  c.beginPath()
+  c.moveTo(418, 588)
+  c.lineTo(418, 130)
+  c.arc(500, 130, 82, Math.PI, 0, false)
+  c.lineTo(582, 588)
+  c.closePath()
+  c.fillStyle = grad(c, 418, 48, 582, 588, ['#fffdf7', '#e8e0cf', '#c4b89f', '#8f826a'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#5c4f38'
+  c.stroke()
+
+  // Gold laurel arch trim & brass lion-head spout
+  c.beginPath()
+  c.arc(500, 136, 62, Math.PI, 0, false)
+  c.strokeStyle = '#d9ae43'
+  c.lineWidth = 7
+  c.stroke()
+  c.beginPath()
+  c.arc(500, 210, 26, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 474, 184, 526, 236, ['#fff3b0', '#d4a135', '#78560d'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#4f3808'
+  c.stroke()
+  // Tiny decorative trickle line
+  c.fillStyle = '#75e6ffcc'
+  c.fillRect(496, 234, 8, 92)
+
+  // Fluted marble column pedestals supporting the bench
+  for (const cx of [146, 366]) {
+    c.beginPath()
+    c.roundRect(cx, 405, 86, 178, 8)
+    c.fillStyle = grad(c, cx, 405, cx + 86, 405, ['#fffdf7', '#dfd6c3', '#f5efe2', '#b0a38b'])
+    c.fill()
+    c.lineWidth = 4.5
+    c.strokeStyle = '#5c4f38'
+    c.stroke()
+    // Fluting grooves
+    c.strokeStyle = '#9e917888'
+    c.lineWidth = 3
+    for (let fx = cx + 18; fx < cx + 76; fx += 18) {
+      c.beginPath()
+      c.moveTo(fx, 418)
+      c.lineTo(fx, 568)
+      c.stroke()
+    }
+    // Gold base plinth
+    c.fillStyle = grad(c, cx - 10, 566, cx + 96, 590, ['#fff0a8', '#c9972e', '#6e4e0a'])
+    c.strokeStyle = '#4f3808'
+    c.lineWidth = 3.5
+    c.beginPath()
+    c.roundRect(cx - 10, 566, 106, 24, 5)
+    c.fill()
+    c.stroke()
+  }
+
+  // Sculpted marble bench seat block
+  c.beginPath()
+  c.roundRect(86, 336, 396, 82, [18, 18, 12, 12])
+  c.fillStyle = grad(c, 86, 336, 482, 418, ['#ffffff', '#ece5d6', '#c2b59c'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#5c4f38'
+  c.stroke()
+  // Gold frieze band
+  c.fillStyle = grad(c, 86, 378, 482, 392, ['#fff2ad', '#d1a036', '#8a6412'])
+  c.fillRect(88, 378, 392, 14)
+
+  // Rim & azure Roman bath basin opening
+  c.beginPath()
+  c.ellipse(260, 342, 166, 31, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 94, 315, 426, 368, ['#fffef8', '#e6dcc8', '#a89a80'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#5c4f38'
+  c.stroke()
+
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#0f5e85', '#2cb6db', '#a6f4ff'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#5c4f38'
+  c.stroke()
+}
+
+function drawVictorian(c) {
+  // 19TH CENTURY (1880): High-mounted mahogany oak cistern + tall brass flush pipe + pull-chain
+  // High overhead oak cistern tank
+  c.beginPath()
+  c.roundRect(410, 26, 186, 126, 14)
+  c.fillStyle = grad(c, 410, 26, 596, 152, ['#9e5f34', '#6b3b1b', '#40210d'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#291408'
+  c.stroke()
+  // Ornate brass corner brackets & top crown
+  c.fillStyle = grad(c, 400, 18, 606, 40, ['#fff2ad', '#cc942b', '#664509'])
+  c.beginPath()
+  c.roundRect(400, 18, 206, 22, 8)
+  c.fill()
+  c.stroke()
+
+  // Tall gleaming brass flush pipe down to bowl
+  c.fillStyle = grad(c, 466, 150, 496, 400, ['#6e4b08', '#ffe994', '#c99228', '#5e3e05'])
+  c.strokeStyle = '#3d2804'
+  c.lineWidth = 3.5
+  c.beginPath()
+  c.roundRect(466, 150, 28, 240, 6)
+  c.fill()
+  c.stroke()
+  // Curved elbow into bowl
+  c.beginPath()
+  c.moveTo(494, 382)
+  c.quadraticCurveTo(494, 422, 444, 422)
+  c.lineTo(444, 396)
+  c.quadraticCurveTo(466, 396, 466, 382)
+  c.closePath()
+  c.fill()
+  c.stroke()
+
+  // Hanging brass pull-chain + white porcelain handle
+  c.strokeStyle = '#ffd566'
+  c.lineWidth = 4
+  c.setLineDash([7, 5])
+  c.beginPath()
+  c.moveTo(426, 152)
+  c.lineTo(426, 284)
+  c.stroke()
+  c.setLineDash([])
+  c.fillStyle = '#fffaf0'
+  c.strokeStyle = '#4f3808'
+  c.lineWidth = 3.5
+  c.beginPath()
+  c.roundRect(415, 284, 22, 40, 11)
+  c.fill()
+  c.stroke()
+
+  // Decorated Victorian porcelain pedestal & floral trim
+  c.beginPath()
+  c.moveTo(192, 456)
+  c.quadraticCurveTo(186, 530, 206, 588)
+  c.lineTo(418, 590)
+  c.quadraticCurveTo(436, 540, 426, 448)
+  c.closePath()
+  c.fillStyle = grad(c, 192, 448, 430, 588, ['#fffbf0', '#e8dfc9', '#bfb193'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#4f3e27'
+  c.stroke()
+  // Gold Victorian filigree stripe on pedestal
+  c.strokeStyle = '#cfa032'
+  c.lineWidth = 6
+  c.beginPath()
+  c.moveTo(204, 542)
+  c.quadraticCurveTo(310, 558, 424, 540)
+  c.stroke()
+
+  // Bowl shell
+  c.beginPath()
+  c.moveTo(86, 340)
+  c.quadraticCurveTo(90, 420, 154, 464)
+  c.quadraticCurveTo(222, 492, 320, 482)
+  c.lineTo(450, 436)
+  c.lineTo(452, 342)
+  c.closePath()
+  c.fillStyle = grad(c, 86, 340, 452, 486, ['#fffcf2', '#ebe2cd', '#bdae91'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#4f3e27'
+  c.stroke()
+
+  // Dark mahogany wooden toilet seat rim
+  c.beginPath()
+  c.ellipse(260, 342, 168, 33, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 92, 315, 428, 370, ['#a66233', '#6b3816', '#3d1e0b'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#291408'
+  c.stroke()
+
+  // Raised wooden oval lid
+  c.beginPath()
+  c.ellipse(398, 224, 32, 122, -0.14, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 366, 102, 430, 346, ['#9c5d32', '#6b3918', '#381b0a'])
+  c.fill()
+  c.lineWidth = 4.5
+  c.strokeStyle = '#291408'
+  c.stroke()
+
+  // Water basin
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#115575', '#2ca4c9', '#9ef0ff'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#291408'
+  c.stroke()
+}
+
+function drawSmart(c) {
+  // MODERN PRESENT: Ultra-sleek curved TANKLESS smart bidet pod with glowing touch UI
+  // Soft cyan ambient floor underglow
+  const glow = c.createRadialGradient(315, 585, 20, 315, 585, 190)
+  glow.addColorStop(0, '#30e6ff66')
+  glow.addColorStop(1, '#30e6ff00')
+  c.fillStyle = glow
+  c.fillRect(100, 520, 440, 100)
+
+  // Seamless sweeping monoblock body (NO tall rear tank!)
+  c.beginPath()
+  c.moveTo(86, 342)
+  c.bezierCurveTo(86, 440, 148, 495, 210, 535)
+  c.lineTo(222, 588)
+  c.lineTo(486, 588)
+  c.bezierCurveTo(516, 490, 528, 365, 502, 304)
+  c.bezierCurveTo(484, 268, 412, 268, 366, 294)
+  c.lineTo(86, 342)
+  c.closePath()
+  c.fillStyle = grad(c, 86, 270, 515, 588, ['#ffffff', '#e6eff4', '#b8cbd6', '#8399a6'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#243540'
+  c.stroke()
+
+  // Brushed chrome sweep strip
+  c.strokeStyle = '#30e6ff'
+  c.lineWidth = 6
+  c.beginPath()
+  c.moveTo(118, 412)
+  c.bezierCurveTo(240, 456, 390, 434, 488, 364)
+  c.stroke()
+
+  // Floating side smart touch panel
+  c.fillStyle = '#0d222e'
+  c.strokeStyle = '#52edff'
+  c.lineWidth = 3.5
+  c.beginPath()
+  c.roundRect(416, 178, 128, 66, 14)
+  c.fill()
+  c.stroke()
+  // Thin chrome mounting stem
+  c.fillStyle = '#9bb2bf'
+  c.fillRect(468, 244, 16, 46)
+  for (let i = 0; i < 4; i++) {
+    c.beginPath()
+    c.arc(438 + i * 27, 211, 7, 0, Math.PI * 2)
+    c.fillStyle = i === 1 ? '#5effa8' : '#30e6ff'
+    c.fill()
+  }
+
+  // Rim & heated seat ring
+  c.beginPath()
+  c.ellipse(260, 342, 168, 32, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 92, 315, 428, 370, ['#f7fcff', '#d0dfe8', '#8ba1ad'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#243540'
+  c.stroke()
+
+  // Basin with clean LED rim glow
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#064d6e', '#12a8d4', '#8cf7ff'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#30e6ff'
+  c.stroke()
+}
+
+function drawHover(c) {
+  // NEAR FUTURE 2150: Anti-Gravity Levitating Hover Pod (FLOATING above floor, no pedestal!)
+  // Glowing floor projection landing pad
+  c.beginPath()
+  c.ellipse(302, 586, 176, 18, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 126, 586, 478, 586, ['#0c202e', '#145a73', '#0c202e'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#2ef2ff'
+  c.stroke()
+
+  // Anti-gravity plasma lift beams hitting landing pad
+  const beam = c.createLinearGradient(302, 470, 302, 586)
+  beam.addColorStop(0, '#5ef7ffcc')
+  beam.addColorStop(0.5, '#22d4ff44')
+  beam.addColorStop(1, '#22d4ff08')
+  c.fillStyle = beam
+  c.beginPath()
+  c.moveTo(190, 474)
+  c.lineTo(414, 474)
+  c.lineTo(458, 584)
+  c.lineTo(146, 584)
+  c.closePath()
+  c.fill()
+
+  // Angular rear stabilizer wings/fins
+  c.fillStyle = grad(c, 420, 210, 580, 360, ['#e8f2f8', '#7d92a3', '#2d3b47'])
+  c.strokeStyle = '#12202b'
+  c.lineWidth = 4.5
+  c.beginPath()
+  c.moveTo(418, 336)
+  c.lineTo(548, 224)
+  c.lineTo(582, 248)
+  c.lineTo(486, 396)
+  c.closePath()
+  c.fill()
+  c.stroke()
+  // Neon wing edge
+  c.strokeStyle = '#38f2ff'
+  c.lineWidth = 5
+  c.beginPath()
+  c.moveTo(546, 226)
+  c.lineTo(432, 332)
+  c.stroke()
+
+  // Sleek floating hover-pod chassis
+  c.beginPath()
+  c.moveTo(86, 344)
+  c.lineTo(126, 434)
+  c.lineTo(208, 474)
+  c.lineTo(426, 466)
+  c.lineTo(494, 384)
+  c.lineTo(438, 326)
+  c.closePath()
+  c.fillStyle = grad(c, 86, 326, 494, 474, ['#f0f8fc', '#b6cad6', '#526878', '#22313d'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#12202b'
+  c.stroke()
+
+  // Under-chassis anti-grav thruster rings
+  for (const tx of [224, 376]) {
+    c.beginPath()
+    c.ellipse(tx, 470, 52, 12, 0, 0, Math.PI * 2)
+    c.fillStyle = '#0e1d26'
+    c.fill()
+    c.lineWidth = 4
+    c.strokeStyle = '#38f2ff'
+    c.stroke()
+    c.beginPath()
+    c.ellipse(tx, 470, 34, 7, 0, 0, Math.PI * 2)
+    c.fillStyle = '#aefbff'
+    c.fill()
+  }
+
+  // Metallic rim
+  c.beginPath()
+  c.ellipse(260, 342, 168, 32, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 92, 315, 428, 370, ['#ffffff', '#94c4db', '#274659'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#12202b'
+  c.stroke()
+
+  // Glowing future hydro basin
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#062f4f', '#00d9ff', '#b3ffff'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#38f2ff'
+  c.stroke()
+}
+
+function drawPortal(c) {
+  // FAR FUTURE 3000 AD: Quantum Wormhole Teleportation Ring Toilet
+  // Cosmic swirling void glow behind rings
+  const halo = c.createRadialGradient(280, 330, 30, 280, 330, 220)
+  halo.addColorStop(0, '#9c4dff88')
+  halo.addColorStop(0.55, '#28e6ff38')
+  halo.addColorStop(1, '#28e6ff00')
+  c.fillStyle = halo
+  c.fillRect(40, 80, 520, 480)
+
+  // Obsidian & gold quantum emitter pylons anchored to floor
+  for (const [x1, x2] of [
+    [130, 178],
+    [438, 492],
+  ]) {
+    c.beginPath()
+    c.moveTo(x1, 588)
+    c.lineTo(x1 + 16, 362)
+    c.lineTo(x2 - 8, 362)
+    c.lineTo(x2, 588)
+    c.closePath()
+    c.fillStyle = grad(c, x1, 362, x2, 588, ['#30214a', '#18102b', '#0a0614'])
+    c.fill()
+    c.lineWidth = 4.5
+    c.strokeStyle = '#f2c94c'
+    c.stroke()
+  }
+
+  // Floor anchor base ring
+  c.beginPath()
+  c.ellipse(310, 584, 188, 16, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 122, 584, 498, 584, ['#170e2b', '#3f2278', '#170e2b'])
+  c.fill()
+  c.lineWidth = 4
+  c.strokeStyle = '#ffd859'
+  c.stroke()
+
+  // Floating vertical rear quantum gyro-ring (replaces tank!)
+  c.save()
+  c.translate(458, 232)
+  c.beginPath()
+  c.ellipse(0, 0, 92, 134, -0.22, 0, Math.PI * 2)
+  c.strokeStyle = '#f2c94c'
+  c.lineWidth = 14
+  c.stroke()
+  c.strokeStyle = '#40f2ff'
+  c.lineWidth = 5
+  c.stroke()
+  c.beginPath()
+  c.ellipse(0, 0, 68, 102, -0.22, 0, Math.PI * 2)
+  c.strokeStyle = '#ff4de1'
+  c.lineWidth = 4
+  c.stroke()
+  c.restore()
+
+  // Floating gold-and-obsidian containment bowl ring
+  c.beginPath()
+  c.moveTo(92, 344)
+  c.quadraticCurveTo(130, 444, 260, 456)
+  c.quadraticCurveTo(390, 444, 428, 344)
+  c.closePath()
+  c.fillStyle = grad(c, 92, 344, 428, 456, ['#2b1a4d', '#140b29', '#090414'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#ffd859'
+  c.stroke()
+
+  // Outer energy ring rim
+  c.beginPath()
+  c.ellipse(260, 342, 168, 33, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 92, 315, 428, 370, ['#fff1a8', '#d9a41a', '#593e06'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#1b0f33'
+  c.stroke()
+
+  // Swirling violet-cyan wormhole vortex opening
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  const v = c.createRadialGradient(260, 344, 8, 260, 344, 132)
+  v.addColorStop(0, '#070214')
+  v.addColorStop(0.35, '#8c2eff')
+  v.addColorStop(0.7, '#28e6ff')
+  v.addColorStop(1, '#ff59e6')
+  c.fillStyle = v
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#5ef7ff'
+  c.stroke()
+
+  // Starlight sparks around quantum ring
+  c.fillStyle = '#ffffff'
+  for (const [sx, sy, sr] of [
+    [138, 290, 4],
+    [388, 264, 5],
+    [490, 128, 4.5],
+    [526, 304, 4],
+    [186, 426, 3.5],
+  ]) {
+    c.beginPath()
+    c.arc(sx, sy, sr, 0, Math.PI * 2)
+    c.fill()
+  }
+}
+
+const RENDERERS = {
+  stone: drawStone,
+  roman: drawRoman,
+  victorian: drawVictorian,
+  smart: drawSmart,
+  hover: drawHover,
+  portal: drawPortal,
 }
 
 function renderSkin(id) {
   const canvas = makeCanvas()
   if (!canvas) return null
-  const t = THEMES[id]
-  if (!t) return null
+  const fn = RENDERERS[id]
+  if (!fn) return null
   const c = canvas.getContext('2d')
   c.lineJoin = 'round'
   c.lineCap = 'round'
-
-  const grad = (x0, y0, x1, y1, colors) => {
-    const g = c.createLinearGradient(x0, y0, x1, y1)
-    colors.forEach((col, i) => g.addColorStop(i / (colors.length - 1), col))
-    return g
-  }
-
-  // Drop shadow inside sprite bounds is handled by stage.js; draw pure object.
-
-  // Pedestal base
-  c.beginPath()
-  c.moveTo(212, 468)
-  c.quadraticCurveTo(205, 535, 224, 588)
-  c.lineTo(482, 590)
-  c.quadraticCurveTo(516, 560, 496, 480)
-  c.lineTo(488, 395)
-  c.lineTo(252, 420)
-  c.closePath()
-  c.fillStyle = grad(208, 420, 505, 580, t.body)
-  c.fill()
-  c.lineWidth = 5
-  c.strokeStyle = t.outline
-  c.stroke()
-
-  // Base flange highlight
-  c.beginPath()
-  c.moveTo(222, 580)
-  c.quadraticCurveTo(350, 596, 482, 582)
-  c.lineWidth = 6
-  c.strokeStyle = t.accent
-  c.globalAlpha = 0.45
-  c.stroke()
-  c.globalAlpha = 1
-
-  // Bowl outer shell
-  c.beginPath()
-  c.moveTo(86, 336)
-  c.quadraticCurveTo(88, 405, 130, 444)
-  c.quadraticCurveTo(188, 488, 255, 488)
-  c.lineTo(488, 442)
-  c.lineTo(488, 345)
-  c.lineTo(86, 336)
-  c.closePath()
-  c.fillStyle = grad(86, 340, 470, 470, t.body)
-  c.fill()
-  c.lineWidth = 5
-  c.strokeStyle = t.outline
-  c.stroke()
-
-  // Subtle wood grain or crystal facets or cyber circuits
-  if (id === 'rustic') {
-    c.save()
-    c.strokeStyle = '#3b1e0a55'
-    c.lineWidth = 3
-    for (let y = 365; y < 565; y += 22) {
-      c.beginPath()
-      c.moveTo(110 + (y > 460 ? 110 : 0), y)
-      c.quadraticCurveTo(300, y + 10, 480, y - 6)
-      c.stroke()
-    }
-    // Brass hoop bands around pedestal & bowl
-    c.strokeStyle = t.accent
-    c.lineWidth = 9
-    c.beginPath()
-    c.moveTo(212, 520)
-    c.quadraticCurveTo(340, 535, 496, 514)
-    c.stroke()
-    c.beginPath()
-    c.moveTo(98, 392)
-    c.quadraticCurveTo(260, 422, 462, 388)
-    c.stroke()
-    c.restore()
-  }
-
-  // Tank body
-  c.beginPath()
-  c.roundRect(368, 46, 218, 308, [26, 26, 18, 18])
-  c.fillStyle = grad(368, 46, 586, 354, t.tank)
-  c.fill()
-  c.lineWidth = 5
-  c.strokeStyle = t.outline
-  c.stroke()
-
-  // Tank lid cap
-  c.beginPath()
-  c.roundRect(356, 32, 240, 46, [18, 18, 10, 10])
-  c.fillStyle = grad(356, 32, 596, 78, t.lid)
-  c.fill()
-  c.lineWidth = 5
-  c.strokeStyle = t.outline
-  c.stroke()
-
-  // Flush handle or themed control panel
-  if (id === 'smart') {
-    // Sleek glowing LCD control panel
-    c.fillStyle = '#0d222e'
-    c.strokeStyle = '#6ceeff'
-    c.lineWidth = 3
-    c.beginPath()
-    c.roundRect(410, 118, 130, 62, 12)
-    c.fill()
-    c.stroke()
-    // Indicator dots
-    for (let i = 0; i < 4; i++) {
-      c.beginPath()
-      c.arc(432 + i * 28, 149, 7, 0, Math.PI * 2)
-      c.fillStyle = i === 1 ? '#5effa8' : '#30e6ff'
-      c.fill()
-    }
-    // Side heated seat button strip
-    c.fillStyle = '#30e6ff'
-    c.beginPath()
-    c.roundRect(386, 290, 46, 10, 5)
-    c.fill()
-  } else if (id === 'cyber') {
-    // Neon strip accents
-    c.save()
-    c.shadowColor = '#28f3ff'
-    c.shadowBlur = 14
-    c.strokeStyle = '#28f3ff'
-    c.lineWidth = 5
-    c.beginPath()
-    c.moveTo(392, 92)
-    c.lineTo(562, 92)
-    c.lineTo(562, 250)
-    c.moveTo(234, 495)
-    c.lineTo(476, 495)
-    c.stroke()
-    c.shadowColor = '#ff3ea5'
-    c.strokeStyle = '#ff3ea5'
-    c.beginPath()
-    c.moveTo(116, 385)
-    c.quadraticCurveTo(260, 412, 412, 378)
-    c.stroke()
-    c.restore()
-  } else {
-    // Ornate lever handle on left side of tank
-    c.fillStyle = grad(385, 105, 455, 130, t.handle)
-    c.strokeStyle = t.outline
-    c.lineWidth = 3
-    c.beginPath()
-    c.roundRect(390, 106, 54, 18, 8)
-    c.fill()
-    c.stroke()
-    c.beginPath()
-    c.arc(400, 115, 11, 0, Math.PI * 2)
-    c.fill()
-    c.stroke()
-  }
-
-  // Open upright lid (aligned behind opening x in [356..438], y in [95..342])
-  c.beginPath()
-  c.ellipse(398, 224, 34, 128, -0.14, 0, Math.PI * 2)
-  c.fillStyle = grad(364, 100, 434, 340, t.lid)
-  c.fill()
-  c.lineWidth = 4.5
-  c.strokeStyle = t.outline
-  c.stroke()
-
-  // Rim outer ellipse
-  c.beginPath()
-  c.ellipse(260, 342, 166, 32, 0, 0, Math.PI * 2)
-  c.fillStyle = grad(94, 320, 426, 368, t.rim)
-  c.fill()
-  c.lineWidth = 5
-  c.strokeStyle = t.outline
-  c.stroke()
-
-  // Inner bowl basin / water opening (matches HALF = 0.43 * PPM = 131.6 px radius)
-  c.beginPath()
-  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
-  c.fillStyle = grad(260, 322, 260, 366, t.water)
-  c.fill()
-  c.lineWidth = 3.5
-  c.strokeStyle = t.outline
-  c.stroke()
-
-  // Special themed decorations
-  if (id === 'golden') {
-    // Jewels on tank crown
-    c.fillStyle = '#ff3859'
-    c.strokeStyle = '#6e4504'
-    c.lineWidth = 2.5
-    for (const x of [428, 476, 524]) {
-      c.beginPath()
-      c.moveTo(x, 42)
-      c.lineTo(x + 12, 55)
-      c.lineTo(x, 68)
-      c.lineTo(x - 12, 55)
-      c.closePath()
-      c.fill()
-      c.stroke()
-    }
-    // Diagonal shine streak
-    c.fillStyle = '#ffffff58'
-    c.beginPath()
-    c.moveTo(410, 90)
-    c.lineTo(445, 90)
-    c.lineTo(395, 320)
-    c.lineTo(372, 320)
-    c.closePath()
-    c.fill()
-  } else if (id === 'crystal') {
-    // Faceted prism highlights
-    c.fillStyle = '#ffffff66'
-    c.beginPath()
-    c.moveTo(412, 85)
-    c.lineTo(485, 85)
-    c.lineTo(442, 230)
-    c.lineTo(385, 190)
-    c.closePath()
-    c.fill()
-    c.beginPath()
-    c.moveTo(150, 385)
-    c.lineTo(250, 412)
-    c.lineTo(208, 465)
-    c.closePath()
-    c.fill()
-  } else if (id === 'jade') {
-    // Golden royal medallion on tank front
-    c.beginPath()
-    c.arc(482, 198, 34, 0, Math.PI * 2)
-    c.fillStyle = grad(448, 164, 516, 232, t.handle)
-    c.fill()
-    c.lineWidth = 4
-    c.strokeStyle = '#7a5a12'
-    c.stroke()
-    c.beginPath()
-    c.arc(482, 198, 22, 0, Math.PI * 2)
-    c.fillStyle = '#1e7d5d'
-    c.fill()
-  }
-
+  fn(c)
   return canvas
 }
 
