@@ -152,7 +152,7 @@ async function desktop(browser) {
   await dialog.waitFor()
   await p.mouse.up()
   await capture(p, 'loss')
-  assert.match(await dialog.innerText(), /51%/)
+  assert.match(await dialog.innerText(), /\d+%/)
   await dialog.getByText('Retry', { exact: true }).click()
   assert.equal(await remaining(), 100)
   assert.equal(await p.inputValue('#power'), '68')

@@ -291,9 +291,18 @@ function cloneLevel(def, lang = 'en') {
   }
 }
 
+function randomGoals(index, seed = 0) {
+  const rng = makeRng(((Math.imul(index + 17, 2654435761) ^ Math.imul(seed | 0, 1597334677)) ^ 0x517cc1b7) | 0)
+  const g1 = 25 + Math.floor(rng() * 26) // Random integer in [25, 50]
+  const g2 = Math.min(78, g1 + 18)
+  const g3 = Math.min(92, g1 + 34)
+  return [g1, g2, g3]
+}
+
 function rawLevel(index, seed = 0) {
+  const goals = randomGoals(index, seed)
   if (index < CAMPAIGN.length) {
-    if (!seed || index === 0) return { ...CAMPAIGN[index] }
+    if (!seed || index === 0) return { ...CAMPAIGN[index], goals }
     const order = getOrder(seed)
     const picked = CAMPAIGN[order[index]]
     const slot = CAMPAIGN[index]
@@ -302,7 +311,7 @@ function rawLevel(index, seed = 0) {
     return {
       ...picked,
       room,
-      goals: [...slot.goals],
+      goals,
       guide: slot.guide,
     }
   }
@@ -316,7 +325,6 @@ function rawLevel(index, seed = 0) {
   if (room === prevRoom) room = (room + 1) % LOCATIONS.length
   const scale = index / (index + 24)
   const extra = index - CAMPAIGN.length + 1
-  const goal = Math.min(78, 72 + Math.round(6 * (extra / (extra + 25))))
   const weather = WEATHER_CYCLE[Math.floor((seed ? random() * WEATHER_CYCLE.length : index) % WEATHER_CYCLE.length)]
   const wall = index % 3 !== 1
   const wind = Math.round(3 + 3.5 * scale + 2 * random()) * (random() > 0.5 ? -1 : 1)
@@ -330,7 +338,7 @@ function rawLevel(index, seed = 0) {
   return {
     room,
     weather,
-    goals: [goal, Math.min(91, goal + 12), Math.min(98, goal + 22)],
+    goals,
     guide: Math.max(0.86, 0.96 - 0.09 * (extra / (extra + 30))),
     x: 8.95 + random() * 0.52,
     wind,

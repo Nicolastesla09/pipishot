@@ -70,8 +70,13 @@ test('moving bowl is sampled at impact, not at launch', () => {
   assert.ok(Math.abs(targetX(level, time + d.age) - level.x) > 0.5)
 })
 test('thresholds, hold, release, and final settling of the last drops', () => {
+  const [g1, g2, g3] = levelAt(0).goals
+  assert.ok(g1 >= 25 && g1 <= 50, `Expected stage 1 goal in [25, 50], got ${g1}`)
+  const d1 = Math.ceil((g1 * TANK) / 100)
+  const d2 = Math.ceil((g2 * TANK) / 100)
+  const d3 = Math.ceil((g3 * TANK) / 100)
   assert.deepEqual(
-    [99, 100, 135, 136, 169, 170].map((n) => stars(n, levelAt(0).goals)),
+    [d1 - 1, d1, d2 - 1, d2, d3 - 1, d3].map((n) => stars(n, [g1, g2, g3])),
     [0, 1, 1, 2, 2, 3],
   )
   const g = new Game(0, false)
@@ -115,16 +120,20 @@ test('a continuous default hold misses the objective, three well-timed boosts ca
   }
 })
 
-test('retries match, location changes, guide gets shorter and requirements rise', () => {
+test('retries match, location changes, guide gets shorter and goals stay randomized <= 50%', () => {
   let prev = levelAt(0)
+  const seenGoals = new Set([prev.goals[0]])
   for (let i = 1; i < 1000; i++) {
     const l = levelAt(i)
     assert.deepEqual(l, levelAt(i))
     assert.ok(l.guide < prev.guide && l.guide > 0.85, `guide ${l.guide} vs ${prev.guide} at ${i}`)
     assert.notEqual(l.room, prev.room, `room repeat at ${i}`)
-    assert.ok(l.goals[0] >= prev.goals[0] && l.goals[2] <= 100)
+    assert.ok(l.goals[0] >= 25 && l.goals[0] <= 50, `goal ${l.goals[0]} out of [25, 50] at ${i}`)
+    assert.ok(l.goals[0] < l.goals[1] && l.goals[1] < l.goals[2] && l.goals[2] <= 100)
+    seenGoals.add(l.goals[0])
     prev = l
   }
+  assert.ok(seenGoals.size >= 10, `Expected randomized goals, saw only ${seenGoals.size} values`)
 })
 
 test('billiards bumpers reflect trajectories, cap bounces, and match predict()', () => {
