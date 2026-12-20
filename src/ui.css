@@ -345,6 +345,75 @@ h1 {
   color: #96ffcb !important;
   font-size: 13.5px !important;
 }
+.evo-badge {
+  border-color: #66d9ff66;
+  color: #d9f6ff;
+}
+.evo-banner {
+  background: linear-gradient(90deg, #1b4f6b, #3a2d6b);
+  border: 1px solid #ffd84a88;
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: #ffe98a !important;
+  font-weight: 800;
+}
+.evo-box {
+  text-align: left;
+  background: #081d24;
+  border: 1px solid #ffffff22;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+.evo-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 7px;
+  color: var(--quiet);
+}
+.evo-head strong {
+  color: var(--ice);
+}
+.evo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.evo-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: #9fb7bc;
+  font-variant-numeric: tabular-nums;
+}
+.evo-list li.unlocked {
+  color: #e2f5f2;
+  background: #ffffff0a;
+}
+.evo-list li.current {
+  color: #fff6c9;
+  background: #174957;
+  border: 1px solid #ffd84a77;
+}
+.evo-list em.apex {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 99px;
+  margin-left: 5px;
+  background: linear-gradient(#ffe571, #f5a614);
+  color: #241604;
+}
 button.muted {
   opacity: 0.7;
 }

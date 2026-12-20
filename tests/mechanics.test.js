@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Game, BOOST } from '../src/game.js'
 import { STEP, TANK, fly, targetX } from '../src/physics.js'
 import { pose } from '../src/rig.js'
-import { career, recordWin, total, rank } from '../src/ranking.js'
+import { career, recordWin, total, rank, characterLevel, allEvolutions } from '../src/ranking.js'
 import { selectMenu, results, pauseMenu } from '../src/dialogs.js'
 import { WIN_MOODS, LOSE_MOODS, pickSpeech } from '../src/character.js'
 import { TOILETS, pickRandomToilet, toiletName } from '../src/toilets.js'
@@ -222,4 +222,31 @@ test('random win/lose moods, English speech, and non-repeating random toilets', 
     assert.ok(TOILETS.some((t) => t.id === next))
     prev = next
   }
+})
+
+test('6-tier rank evolution peaks at Prehistoric Apex and boosts stamina regen + aim stability', () => {
+  const pts = [0, 500, 2100, 5000, 18000, 50000]
+  const tiers = pts.map((p) => characterLevel(p, 'en'))
+  assert.deepEqual(
+    tiers.map((e) => e.id),
+    ['rookie', 'brawler', 'ninja', 'paladin', 'warlord', 'prehistoric'],
+  )
+  for (let i = 1; i < tiers.length; i++) {
+    assert.ok(tiers[i].bulk > tiers[i - 1].bulk)
+    assert.ok(tiers[i].swayScale < tiers[i - 1].swayScale)
+    assert.ok(tiers[i].staminaRegen > tiers[i - 1].staminaRegen)
+  }
+  for (const lang of ['en', 'vi', 'es']) {
+    const list = allEvolutions(lang)
+    assert.equal(list.length, 6)
+    assert.ok(list.every((e) => e.name.length > 0))
+  }
+  // Prehistoric Apex recovers stamina faster than Scrawny Recruit after release
+  const rookie = new Game(0, false, null, { points: 0 })
+  const apex = new Game(0, false, null, { points: 50000 })
+  rookie.stamina = apex.stamina = 40
+  rookie.lastShot = apex.lastShot = -1
+  advance(rookie, 120)
+  advance(apex, 120)
+  assert.ok(apex.stamina > rookie.stamina)
 })

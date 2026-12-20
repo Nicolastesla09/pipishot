@@ -43,18 +43,35 @@ export function windAt(level, time = 0) {
   return (level?.wind || 0) + (level?.gust || 0) * Math.sin(time * (level?.gustRate || 1.7) + (level?.phase || 0))
 }
 
-export function effectiveShot(angle, power, stamina = 100, level = null, time = 0, spread = 0) {
+export function effectiveShot(
+  angle,
+  power,
+  stamina = 100,
+  level = null,
+  time = 0,
+  spread = 0,
+  swayScale = 1,
+) {
   const w = weatherOf(level)
   const sway = w.swayAmp
-    ? Math.sin(time * w.swayFreq) * w.swayAmp + Math.cos(time * w.swayFreq * 0.63) * w.swayAmp * 0.35
+    ? (Math.sin(time * w.swayFreq) * w.swayAmp + Math.cos(time * w.swayFreq * 0.63) * w.swayAmp * 0.35) *
+      swayScale
     : 0
   const effAngle = angle + sway + spread * 0.53
   const speed = (3.34 + power * 0.079) * (0.61 + 0.0039 * stamina + 0.006 * spread) * w.speedScale
   return { angle: effAngle, speed, sway }
 }
 
-export function launch(angle, power, stamina = 100, spread = 0, level = null, time = 0) {
-  const { angle: effAngle, speed } = effectiveShot(angle, power, stamina, level, time, spread)
+export function launch(angle, power, stamina = 100, spread = 0, level = null, time = 0, swayScale = 1) {
+  const { angle: effAngle, speed } = effectiveShot(
+    angle,
+    power,
+    stamina,
+    level,
+    time,
+    spread,
+    swayScale,
+  )
   const a = (effAngle * Math.PI) / 180
   return {
     ...ORIGIN,
@@ -227,8 +244,8 @@ export function fly(d, level, time, player) {
   if (d.x < -0.2 || d.x > WIDTH + 0.2 || d.age > 4.5) return { type: 'out' }
 }
 
-export function predict(level, time, angle, power, stamina, player) {
-  const d = launch(angle, power, stamina, 0, level, time)
+export function predict(level, time, angle, power, stamina, player, swayScale = 1) {
+  const d = launch(angle, power, stamina, 0, level, time, swayScale)
   const path = [{ ...ORIGIN }]
   for (let i = 0; i < 540; i++) {
     const hit = fly(d, level, time + STEP * i, player)
@@ -246,7 +263,15 @@ export function telemetry(game) {
   const live = game.drops.length > 0
   const d = live
     ? game.drops[0]
-    : launch(game.angle, game.power, game.stamina, 0, game.level, game.time)
+    : launch(
+        game.angle,
+        game.power,
+        game.stamina,
+        0,
+        game.level,
+        game.time,
+        game.evolution?.swayScale ?? 1,
+      )
   const { ax, ay } = acceleration(d, game.level, game.time)
   return {
     live,

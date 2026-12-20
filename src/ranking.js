@@ -1,7 +1,33 @@
 import { TANK } from './physics.js'
-import { RANK_NAMES, normalizeLang } from './i18n.js'
+import { RANK_NAMES, EVOLUTION_NAMES, normalizeLang } from './i18n.js'
 
 const tierFloors = [0, 500, 2100, 5000, 10000, 18000, 30000, 50000]
+
+export const EVOLUTIONS = [
+  { level: 1, min: 0, id: 'rookie', bulk: 0.86, swayScale: 1.0, staminaRegen: 1.0 },
+  { level: 2, min: 500, id: 'brawler', bulk: 1.0, swayScale: 0.92, staminaRegen: 1.06 },
+  { level: 3, min: 2100, id: 'ninja', bulk: 1.08, swayScale: 0.84, staminaRegen: 1.12 },
+  { level: 4, min: 5000, id: 'paladin', bulk: 1.18, swayScale: 0.76, staminaRegen: 1.18 },
+  { level: 5, min: 18000, id: 'warlord', bulk: 1.28, swayScale: 0.68, staminaRegen: 1.24 },
+  { level: 6, min: 50000, id: 'prehistoric', bulk: 1.42, swayScale: 0.6, staminaRegen: 1.32 },
+]
+
+export function characterLevel(points, lang = 'en') {
+  const names = EVOLUTION_NAMES[normalizeLang(lang)]
+  const idx = EVOLUTIONS.filter((e) => points >= e.min).length - 1
+  const evo = EVOLUTIONS[Math.max(0, idx)]
+  const nextEvo = EVOLUTIONS[idx + 1]
+  return {
+    ...evo,
+    name: names[evo.id],
+    next: nextEvo ? { ...nextEvo, name: names[nextEvo.id] } : null,
+  }
+}
+
+export function allEvolutions(lang = 'en') {
+  const names = EVOLUTION_NAMES[normalizeLang(lang)]
+  return EVOLUTIONS.map((e) => ({ ...e, name: names[e.id] }))
+}
 
 export function rank(points, lang = 'en') {
   const names = RANK_NAMES[normalizeLang(lang)]
@@ -60,5 +86,15 @@ export function recordWin(data, g, lang = 'en') {
   if (gain > 0) data.records[g.index] = { points, hits: g.hits, time }
   data.best[g.index] = Math.max(data.best[g.index] || 0, g.rating)
   const updated = rank(before + gain, lang)
-  return { points, gain, time, updated, up: updated.name !== rank(before, lang).name }
+  const beforeEvo = characterLevel(before, lang)
+  const evolution = characterLevel(before + gain, lang)
+  return {
+    points,
+    gain,
+    time,
+    updated,
+    up: updated.name !== rank(before, lang).name,
+    evolution,
+    evolved: evolution.level > beforeEvo.level,
+  }
 }

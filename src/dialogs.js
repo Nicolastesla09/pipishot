@@ -2,7 +2,7 @@ import { levelAt } from './levels.js'
 import { TANK } from './physics.js'
 import { BOOST } from './game.js'
 import { icon, starsRow } from './icons.js'
-import { rank, total } from './ranking.js'
+import { rank, total, characterLevel, allEvolutions } from './ranking.js'
 import { toiletName } from './toilets.js'
 import { LANGS, t, weatherMeta, formatNumber } from './i18n.js'
 
@@ -31,6 +31,13 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en') {
     : ''
   const envInfo =
     '<div class="env-meta">' +
+    '<span class="weather-tag evo-badge">' +
+    t(lang, 'charTitle') +
+    ': <strong>' +
+    t(lang, 'charLevel', { n: game.evolution.level }) +
+    ' · ' +
+    game.evolution.name +
+    '</strong></span>' +
     '<span class="weather-tag">' +
     icon(wMeta.icon) +
     wMeta.label +
@@ -128,7 +135,27 @@ export function selectMenu(data, game, page, lang = game.lang || 'en') {
 }
 
 export function ranking(data, canSave, lang = 'en') {
-  const r = rank(total(data), lang)
+  const pts = total(data)
+  const r = rank(pts, lang)
+  const evo = characterLevel(pts, lang)
+  const ladder = allEvolutions(lang)
+    .map((e) => {
+      const cls = e.level === evo.level ? 'current' : e.level < evo.level ? 'unlocked' : 'locked'
+      const tag = e.id === 'prehistoric' ? ' <em class="apex">' + t(lang, 'strongestBadge') + '</em>' : ''
+      return (
+        '<li class="' +
+        cls +
+        '"><span><strong>' +
+        t(lang, 'charLevel', { n: e.level }) +
+        '</strong> · ' +
+        e.name +
+        tag +
+        '</span><small>' +
+        formatNumber(e.min, lang) +
+        '</small></li>'
+      )
+    })
+    .join('')
   const top = data.records
     .map((run, i) => ({ ...run, i }))
     .sort((a, b) => b.points - a.points)
@@ -164,6 +191,15 @@ export function ranking(data, canSave, lang = 'en') {
     (r.next
       ? '<p>' + t(lang, 'toNextRank', { n: formatNumber(r.next[0] - r.points, lang), name: r.next[1] }) + '</p>'
       : '') +
+    '<div class="evo-box"><div class="evo-head"><strong>' +
+    t(lang, 'charLadder') +
+    '</strong><span>' +
+    (evo.next
+      ? t(lang, 'charNext', { pts: formatNumber(evo.next.min, lang) })
+      : t(lang, 'charMax')) +
+    '</span></div><ul class="evo-list">' +
+    ladder +
+    '</ul></div>' +
     (top.length
       ? '<table><caption>' +
         t(lang, 'rankTableCaption') +
@@ -203,8 +239,15 @@ export function results(game, data, lang = game.lang || 'en') {
   const bankStat = game.bankHits
     ? '<p class="bank-note">' + t(lang, 'bankStat', { n: game.bankHits }) + '</p>'
     : ''
+  const evoBanner =
+    won && score.evolved
+      ? '<p class="evo-banner">' +
+        t(lang, 'charEvolved', { n: score.evolution.level, name: score.evolution.name }) +
+        '</p>'
+      : ''
   const text = won
-    ? '<p><strong>' +
+    ? evoBanner +
+      '<p><strong>' +
       (score.gain ? t(lang, 'rankGain', { n: formatNumber(score.gain, lang) }) : t(lang, 'keptRecord')) +
       '</strong> · ' +
       t(lang, 'seconds', { n: formatNumber(score.time, lang) }) +

@@ -227,7 +227,15 @@ export function draw(g) {
   if (lastGame?.level.room !== g.level.room) changeRoom(g.level.room)
   g.aspect = baseY / baseX
   g.level.scale = bowlScale(g.aspect)
-  const forecast = predict(g.level, g.time, g.angle, g.power, g.stamina, bodyCollider(g))
+  const forecast = predict(
+    g.level,
+    g.time,
+    g.angle,
+    g.power,
+    g.stamina,
+    bodyCollider(g),
+    g.evolution?.swayScale ?? 1,
+  )
   const m = metrics(g, forecast.path)
   lastGame = g
   const level = g.level,

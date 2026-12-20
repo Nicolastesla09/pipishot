@@ -1,5 +1,82 @@
 // The runner is drawn in layers. Light enters the bathroom high on the left.
+// Default headband is cobalt blue (no red); rank evolutions transform build and gear
+// all the way up to Lv.6 Prehistoric Apex (strongest).
 const ink = '#090e17'
+
+const PALETTES = {
+  rookie: {
+    band: ['#0d428a', '#2491ff', '#1670e0', '#1259c4', '#0b3269'],
+    bandStroke: '#092c63',
+    bandHi: '#85d2ff',
+    knot: ['#99e2ff', '#1b7ef2', '#0a3375'],
+    ribbon: ['#1672e0', '#2ca4ff', '#0b4499', '#1c86ff', '#082c66'],
+    ribbonHi: '#9ee6ff99',
+    shoe: ['#4db8ff', '#1877e8', '#0d4a9e', '#082a5c'],
+    wrist: ['#60ccff', '#1d82f2', '#0c3f8a'],
+    aura: null,
+  },
+  brawler: {
+    band: ['#0d5c40', '#22c985', '#139e66', '#108557', '#084730'],
+    bandStroke: '#073b27',
+    bandHi: '#8effcf',
+    knot: ['#a3ffe0', '#16b376', '#064d32'],
+    ribbon: ['#139e66', '#2bd994', '#0b6944', '#1cc482', '#07402a'],
+    ribbonHi: '#9dffdb99',
+    shoe: ['#4cf0a9', '#14a86e', '#0a6e46', '#063d27'],
+    wrist: ['#66ffbf', '#19b879', '#09593a'],
+    aura: null,
+  },
+  ninja: {
+    band: ['#2d1366', '#7b3cff', '#5a22d4', '#4b1cb3', '#230d52'],
+    bandStroke: '#1e0b45',
+    bandHi: '#42f2ff',
+    knot: ['#78f6ff', '#6a30eb', '#2a0f66'],
+    ribbon: ['#521ec4', '#8e4dff', '#351185', '#682cf0', '#1f084f'],
+    ribbonHi: '#59f6ffaa',
+    shoe: ['#526173', '#293240', '#151b24', '#0a0e14'],
+    wrist: ['#4ef3ff', '#5f25e0', '#240b5e'],
+    aura: '#8b4dff30',
+  },
+  paladin: {
+    band: ['#785206', '#ffdd55', '#e6ad1e', '#c99010', '#634103'],
+    bandStroke: '#573a05',
+    bandHi: '#fff5b8',
+    knot: ['#fff7bf', '#f0b824', '#704b04'],
+    ribbon: ['#1853ad', '#2b7bf0', '#103b7d', '#246de0', '#0a2552'],
+    ribbonHi: '#ffe88a99',
+    shoe: ['#ffe878', '#d9a41a', '#8c6407', '#4a3303'],
+    wrist: ['#fff1a3', '#e0a91d', '#6e4c04'],
+    aura: '#ffda472e',
+  },
+  warlord: {
+    band: ['#1d1d66', '#5664ff', '#3a46e0', '#2d37b8', '#14144d'],
+    bandStroke: '#101040',
+    bandHi: '#ffd84d',
+    knot: ['#ffe97d', '#4855fa', '#161654'],
+    ribbon: ['#2d37c7', '#5f73ff', '#1c248c', '#495cf5', '#101457'],
+    ribbonHi: '#ffe980bb',
+    shoe: ['#ffe36e', '#3d4fff', '#1d2794', '#0e134f'],
+    wrist: ['#ffeb85', '#4b5bff', '#171d6e'],
+    aura: '#627eff44',
+  },
+  prehistoric: {
+    band: ['#6e4618', '#d9a043', '#b87d28', '#99631c', '#4f300d'],
+    bandStroke: '#382108',
+    bandHi: '#fff0bd',
+    knot: ['#fff6d6', '#d69f42', '#59370f'],
+    ribbon: ['#8f5d20', '#d49a3d', '#613c11', '#bf842a', '#422709'],
+    ribbonHi: '#ffe9a8aa',
+    shoe: ['#a6743c', '#7a5126', '#4f3216', '#331f0c'],
+    wrist: ['#fff6db', '#c49b54', '#593e18'],
+    aura: '#ffbd3850',
+  },
+}
+
+function getPal(p) {
+  const id = p.evolution?.id || 'rookie'
+  return PALETTES[id] || PALETTES.rookie
+}
+
 function limb(b, a, z, r, far = false) {
   const { c, linear, stroke, oval, radial } = b
   const [x, y] = a,
@@ -41,23 +118,27 @@ function limb(b, a, z, r, far = false) {
   if (!far) stroke('M' + -r * 0.84 + ' 0 v' + len * 0.68, '#ffdda441', 0.94)
   c.restore()
 }
-function shoe({ fill, stroke, c, linear }, point, back) {
+
+function shoe({ fill, stroke, c, linear }, point, back, pal, evoId) {
   c.save()
   c.translate(...point)
   if (back) c.scale(0.97, 1)
-  // Rubber sole, red upper, heel and toe cap
   fill('M-10 3 Q-9 -8 -6 -8 L1 -6 Q4 -13 9 -7 L13 -3 Q25 -2 24 5 Q24 9 17 10 L-8 10 Q-12 9 -10 3', ink)
-  fill(
-    'M-9 4 L-8 -5 L-3 -6 L2 -4 L6 -9 Q11 -6 13 -3 Q22 -2 23 5 L6 8 Z',
-    linear(-4, -8, 0, 7, '#ff8251', '#ff3327', '#ce1016', '#7f0b16'),
-  )
-  fill('M-9 2 Q4 4 12 -3 L15 -2 Q10 4 3 5 L-9 6Z', '#ffeada')
-  fill('M-9 4 Q11 7 23 3 L23 6 Q20 9 13 9 L-9 9 Z', linear(0, 4, 0, 9, 'white', '#bac5c8'))
-  fill('M-8 -6L-6 -10L1 -8L4 -5L-2 -3Z', '#191e27')
-  stroke('M5 -5 L9 -7 M8 -2 L12 -4', '#fff9e3', 1.7)
+  fill('M-9 4 L-8 -5 L-3 -6 L2 -4 L6 -9 Q11 -6 13 -3 Q22 -2 23 5 L6 8 Z', linear(-4, -8, 0, 7, ...pal.shoe))
+  if (evoId === 'prehistoric') {
+    // Leather-wrapped primal foot straps
+    stroke('M-6 -2 L10 3 M-2 -5 L14 0 M4 -6 L17 4', '#f5e1b5', 2)
+    fill('M-9 5 Q11 8 23 4 L23 7 Q20 9 13 9 L-9 9 Z', '#3b2410')
+  } else {
+    fill('M-9 2 Q4 4 12 -3 L15 -2 Q10 4 3 5 L-9 6Z', '#ffeada')
+    fill('M-9 4 Q11 7 23 3 L23 6 Q20 9 13 9 L-9 9 Z', linear(0, 4, 0, 9, 'white', '#bac5c8'))
+    fill('M-8 -6L-6 -10L1 -8L4 -5L-2 -3Z', '#191e27')
+    stroke('M5 -5 L9 -7 M8 -2 L12 -4', '#fff9e3', 1.7)
+  }
   if (back) fill('M-9 3 Q-9 -7 -5 -7 L2 -5 L6 -9 Q14 -3 20 -1 L23 7 L17 9 H-9 Z', '#081a293c')
   c.restore()
 }
+
 function glove({ c, oval, radial, stroke }, point, far) {
   c.save()
   c.translate(...point)
@@ -78,7 +159,7 @@ function glove({ c, oval, radial, stroke }, point, far) {
   c.restore()
 }
 
-function ribbon({ c, fill, linear, stroke }, t, wind, i) {
+function ribbon({ c, fill, linear, stroke }, t, wind, i, pal) {
   c.save()
   c.translate(-31, -7)
   const wave = t * 5.2 + i * 1.3
@@ -87,28 +168,32 @@ function ribbon({ c, fill, linear, stroke }, t, wind, i) {
   const end = 7 * Math.sin(wave - 2) + wind * 4
   const n = -48 + 6 * i - 5 * wind
   const path = `M0 -4 C-16 ${m - 7} -19 ${end + 4} ${n} ${end - 5} L${n + 6} ${end + 2} l-6 6 C-23 ${end + 13} -13 ${m + 4} 0 4Z`
-  fill(path, linear(n, 0, 0, 0, '#ed3825', '#ff4427', '#ae0913', '#ed2415', '#8b0e12'), '#600d1390', 1)
-  stroke(`M-4 -3 Q-12 ${m - 5} -22 ${end + 1}`, '#ff996c99', 1.5)
+  fill(path, linear(n, 0, 0, 0, ...pal.ribbon), pal.bandStroke, 1)
+  stroke(`M-4 -3 Q-12 ${m - 5} -22 ${end + 1}`, pal.ribbonHi, 1.5)
   c.restore()
 }
 
 function head(b, p, t) {
   const { c, oval, fill, stroke, linear, radial } = b
+  const evoId = p.evolution?.id || 'rookie'
+  const pal = getPal(p)
   c.save()
   c.translate(...p.head)
   c.rotate(p.nod)
-  ribbon(b, t, p.wind, 0)
-  ribbon(b, t, p.wind, 1)
-  oval(
-    -32,
-    -7,
-    6.6,
-    6.8,
-    radial(-35, -10, 0, -32, -7, 7, '#ffb67c', '#ed251d', '#9e0916'),
-    0,
-    '#62101d',
-    1,
-  )
+
+  // Wild spiky primal hair behind the head for Prehistoric Apex
+  if (evoId === 'prehistoric') {
+    fill(
+      'M-30 -18 L-42 -36 L-22 -28 L-20 -49 L-6 -33 L6 -52 L14 -32 L29 -45 L24 -25 L36 -28 L26 -14 Z',
+      linear(-20, -52, 20, -14, '#2b1d12', '#17100a'),
+      '#0b0805',
+      1.6,
+    )
+  }
+
+  ribbon(b, t, p.wind, 0, pal)
+  ribbon(b, t, p.wind, 1, pal)
+  oval(-32, -7, 6.6, 6.8, radial(-35, -10, 0, -32, -7, 7, ...pal.knot), 0, pal.bandStroke, 1)
   // Pearl-white head. Warm key, cool shadow and a reflected lower edge.
   oval(
     0,
@@ -137,22 +222,33 @@ function head(b, p, t) {
   c.beginPath()
   c.arc(0, 0, 32.6, 0, Math.PI * 2)
   c.clip()
-  fill('M-32 -6 Q1 0 34 -12 L36 5 Q18 -7 -34 1Z', linear(0, -8, 1, 4, '#53210c63', '#581b1100'))
+  fill('M-32 -6 Q1 0 34 -12 L36 5 Q18 -7 -34 1Z', linear(0, -8, 1, 4, '#232d4245', '#232d4200'))
   fill(
     'M-30 -16 Q5 -9 29 -20 L35 -7 Q6 3 -34 -5 Z',
-    linear(0, -18, 2, 0, '#2705105e', '#16040c27', '#22081600'),
+    linear(0, -18, 2, 0, '#0c182a4a', '#0c182a20', '#0c182a00'),
   )
-  // A band with a curved knit edge wraps around the skull.
+  // Headband (non-red theme per character evolution)
   fill(
     'M-35 -24 C-23 -14 11 -14 31 -24 L36 -11 C18 -2 -20 -2 -35 -9Z',
-    linear(-32, 0, 33, 1, '#ad1118', '#ff4c32', '#f6291c', '#f12314', '#a71318'),
-    '#801219',
+    linear(-32, 0, 33, 1, ...pal.band),
+    pal.bandStroke,
     1.1,
   )
-  stroke('M-30 -18 Q-6 -10 24 -20', '#ff9362', 1.45)
-  stroke('M-33 -10 Q-8 -4 19 -9', '#a306164f', 2.7)
-  stroke('M-32 -12 Q-29 -11 -25 -10 M-18 -12 Q-14 -11 -11 -11', '#ff725994', 1)
+  stroke('M-30 -18 Q-6 -10 24 -20', pal.bandHi, 1.45)
+  stroke('M-33 -10 Q-8 -4 19 -9', '#0a162645', 2.7)
+  // Crest/fang ornaments on evolved headbands
+  if (evoId === 'paladin') {
+    fill('M9 -20 L16 -24 L21 -16 L15 -10 L8 -15 Z', '#fff4b0', '#704b04', 1.2)
+  } else if (evoId === 'warlord') {
+    fill('M10 -21 L18 -24 L15 -16 L22 -16 L11 -9 L13 -15 Z', '#ffe659', '#14144d', 1)
+  } else if (evoId === 'prehistoric') {
+    // Ivory bone & saber-tooth fang ornaments along the headband
+    for (const fx of [-16, -2, 12, 24]) {
+      fill(`M${fx - 3} -15 L${fx + 3} -15 L${fx + 1} -5 Z`, '#fff7db', '#382108', 1.1)
+    }
+  }
   c.restore()
+
   const mood = p.mood || (p.zone ? p.zone : p.firing ? 'firing' : 'focused')
   if (p.zone) {
     const blush = radial(2, 13, 0, 2, 13, 13, '#ff5d4fb8', '#ff766600')
@@ -203,7 +299,6 @@ function head(b, p, t) {
     fill('M7 14 Q16 28 26 13 Z', ink)
     fill('M11 20 Q16 25 22 19 Q16 17 11 20Z', '#ff6b7a')
   } else if (mood === 'smug') {
-    // Dark cool sunglasses + cocky smirk
     fill('M1 1 L17 1 L15 11 Q8 13 2 9 Z', '#0e1622', '#05080d', 1.4)
     fill('M19 0 L32 0 L30 9 Q24 12 19 8 Z', '#0e1622', '#05080d', 1.4)
     stroke('M1 3 L-20 -1 M16 3 L20 3', '#0e1622', 2.4)
@@ -223,7 +318,6 @@ function head(b, p, t) {
     oval(18, 22, 4.4, 4.8, '#ff687b', 0.15, ink, 1.4)
   } else if (mood === 'champion') {
     stroke('M4 7 Q9 0 14 7 M19 6 Q23 0 28 6', ink, 2.7)
-    // Sparkling tears of joy
     oval(3, 12, 3, 4.5, '#5eeaff', 0.3)
     oval(28, 10, 2.5, 4, '#5eeaff', -0.3)
     fill('M6 14 Q16 27 26 13 Z', 'white', ink, 2)
@@ -231,7 +325,6 @@ function head(b, p, t) {
   } else if (mood === 'crying') {
     stroke('M3 -2 Q8 1 13 -1 M19 -1 Q24 1 28 -3', ink, 2.4)
     stroke('M4 5 Q9 9 14 5 M19 5 Q24 8 28 4', ink, 2.7)
-    // Waterfall cyan tears
     const drop = (t * 28) % 8
     fill(`M6 8 v${16 + drop * 0.4} h5 v${-16 - drop * 0.4} Z`, '#45dbffbb')
     fill(`M21 7 v${17 + drop * 0.3} h4.5 v${-17 - drop * 0.3} Z`, '#45dbffbb')
@@ -243,10 +336,8 @@ function head(b, p, t) {
     oval(23, 7, 2.7, 4, ink)
     fill('M7 15 L25 14 L24 21 L8 21 Z', 'white', ink, 2)
     stroke('M12 15 v6 M17 15 v6 M21 15 v6', ink, 1.3)
-    // Anime anger mark
     stroke('M-16 -24 q4 4 0 8 M-10 -24 q-4 4 0 8 M-17 -19 q4 -4 8 0', '#ff2d2d', 2.4)
   } else if (mood === 'deadpan') {
-    // Gloom vertical lines on forehead
     stroke('M-12 -14 v14 M-5 -15 v16 M3 -15 v15 M11 -14 v13', '#4e637875', 2)
     stroke('M3 7 L15 7 M19 6 L29 6', ink, 2.8)
     stroke('M10 19 L23 18', ink, 2.5)
@@ -265,18 +356,15 @@ function head(b, p, t) {
     oval(7, 7, 2.6, 3.2, ink)
     oval(21, 6, 2.3, 3, ink)
     stroke('M8 18 q4 -4 8 0 t8 -1', ink, 2.3)
-    // Giant sweat drop
     fill('M-14 -8 q-5 9 0 13 q5 -4 0 -13Z', '#78ecff', '#1b7a9e', 1.3)
   } else if (mood === 'shivering') {
     oval(2, 11, 14, 9, radial(2, 11, 0, 2, 11, 14, '#70cfff75', '#70cfff00'))
     stroke('M3 1 L13 4 M28 0 L20 4', ink, 2.4)
     oval(10, 7, 3, 5, ink)
     oval(23, 6, 2.5, 4.5, ink)
-    // Chattering teeth
     const jit = Math.sin(t * 42) * 1.1
     fill(`M8 ${16 + jit} L24 ${15 + jit} L23 ${21 + jit} L9 ${21 + jit} Z`, 'white', ink, 1.8)
     stroke(`M13 ${16 + jit} v5 M18 ${16 + jit} v5`, ink, 1.2)
-    // Cold breath puff
     const puff = (t * 2) % 1
     oval(34 + puff * 16, 17 - puff * 6, 4 + puff * 7, 3 + puff * 5, `rgba(225,248,255,${0.58 * (1 - puff)})`)
   } else if (mood === 'sweating') {
@@ -286,50 +374,50 @@ function head(b, p, t) {
     oval(23, 6, 2.5, 4.8, ink)
     fill('M10 15 Q16 23 23 15 Q16 14 10 15Z', ink)
     oval(16.5, 20, 3.4, 2.5, '#ff736a')
-    // Dripping sweat bead
     const sy = -12 + ((t * 14) % 24)
     fill(`M-15 ${sy} q-3.5 6 0 9 q3.5 -3 0 -9Z`, '#7aeaff', '#1f7f9e', 1)
   } else if (mood === 'squinting') {
-    // > < squinting against blowing sand
     stroke('M3 2 L13 6 L3 10 M27 1 L19 5 L27 9', ink, 3)
     fill('M8 16 L24 15 L23 20 L9 20 Z', 'white', ink, 1.8)
     stroke('M13 15 v5 M18 15 v5', ink, 1.1)
   } else if (mood === 'peering') {
-    // Narrowed searching eyes in fog
     stroke('M2 -3 Q8 -8 14 -2 M19 -1 Q24 1 28 -2', ink, 2.4)
     oval(10, 6, 3.6, 2.4, ink)
     oval(23, 5, 3, 2.2, ink)
     stroke('M11 18 Q16 16 22 18', ink, 2.3)
-  } else if (mood === 'bracing') {
-    stroke('M2 -1 L14 3 M28 -2 L20 2', ink, 2.8)
-    oval(10.4, 6.2, 3.1, 4.9, ink)
-    oval(23.6, 5.2, 2.4, 4.3, ink)
-    oval(11.3, 4.4, 0.9, 1.1, '#fff')
-    stroke('M9 17 L22 16', ink, 2.4)
   } else if (mood === 'strained') {
     stroke('M2 -1 L14 3 M28 -2 L20 2', ink, 3)
     stroke('M4 6 L13 7 M20 6 L27 5', ink, 2.8)
     fill('M8 15 L24 14 L23 20 L9 21 Z', 'white', ink, 1.8)
     fill('M-13 -10 q-3 6 0 9 q3 -3 0 -9Z', '#78ecff', '#1b7a9e', 1)
   } else {
-    // Focused aiming / firing
+    // SERIOUS STOIC AIMING FACE (no smiling curve)
     if (p.blink) {
-      stroke('M4 7 Q9 5 13 7 M22 5 L27 6', ink, 2.35)
+      stroke('M4 7 L14 7 M21 6 L28 6', ink, 2.7)
     } else {
-      oval(10.4, 6, 3.28, 6.2, '#0a101b', -0.12)
-      oval(24, 4.7, 2.35, 5.4, '#0a101b', -0.06)
-      oval(11.4, 3.6, 0.92, 1.24, '#fff')
-      oval(24.6, 2.7, 0.75, 0.94, '#fff')
+      oval(10.4, 6.2, 3.3, 5.8, '#0a101b', -0.1)
+      oval(23.8, 5, 2.4, 5, '#0a101b', -0.05)
+      oval(11.3, 4.1, 0.9, 1.1, '#fff')
+      oval(24.4, 3.3, 0.72, 0.9, '#fff')
     }
-    stroke('M2 -2 Q7 0 14 1.2 M21 0 Q25 -1 27 -3', ink, 2.65)
-    if (p.firing) oval(18, 17, 3.8, 3.35, ink)
-    else stroke('M9 15 Q14 21 21 16', ink, 2.35)
+    // Sharp determined brows angled inward
+    stroke('M1 -3 L14 2 M28 -4 L20 1', ink, 3.2)
+    // Bold serious flat mouth line (slightly clenched when firing)
+    if (p.firing) {
+      fill('M9 14.5 L23 14 L22.5 18.5 L9.5 18.8 Z', 'white', ink, 1.8)
+      stroke('M9.5 16.4 L22.5 16.2', ink, 1.1)
+    } else {
+      stroke('M8 16.2 L22 15.6', ink, 3.6)
+    }
   }
   c.restore()
 }
 
 export function runner(b, p, t) {
-  const { c, fill, stroke, oval, linear } = b
+  const { c, fill, stroke, oval, linear, radial } = b
+  const evoId = p.evolution?.id || 'rookie'
+  const bulk = p.evolution?.bulk || 0.86
+  const pal = getPal(p)
   c.lineJoin = 'round'
   c.lineCap = 'round'
   const {
@@ -345,31 +433,97 @@ export function runner(b, p, t) {
     farElbow,
     farHand,
   } = p
-  limb(b, hip, frontKnee, 6.75, true)
-  limb(b, frontKnee, frontFoot, 6.4, true)
-  shoe(b, frontFoot, true)
-  limb(b, farShoulder, farElbow, 5.6, true)
-  limb(b, farElbow, farHand, 5.35, true)
+
+  // Evolution aura behind high-tier characters
+  if (pal.aura) {
+    const pulse = 1 + Math.sin(t * 4.2) * 0.08
+    oval(
+      hip[0] - 8,
+      hip[1] - 32,
+      46 * pulse,
+      78 * pulse,
+      radial(hip[0] - 8, hip[1] - 32, 6, hip[0] - 8, hip[1] - 32, 76 * pulse, pal.aura, '#00000000'),
+    )
+  }
+
+  // Warlord lightning sparks behind torso
+  if (evoId === 'warlord') {
+    const flick = Math.sin(t * 22) > -0.2
+    if (flick) {
+      stroke(
+        `M${shoulders[0] - 28} ${shoulders[1] - 20} l10 14 l-8 6 l12 18 M${shoulders[0] + 24} ${shoulders[1] - 12} l-8 14 l7 5 l-9 16`,
+        '#7ef0ff',
+        2.2,
+      )
+    }
+  }
+
+  limb(b, hip, frontKnee, 6.75 * bulk, true)
+  limb(b, frontKnee, frontFoot, 6.4 * bulk, true)
+  shoe(b, frontFoot, true, pal, evoId)
+  limb(b, farShoulder, farElbow, 5.6 * bulk, true)
+  limb(b, farElbow, farHand, 5.35 * bulk, true)
   glove(b, farHand, true)
-  limb(b, hip, backKnee, 7.35)
-  limb(b, backKnee, backFoot, 6.7)
-  shoe(b, backFoot, false)
+  limb(b, hip, backKnee, 7.35 * bulk)
+  limb(b, backKnee, backFoot, 6.7 * bulk)
+  shoe(b, backFoot, false, pal, evoId)
+
   // Bend through the spine instead of skewing the figure.
   const [sx, sy] = shoulders,
     [hx, hy] = hip
   const torso = `M${sx} ${sy} Q${sx + 0.4 * (hx - sx) - 5} ${sy + 0.53 * (hy - sy)} ${hx} ${hy}`
-  stroke(torso, ink, 20)
-  stroke(torso, linear(sx - 10, sy + 1, sx + 10, sy - 4, '#716055', '#333840', '#171c24', '#0b111a'), 17)
-  oval(hx, hy, 9.5, 9.4, '#161b23')
-  limb(b, shoulders, p.head, 6.4)
-  limb(b, shoulders, elbow, 6.15)
-  limb(b, elbow, grip, 5.85)
+  stroke(torso, ink, 20 * bulk)
+  stroke(torso, linear(sx - 10, sy + 1, sx + 10, sy - 4, '#716055', '#333840', '#171c24', '#0b111a'), 17 * bulk)
+  oval(hx, hy, 9.5 * bulk, 9.4 * bulk, '#161b23')
+
+  // Signature torso armor / primal pelt by evolution tier
+  if (evoId === 'paladin') {
+    // Golden royal shoulder pauldron & trim sash
+    stroke(`M${sx - 10} ${sy + 4} L${hx + 8} ${hy - 4}`, '#f2c12e', 5)
+    oval(sx - 2, sy + 1, 13, 9, linear(sx - 15, sy - 8, sx + 10, sy + 10, '#fff2ad', '#d9a41a', '#6e4c04'), -0.3, '#4f3504', 1.4)
+  } else if (evoId === 'warlord') {
+    // Armored spiked shoulder guard
+    fill(
+      `M${sx - 16} ${sy - 2} L${sx - 26} ${sy - 14} L${sx - 8} ${sy - 8} L${sx + 10} ${sy - 12} L${sx + 12} ${sy + 8} L${sx - 14} ${sy + 10} Z`,
+      linear(sx - 20, sy - 14, sx + 12, sy + 10, '#5a6bff', '#232c8c', '#0e1340'),
+      '#ffe87a',
+      1.3,
+    )
+  } else if (evoId === 'prehistoric') {
+    // Leopard-spotted prehistoric fur pelt draped across chest & waist
+    fill(
+      `M${sx - 18} ${sy - 4} Q${sx} ${sy - 12} ${sx + 12} ${sy + 4} L${hx + 16} ${hy + 12} Q${hx} ${hy + 22} ${hx - 18} ${hy + 8} Z`,
+      linear(sx - 16, sy - 4, hx + 16, hy + 16, '#e0a24a', '#bd7a28', '#784611'),
+      '#382108',
+      1.8,
+    )
+    // Leopard spots
+    for (const [ox, oy, rx, ry] of [
+      [-8, 12, 3.2, 2.4],
+      [4, 24, 3.8, 2.6],
+      [-5, 38, 3.5, 2.5],
+      [7, 48, 3, 2.2],
+      [-9, 54, 2.8, 2],
+    ]) {
+      oval(sx + ox, sy + oy, rx, ry, '#3b2109')
+    }
+    // Jagged fur edge
+    stroke(`M${hx - 18} ${hy + 8} l5 8 l6 -6 l6 8 l6 -6 l7 7 l4 -8`, '#4f2c0b', 2)
+  }
+
+  limb(b, shoulders, p.head, 6.4 * Math.min(1.22, bulk))
+  limb(b, shoulders, elbow, 6.15 * bulk)
+  limb(b, elbow, grip, 5.85 * bulk)
   const [ex, ey] = elbow,
     [gx, gy] = grip
   c.save()
   c.translate(gx + (ex - gx) * 0.31, gy + (ey - gy) * 0.31)
   c.rotate(Math.atan2(gy - ey, gx - ex))
-  fill('M-3 -6 L3 -6 L3 6 L-3 6Z', linear(0, -6, 0, 6, '#ff7343', '#f82c1a', '#9c121c'))
+  fill('M-3 -6 L3 -6 L3 6 L-3 6Z', linear(0, -6, 0, 6, ...pal.wrist))
+  if (evoId === 'prehistoric') {
+    // Ivory bone spike guard
+    fill('M-1 -6 L1 -13 L3 -6 Z', '#fff7db', '#382108', 1)
+  }
   c.restore()
   glove(b, grip, false)
   head(b, p, t)

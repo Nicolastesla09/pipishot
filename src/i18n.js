@@ -106,6 +106,33 @@ export const RANK_NAMES = {
   es: ['Novato', 'Bronce', 'Plata', 'Oro', 'Platino', 'Diamante', 'Maestro', 'Leyenda'],
 }
 
+export const EVOLUTION_NAMES = {
+  en: {
+    rookie: 'Scrawny Recruit',
+    brawler: 'Iron Trainee',
+    ninja: 'Shadow Striker',
+    paladin: 'Golden Paladin',
+    warlord: 'Storm Warlord',
+    prehistoric: 'Prehistoric Apex',
+  },
+  vi: {
+    rookie: 'Tân binh gầy gò',
+    brawler: 'Võ sinh thép',
+    ninja: 'Ninja bóng đêm',
+    paladin: 'Hiệp sĩ hoàng kim',
+    warlord: 'Chiến thần sấm sét',
+    prehistoric: 'Chúa tể tiền sử',
+  },
+  es: {
+    rookie: 'Recluta flaco',
+    brawler: 'Aprendiz de hierro',
+    ninja: 'Ninja sombrío',
+    paladin: 'Paladín dorado',
+    warlord: 'Señor de la tormenta',
+    prehistoric: 'Titán Prehistórico',
+  },
+}
+
 export const LOCALE = {
   vi: 'vi-VN',
   en: 'en-US',
@@ -190,6 +217,13 @@ export const UI = {
     fieldAria: 'Phòng tắm',
     sceneAria: 'Người que ở bên trái, bồn ở bên phải. Kéo ngang chỉnh lực và kéo dọc chỉnh góc.',
     controlsAria: 'Điều khiển',
+    charTitle: 'Hình thái',
+    charLevel: 'Cấp {n}',
+    charEvolved: 'Tiến hóa mới: Cấp {n} · {name}!',
+    charNext: 'Tiến hóa tiếp theo ở {pts} điểm',
+    charMax: 'Đỉnh cao tiền sử · Mạnh nhất!',
+    charLadder: 'Lộ trình tiến hóa nhân vật',
+    strongestBadge: 'MẠNH NHẤT',
   },
   en: {
     pageTitle: 'Pipi Shot · Precision Aim Game',
@@ -268,6 +302,13 @@ export const UI = {
     fieldAria: 'Bathroom',
     sceneAria: 'Stickman on the left, toilet on the right. Drag horizontally for power and vertically for angle.',
     controlsAria: 'Controls',
+    charTitle: 'Fighter',
+    charLevel: 'Lv.{n}',
+    charEvolved: 'Character evolved: Lv.{n} · {name}!',
+    charNext: 'Next evolution at {pts} pts',
+    charMax: 'Prehistoric Apex · Strongest form!',
+    charLadder: 'Character Evolution',
+    strongestBadge: 'STRONGEST',
   },
   es: {
     pageTitle: 'Pipi Shot · Juego de puntería',
@@ -346,6 +387,13 @@ export const UI = {
     fieldAria: 'Baño',
     sceneAria: 'Muñeco a la izquierda, inodoro a la derecha. Arrastra para ajustar potencia y ángulo.',
     controlsAria: 'Controles',
+    charTitle: 'Forma',
+    charLevel: 'Niv.{n}',
+    charEvolved: '¡Nueva evolución: Niv.{n} · {name}!',
+    charNext: 'Próxima evolución a {pts} pts',
+    charMax: '¡Titán Prehistórico · El más fuerte!',
+    charLadder: 'Evolución del personaje',
+    strongestBadge: 'MÁS FUERTE',
   },
 }
 

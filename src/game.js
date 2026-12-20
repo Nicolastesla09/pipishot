@@ -5,6 +5,7 @@ import { levelAt } from './levels.js'
 import { pickMood, pickSpeech } from './character.js'
 import { defaultToilet } from './toilets.js'
 import { normalizeLang, roomName } from './i18n.js'
+import { characterLevel } from './ranking.js'
 
 export const BOOST = 35
 export const BOTTLES = 3
@@ -14,6 +15,8 @@ export class Game {
     this.index = index
     this.seed = opts.seed || 0
     this.lang = normalizeLang(opts.lang)
+    this.rankPoints = opts.points || 0
+    this.evolution = characterLevel(this.rankPoints, this.lang)
     this.level = levelAt(index, this.seed, this.lang)
     this.toilet = toilet || defaultToilet(index)
     this.aspect = 1
@@ -64,6 +67,7 @@ export class Game {
   setLang(lang) {
     this.lang = normalizeLang(lang)
     this.level.name = roomName(this.level.room, this.lang)
+    this.evolution = characterLevel(this.rankPoints, this.lang)
   }
   say(category, priority = 1, duration = 2.2, notify = true) {
     if (this.time < this.speech.until && priority < this.speech.priority) return
@@ -87,7 +91,15 @@ export class Game {
     if (this.spent >= TANK || this.cooldown > 0) return
     const spread = Math.sin(this.spent * 0.246) * 0.65 + Math.cos(this.spent * 0.48) * 0.35
     this.drops.push({
-      ...launch(this.angle, this.power, this.stamina, spread, this.level, this.time),
+      ...launch(
+        this.angle,
+        this.power,
+        this.stamina,
+        spread,
+        this.level,
+        this.time,
+        this.evolution.swayScale,
+      ),
       id: this.spent,
     })
     if (this.spent === 0) this.began = this.time
@@ -210,7 +222,7 @@ export class Game {
     this.reaction = Math.max(0, this.reaction - STEP)
     stepPose(this, STEP)
     if (!this.firing && this.spent < TANK && this.time - this.lastShot >= 0.26) {
-      this.stamina = Math.min(100, this.stamina + STEP * 15)
+      this.stamina = Math.min(100, this.stamina + STEP * 15 * this.evolution.staminaRegen)
     }
     if (this.cooldown > 0) this.cooldown--
     if (this.firing) this.emit()

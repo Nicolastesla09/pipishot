@@ -76,6 +76,7 @@ export function pose(g, t) {
     mood,
     weather,
     shiver,
+    evolution: g.evolution || { level: 1, id: 'rookie', bulk: 0.86 },
     nod:
       flinch * (zone === 'head' ? -0.27 : 0.3) -
       aim * 0.1 +

@@ -1,6 +1,6 @@
 import { pauseMenu, selectMenu, results, ranking, PAGE_SIZE } from './dialogs.js'
 import { Sounds } from './audio.js'
-import { career, recordWin } from './ranking.js'
+import { career, recordWin, total, characterLevel } from './ranking.js'
 import { Game, BOOST } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
@@ -276,6 +276,7 @@ function start(index, keepToilet = false) {
   game = new Game(index, !matchMedia('(prefers-reduced-motion: reduce)').matches, toilet, {
     seed: data.seed,
     lang,
+    points: total(data),
   })
   game.feedback = (event) => audio.play(event)
   paused = false
@@ -493,6 +494,8 @@ document.addEventListener('visibilitychange', () => {
 
 function finish() {
   game.score = recordWin(data, game, lang)
+  game.rankPoints = total(data)
+  game.evolution = characterLevel(game.rankPoints, lang)
   save()
   audio.play(game.rating ? 'win' : 'lose')
   show('result')
