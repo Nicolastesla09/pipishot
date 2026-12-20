@@ -217,7 +217,6 @@ export class Sounds {
       this.tone(760, 0.08, 1180, 0.075, 0, 'triangle')
     }
     if (event === 'flush') this.flush()
-    if (event === 'talk') this.tone(420, 0.045, 580, 0.028)
     if (event === 'drink') {
       this.tone(560, 0.16, 1040, 0.075)
       this.tone(810, 0.19, 1320, 0.057, 0.13)

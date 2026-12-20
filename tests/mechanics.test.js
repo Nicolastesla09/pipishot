@@ -184,8 +184,8 @@ test('endless career persists non-refilling drinks/supports, bonus gifts, and re
   assert.ok(MAX_ITEMS === 5)
 })
 
-test('EN/VI/ES translations and seeded stage shuffling keep rooms unique and difficulty monotonic', () => {
-  for (const lang of ['en', 'vi', 'es']) {
+test('EN/ES translations and seeded stage shuffling keep rooms unique and difficulty monotonic', () => {
+  for (const lang of ['en', 'es']) {
     const g = new Game(0, false, null, { lang })
     assert.ok(t(lang, 'stage').length > 0)
     assert.ok(t(lang, 'zoomIn').length > 0)
@@ -198,7 +198,7 @@ test('EN/VI/ES translations and seeded stage shuffling keep rooms unique and dif
     const pauseHtml = pauseMenu(g, true, lang)
     assert.doesNotMatch(pauseHtml, /\/ 20/)
     assert.match(pauseHtml, /lang:en/)
-    assert.match(pauseHtml, /lang:vi/)
+    assert.doesNotMatch(pauseHtml, /lang:vi/)
     assert.match(pauseHtml, /lang:es/)
   }
 
@@ -246,7 +246,7 @@ test('random win/lose moods, English speech, and non-repeating random toilets', 
     TOILETS.map((t) => t.id),
     ['stone', 'roman', 'victorian', 'classic', 'smart', 'hover', 'portal'],
   )
-  for (const lang of ['en', 'vi', 'es']) {
+  for (const lang of ['en', 'es']) {
     assert.ok(TOILETS.every((t) => toiletName(t.id, lang).length > 0))
   }
   let prev = TOILETS[0].id
@@ -270,7 +270,7 @@ test('6-tier rank evolution peaks at Prehistoric Apex and boosts aim stability +
     assert.ok(tiers[i].swayScale < tiers[i - 1].swayScale)
     assert.ok(tiers[i].scoreBonus > tiers[i - 1].scoreBonus)
   }
-  for (const lang of ['en', 'vi', 'es']) {
+  for (const lang of ['en', 'es']) {
     const list = allEvolutions(lang)
     assert.equal(list.length, 6)
     assert.ok(list.every((e) => e.name.length > 0))
@@ -302,7 +302,7 @@ test('3x aim support has no time limit while aiming, ends after shot release, an
   }
   assert.equal(g.supports, 0)
   assert.equal(g.useSupport(), false)
-  for (const lang of ['en', 'vi', 'es']) {
+  for (const lang of ['en', 'es']) {
     assert.ok(SPEECH[lang].win.length >= 25, `Expected 25+ win quotes for ${lang}`)
     assert.ok(SPEECH[lang].lose.length >= 20, `Expected 20+ lose quotes for ${lang}`)
     assert.ok(pickSpeech('support', lang).length > 0)
@@ -336,7 +336,7 @@ test('all 7 toilet materials have distinct physics and 6 signature drinks grant 
     const mat = toiletMaterial(tl.id)
     assert.ok(mat && mat.fxColors.length === 3)
     assert.equal(mat.id, tl.id)
-    for (const lang of ['en', 'vi', 'es']) {
+    for (const lang of ['en', 'es']) {
       assert.ok(materialName(tl.id, lang).length > 0)
     }
   }
@@ -372,9 +372,48 @@ test('anti-probe enforces minimum burst lock and shifts wind/bowl on repeated bu
   g.tap(true)
   assert.equal(g.probed, true)
   assert.ok(g.level.windShift !== 0 || g.level.xShift !== 0)
-  for (const lang of ['en', 'vi', 'es']) {
-    assert.ok(pickSpeech('probe', lang).length > 0)
-    assert.ok(pickSpeech('bonus', lang).length > 0)
+  for (const lang of ['en', 'es']) {
+    assert.deepEqual(Object.keys(SPEECH[lang]).sort(), ['lose', 'win'])
+  }
+})
+
+test('stickman never speaks during play, only the end-of-stage quote', () => {
+  for (const lang of ['en', 'es']) {
+    for (const index of [0, 3, 8]) {
+      const g = new Game(index, false, null, { lang })
+      g.feedback = () => {}
+      const texts = new Set()
+      const watch = () => texts.add(g.speech.text)
+      watch()
+      g.useSupport()
+      g.drink()
+      // Aim straight up/down so some shots hit the character (self hits), then repeat bursts
+      // quickly (anti-probe) and finally fire a normal arc.
+      for (const angle of [170, -80, 90, 48, 12, 48]) {
+        g.angle = angle
+        g.tap(true)
+        for (let i = 0; i < 40 && !g.ended; i++) {
+          g.step()
+          watch()
+        }
+        g.tap(false)
+        for (let i = 0; i < 25 && !g.ended; i++) {
+          g.step()
+          watch()
+        }
+        if (g.cleared) break
+        assert.equal(g.speech.text, '', 'no speech mid-stage (' + lang + ' stage ' + index + ')')
+      }
+      assert.deepEqual([...texts].filter(Boolean), [], 'no speech text before the stage ends')
+      g.angle = 48
+      g.power = 68
+      g.tap(true)
+      for (let i = 0; i < 1500 && !g.ended; i++) g.step()
+      assert.ok(g.ended)
+      assert.ok(g.endQuote.length > 0)
+      assert.equal(g.speech.text, g.endQuote)
+      assert.equal(g.speech.priority, 5)
+    }
   }
 })
 
@@ -438,17 +477,17 @@ test('retried flag persists, is validated, and clears on a win or a new run', ()
 })
 
 test('pause menu offers Retry (with cost), shows it disabled once used, and hides it after the stage ends', () => {
-  const g = new Game(1, false, null, { lang: 'vi' })
+  const g = new Game(1, false, null, { lang: 'es' })
   const data = { run: { round: 1, score: 50, streak: 2, bottles: 3, supports: 3, retried: false } }
-  const open = pauseMenu(g, true, 'vi', data)
+  const open = pauseMenu(g, true, 'es', data)
   assert.match(open, /data-action="retry"/)
   assert.doesNotMatch(open, /data-action="retry" disabled/)
-  assert.match(open, /Mất chuỗi/)
+  assert.match(open, /Pierdes la racha/)
   assert.match(open, /data-action="newrun"/)
   data.run.retried = true
-  const used = pauseMenu(g, true, 'vi', data)
+  const used = pauseMenu(g, true, 'es', data)
   assert.match(used, /data-action="retry" disabled/)
-  assert.match(used, /Đã dùng lượt chơi lại/)
+  assert.match(used, /Reintento usado/)
   assert.match(pauseMenu(g, true, 'en', data), /Retry used/)
   assert.match(pauseMenu(g, true, 'es', data), /Reintento usado/)
   assert.match(pauseMenu(g, true, 'en', data, true, true), /newrun confirm[^>]*>.*Tap again to confirm/)
@@ -517,10 +556,10 @@ test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses
 })
 
 test('reload notices exist in every language', () => {
-  for (const code of ['en', 'vi', 'es']) {
+  for (const code of ['en', 'es']) {
     assert.ok(UI[code].reloadRetryNote, code + '.reloadRetryNote')
     assert.ok(UI[code].reloadLostNote, code + '.reloadLostNote')
   }
-  assert.equal(UI.vi.reloadRetryNote, 'Tải lại trang được tính là chơi lại')
+  assert.equal(UI.vi, undefined)
   assert.equal(UI.en.reloadLostNote, 'Run lost: reloaded after retry')
 })

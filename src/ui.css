@@ -328,6 +328,9 @@ h1 {
   backdrop-filter: blur(14px);
   pointer-events: auto;
 }
+#lang {
+  grid-template-columns: repeat(2, 1fr);
+}
 .seg-pill button {
   position: relative;
   min-width: 0;

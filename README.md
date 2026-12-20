@@ -2,7 +2,7 @@
 
 A physics-based stickman aiming game built with vanilla JavaScript and HTML5 Canvas, packaged into a single self-contained `dist/index.html` with embedded fonts, artwork, and synthesized Web Audio.
 
-Defaults to **English**, with instant live switching between **EN / VI / ES** (English, Vietnamese, Spanish).
+Defaults to **English**, with instant live switching between **EN / ES** (English, Spanish).
 
 ## Features
 
@@ -11,7 +11,7 @@ Defaults to **English**, with instant live switching between **EN / VI / ES** (E
 - **10 Environments & 5 Active Weather Effects**: Tropical Garden, Rainy Tokyo Night, Autumn Maple Dusk, Aquarium Hall, Sandstorm Desert, Misty Alpine Peak, Arctic Ice Chamber, Volcanic Sauna, Gale Rooftop, and Underground Pool Hall. Weather dynamically alters drag, launch speed, upward thermals, aim sway/shivering, stamina drain, and ambient visuals.
 - **Billiards Bank-Shot Obstacles**: Ceilings, backwalls, and angled reflective cushions let players ricochet the stream around barriers like pool bank shots, complete with impact flash sparks, bounce path markers, and clack audio.
 - **7 Randomized Toilets**: Classic Porcelain, 24K Golden Throne, Smart Bidet, Cyberpunk Neon, Ice Crystal, Rustic Oak, and Royal Jade — rotated randomly (never repeating back-to-back) on each stage transition while matching the exact ceramic collider.
-- **Expressive Stickman & Localized Speech**: 5 random win moods, 5 random lose moods, weather-reactive animations (shivering, sweating, squinting, bracing), self-hit reactions (`head`, `body`, `leg`), and comic speech bubbles in EN/VI/ES.
+- **Expressive Stickman & Localized Speech**: 5 random win moods, 5 random lose moods, weather-reactive animations (shivering, sweating, squinting, bracing), self-hit reactions (`head`, `body`, `leg`), and a single comic speech bubble at stage end (win/lose quote) in EN/ES.
 - **Audio & Mobile Haptics**: Synthesized Web Audio for spray, surface splashes, billiards bounces, weather ambience, flush chimes, and win/lose fanfares, plus `navigator.vibrate` haptic patterns with a toggle in the Pause menu.
 
 ## How to Play
@@ -21,7 +21,7 @@ Defaults to **English**, with instant live switching between **EN / VI / ES** (E
 - **Stamina & Bottles**: Yellow bar is remaining water (`200` units). Pink bar is kidney stamina—high pressure drains it faster and lowers launch range. Release to recover naturally, or press `B` / tap the bottles (3 per stage) to restore up to `35%` stamina.
 - **Scoring**: Wait for the last drop to settle. Hit the 1-star goal percentage to advance. Pause (`Esc` / `P`) to view 2- and 3-star targets, active weather effects, toilet skin, vibration toggle, and language selector.
 - **Shortcuts**: `Esc` / `P` pause, `R` retry stage (once per stage, resets streak), `B` drink bottle, `M` toggle sound, `Space` fire.
-- **Language**: Use the **`EN | VI | ES`** pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
+- **Language**: Use the **`EN | ES`** pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
 
 ## Development
 
@@ -49,17 +49,17 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 
 - `src/physics.js` — 2D ballistic model (`g = 9.81 m/s²`, `1/120 s` fixed step), weather physics (`drag`, `speedScale`, `sway`, `thermal`, `staminaRate`), gusting wind, swept ceramic/wall/bumper collisions, billiards reflections, `predict()`, and `telemetry()`.
 - `src/levels.js` — 20 curated encounter templates, endless procedural generator, seeded Fisher-Yates tier shuffling (`room[i] !== room[i - 1]`), and monotonic difficulty scaling.
-- `src/game.js` — Stage state, 200-unit water tank, stamina/bottle mechanics, bounce tracking, random win/lose moods, and speech timing.
+- `src/game.js` — Stage state, 200-unit water tank, stamina/bottle mechanics, bounce tracking, random win/lose moods, and the end-of-stage quote.
 - `src/liquid.js` — Secondary splash runoff, ceramic adhesion, coalescence, floor bounces, rolling, and puddles (never double-counted for scoring).
 - `src/rig.js` — 2D inverse-kinematics stickman pose, recoil spring, weather shiver/sway, and capsule self-collision zones.
 - `src/runner.js` — Layered stickman renderer with 5 win moods, 5 lose moods, weather expressions, and self-hit reactions.
-- `src/character.js` — Win/lose mood pools and localized speech lines (`en`, `vi`, `es`).
+- `src/character.js` — Win/lose mood pools and localized speech lines (`en`, `es`).
 - `src/toilets.js` — Classic porcelain sprite plus 6 cached procedural 640×640 toilet skins calibrated to the physics collider.
 - `src/room.js` — 4 photographic rooms, 6 procedural architectural rooms, weather particle/fog/heat overlays, and billiard cushion renderer with impact flash.
 - `src/stage.js` — DPR-aware canvas composition, floor reflections, dynamic zoom fitting, speech bubble renderer, and frame orchestration.
 - `src/water.js` — Velocity-based stream ribbon rendering, guide dots, bounce markers, launch velocity/acceleration vectors, ripples, and splashes.
 - `src/audio.js` — Procedural Web Audio engine (jet, splashes, bounce clack, weather bed, flush sweep, fanfares) and `navigator.vibrate` haptics.
-- `src/i18n.js` — Centralized `en`, `vi`, and `es` translations for UI, rooms, weather, toilets, and rank tiers.
+- `src/i18n.js` — Centralized `en` and `es` translations for UI, rooms, weather, toilets, and rank tiers.
 - `src/dialogs.js` — Pause, unlocked-only Stage Picker, local Leaderboard, and Results modals.
 - `src/ranking.js` — Point calculation, rank tiers, career persistence, and legacy save migration.
 - `src/main.js`, `src/icons.js`, `src/index.html`, `src/ui.css` — Input handling, HUD, responsive layout, and live language switching.
@@ -69,4 +69,4 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 
 - Bathroom backgrounds (`art/bath.webp`, `art/portrait.webp`, `art/rooms.webp`) are bundled directly into `dist/index.html`.
 - `art/porcelain.png` was rendered from Blender 4.3 (`tools/porcelain.py`). Rebuild with `blender -b -t 2 -P tools/porcelain.py` followed by `npm run build`.
-- Embedded `Be Vietnam Pro` webfonts (via Fontsource) support English, Vietnamese, and Spanish diacritics; the font license is appended to the HTML build comment.
+- Embedded `Be Vietnam Pro` webfonts (via Fontsource) support English and Spanish (latin subset); the font license is appended to the HTML build comment.

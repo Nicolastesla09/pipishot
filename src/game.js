@@ -14,8 +14,6 @@ export const BUFF_DURATION = 5.5
 export const BOTTLES = START_ITEMS
 export const SUPPORTS = START_ITEMS
 export const MIN_BURST = 10
-const SPEECH_COOLDOWN = 7
-const PRIORITY_GAP = 4
 export { MAX_ITEMS }
 
 export class Game {
@@ -60,9 +58,6 @@ export class Game {
     this.endQuote = ''
     this.speech = { text: '', until: 0, priority: 0, started: 0 }
     this.lastBankFeedback = -2
-    this.lineEnd = -99
-    this.lastPriorityLine = -99
-    this.lastLowWarn = -5
     this.angle = 48
     this.tilt = this.angle
     this.kick = this.kickSpeed = 0
@@ -79,10 +74,6 @@ export class Game {
     this.fx = []
     this.cooldown = 0
     this.feedback = () => {}
-    const weather = this.level.weather || 'calm'
-    const intro = this.level.bumpers?.length && weather === 'calm' ? 'start_bank' : 'start_' + weather
-    // The character stays quiet by default: intro only on the very first stage, or sometimes.
-    this.say(intro, 1, 2.0, false, index === 0 ? 1 : 0.25)
   }
   get rating() {
     return stars(this.hits, this.level.goals)
@@ -116,27 +107,11 @@ export class Game {
     this.evolution = characterLevel(this.rankPoints, this.lang)
     this.drinkInfo = characterDrink(this.rankPoints, this.lang)
   }
-  // Speech is cosmetic. Non-end lines respect a global cooldown measured from the end of the
-  // previous line; priority-3 lines (self hits, probe) bypass it but are limited to one per 4 s.
-  say(category, priority = 1, duration = 1.8, notify = true, chance = 1) {
-    if (priority < 5) {
-      if (priority >= 3) {
-        if (this.time - this.lastPriorityLine < PRIORITY_GAP) return
-      } else if (this.time - this.lineEnd < SPEECH_COOLDOWN) return
-      if (chance < 1 && Math.random() >= chance) return
-    }
-    if (this.time < this.speech.until && priority < this.speech.priority) return
-    this.speech = {
-      text: pickSpeech(category, this.lang),
-      until: this.time + duration,
-      priority,
-      started: this.time,
-    }
-    if (priority < 5) {
-      this.lineEnd = this.speech.until
-      if (priority >= 3) this.lastPriorityLine = this.time
-    }
-    if (notify && priority >= 2) this.feedback('talk')
+  // The stickman only speaks at the end of a stage (the win/lose quote); everything else is
+  // conveyed by emotes and expressions, never by text bubbles.
+  endSpeech(category) {
+    this.endQuote = pickSpeech(category, this.lang)
+    this.speech = { text: this.endQuote, until: this.time + 6, priority: 5, started: this.time }
   }
   flashEmote(name, duration = 1.3) {
     this.emote = name
@@ -149,7 +124,6 @@ export class Game {
     this.supportFired = false
     this.flashEmote('sniper', 1.6)
     this.feedback('support')
-    this.say('support', 2, 1.8)
     return true
   }
   drink() {
@@ -171,7 +145,6 @@ export class Game {
     this.windShield = d.windShield || 1
     this.scoreBuff = Math.max(this.scoreBuff, d.scoreBuff || 1)
     this.feedback('drink')
-    this.say('drink', 2, 1.7)
     return true
   }
   triggerAntiProbe() {
@@ -189,8 +162,6 @@ export class Game {
       nextXShift = Math.max(minXShift, nextXShift)
     }
     this.level.xShift = nextXShift
-    this.say('probe', 3, 2.0)
-    this.feedback('probe')
   }
   emit() {
     if (this.spent >= TANK || this.cooldown > 0) return
@@ -265,7 +236,6 @@ export class Game {
       this.feedback('bounce')
       this.lastBankFeedback = this.time
     }
-    this.say('bank', 2, 1.6, false, 0.3)
     if (!this.motion) return
     const sparks = ['#eafcff', '#bfe9f4', '#ffffff', '#9fd6e8']
     for (let i = 0; i < 4; i++) {
@@ -310,7 +280,6 @@ export class Game {
       this.impact = this.time
       if (this.rating > old) {
         this.feedback('star')
-        this.say('star', 2, 1.8, false, 0.3)
         if (this.motion) this.celebrate(d)
       }
       if (this.rating >= 1 && !this.cleared) {
@@ -325,13 +294,7 @@ export class Game {
           (this.bursts <= 1 && this.wetSpots.length <= 2) ||
           this.time - (this.began || 0) < 4.5
         this.endMood = pickMood(true)
-        this.endQuote = pickSpeech('win', this.lang)
-        this.speech = {
-          text: this.endQuote,
-          until: this.time + 6,
-          priority: 5,
-          started: this.time,
-        }
+        this.endSpeech('win')
         if (this.motion) this.celebrate(d)
       }
     }
@@ -342,7 +305,6 @@ export class Game {
           this.lastReaction = this.time
         }
         this.reaction = 1.04
-        this.say(hit.zone, 3, 1.8, false)
       } else this.reaction = Math.max(this.reaction, 0.83)
       this.zone = hit.zone
       this.selfHits++
@@ -424,13 +386,7 @@ export class Game {
     } else if (this.spent === TANK && !this.drops.length) {
       if (!this.endMood) {
         this.endMood = pickMood(false)
-        this.endQuote = pickSpeech('lose', this.lang)
-        this.speech = {
-          text: this.endQuote,
-          until: this.time + 6,
-          priority: 5,
-          started: this.time,
-        }
+        this.endSpeech('lose')
       }
       this.settle = (this.settle || 0) + STEP
       this.ended = this.settle > 0.88

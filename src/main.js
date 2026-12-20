@@ -14,7 +14,7 @@ import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo } from './icons.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
-import { LANGS, LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
+import { LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -33,7 +33,7 @@ try {
 const data = career(stored)
 let canSave = stored !== undefined
 // A saved choice always wins; first visit follows the browser's preferred languages.
-let lang = LANGS.includes(stored?.lang) ? stored.lang : detectLang()
+let lang = stored?.lang ? normalizeLang(stored.lang) : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
 let lastToilet = null
 let lastTelAt = 0
@@ -193,8 +193,7 @@ let drag,
   lastSupports = -1,
   lastSupportActive = false,
   lastSpent = -1,
-  lastRating = -1,
-  lastProbed = false
+  lastRating = -1
 
 function soundButton() {
   $('sound').innerHTML = icon(audio.on ? 'sound' : 'mute')
@@ -256,11 +255,6 @@ function updateHUD() {
     tip.classList.toggle('won', reached)
     status.classList.toggle('won', reached)
     $('goalFill').style.setProperty('--p', Math.min(1, game.accuracy / goal).toFixed(3))
-  }
-  if (game.probed && !lastProbed) {
-    $('notice').textContent = t(lang, 'antiProbe')
-    game.noticeEnd = game.time + 2.2
-    lastProbed = true
   }
   if (game.time >= game.noticeEnd) {
     $('notice').textContent = ''
@@ -390,7 +384,6 @@ function start(index, keepToilet = false) {
   currentDialog = null
   lastBottles = lastSupports = lastSpent = lastRating = -1
   lastSupportActive = false
-  lastProbed = false
   adjust(game.angle, game.power)
   applyLangUI()
   updateEnvHUD(true)
