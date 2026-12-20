@@ -1017,8 +1017,7 @@ dialog .stars svg {
   border-color: var(--ice);
 }
 
-.badge,
-.rank-link {
+.badge {
   margin: 0 auto;
   display: flex;
   gap: 0.5em;

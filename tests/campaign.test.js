@@ -1,0 +1,229 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { levelAt, TOTAL_LEVELS, LOCATIONS, WEATHER_KINDS, shuffleOrder, campaignSlot, randomGoals } from '../src/levels.js'
+import { ROOM_NAMES, roomName } from '../src/i18n.js'
+import { bumperSegments } from '../src/physics.js'
+
+const TIERS = [
+  [1, 10],
+  [11, 20],
+  [21, 30],
+  [31, 39],
+]
+const plain = () => Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i))
+const kindsOf = (l) => {
+  const k = new Set((l.bumpers || []).map((b) => b.kind))
+  if (l.wall) k.add('wall')
+  if (l.lift) k.add('lift')
+  if (l.move) k.add('move')
+  if (l.rope) k.add('rope')
+  return k
+}
+
+test('the campaign has 40 stages over 20 rooms with 20 names in English and Spanish', () => {
+  assert.equal(TOTAL_LEVELS, 40)
+  assert.equal(LOCATIONS.length, 20)
+  assert.equal(ROOM_NAMES.es.length, 20)
+  assert.equal(new Set(ROOM_NAMES.en).size, 20)
+  assert.equal(new Set(ROOM_NAMES.es).size, 20)
+  for (const name of ['Circus Big Top', 'Rooftop at Night', 'Subway Station', 'Spaceship Lab', 'Ice Cave', 'Jungle Temple', 'Ship Deck in a Storm', 'Neon Arcade', 'Factory Floor', 'Moon Base'])
+    assert.ok(ROOM_NAMES.en.includes(name), name)
+  assert.equal(roomName(13, 'es'), ROOM_NAMES.es[13])
+})
+
+test('stages cover every room, climate and obstacle kind, with at least five tightropes', () => {
+  const levels = plain()
+  const rooms = new Map()
+  const weathers = new Map()
+  const kinds = new Map()
+  for (const l of levels) {
+    rooms.set(l.room, (rooms.get(l.room) || 0) + 1)
+    weathers.set(l.weather, (weathers.get(l.weather) || 0) + 1)
+    for (const k of kindsOf(l)) kinds.set(k, (kinds.get(k) || 0) + 1)
+  }
+  assert.equal(rooms.size, 20)
+  // Forty stages over twenty rooms: the circus hosts three tightropes, so Autumn Maple Dusk appears once.
+  for (const [room, n] of rooms) assert.ok(n >= 2 || room === 2, `room ${room} appears ${n} times`)
+  assert.equal(rooms.get(10), 3)
+  assert.equal(weathers.size, WEATHER_KINDS.length)
+  assert.equal(WEATHER_KINDS.length, 11)
+  for (const [w, n] of weathers) assert.ok(n >= 2, `${w} appears ${n} times`)
+  for (const kind of ['ceiling', 'backwall', 'cushion', 'wall', 'lift', 'move', 'pendulum', 'fan', 'slider', 'pad', 'rope'])
+    assert.ok((kinds.get(kind) || 0) >= 2, `${kind} appears ${kinds.get(kind) || 0} times`)
+  const ropes = levels.filter((l) => l.rope)
+  assert.ok(ropes.length >= 5)
+  assert.ok(ropes.filter((l) => l.room === 10).length >= 3, 'most tightropes are in the Circus Big Top')
+  assert.ok(ropes.some((l) => l.room !== 10), 'and at least one is elsewhere')
+  assert.ok(ropes.some((l) => l.room === 11), 'a rooftop wire')
+})
+
+test('every stage is distinct and theme pairings hold', () => {
+  const levels = plain()
+  const sig = levels.map((l) => JSON.stringify([l.room, l.weather, [...kindsOf(l)].sort(), l.bumpers?.length || 0]))
+  assert.equal(new Set(sig).size, sig.length, 'no two stages share room + weather + obstacle set')
+  for (const l of levels) {
+    if (l.room === 13 || l.room === 19) {
+      assert.equal(l.weather, 'lowgrav', 'space and the moon are low gravity')
+      assert.equal(l.space, true)
+    }
+    if (l.room === 14) assert.ok(['snow', 'cold'].includes(l.weather), 'ice cave is snowy or cold')
+    if (l.room === 16) assert.equal(l.weather, 'storm')
+    if (l.room === 15) assert.ok(['humid', 'rain'].includes(l.weather))
+    if (l.room !== 13 && l.room !== 19) assert.ok(!l.space)
+  }
+  const rooms = levels.map((l) => l.room)
+  for (let i = 1; i < rooms.length; i++) {
+    assert.notEqual(levels[i].room, levels[i - 1].room, 'room repeat in plain order at ' + i)
+    assert.notEqual(levels[i].weather, levels[i - 1].weather, 'climate repeat in plain order at ' + i)
+  }
+})
+
+const MOVING = ['pendulum', 'fan', 'slider']
+function pointSeg(px, py, s) {
+  const dx = s.x2 - s.x1,
+    dy = s.y2 - s.y1
+  const t = Math.max(0, Math.min(1, ((px - s.x1) * dx + (py - s.y1) * dy) / (dx * dx + dy * dy || 1)))
+  return Math.hypot(px - (s.x1 + t * dx), py - (s.y1 + t * dy))
+}
+function segDistance(a, b) {
+  const cross = (ax, ay, bx, by) => ax * by - ay * bx
+  const d1 = cross(a.x2 - a.x1, a.y2 - a.y1, b.x1 - a.x1, b.y1 - a.y1),
+    d2 = cross(a.x2 - a.x1, a.y2 - a.y1, b.x2 - a.x1, b.y2 - a.y1),
+    d3 = cross(b.x2 - b.x1, b.y2 - b.y1, a.x1 - b.x1, a.y1 - b.y1),
+    d4 = cross(b.x2 - b.x1, b.y2 - b.y1, a.x2 - b.x1, a.y2 - b.y1)
+  if (d1 * d2 < 0 && d3 * d4 < 0) return 0
+  return Math.min(pointSeg(a.x1, a.y1, b), pointSeg(a.x2, a.y2, b), pointSeg(b.x1, b.y1, a), pointSeg(b.x2, b.y2, a))
+}
+
+test('obstacle geometry stays inside the playfield and moving parts never touch anything else', () => {
+  for (const [i, l] of plain().entries()) {
+    assert.ok(l.x >= 8.9 && l.x <= 9.6, `bowl x ${l.x} at ${i}`)
+    if (l.wall) assert.ok(l.wall[0] > 5.5 && l.wall[0] < 6.3 && l.wall[1] > 1.5 && l.wall[1] < 3, `wall at ${i}`)
+    if (l.rope) {
+      assert.ok(l.rope.y >= 1.6 && l.rope.y <= 2.6 && l.rope.sway > 0 && l.rope.rate > 0, `rope at ${i}`)
+      // A wire stage keeps the sky clear: no ceilings, no swinging parts.
+      assert.equal(l.bumpers, undefined, `rope stage ${i} has no bumpers`)
+    }
+    const ceiling = (l.bumpers || []).find((b) => b.kind === 'ceiling')
+    for (const m of (l.bumpers || []).filter((b) => MOVING.includes(b.kind))) {
+      if (m.kind === 'pendulum') assert.ok(!ceiling || Math.abs(ceiling.y1 - m.py) < 0.01, `pendulum hangs from the ceiling at ${i}`)
+      if (m.kind === 'fan' && ceiling) assert.ok(m.cy + m.r <= ceiling.y1 - 0.19, `fan clears the ceiling at ${i}`)
+    }
+    // Sample 30 s of motion: a part of one obstacle may not come within 6 cm of another obstacle
+    // (static parts of different obstacles may meet in a corner, e.g. a cushion on the back wall).
+    const parts = (l.bumpers || []).map((b, k) => ({ b, k }))
+    if (l.wall) {
+      const [mid, top] = l.wall
+      parts.push({ b: { kind: 'wall' }, k: 'wall', segs: [{ x1: mid - 0.24, y1: 0, x2: mid - 0.24, y2: top }, { x1: mid - 0.24, y1: top, x2: mid + 0.24, y2: top }, { x1: mid + 0.24, y1: top, x2: mid + 0.24, y2: 0 }] })
+    }
+    for (let t = 0; t < 30; t += 0.04) {
+      const sets = parts.map((p) => ({ ...p, segs: p.segs || bumperSegments(p.b, t).map((s) => ({ ...s })) }))
+      for (let a = 0; a < sets.length; a++) {
+        for (let b = a + 1; b < sets.length; b++) {
+          if (!MOVING.includes(sets[a].b.kind) && !MOVING.includes(sets[b].b.kind)) continue
+          const kinds = [sets[a].b.kind, sets[b].b.kind].sort().join('+')
+          if (kinds === 'ceiling+pendulum') continue // the chain is anchored on the ceiling
+          for (const sa of sets[a].segs) {
+            for (const sb of sets[b].segs) {
+              assert.ok(segDistance(sa, sb) > 0.06, `${sets[a].b.kind} touches ${sets[b].b.kind} at stage ${i}, t=${t.toFixed(2)}`)
+            }
+          }
+        }
+      }
+    }
+  }
+})
+
+test('stage 0 is the fixed calm tutorial and goals ramp inside 50-62', () => {
+  for (const seed of [0, 1, 7, 99, 123456]) {
+    const l = levelAt(0, seed)
+    assert.equal(l.room, 0)
+    assert.equal(l.weather, 'calm')
+    assert.equal(l.bumpers, undefined)
+    assert.equal(l.rope, undefined)
+    assert.equal(l.wall, undefined)
+  }
+  for (let i = 0; i < 150; i++) {
+    const [a, b, c] = randomGoals(i, 5)
+    assert.ok(a >= 50 && a <= 62 && b === Math.min(85, a + 15) && c === Math.min(95, a + 28))
+  }
+})
+
+test('shuffle is a permutation inside each tier and varies across seeds', () => {
+  const seen = new Set()
+  for (let seed = 1; seed <= 60; seed++) {
+    const order = shuffleOrder(seed)
+    assert.equal(order.length, TOTAL_LEVELS)
+    assert.equal(order[0], 0, 'tutorial stays first')
+    for (const [a, b] of TIERS) {
+      const tier = order.slice(a, b + 1).sort((x, y) => x - y)
+      assert.deepEqual(tier, Array.from({ length: b - a + 1 }, (_, k) => a + k), `seed ${seed} mixes tiers`)
+    }
+    assert.deepEqual([...order].sort((x, y) => x - y), [...Array(TOTAL_LEVELS).keys()])
+    seen.add(order.join(','))
+  }
+  assert.ok(seen.size >= 55, `only ${seen.size} distinct shuffles in 60 seeds`)
+  // The slot a seed serves is exactly the shuffled stage, and difficulty (guide) still ramps by slot.
+  for (const seed of [3, 11]) {
+    const order = shuffleOrder(seed)
+    for (let i = 1; i < TOTAL_LEVELS; i++) {
+      assert.equal(campaignSlot(i, seed), order[i])
+      assert.ok(levelAt(i, seed).guide < levelAt(i - 1, seed).guide)
+    }
+  }
+  assert.equal(campaignSlot(7, 0), 7)
+})
+
+test('no two consecutive stages share a room or a climate, for 200 random seeds and into endless', () => {
+  let seed = 20240607
+  for (let n = 0; n < 200; n++) {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff || 1
+    let prev = levelAt(0, seed)
+    for (let i = 1; i < 120; i++) {
+      const l = levelAt(i, seed)
+      assert.notEqual(l.room, prev.room, `room repeat at stage ${i} seed ${seed}`)
+      assert.notEqual(l.weather, prev.weather, `climate repeat at stage ${i} seed ${seed}`)
+      prev = l
+    }
+  }
+})
+
+test('retrying a stage with the same seed returns the identical stage', () => {
+  for (const seed of [0, 5, 424242]) {
+    for (const i of [0, 1, 12, 25, 39, 40, 41, 77, 150]) {
+      assert.deepEqual(levelAt(i, seed), levelAt(i, seed))
+      assert.deepEqual(levelAt(i, seed, 'es').bumpers, levelAt(i, seed, 'en').bumpers)
+    }
+  }
+  assert.notDeepEqual(
+    [1, 2, 3, 4, 5, 6].map((i) => levelAt(i, 1).room),
+    [1, 2, 3, 4, 5, 6].map((i) => levelAt(i, 2).room),
+  )
+})
+
+test('endless stages use every room and climate, mix static and moving obstacles, and stay in bounds', () => {
+  const rooms = new Set()
+  const weathers = new Set()
+  const kinds = new Set()
+  let ropes = 0
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    for (let i = 40; i < 240; i++) {
+      const l = levelAt(i, seed)
+      rooms.add(l.room)
+      weathers.add(l.weather)
+      for (const k of kindsOf(l)) kinds.add(k)
+      if (l.rope) {
+        ropes++
+        assert.ok([8, 10, 11, 15].includes(l.room), 'wires hang where wires make sense')
+      }
+      assert.ok(l.room >= 0 && l.room < 20)
+      assert.ok(l.x > 8.7 && l.x < 9.8)
+      assert.ok(l.goals[0] >= 58 && l.goals[0] <= 62)
+      if (l.weather === 'lowgrav') assert.ok(Math.abs(l.wind) <= 6)
+    }
+  }
+  assert.equal(rooms.size, 20)
+  assert.equal(weathers.size, 11)
+  for (const k of ['ceiling', 'backwall', 'cushion', 'wall', 'lift', 'move', 'pendulum', 'fan', 'slider', 'pad', 'rope']) assert.ok(kinds.has(k), k)
+  assert.ok(ropes > 10)
+})

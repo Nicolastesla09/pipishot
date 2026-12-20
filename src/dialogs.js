@@ -1,7 +1,6 @@
 import { TANK } from './physics.js'
 import { icon, starsRow, emblem } from './icons.js'
 import {
-  rank,
   total,
   characterLevel,
   allEvolutions,
@@ -313,8 +312,9 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
 
 export function ranking(data, canSave, lang = 'en') {
   const pts = total(data)
-  const r = rank(pts, lang)
   const evo = characterLevel(pts, lang)
+  // Bar toward the next character evolution (the only points-based ladder; metal names are SR tiers).
+  const progress = evo.next ? Math.min(1, (pts - evo.min) / (evo.next.min - evo.min)) : 1
   const ladder = allEvolutions(lang)
     .map((e) => {
       const cls = e.level === evo.level ? 'current' : e.level < evo.level ? 'unlocked' : 'locked'
@@ -369,15 +369,10 @@ export function ranking(data, canSave, lang = 'en') {
     t(lang, 'charLevel', { n: evo.level }) +
     '</em></summary><div class="fold-body"><div class="badge">' +
     icon('trophy') +
-    r.name +
-    ' · ' +
-    t(lang, 'points', { n: formatNumber(r.points, lang) }) +
+    t(lang, 'points', { n: formatNumber(pts, lang) }) +
     '</div><div class="rank-bar"><div style="width:' +
-    100 * r.progress +
+    100 * progress +
     '%"></div></div>' +
-    (r.next
-      ? '<p>' + t(lang, 'toNextRank', { n: formatNumber(r.next[0] - r.points, lang), name: r.next[1] }) + '</p>'
-      : '') +
     '<div class="evo-box"><div class="evo-head"><strong>' +
     t(lang, 'charLadder') +
     '</strong><span>' +
@@ -466,16 +461,7 @@ export function results(game, data, lang = game.lang || 'en') {
       '<br><small>' +
       t(lang, 'carryItems', { drinks: score.bottles, supports: score.supports }) +
       '</small></p>' +
-      bankStat +
-      button(
-        'ranking',
-        icon('trophy') +
-          t(lang, score.up ? 'rankUp' : 'rankStay', {
-            name: score.updated.name,
-            pts: formatNumber(score.updated.points, lang),
-          }),
-        'rank-link',
-      )
+      bankStat
     : '<p>' +
       t(lang, 'needGoal', { goal: game.level.goals[0], advice: advice(game, lang) }) +
       '</p>' +

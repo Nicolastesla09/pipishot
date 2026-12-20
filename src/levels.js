@@ -3,10 +3,17 @@ import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 /* =================================================================================================
  * LEVEL DATA REFERENCE (everything below is plain JSON; physics is a pure function of (level, time))
  *
- * Common   { room 0-9, weather, x (bowl centre, m), goals:[g1,g2,g3] (generated, see randomGoals),
+ * Common   { room 0-19, weather, x (bowl centre, m), goals:[g1,g2,g3] (generated, see randomGoals),
  *            guide (preview length, m), wind, gust, gustRate, phase, lift, move, rate, wall:[x,top],
  *            bumpers:[...], rope:{...}, space?:true }
  *   Goals: first star >= 50%, g1 ramps 50..62 with stage number, g2 = min(85, g1+15), g3 = min(95, g1+28).
+ *
+ * Rooms     0 Tropical Garden, 1 Rainy Tokyo Night, 2 Autumn Maple Dusk, 3 Aquarium Hall,
+ *           4 Sandstorm Desert, 5 Misty Alpine Peak, 6 Arctic Ice Chamber, 7 Volcanic Sauna,
+ *           8 Gale Rooftop, 9 Underground Pool Hall, 10 Circus Big Top, 11 Rooftop at Night,
+ *           12 Subway Station, 13 Spaceship Lab, 14 Ice Cave, 15 Jungle Temple, 16 Ship Deck in a Storm,
+ *           17 Neon Arcade, 18 Factory Floor, 19 Moon Base.  Rooms 13 and 19 are star-field rooms:
+ *           `space` is set for them automatically (no low-gravity dust, no climate tint).
  *
  * Climates  weather: 'calm'|'wind'|'sandstorm'|'fog'|'cold'|'heat'  (existing) and
  *   'rain'      drag 0.128, speed x0.985, hand sway 0.7 deg, +0.9 m/s^2 downward push
@@ -46,10 +53,16 @@ import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
  *         so it shows the angle the stream has at this very instant.
  *   The camera, self-collision capsules, pose (arms out, body counter-lean), poles, platform and wire
  *   all follow from this one field.
+ *
+ * Campaign  40 curated stages in tiers of 10: stage 0 is the calm tutorial, 1-10 easy, 11-20 medium,
+ *           21-30 hard, 31-39 expert. Per career seed the stages are shuffled inside each tier (stage 0
+ *           stays), re-arranged so that no two neighbours share a room or a climate. Beyond stage 39 the
+ *           endless generator (rawLevel) mixes rooms, climates and obstacle sets with the same constraint.
  * ================================================================================================= */
 
 // Levels are a deterministic function of (stage index, career seed), including on retry.
-export const TOTAL_LEVELS = 20
+export const TOTAL_LEVELS = 40
+export const ROOM_COUNT = ROOM_NAMES.en.length
 
 export const LOCATIONS = ROOM_NAMES.en
 
@@ -66,105 +79,40 @@ export const WEATHER_META = {
   lowgrav: { ...weatherMeta('lowgrav', 'en') },
   humid: { ...weatherMeta('humid', 'en') },
 }
+export const WEATHER_KINDS = Object.keys(WEATHER_META)
 
-// 20 curated, progressively harder stages across all 10 rooms, 5 active weather types,
-// moving/elevated bowls, blocking walls, and billiards bank-shot bumpers.
+// Star-field rooms: no floating dust and no climate tint over the sky.
+const SPACE_ROOMS = new Set([13, 19])
+
+// Compact builders for obstacle entries (the output is the plain data documented above).
+const ceil = (y = 4.15, x1 = 4.6, x2 = 11.1, bounce = 0.85) => ({ kind: 'ceiling', x1, y1: y, x2, y2: y, bounce })
+const back = (top = 4.2, x = 11.1, bounce = 0.86) => ({ kind: 'backwall', x1: x, y1: 0.6, x2: x, y2: top, bounce })
+const cush = (x1, y1, x2, y2, bounce = 0.85) => ({ kind: 'cushion', x1, y1, x2, y2, bounce })
+const pad = (x1, x2, y = 0.42, bounce = 1.05) => ({ kind: 'pad', x1, x2, y, bounce })
+const pend = (px, py, length, amp, rate, phase = 0) => ({ kind: 'pendulum', px, py, length, amp, rate, phase })
+const fan = (cx, cy, r, blades, rate, phase = 0) => ({ kind: 'fan', cx, cy, r, blades, rate, phase })
+const slide = (x, y1, y2, dx, rate, phase = 0) => ({ kind: 'slider', x1: x, y1, x2: x, y2, dx, dy: 0, rate, phase })
+
+// 40 curated stages. Index 0 is the calm tutorial; each following tier of ten ramps from friendly
+// single-obstacle layouts to full gauntlets. Every stage differs in (room, climate, obstacle set).
 const CAMPAIGN = [
-  // 01: Intro - calm tropical garden (no bumpers so first shot is clean)
-  { room: 0, weather: 'calm', x: 9.52, goals: [50, 68, 85], guide: 2.9 },
-  // 02: Rainy Tokyo with headwind + angled overhead cushion
-  {
-    room: 1,
-    weather: 'wind',
-    x: 9.68,
-    wind: -3.2,
-    gust: 1.0,
-    gustRate: 1.4,
-    bumpers: [{ x1: 6.2, y1: 3.95, x2: 10.6, y2: 3.6, bounce: 0.85, kind: 'cushion' }],
-    goals: [51, 69, 86],
-    guide: 2.68,
-  },
-  // 03: Autumn elevated bowl with tailwind + backwall bumper
-  {
-    room: 2,
-    weather: 'wind',
-    x: 9.04,
-    lift: 0.65,
-    wind: 4.2,
-    gust: 1.2,
-    gustRate: 1.5,
-    bumpers: [{ x1: 11.15, y1: 0.6, x2: 11.15, y2: 4.25, bounce: 0.86, kind: 'backwall' }],
-    goals: [52, 70, 86],
-    guide: 2.5,
-  },
-  // 04: Moving aquarium bowl + ceiling bank rail
-  {
-    room: 3,
-    weather: 'calm',
-    x: 9.19,
-    move: 0.95,
-    rate: 1.15,
-    wind: -2.0,
-    bumpers: [{ x1: 4.6, y1: 4.05, x2: 10.9, y2: 4.05, bounce: 0.85, kind: 'ceiling' }],
-    goals: [54, 71, 87],
-    guide: 2.34,
-  },
-  // 05: Pool hall wall + backwall + ceiling corner pocket
-  {
-    room: 9,
-    weather: 'calm',
-    x: 9.28,
-    wall: [5.95, 2.95],
-    wind: -3.2,
-    bumpers: [
-      { x1: 4.5, y1: 4.25, x2: 11.15, y2: 4.25, bounce: 0.85, kind: 'ceiling' },
-      { x1: 11.15, y1: 0.55, x2: 11.15, y2: 4.25, bounce: 0.86, kind: 'backwall' },
-    ],
-    goals: [55, 72, 87],
-    guide: 2.2,
-  },
-  // 06: Desert sandstorm headwind + angled deflector cushion
-  {
-    room: 4,
-    weather: 'sandstorm',
-    x: 9.35,
-    wind: -4.2,
-    gust: 1.6,
-    gustRate: 1.8,
-    bumpers: [{ x1: 5.6, y1: 4.1, x2: 9.9, y2: 3.7, bounce: 0.85, kind: 'cushion' }],
-    goals: [56, 73, 88],
-    guide: 2.08,
-  },
-  // 07: Misty mountain fog with elevated moving bowl + backwall + angled cushion
-  {
-    room: 5,
-    weather: 'fog',
-    x: 9.1,
-    lift: 0.52,
-    move: 0.72,
-    rate: 0.95,
-    wind: 2.5,
-    bumpers: [
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.15, bounce: 0.86, kind: 'backwall' },
-      { x1: 7.4, y1: 4.15, x2: 11.1, y2: 3.7, bounce: 0.85, kind: 'cushion' },
-    ],
-    goals: [58, 74, 88],
-    guide: 1.96,
-  },
-  // 08: Underground pool hall ceiling + wall + backwall bank shot
-  {
-    room: 9,
-    weather: 'calm',
-    x: 9.2,
-    wall: [6.05, 2.1],
-    bumpers: [
-      { x1: 4.3, y1: 3.75, x2: 11.1, y2: 3.75, bounce: 0.84, kind: 'ceiling' },
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 3.75, bounce: 0.86, kind: 'backwall' },
-    ],
-    goals: [59, 75, 89],
-    guide: 1.86,
-  },
-  // 09: Arctic cold chamber shivering + angled ice roof bumper
+  // 00: tutorial: calm tropical garden, nothing in the way
+  { room: 0, weather: 'calm', x: 9.52 },
+
+  // ---- Tier 1 (1-10): easy -------------------------------------------------------------------
+  { room: 1, weather: 'rain', x: 9.3, wind: -1.5, gust: 0.6, gustRate: 1.3 },
+  { room: 3, weather: 'lowgrav', x: 9.4, bumpers: [ceil(4.1)] },
+  { room: 2, weather: 'wind', x: 9.04, lift: 0.6, wind: 3.0, gust: 0.8, gustRate: 1.4, bumpers: [back(4.25, 11.15)] },
+  { room: 4, weather: 'sandstorm', x: 9.35, wind: -2.4, gust: 1.0, gustRate: 1.6, bumpers: [cush(5.6, 4.1, 9.9, 3.7)] },
+  { room: 12, weather: 'calm', x: 9.3, wall: [6.0, 2.3] },
+  { room: 17, weather: 'heat', x: 9.3, wind: 1.5, bumpers: [slide(6.6, 0.14, 2.5, 1.0, 1.5)] },
+  { room: 15, weather: 'humid', x: 9.3, wind: 1.0, lift: 0.4 },
+  { room: 11, weather: 'wind', x: 9.3, wind: -3.0, gust: 1.0, gustRate: 1.5, bumpers: [ceil(4.2), back(4.2)] },
+  { room: 5, weather: 'fog', x: 9.1, move: 0.7, rate: 0.95, wind: 2.0 },
+  { room: 19, weather: 'lowgrav', x: 9.5, wall: [5.9, 2.4] },
+
+  // ---- Tier 2 (11-20): medium ----------------------------------------------------------------
+  { room: 9, weather: 'calm', x: 9.28, wall: [5.95, 2.65], wind: -2.5, bumpers: [ceil(4.25, 4.5, 11.15), back(4.25, 11.15)] },
   {
     room: 6,
     weather: 'cold',
@@ -173,14 +121,8 @@ const CAMPAIGN = [
     gust: 0.9,
     gustRate: 1.9,
     lift: 0.38,
-    bumpers: [
-      { x1: 5.0, y1: 4.15, x2: 9.6, y2: 3.85, bounce: 0.86, kind: 'cushion' },
-      { x1: 11.15, y1: 0.7, x2: 11.15, y2: 4.2, bounce: 0.86, kind: 'backwall' },
-    ],
-    goals: [60, 76, 89],
-    guide: 1.76,
+    bumpers: [cush(5.0, 4.15, 9.6, 3.85), back(4.2, 11.15)],
   },
-  // 10: Volcanic sauna heat updraft + ceiling + backwall
   {
     room: 7,
     weather: 'heat',
@@ -190,58 +132,44 @@ const CAMPAIGN = [
     gustRate: 1.7,
     move: 0.65,
     rate: 1.05,
-    bumpers: [
-      { x1: 4.6, y1: 4.2, x2: 11.1, y2: 4.2, bounce: 0.85, kind: 'ceiling' },
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.86, kind: 'backwall' },
-    ],
-    goals: [61, 77, 90],
-    guide: 1.66,
+    bumpers: [ceil(4.2), back(4.2)],
   },
-  // 11: Rooftop gale crosswinds + tall wall + high cushion + backwall
+  { room: 14, weather: 'snow', x: 9.3, wind: 1.2, bumpers: [cush(6.2, 4.05, 9.9, 3.7), pad(5.9, 7.5)] },
+  { room: 13, weather: 'lowgrav', x: 9.4, bumpers: [ceil(4.2), fan(6.7, 3.0, 0.9, 3, 2.4)] },
+  {
+    room: 16,
+    weather: 'storm',
+    x: 9.2,
+    wind: -2.5,
+    gust: 1.2,
+    gustRate: 1.9,
+    bumpers: [back(4.2, 11.15), cush(6.4, 4.0, 9.6, 3.6)],
+  },
+  { room: 18, weather: 'heat', x: 9.3, wind: -2.0, bumpers: [ceil(4.3, 4.5, 11.1), pend(6.9, 4.3, 2.15, 0.5, 1.6, 0.4)] },
+  { room: 10, weather: 'calm', x: 9.3, rope: { y: 1.8, sway: 3, rate: 1.2 } },
   {
     room: 8,
     weather: 'wind',
     x: 9.4,
+    wind: -5.0,
+    gust: 1.8,
+    gustRate: 1.9,
+    wall: [5.85, 2.85],
+    bumpers: [cush(7.0, 4.25, 11.1, 3.9), back(4.2, 11.1)],
+  },
+  { room: 0, weather: 'heat', x: 9.2, wind: 2.5, gust: 1.0, gustRate: 1.6, move: 0.7, rate: 1.1, bumpers: [pad(5.9, 7.5)] },
+
+  // ---- Tier 3 (21-30): hard ------------------------------------------------------------------
+  {
+    room: 1,
+    weather: 'wind',
+    x: 9.15,
     wind: -5.4,
     gust: 2.0,
     gustRate: 1.9,
-    wall: [5.85, 2.85],
-    bumpers: [
-      { x1: 7.0, y1: 4.25, x2: 11.1, y2: 3.9, bounce: 0.85, kind: 'cushion' },
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.87, kind: 'backwall' },
-    ],
-    goals: [62, 78, 90],
-    guide: 1.58,
+    wall: [5.9, 2.7],
+    bumpers: [cush(6.45, 3.9, 9.3, 3.45), back(4.2, 11.1)],
   },
-  // 12: Pool hall double angled cushions + wall
-  {
-    room: 9,
-    weather: 'calm',
-    x: 9.25,
-    wall: [6.1, 2.65],
-    bumpers: [
-      { x1: 6.45, y1: 3.9, x2: 9.3, y2: 3.45, bounce: 0.85, kind: 'cushion' },
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.87, kind: 'backwall' },
-    ],
-    goals: [63, 79, 91],
-    guide: 1.5,
-  },
-  // 13: Foggy Tokyo rain moving elevated bowl + ceiling rail
-  {
-    room: 1,
-    weather: 'fog',
-    x: 9.15,
-    lift: 0.62,
-    move: 0.88,
-    rate: 1.12,
-    wind: -3.2,
-    gust: 1.2,
-    gustRate: 1.5,
-    bumpers: [{ x1: 4.5, y1: 4.15, x2: 10.9, y2: 4.15, bounce: 0.85, kind: 'ceiling' }],
-    goals: [64, 80, 91],
-    guide: 1.42,
-  },
-  // 14: Desert sandstorm under ceiling bumper + backwall + corner angled cushion
   {
     room: 4,
     weather: 'sandstorm',
@@ -249,123 +177,133 @@ const CAMPAIGN = [
     wind: 4.5,
     gust: 2.1,
     gustRate: 2.0,
-    bumpers: [
-      { x1: 4.6, y1: 4.1, x2: 11.1, y2: 4.1, bounce: 0.84, kind: 'ceiling' },
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.1, bounce: 0.86, kind: 'backwall' },
-      { x1: 9.7, y1: 4.1, x2: 11.1, y2: 3.1, bounce: 0.86, kind: 'cushion' },
-    ],
-    goals: [65, 80, 92],
-    guide: 1.35,
+    wall: [5.85, 2.6],
+    bumpers: [ceil(4.1), back(4.1, 11.1), cush(9.7, 4.1, 11.1, 3.1)],
   },
-  // 15: Arctic cold + wall + backwall + angled ceiling cushion
   {
-    room: 6,
-    weather: 'cold',
-    x: 9.18,
-    wall: [5.9, 2.55],
-    wind: -3.0,
-    bumpers: [
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.25, bounce: 0.86, kind: 'backwall' },
-      { x1: 6.2, y1: 4.2, x2: 10.8, y2: 3.8, bounce: 0.85, kind: 'cushion' },
-    ],
-    goals: [66, 81, 92],
-    guide: 1.28,
+    room: 3,
+    weather: 'fog',
+    x: 9.1,
+    lift: 0.55,
+    move: 0.8,
+    rate: 1.15,
+    wind: 2.5,
+    bumpers: [fan(6.9, 3.1, 1.0, 3, -2.8)],
   },
-  // 16: Volcanic sauna heat + wall + moving bowl + backwall
   {
-    room: 7,
-    weather: 'heat',
-    x: 9.05,
+    room: 5,
+    weather: 'snow',
+    x: 9.0,
     lift: 0.5,
-    move: 0.9,
-    rate: 1.25,
-    wind: -3.8,
-    gust: 1.8,
-    gustRate: 2.1,
-    wall: [5.75, 2.75],
-    bumpers: [
-      { x1: 4.8, y1: 4.25, x2: 11.1, y2: 4.25, bounce: 0.85, kind: 'ceiling' },
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.25, bounce: 0.86, kind: 'backwall' },
-    ],
-    goals: [67, 82, 93],
-    guide: 1.21,
+    wind: 2.0,
+    bumpers: [ceil(4.2), back(4.2, 11.1), slide(6.4, 0.14, 2.6, 1.1, 1.5, 1.0)],
   },
-  // 17: Rooftop gale enclosed corner (ceiling + backwall + corner angled rail)
+  { room: 12, weather: 'cold', x: 9.2, wind: -3.0, bumpers: [ceil(4.3, 4.5, 11.1), fan(6.6, 3.05, 0.95, 2, 3.0)] },
+  {
+    room: 17,
+    weather: 'humid',
+    x: 9.3,
+    wind: 1.5,
+    bumpers: [ceil(4.2), slide(6.0, 0.14, 2.4, 0.9, 1.3), pad(7.3, 8.7, 0.4)],
+  },
+  { room: 10, weather: 'heat', x: 9.3, wind: -1.5, gust: 0.8, gustRate: 1.5, rope: { y: 2.2, sway: 4, rate: 1.35 } },
+  { room: 11, weather: 'wind', x: 9.3, wind: -3.0, gust: 1.2, gustRate: 1.6, rope: { y: 2.0, sway: 4.5, rate: 1.4, phase: 1.0 } },
+  { room: 15, weather: 'rain', x: 9.2, wind: -1.5, gust: 0.7, gustRate: 1.4, rope: { y: 1.9, sway: 3.5, rate: 1.25, phase: 2.0 } },
   {
     room: 8,
     weather: 'wind',
-    x: 9.12,
-    wind: -5.8,
-    gust: 2.2,
-    gustRate: 2.1,
-    bumpers: [
-      { x1: 4.4, y1: 4.05, x2: 11.15, y2: 4.05, bounce: 0.84, kind: 'ceiling' },
-      { x1: 11.15, y1: 0.6, x2: 11.15, y2: 4.05, bounce: 0.86, kind: 'backwall' },
-      { x1: 9.8, y1: 4.05, x2: 11.15, y2: 3.0, bounce: 0.86, kind: 'cushion' },
-    ],
-    goals: [68, 83, 93],
-    guide: 1.15,
-  },
-  // 18: Foggy alpine cold peak with moving bowl + wall + ceiling + backwall
-  {
-    room: 5,
-    weather: 'fog',
-    x: 9.02,
-    lift: 0.68,
-    move: 0.95,
-    rate: 1.28,
-    wind: 4.2,
+    x: 9.1,
+    wind: -5.2,
     gust: 1.8,
-    gustRate: 1.9,
-    wall: [5.8, 2.6],
-    bumpers: [
-      { x1: 4.6, y1: 4.2, x2: 11.1, y2: 4.2, bounce: 0.85, kind: 'ceiling' },
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.86, kind: 'backwall' },
-    ],
-    goals: [69, 83, 94],
-    guide: 1.09,
+    gustRate: 2.0,
+    bumpers: [ceil(4.3), back(4.3, 11.1), pend(7.1, 4.3, 2.1, 0.5, 1.8, 1.2)],
   },
-  // 19: Desert storm billiards angled cushion + moving bowl + backwall
+
+  // ---- Tier 4 (31-39): expert ----------------------------------------------------------------
   {
-    room: 4,
-    weather: 'sandstorm',
-    x: 9.05,
-    move: 0.82,
-    rate: 1.2,
-    wind: -4.8,
-    gust: 2.0,
-    gustRate: 2.2,
-    wall: [5.92, 2.7],
-    bumpers: [
-      { x1: 6.4, y1: 4.05, x2: 9.5, y2: 3.55, bounce: 0.85, kind: 'cushion' },
-      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.86, kind: 'backwall' },
-    ],
-    goals: [70, 84, 94],
-    guide: 1.03,
+    room: 16,
+    weather: 'storm',
+    x: 9.2,
+    wind: -2.5,
+    gust: 1.4,
+    gustRate: 2.0,
+    wall: [5.7, 2.1],
+    bumpers: [fan(7.7, 3.4, 0.85, 3, 2.5), ceil(4.45), back(4.45, 11.15)],
   },
-  // 20: Grand Finale — Underground Pool Hall + ceiling + backwall + corner bank + gale + moving bowl
+  { room: 10, weather: 'wind', x: 9.3, wind: -2.0, gust: 1.0, gustRate: 1.7, rope: { y: 2.4, sway: 5.5, rate: 1.55, phase: 0.6 } },
+  {
+    room: 18,
+    weather: 'fog',
+    x: 9.0,
+    move: 0.8,
+    rate: 1.2,
+    wind: 3.0,
+    bumpers: [ceil(4.3), back(4.3, 11.1), pend(5.7, 4.3, 2.1, 0.5, 1.7, 0.2), fan(8.2, 3.1, 0.85, 3, 2.8)],
+  },
+  {
+    room: 13,
+    weather: 'lowgrav',
+    x: 9.1,
+    move: 0.8,
+    rate: 1.25,
+    bumpers: [ceil(4.3), pend(6.8, 4.3, 2.2, 0.55, 1.9, 0.8)],
+  },
+  {
+    room: 14,
+    weather: 'cold',
+    x: 9.1,
+    move: 0.75,
+    rate: 1.2,
+    wind: -3.0,
+    gust: 1.2,
+    gustRate: 1.8,
+    wall: [5.8, 2.6],
+    bumpers: [back(4.2, 11.1), slide(7.2, 0.14, 2.5, 0.8, 1.6, 2.0)],
+  },
+  {
+    room: 19,
+    weather: 'lowgrav',
+    x: 9.3,
+    bumpers: [fan(6.8, 3.0, 0.95, 3, -2.7), cush(8.0, 4.15, 11.1, 3.4), pad(5.0, 6.4, 0.4)],
+  },
+  {
+    room: 7,
+    weather: 'humid',
+    x: 9.0,
+    lift: 0.55,
+    move: 0.85,
+    rate: 1.3,
+    wind: -2.0,
+    wall: [5.7, 2.1],
+    bumpers: [ceil(4.45), fan(7.5, 3.35, 0.85, 2, 3.0)],
+  },
   {
     room: 9,
     weather: 'wind',
     x: 9.1,
-    lift: 0.55,
-    move: 0.85,
+    lift: 0.45,
+    move: 0.8,
     rate: 1.32,
-    wind: -6.0,
-    gust: 2.1,
+    wind: -5.6,
+    gust: 2.0,
     gustRate: 2.2,
-    wall: [5.95, 2.65],
-    bumpers: [
-      { x1: 4.5, y1: 4.2, x2: 11.15, y2: 4.2, bounce: 0.85, kind: 'ceiling' },
-      { x1: 11.15, y1: 0.6, x2: 11.15, y2: 4.2, bounce: 0.87, kind: 'backwall' },
-      { x1: 9.85, y1: 4.2, x2: 11.15, y2: 3.1, bounce: 0.86, kind: 'cushion' },
-    ],
-    goals: [72, 85, 95],
-    guide: 0.96,
+    bumpers: [ceil(4.3), back(4.3, 11.15), pend(7.7, 4.3, 2.1, 0.5, 1.9, 0.5)],
+  },
+  {
+    room: 6,
+    weather: 'snow',
+    x: 9.0,
+    move: 0.9,
+    rate: 1.35,
+    wind: 4.0,
+    gust: 2.0,
+    gustRate: 2.0,
+    wall: [5.8, 2.5],
+    bumpers: [ceil(4.3), back(4.3, 11.15), cush(9.6, 4.3, 11.15, 3.3), pend(7.9, 4.3, 1.6, 0.5, 2.0)],
   },
 ]
 
-const WEATHER_CYCLE = ['wind', 'sandstorm', 'fog', 'cold', 'heat']
+const WEATHER_CYCLE = ['wind', 'sandstorm', 'fog', 'cold', 'heat', 'rain', 'snow', 'storm', 'lowgrav', 'humid']
 
 function makeRng(seed) {
   let s = seed | 0
@@ -375,21 +313,49 @@ function makeRng(seed) {
   }
 }
 
-function shuffleOrder(seed) {
+// ---- Shuffle ------------------------------------------------------------------------------------
+// Stage 0 is fixed. Each tier of ten is permuted per career seed; inside a tier a randomized
+// depth-first search picks the order so that no two neighbours (also across a tier boundary) share a
+// room or a climate. The result only depends on the seed, so a retry always meets the same stage.
+const TIERS = [
+  [1, 10],
+  [11, 20],
+  [21, 30],
+  [31, 39],
+]
+const clash = (a, b) => CAMPAIGN[a].room === CAMPAIGN[b].room || CAMPAIGN[a].weather === CAMPAIGN[b].weather
+
+function arrangeTier(ids, prev, rng) {
+  const pool = [...ids]
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+  const out = []
+  const used = new Array(pool.length).fill(false)
+  let budget = 20000
+  const dfs = (last) => {
+    if (out.length === pool.length) return true
+    for (let i = 0; i < pool.length; i++) {
+      if (used[i] || clash(last, pool[i]) || --budget < 0) continue
+      used[i] = true
+      out.push(pool[i])
+      if (dfs(pool[i])) return true
+      out.pop()
+      used[i] = false
+    }
+    return false
+  }
+  return dfs(prev) ? out : pool
+}
+
+export function shuffleOrder(seed) {
   const rng = makeRng((seed ^ 0x9e3779b9) | 0)
   const order = [0]
-  const tiers = [
-    [1, 2, 3, 4, 5, 6],
-    [7, 8, 9, 10, 11, 12, 13],
-    [14, 15, 16, 17, 18, 19],
-  ]
-  for (const tier of tiers) {
-    const arr = [...tier]
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1))
-      ;[arr[i], arr[j]] = [arr[j], arr[i]]
-    }
-    order.push(...arr)
+  for (const [a, b] of TIERS) {
+    const ids = []
+    for (let i = a; i <= b; i++) ids.push(i)
+    order.push(...arrangeTier(ids, order[order.length - 1], rng))
   }
   return order
 }
@@ -402,6 +368,10 @@ function getOrder(seed) {
   }
   return orderCache.get(seed)
 }
+// Which curated stage (0-39) the career `seed` serves at stage `index`. Seed 0 is the plain order.
+export function campaignSlot(index, seed = 0) {
+  return !seed || index === 0 ? index : getOrder(seed)[index]
+}
 
 function cloneLevel(def, lang = 'en') {
   return {
@@ -411,6 +381,7 @@ function cloneLevel(def, lang = 'en') {
     bumpers: def.bumpers ? def.bumpers.map((b) => ({ ...b })) : undefined,
     wall: def.wall ? [...def.wall] : undefined,
     rope: def.rope ? { ...def.rope } : undefined,
+    space: SPACE_ROOMS.has(def.room) || def.space ? true : undefined,
   }
 }
 
@@ -425,62 +396,135 @@ export function randomGoals(index, seed = 0) {
   return [g1, g2, g3]
 }
 
+// Preview length shrinks every stage: 2.9 m on the tutorial down to ~0.96 at stage 39, then slowly
+// toward 0.87 in the endless run.
+function guideFor(index) {
+  const last = CAMPAIGN.length - 1
+  if (index <= last) return Math.round((0.96 + 1.94 * Math.pow(1 - index / last, 1.6)) * 1000) / 1000
+  const extra = index - last
+  return 0.96 - 0.09 * (extra / (extra + 30))
+}
+
+// ---- Endless generator (stage 40+) -------------------------------------------------------------
+// Each endless stage starts from the obstacle set of a curated hard/expert stage (so it is known to
+// be solvable), then re-rolls the room, climate, wind, bowl motion and the phases of everything that
+// moves. Climates are biased to the room's theme. Consecutive stages never share a room or climate.
+// Climates a curated layout can be re-rolled into without changing how hard it is to clear, and the
+// rooms each climate looks right in.
+const COMPAT = {
+  calm: ['calm', 'wind', 'rain', 'fog', 'humid'],
+  wind: ['wind', 'calm', 'rain', 'fog', 'heat'],
+  rain: ['rain', 'wind', 'fog', 'calm', 'humid'],
+  fog: ['fog', 'rain', 'calm', 'wind', 'humid'],
+  heat: ['heat', 'calm', 'wind', 'humid'],
+  cold: ['cold', 'snow', 'fog', 'calm'],
+  snow: ['snow', 'cold', 'fog', 'rain'],
+  sandstorm: ['sandstorm', 'wind', 'heat'],
+  storm: ['storm', 'wind', 'rain', 'sandstorm'],
+  humid: ['humid', 'rain', 'fog', 'calm', 'heat'],
+  lowgrav: ['lowgrav'],
+}
+const ROOMS_FOR = {
+  calm: [0, 3, 9, 10, 11, 12, 17, 18],
+  wind: [2, 4, 5, 8, 11, 12, 16, 9],
+  rain: [1, 2, 15, 16, 11, 3],
+  fog: [1, 3, 5, 6, 14, 18, 15],
+  heat: [0, 4, 7, 10, 17, 18],
+  cold: [6, 14, 5, 12],
+  snow: [5, 6, 14, 1],
+  sandstorm: [4, 18, 7],
+  storm: [8, 16, 1, 11],
+  humid: [7, 15, 3, 0, 17],
+  lowgrav: [13, 19, 3, 14],
+}
+const ENDLESS_BASES = []
+// Layouts the bot clears with a comfortable margin under any re-rolled climate (checked over hundreds
+// of endless stages); the tightest curated gauntlets stay campaign-only.
+const CAMPAIGN_ONLY = new Set([23, 35, 36, 37, 38])
+for (let i = 11; i < CAMPAIGN.length; i++) if (!CAMPAIGN[i].rope && !CAMPAIGN_ONLY.has(i)) ENDLESS_BASES.push(i)
+const ROPE_BASES = [18, 27, 28, 29, 32]
+const ROPE_ROOMS = [10, 11, 15, 8]
+
+const chains = new Map()
+function endlessChain(seed, index) {
+  let chain = chains.get(seed)
+  if (!chain) {
+    if (chains.size > 8) chains.clear()
+    chains.set(seed, (chain = []))
+  }
+  const first = CAMPAIGN.length
+  while (chain.length <= index - first) {
+    const prev = chain.length ? chain[chain.length - 1] : rawLevel(first - 1, seed)
+    chain.push(makeEndless(first + chain.length, seed, prev))
+  }
+  return chain[index - first]
+}
+
+function makeEndless(index, seed, prev) {
+  const random = makeRng(((index + 73) ^ 0xc43b92 ^ Math.imul(seed | 0, 2654435761)) | 0)
+  const roped = random() < 0.12
+  const pickFrom = (list) => list[Math.floor(random() * list.length)]
+  // A low-gravity layout cannot be re-rolled into another climate: if the previous stage was
+  // already low gravity, take another layout.
+  let from
+  do from = pickFrom(roped ? ROPE_BASES : ENDLESS_BASES)
+  while (COMPAT[CAMPAIGN[from].weather].every((w) => w === prev.weather))
+  const base = CAMPAIGN[from]
+  // Climate from the layout's family, then a room that suits it; never the previous room or climate.
+  const weather = pickFrom(COMPAT[base.weather].filter((w) => w !== prev.weather))
+  const allRooms = [...Array(ROOM_COUNT).keys()]
+  const roomPool = roped ? ROPE_ROOMS : random() < 0.75 ? ROOMS_FOR[weather] : allRooms
+  const room = pickFrom(roomPool.filter((r) => r !== prev.room))
+  const jitter = (v, k) => Math.round((v + (random() - 0.5) * 2 * k) * 100) / 100
+  // The curated wind direction stays: a layout balanced for a headwind is not the same stage as a tailwind.
+  const scale = index / (index + 24)
+  const windSign = base.wind ? Math.sign(base.wind) : random() > 0.5 ? -1 : 1
+  const windBase = Math.abs(base.wind || (roped ? 1.5 : 2.5))
+  const def = {
+    from, // curated stage whose obstacle layout this stage re-rolls
+    room,
+    weather,
+    x: jitter(base.x, 0.1),
+    wind: Math.round(Math.min(6, windBase * (0.8 + 0.4 * random()) * (0.95 + 0.1 * scale)) * windSign * 10) / 10,
+    gust: base.gust ? Math.round(base.gust * (0.8 + 0.4 * random()) * 100) / 100 : 0,
+    gustRate: base.gustRate || 1.7,
+    phase: Math.round(random() * 2 * Math.PI * 100) / 100,
+  }
+  if (base.lift) def.lift = base.lift
+  if (base.move) {
+    def.move = jitter(base.move, 0.08)
+    def.rate = jitter(base.rate, 0.1)
+  }
+  if (base.wall) def.wall = [jitter(base.wall[0], 0.06), base.wall[1]]
+  if (base.rope) {
+    def.rope = {
+      ...base.rope,
+      phase: Math.round(random() * 6.28 * 100) / 100,
+      sway: Math.round(Math.min(5.5, base.rope.sway + (random() - 0.5)) * 100) / 100,
+    }
+  }
+  if (base.bumpers) {
+    def.bumpers = base.bumpers.map((bm) => {
+      const copy = { ...bm }
+      if (copy.kind === 'pendulum' || copy.kind === 'fan' || copy.kind === 'slider') {
+        copy.phase = Math.round(random() * 2 * Math.PI * 100) / 100
+        if (copy.rate) copy.rate = jitter(copy.rate, Math.abs(copy.rate) * 0.1)
+      }
+      return copy
+    })
+  }
+  def.guide = guideFor(index)
+  def.goals = randomGoals(index, seed)
+  return def
+}
+
 function rawLevel(index, seed = 0) {
   const goals = randomGoals(index, seed)
   if (index < CAMPAIGN.length) {
-    if (!seed || index === 0) return { ...CAMPAIGN[index], goals }
-    const order = getOrder(seed)
-    const picked = CAMPAIGN[order[index]]
-    const slot = CAMPAIGN[index]
-    const prevRoom = rawLevel(index - 1, seed).room
-    const room = picked.room === prevRoom ? (picked.room + 1) % LOCATIONS.length : picked.room
-    return {
-      ...picked,
-      room,
-      goals,
-      guide: slot.guide,
-    }
+    const picked = CAMPAIGN[campaignSlot(index, seed)]
+    return { ...picked, goals, guide: guideFor(index) }
   }
-  const random = makeRng(((index + 73) ^ 0xc43b92 ^ Math.imul(seed | 0, 2654435761)) | 0)
-  const prevRoom =
-    index === CAMPAIGN.length
-      ? rawLevel(CAMPAIGN.length - 1, seed).room
-      : rawLevel(index - 1, seed).room
-  let room = Math.floor(random() * LOCATIONS.length)
-  if (!seed) room = index % LOCATIONS.length
-  if (room === prevRoom) room = (room + 1) % LOCATIONS.length
-  const scale = index / (index + 24)
-  const extra = index - CAMPAIGN.length + 1
-  const weather = WEATHER_CYCLE[Math.floor((seed ? random() * WEATHER_CYCLE.length : index) % WEATHER_CYCLE.length)]
-  const wall = index % 3 !== 1
-  const wind = Math.round(3 + 3.5 * scale + 2 * random()) * (random() > 0.5 ? -1 : 1)
-  const bumpers = []
-  const ceilY = 4.05 + random() * 0.3
-  if (index % 2 === 0 || index % 3 === 0) {
-    bumpers.push({ x1: 4.5, y1: ceilY, x2: 11.15, y2: ceilY, bounce: 0.85, kind: 'ceiling' })
-  }
-  if (index % 2 === 1 || index % 3 === 0) {
-    bumpers.push({ x1: 11.15, y1: 0.6, x2: 11.15, y2: ceilY, bounce: 0.86, kind: 'backwall' })
-  }
-  if (index % 3 === 1 || index % 5 === 0) {
-    bumpers.push({ x1: 6.2 + random() * 1.4, y1: ceilY - 0.05, x2: 9.8 + random() * 1.2, y2: ceilY - 0.45, bounce: 0.85, kind: 'cushion' })
-  }
-  return {
-    room,
-    weather,
-    goals,
-    guide: Math.max(0.86, 0.96 - 0.09 * (extra / (extra + 30))),
-    x: 8.95 + random() * 0.52,
-    wind,
-    gust: 1.2 + random() * 1.4,
-    gustRate: 1.6 + random() * 0.9,
-    lift: 0.22 + random() * (wall ? 0.38 : 0.68),
-    move: 0.65 + 0.65 * scale + 0.2 * random(),
-    rate: 0.9 + scale * 0.65,
-    phase: random() * 2 * Math.PI,
-    wall: wall ? [5.65 + random() * 0.45, 2.45 + 0.55 * scale] : undefined,
-    bumpers: bumpers.length ? bumpers : undefined,
-  }
+  return endlessChain(seed, index)
 }
 
 export function levelAt(index, seed = 0, lang = 'en') {
@@ -488,7 +532,7 @@ export function levelAt(index, seed = 0, lang = 'en') {
 }
 
 // Reference stages showing every new mechanic (not part of the campaign). Used by the tests and for
-// screenshots; the 40-stage campaign should copy these shapes.
+// screenshots; the 40-stage campaign copies these shapes.
 export const DEMO_LEVELS = {
   rain: { room: 1, weather: 'rain', x: 9.3, wind: -1.5, gust: 0.6, goals: [50, 65, 78], guide: 2.4 },
   snow: { room: 6, weather: 'snow', x: 9.3, wind: 1.2, goals: [50, 65, 78], guide: 2.4 },

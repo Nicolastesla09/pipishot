@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { levelAt, TOTAL_LEVELS } from '../src/levels.js'
 import { Game } from '../src/game.js'
+import { bodyCollider } from '../src/rig.js'
 import {
   G,
   STEP,
@@ -54,13 +55,13 @@ test('swept contact catches the rim, lid, floor and barriers without awarding si
   assert.equal(down(5), 'floor')
   const d = { x: level.x - 0.72, y: 0.52, vx: 90, vy: 0, age: 0 }
   assert.equal(fly(d, level, 0).type, 'rim')
-  assert.equal(predict(levelAt(4), 0, 45, 70, 100).type, 'wall')
+  assert.equal(predict(levelAt(11), 0, 45, 70, 100).type, 'wall')
   assert.equal(predict(levelAt(0), 0, 8, 10, 100).type, 'floor')
 })
 test('moving bowl is sampled at impact, not at launch', () => {
-  const level = levelAt(3),
+  const level = levelAt(9),
     time = 0.13
-  const d = launch(47, 72)
+  const d = launch(47, 72, 100, 0, level, time)
   const path = predict(level, time, 47, 72, 100)
   let hit
   for (let i = 0; !hit && i < 480; i++) hit = fly(d, level, time + STEP * i)
@@ -202,16 +203,25 @@ test('weather affects drag, launch speed, gusting wind and telemetry', () => {
 
 // A test player with access to the physical model (the HUD only renders a
 // short arc). Every 100 ms it may adjust angle & integer pressure or rest. No boosts.
-function solve(index) {
-  const g = new Game(index, false),
+// It predicts with the stickman's own collision capsules, and gets flatter angles under low gravity
+// (the jet floats much farther) and a wider fan of angles whenever a wire, wall or obstacle is in play.
+export function solve(index, seed = 0) {
+  const g = new Game(index, false, null, { seed }),
     l = g.level
+  g.aspect = 1
+  const player = bodyCollider(g)
+  const lowGravity = l.weather === 'lowgrav'
+  const angles = lowGravity
+    ? [16, 24, 32, 40, 48, 56, 64]
+    : l.rope || l.wall || l.bumpers?.length
+      ? [30, 36, 42, 48, 54, 60, 66, 72]
+      : [45, 50, 55]
   const aim = () => {
     let bestErr = 0.22,
       found = null
-    const angles = l.wall || l.bumpers?.length ? [32, 38, 44, 50, 56, 62, 68, 74] : [45, 50, 55]
     for (const angle of angles) {
       for (let power = 40; power <= 100; power += 2) {
-        const f = predict(l, g.time, angle, power, g.stamina)
+        const f = predict(l, g.time, angle, power, g.stamina, player)
         if (f.type !== 'water') continue
         const err = Math.abs(f.path.at(-1).x - targetX(l, g.time + f.age))
         if (err < bestErr) {
@@ -237,27 +247,24 @@ function solve(index) {
   }
   return g
 }
-test('campaign stages feature abundant ceilings, backwalls, and angled cushions', () => {
-  let withBumpers = 0
-  const kinds = new Set()
-  for (let i = 0; i < TOTAL_LEVELS; i++) {
-    const l = levelAt(i)
-    if (l.bumpers?.length) {
-      withBumpers++
-      for (const bm of l.bumpers) kinds.add(bm.kind)
-    }
-  }
-  assert.ok(withBumpers >= 18, `Expected at least 18 campaign stages with bumpers, got ${withBumpers}`)
-  assert.ok(kinds.has('ceiling') && kinds.has('backwall') && kinds.has('cushion'))
-})
-
-for (const index of [...Array(TOTAL_LEVELS).keys(), 25, 47, 99]) {
+// Highest first-star goal a stage of this tier can be dealt (the shuffle only moves stages inside a
+// tier, so every stage must clear that, not just the goal of its own slot).
+const tierCap = (index) => {
+  const last = index === 0 ? 0 : Math.min(index <= 10 ? 10 : index <= 20 ? 20 : index <= 30 ? 30 : 39, TOTAL_LEVELS - 1)
+  return 50 + Math.round(8 * Math.min(1, last / 40)) + 4
+}
+for (const index of [...Array(TOTAL_LEVELS).keys(), 45, 63, 99, 128, 177, 233]) {
   test('reachable with bursts, stage ' + (index + 1), () => {
     const g = solve(index)
     assert.ok(g.ended)
     assert.ok(
       g.rating >= 1,
       `Stage ${index + 1} failed: hits=${g.hits}/${TANK} (${g.accuracy}%), goal=${g.level.goals[0]}%, misses=${JSON.stringify(g.misses)}`,
+    )
+    const cap = tierCap(index)
+    assert.ok(
+      index >= TOTAL_LEVELS || g.accuracy >= cap,
+      `Stage ${index + 1} only reaches ${g.accuracy}%, below the ${cap}% a shuffled slot of its tier may ask`,
     )
   })
 }

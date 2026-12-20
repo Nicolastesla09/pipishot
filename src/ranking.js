@@ -1,7 +1,6 @@
 import { TANK } from './physics.js'
-import { RANK_NAMES, EVOLUTION_NAMES, drinkMeta, normalizeLang, t } from './i18n.js'
+import { EVOLUTION_NAMES, drinkMeta, normalizeLang, t } from './i18n.js'
 
-const tierFloors = [0, 500, 2100, 5000, 10000, 18000, 30000, 50000]
 
 export const MAX_ITEMS = 5
 export const START_ITEMS = 3
@@ -109,16 +108,6 @@ export function allEvolutions(lang = 'en') {
     name: names[e.id],
     drink: { ...(DRINKS[e.id] || DRINKS.rookie), ...drinkMeta(e.id, lang) },
   }))
-}
-
-export function rank(points, lang = 'en') {
-  const names = RANK_NAMES[normalizeLang(lang)]
-  const index = tierFloors.filter((min) => points >= min).length - 1
-  const floor = tierFloors[index]
-  const name = names[index]
-  const next = tierFloors[index + 1] !== undefined ? [tierFloors[index + 1], names[index + 1]] : undefined
-  const progress = next ? (points - floor) / (next[0] - floor) : 1
-  return { points, name, progress, next }
 }
 
 function defaultRun() {
@@ -293,14 +282,11 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
   data.bestScore = Math.max(data.bestScore || 0, data.run.score)
   data.bestStreak = Math.max(data.bestStreak || 0, data.run.streak)
 
-  const updated = rank(before + gain, lang)
   const evolution = characterLevel(before + gain, lang)
   return {
     points,
     gain,
     time,
-    updated,
-    up: updated.name !== rank(before, lang).name,
     evolution,
     evolved: evolution.level > beforeEvo.level,
     runScore: data.run.score,

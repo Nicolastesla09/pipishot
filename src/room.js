@@ -2,6 +2,7 @@ import { brushes, contact } from './paint.js'
 export { contact }
 import { windAt } from './physics.js'
 import { prng } from './paint.js'
+import { drawNewRoom } from './rooms2.js'
 
 function drawProceduralRoom(c, b, w, h, seam, room) {
   const { linear, radial, fill, stroke, box } = b
@@ -191,7 +192,9 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
   b.c.fillStyle = '#245f5c'
   b.c.fillRect(0, 0, w, h)
   const seam = Math.round(floor - scale * 0.6)
-  if (room >= 4) {
+  if (room >= 10) {
+    drawNewRoom(c, w, h, seam, floor, room)
+  } else if (room >= 4) {
     drawProceduralRoom(c, b, w, h, seam, room)
   } else {
     if (!img.naturalWidth) return
@@ -282,7 +285,7 @@ export function sunlight(b, m, t, room, level) {
       const y = ground * (0.15 + ((i * 0.29) % 0.65)) + Math.cos(t * 0.5 + i) * 8
       b.oval(x, y, 1.3, 1.3, '#e8fff244')
     }
-  } else if (weather === 'calm') {
+  } else if (weather === 'calm' && !level?.space) {
     for (let i = 1; i < 32; i++) {
       const phase = t * (0.44 + 0.11 * Math.sin(i)) + i * 582
       const x = w * (0.085 + ((0.39 * i * 1.71) % 0.47)) + Math.sin(phase) * 8

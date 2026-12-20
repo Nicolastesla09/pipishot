@@ -6,7 +6,7 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 
 ## Features
 
-- **Mysterious Shuffled Stages**: 20 handcrafted difficulty encounters plus endless procedural stages beyond. Every career receives a seeded shuffle across progressive difficulty tiers, hides future locked stages, and omits total stage counts so every new room is a surprise.
+- **Mysterious Shuffled Stages**: 40 handcrafted stages in four tiers (tutorial, easy, medium, hard, expert) over 20 rooms and 11 climates, with tightrope, moving-obstacle and bank-shot layouts, plus endless procedural stages beyond. Every career gets its own seeded shuffle inside each tier (the tutorial stays first, no two neighbours share a room or a climate), hides future locked stages, and omits total stage counts so every new room is a surprise.
 - **Live Physics Telemetry**: Real-time velocity (`v` / `v₀`, `vₓ`, `vᵧ`) and acceleration (`a`, `aₓ`, `aᵧ`) readout in the HUD alongside launch vectors drawn directly on the canvas.
 - **10 Environments & 5 Active Weather Effects**: Tropical Garden, Rainy Tokyo Night, Autumn Maple Dusk, Aquarium Hall, Sandstorm Desert, Misty Alpine Peak, Arctic Ice Chamber, Volcanic Sauna, Gale Rooftop, and Underground Pool Hall. Weather dynamically alters drag, launch speed, upward thermals, aim sway/shivering, stamina drain, and ambient visuals.
 - **Billiards Bank-Shot Obstacles**: Ceilings, backwalls, and angled reflective cushions let players ricochet the stream around barriers like pool bank shots, complete with impact flash sparks, bounce path markers, and clack audio.
@@ -48,20 +48,21 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 ## Architecture
 
 - `src/physics.js` — 2D ballistic model (`g = 9.81 m/s²`, `1/120 s` fixed step), weather physics (`drag`, `speedScale`, `sway`, `thermal`, `staminaRate`), gusting wind, swept ceramic/wall/bumper collisions, billiards reflections, `predict()`, and `telemetry()`.
-- `src/levels.js` — 20 curated encounter templates, endless procedural generator, seeded Fisher-Yates tier shuffling (`room[i] !== room[i - 1]`), and monotonic difficulty scaling.
+- `src/levels.js` — 40 curated stages (4 tiers of ten after the tutorial), endless generator that re-rolls proven layouts into new rooms and climates, seeded per-tier shuffling with a no-repeat room/climate constraint, level data reference, and monotonic preview/goal scaling.
 - `src/game.js` — Stage state, 200-unit water tank, stamina/bottle mechanics, bounce tracking, random win/lose moods, and the end-of-stage quote.
 - `src/liquid.js` — Secondary splash runoff, ceramic adhesion, coalescence, floor bounces, rolling, and puddles (never double-counted for scoring).
 - `src/rig.js` — 2D inverse-kinematics stickman pose, recoil spring, weather shiver/sway, and capsule self-collision zones.
 - `src/runner.js` — Layered stickman renderer with 5 win moods, 5 lose moods, weather expressions, and self-hit reactions.
 - `src/character.js` — Win/lose mood pools and localized speech lines (`en`, `es`).
 - `src/toilets.js` — Classic porcelain sprite plus 6 cached procedural 640×640 toilet skins calibrated to the physics collider.
-- `src/room.js` — 4 photographic rooms, 6 procedural architectural rooms, weather particle/fog/heat overlays, and billiard cushion renderer with impact flash.
+- `src/room.js` — 4 photographic rooms, 6 procedural architectural rooms, climate overlays (sand, snow, rain, storm lightning, haze, low-gravity dust) and the room dispatcher.
+- `src/rooms2.js` — 10 more painted backdrops (Circus Big Top, Rooftop at Night, Subway Station, Spaceship Lab, Ice Cave, Jungle Temple, Ship Deck in a Storm, Neon Arcade, Factory Floor, Moon Base), each painted once with a mirrored floor reflection.
 - `src/stage.js` — DPR-aware canvas composition, floor reflections, dynamic zoom fitting, speech bubble renderer, and frame orchestration.
 - `src/water.js` — Velocity-based stream ribbon rendering, guide dots, bounce markers, launch velocity/acceleration vectors, ripples, and splashes.
 - `src/audio.js` — Procedural Web Audio engine (jet, splashes, bounce clack, weather bed, flush sweep, fanfares) and `navigator.vibrate` haptics.
-- `src/i18n.js` — Centralized `en` and `es` translations for UI, rooms, weather, toilets, and rank tiers.
+- `src/i18n.js` — Centralized `en` and `es` translations for UI, rooms, weather, toilets, and skill-rating tiers.
 - `src/dialogs.js` — Pause, unlocked-only Stage Picker, local Leaderboard, and Results modals.
-- `src/ranking.js` — Point calculation, rank tiers, career persistence, and legacy save migration.
+- `src/ranking.js` — Point calculation, character evolutions, skill rating (the only Bronze-to-Legend ladder), career persistence, and legacy save migration.
 - `src/main.js`, `src/icons.js`, `src/index.html`, `src/ui.css` — Input handling, HUD, responsive layout, and live language switching.
 - `tests/` — Unit tests (`physics.test.js`, `mechanics.test.js`, `motion.test.js`) and Playwright browser checks (`browser.cjs`).
 

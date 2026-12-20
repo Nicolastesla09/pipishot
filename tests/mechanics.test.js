@@ -10,7 +10,6 @@ import {
   retryRun,
   reloadPenalty,
   total,
-  rank,
   characterLevel,
   characterDrink,
   allEvolutions,
@@ -103,7 +102,7 @@ test('a floor hit bounces, rolls horizontally, merges and stops, without scoring
 })
 test('ceramic runoff attaches to the moving rim and lid and spawns material-deflected splashes', () => {
   for (const off of [-0.51, 0.58]) {
-    const g = new Game(3, true, 'classic')
+    const g = new Game(9, true, 'classic')
     const d = {
       x: targetX(g.level, 0) + off,
       y: 2,
@@ -194,7 +193,7 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     assert.ok(roomName(0, lang).length > 0)
     assert.ok(toiletName('portal', lang).length > 0)
     assert.ok(pickSpeech('win', lang).length > 0)
-    assert.ok(rank(2100, lang).name.length > 0)
+    assert.ok(characterLevel(2100, lang).name.length > 0)
     const pauseHtml = pauseMenu(g, true, lang)
     assert.doesNotMatch(pauseHtml, /\/ 20/)
     assert.match(pauseHtml, /lang:en/)
