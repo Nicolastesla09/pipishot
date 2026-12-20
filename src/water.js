@@ -1,4 +1,4 @@
-import { ORIGIN, RIM, clamp, targetX, telemetry } from './physics.js'
+import { ORIGIN, RIM, clamp, targetX } from './physics.js'
 
 // Sample guide dots at equal screen distances so the portrait projection stays legible.
 export function aim(b, m, game, forecast, t) {
@@ -77,42 +77,6 @@ export function aim(b, m, game, forecast, t) {
     oval(ex, ey, 2.6, 2.6, '#fff')
   }
   c.globalAlpha = 1
-  // Compact physics vectors near launch origin: v0 (cyan) and net a (amber-coral)
-  const tel = telemetry(game)
-  const ox = X(ORIGIN.x),
-    oy = Y(ORIGIN.y)
-  const vLen = clamp(tel.v * u * 0.055, 18, 56)
-  const vAng = Math.atan2(-tel.vy * m.sy, tel.vx * m.sx)
-  const vx2 = ox + Math.cos(vAng) * vLen
-  const vy2 = oy + Math.sin(vAng) * vLen
-  const drawVec = (x1, y1, x2, y2, color, label) => {
-    const ang = Math.atan2(y2 - y1, x2 - x1)
-    c.save()
-    c.strokeStyle = color
-    c.fillStyle = color
-    c.lineWidth = 2
-    c.beginPath()
-    c.moveTo(x1, y1)
-    c.lineTo(x2, y2)
-    c.stroke()
-    c.beginPath()
-    c.moveTo(x2, y2)
-    c.lineTo(x2 - 6 * Math.cos(ang - 0.45), y2 - 6 * Math.sin(ang - 0.45))
-    c.lineTo(x2 - 6 * Math.cos(ang + 0.45), y2 - 6 * Math.sin(ang + 0.45))
-    c.closePath()
-    c.fill()
-    c.font = '700 10px "Be Vietnam Pro", sans-serif'
-    c.strokeStyle = '#06191ecc'
-    c.lineWidth = 3
-    c.strokeText(label, x2 + 4, y2 - 2)
-    c.fillText(label, x2 + 4, y2 - 2)
-    c.restore()
-  }
-  drawVec(ox, oy, vx2, vy2, '#5beeff', 'v₀')
-  const aLen = clamp(tel.a * u * 0.028, 16, 32)
-  const aAng = Math.atan2(-tel.ay * m.sy, tel.ax * m.sx)
-  drawVec(ox, oy, ox + Math.cos(aAng) * aLen, oy + Math.sin(aAng) * aLen, '#ff9966', 'a')
-
   const level = game.level
   const tx = X(targetX(level, game.time)),
     ty = Y(RIM + (level.lift || 0))

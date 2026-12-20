@@ -162,6 +162,9 @@ test('EN/VI/ES translations and seeded stage shuffling keep rooms unique and dif
   for (const lang of ['en', 'vi', 'es']) {
     const g = new Game(0, false, null, { lang })
     assert.ok(t(lang, 'stage').length > 0)
+    assert.ok(t(lang, 'zoomIn').length > 0)
+    assert.ok(t(lang, 'zoomOut').length > 0)
+    assert.ok(t(lang, 'zoomFit').length > 0)
     assert.ok(roomName(0, lang).length > 0)
     assert.ok(toiletName('golden', lang).length > 0)
     assert.ok(pickSpeech('win', lang).length > 0)

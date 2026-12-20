@@ -33,8 +33,26 @@ let w,
   baseY,
   ground,
   roomAbove,
-  zoom = 1
+  zoom = 1,
+  userZoom = 1,
+  zoomMode = 'fit'
 let lastGame
+export function getZoom() {
+  return { mode: zoomMode, factor: userZoom, percent: Math.round(userZoom * 100) }
+}
+export function setZoom(action) {
+  if (action === 'in') {
+    userZoom = clamp(Math.round((userZoom + 0.15) * 100) / 100, 0.6, 1.5)
+    zoomMode = 'manual'
+  } else if (action === 'out') {
+    userZoom = clamp(Math.round((userZoom - 0.15) * 100) / 100, 0.6, 1.5)
+    zoomMode = 'manual'
+  } else {
+    userZoom = 1
+    zoomMode = 'fit'
+  }
+  return getZoom()
+}
 function changeRoom(index) {
   paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, ground, baseY, index)
 }
@@ -67,21 +85,23 @@ export function worldScale() {
   return baseX
 }
 
-function metrics(g, path) {
-  let peak = 2.28
-  for (const d of path) peak = Math.max(peak, d.y)
-  for (const d of g.drops) peak = Math.max(peak, d.y)
-  if (g.level.wall) peak = Math.max(peak, g.level.wall[1] + 0.13)
+function metrics(g) {
+  // Static camera framing based strictly on stage geometry so dragging sliders
+  // or firing never shifts or pumps the scene.
+  let stagePeak = 2.85
+  if (g.level.lift) stagePeak = Math.max(stagePeak, g.level.lift + 2.15)
+  if (g.level.wall) stagePeak = Math.max(stagePeak, g.level.wall[1] + 0.65)
   if (g.level.bumpers) {
-    for (const bm of g.level.bumpers) peak = Math.max(peak, bm.y1 + 0.22, bm.y2 + 0.22)
+    for (const bm of g.level.bumpers) stagePeak = Math.max(stagePeak, bm.y1 + 0.35, bm.y2 + 0.35)
   }
   const reserve =
     envHud && w * 0.8 < h && w < 741
       ? Math.max(0, envHud.getBoundingClientRect().bottom - banner.getBoundingClientRect().bottom)
       : 0
-  const fit = clamp((roomAbove - reserve) / (baseY * (peak + 0.12)), 0.42, 1)
-  zoom = lastGame === g && g.motion ? zoom + (fit - zoom) * 0.16 : fit
-  if (Math.abs(zoom - fit) < 0.001) zoom = fit
+  const fitScale = clamp((roomAbove - reserve) / (baseY * (stagePeak + 0.12)), 0.46, 1)
+  const targetZoom = fitScale * userZoom
+  zoom = lastGame === g && g.motion ? zoom + (targetZoom - zoom) * 0.22 : targetZoom
+  if (Math.abs(zoom - targetZoom) < 0.001) zoom = targetZoom
   const sx = baseX * zoom,
     sy = baseY * zoom
   const X = (x) => w * 0.5 + (x - WIDTH * 0.5) * sx,
@@ -236,7 +256,7 @@ export function draw(g) {
     bodyCollider(g),
     g.evolution?.swayScale ?? 1,
   )
-  const m = metrics(g, forecast.path)
+  const m = metrics(g)
   lastGame = g
   const level = g.level,
     tx = targetX(level, g.time),

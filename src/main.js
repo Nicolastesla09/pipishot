@@ -4,8 +4,8 @@ import { career, recordWin, total, characterLevel } from './ranking.js'
 import { Game, BOOST, SUPPORT_DURATION } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
-import { icon, logo, starsRow } from './icons.js'
-import { draw, worldScale } from './stage.js'
+import { icon, logo } from './icons.js'
+import { draw, worldScale, setZoom, getZoom } from './stage.js'
 import { normalizeLang, t, weatherMeta } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
@@ -78,6 +78,22 @@ function applyLangUI() {
   for (const btn of $('lang').querySelectorAll('button[data-lang]')) {
     btn.setAttribute('aria-pressed', btn.dataset.lang === lang)
   }
+  const zoomEl = $('zoom')
+  if (zoomEl) {
+    zoomEl.setAttribute('aria-label', t(lang, 'zoomAria'))
+    const zOut = zoomEl.querySelector('[data-zoom="out"]')
+    const zFit = zoomEl.querySelector('[data-zoom="fit"]')
+    const zIn = zoomEl.querySelector('[data-zoom="in"]')
+    const z = getZoom()
+    zOut.setAttribute('aria-label', t(lang, 'zoomOut'))
+    zOut.title = t(lang, 'zoomOut') + ' (-)'
+    zIn.setAttribute('aria-label', t(lang, 'zoomIn'))
+    zIn.title = t(lang, 'zoomIn') + ' (+)'
+    zFit.setAttribute('aria-label', t(lang, 'zoomFit'))
+    zFit.title = t(lang, 'zoomFit') + ' (0)'
+    zFit.textContent = z.mode === 'fit' ? t(lang, 'zoomFit') : z.percent + '%'
+    zFit.setAttribute('aria-pressed', z.mode === 'fit')
+  }
   if (game) {
     $('levelName').textContent = t(lang, 'stage') + ' ' + String(game.index + 1).padStart(2, '0')
     $('select').setAttribute(
@@ -87,6 +103,17 @@ function applyLangUI() {
     $('angle').setAttribute('aria-valuetext', t(lang, 'angleUnit', { n: game.angle }))
     $('power').setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: game.power }))
   }
+}
+
+function applyZoom(mode) {
+  const z = setZoom(mode)
+  const zoomEl = $('zoom')
+  if (zoomEl) {
+    const zFit = zoomEl.querySelector('[data-zoom="fit"]')
+    zFit.textContent = z.mode === 'fit' ? t(lang, 'zoomFit') : z.percent + '%'
+    zFit.setAttribute('aria-pressed', z.mode === 'fit')
+  }
+  if (game) draw(game)
 }
 
 function setLanguage(next) {
@@ -200,13 +227,6 @@ function updateHUD() {
     game.noticeEnd = undefined
   }
   if (game.rating !== lastRating) {
-    $('stars').innerHTML = starsRow(game.rating)
-    $('stars').setAttribute('aria-label', t(lang, 'starsAria', { n: game.rating }))
-    if (game.rating && game.motion)
-      $('stars').children[game.rating - 1].animate?.([{ scale: '1.7' }, { scale: '1' }], {
-        duration: 330,
-        easing: 'ease-out',
-      })
     lastRating = game.rating
   }
 }
@@ -428,6 +448,14 @@ $('lang').onclick = (e) => {
     btn.blur()
   }
 }
+$('zoom').onclick = (e) => {
+  const btn = e.target.closest('button[data-zoom]')
+  if (btn) {
+    audio.play('click')
+    applyZoom(btn.dataset.zoom)
+    btn.blur()
+  }
+}
 // Secondary touches do not necessarily produce a click while the primary
 // pointer is captured by the fire button.
 $('drink').onpointerdown = (e) => {
@@ -525,6 +553,9 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyB') drink()
   if (e.code === 'KeyH') triggerSupport()
+  if (e.key === '+' || e.key === '=') applyZoom('in')
+  if (e.key === '-' || e.key === '_') applyZoom('out')
+  if (e.key === '0') applyZoom('fit')
   if (e.code === 'KeyM') action('sound')
   if (e.code === 'KeyR') action('reset')
 })

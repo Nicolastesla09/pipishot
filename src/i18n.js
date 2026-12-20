@@ -230,6 +230,10 @@ export const UI = {
     charMax: 'Đỉnh cao tiền sử · Mạnh nhất!',
     charLadder: 'Lộ trình tiến hóa nhân vật',
     strongestBadge: 'MẠNH NHẤT',
+    zoomIn: 'Phóng to',
+    zoomOut: 'Thu nhỏ',
+    zoomFit: 'Vừa',
+    zoomAria: 'Thu phóng khung hình',
   },
   en: {
     pageTitle: 'Pipi Shot · Precision Aim Game',
@@ -321,6 +325,10 @@ export const UI = {
     charMax: 'Prehistoric Apex · Strongest form!',
     charLadder: 'Character Evolution',
     strongestBadge: 'STRONGEST',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    zoomFit: 'Fit',
+    zoomAria: 'Zoom controls',
   },
   es: {
     pageTitle: 'Pipi Shot · Juego de puntería',
@@ -412,6 +420,10 @@ export const UI = {
     charMax: '¡Titán Prehistórico · El más fuerte!',
     charLadder: 'Evolución del personaje',
     strongestBadge: 'MÁS FUERTE',
+    zoomIn: 'Acercar',
+    zoomOut: 'Alejar',
+    zoomFit: 'Ajustar',
+    zoomAria: 'Control de zoom',
   },
 }
 

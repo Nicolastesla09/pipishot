@@ -21,7 +21,6 @@
         <div class="level">
           <button class="level-select stepped" aria-label="Select stage" id="select"><i data-icon="flag"></i><span id="levelName">Stage 01</span><i data-icon="down"></i></button>
           <div class="progress">
-            <div id="stars" class="stars" role="img" aria-label="0 of 3 stars"></div>
             <div id="tip" title="Water landed in the bowl vs target goal"><i data-icon="target"></i><span></span></div>
           </div>
         </div>
@@ -32,10 +31,17 @@
           <button id="pause" class="tool stepped" title="Pause (Esc)" aria-label="Pause" data-icon="pause"></button>
         </div>
       </header>
-      <div id="lang" class="lang-switch" role="group" aria-label="Language">
-        <button type="button" data-lang="en" aria-pressed="true">EN</button>
-        <button type="button" data-lang="vi" aria-pressed="false">VI</button>
-        <button type="button" data-lang="es" aria-pressed="false">ES</button>
+      <div id="utility-bar">
+        <div id="lang" class="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="vi" aria-pressed="false">VI</button>
+          <button type="button" data-lang="es" aria-pressed="false">ES</button>
+        </div>
+        <div id="zoom" class="zoom-switch" role="group" aria-label="Zoom controls">
+          <button type="button" data-zoom="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
+          <button type="button" data-zoom="fit" aria-pressed="true" aria-label="Fit" title="Fit (0)">Fit</button>
+          <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        </div>
       </div>
       <div id="env-hud">
         <div id="wind" hidden></div>
