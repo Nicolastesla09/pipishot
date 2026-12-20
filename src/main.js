@@ -6,7 +6,7 @@ import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo } from './icons.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
-import { normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
+import { LANGS, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -24,7 +24,8 @@ try {
 } catch {}
 const data = career(stored)
 let canSave = stored !== undefined
-let lang = normalizeLang(stored?.lang)
+// A saved choice always wins; first visit follows the browser's preferred languages.
+let lang = LANGS.includes(stored?.lang) ? stored.lang : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
 let lastToilet = null
 let lastTelAt = 0
@@ -68,14 +69,8 @@ function applyLangUI() {
   $('ranking').setAttribute('aria-label', t(lang, 'ranking'))
   $('sound').title = t(lang, 'sound') + ' (M)'
   $('sound').setAttribute('aria-label', t(lang, 'sound'))
-  $('reset').title = t(lang, 'retry') + ' (R)'
-  $('reset').setAttribute('aria-label', t(lang, 'retry'))
-  $('pause').title = t(lang, 'pause') + ' (Esc)'
-  $('pause').setAttribute('aria-label', t(lang, 'pause'))
-  $('lang').setAttribute('aria-label', t(lang, 'language'))
-  for (const btn of $('lang').querySelectorAll('button[data-lang]')) {
-    btn.setAttribute('aria-pressed', btn.dataset.lang === lang)
-  }
+  $('pause').title = t(lang, 'menu') + ' (Esc)'
+  $('pause').setAttribute('aria-label', t(lang, 'menu'))
   const zoomEl = $('zoom')
   if (zoomEl) {
     zoomEl.setAttribute('aria-label', t(lang, 'zoomAria'))
@@ -96,6 +91,10 @@ function applyLangUI() {
     const score = data.run?.score || 0
     const streak = data.run?.streak || 0
     $('runScore').textContent = t(lang, 'runBadge', { score: formatNumber(score, lang) })
+    if (score !== lastScore) {
+      if (lastScore !== undefined) popScore()
+      lastScore = score
+    }
     const stEl = $('runStreak')
     stEl.hidden = streak < 1
     stEl.textContent = t(lang, 'streakShort', { n: streak })
@@ -107,6 +106,15 @@ function applyLangUI() {
     $('power').setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: game.power }))
   }
 }
+
+let lastScore
+function popScore() {
+  if (!game?.motion) return
+  const badge = $('runBadge')
+  badge.classList.remove('pop')
+  requestAnimationFrame(() => badge.classList.add('pop'))
+}
+$('runBadge').addEventListener('animationend', () => $('runBadge').classList.remove('pop'))
 
 function applyZoom(mode) {
   const z = setZoom(mode)
@@ -134,7 +142,7 @@ function setLanguage(next) {
     $('tip').querySelector('span').dataset.dirty = '1'
     updateEnvHUD(true)
     updateHUD()
-    if (currentDialog) show(currentDialog)
+    if (currentDialog) show(currentDialog, true)
     draw(game)
   }
 }
@@ -217,13 +225,18 @@ function updateHUD() {
     lastSupportActive = supActive
   }
   const tip = $('tip')
+  const status = tip.closest('.status')
   const tipSpan = tip.querySelector('span')
   const amount = game.accuracy + ' / ' + game.level.goals[0] + '%'
   if (tipSpan.textContent !== amount || tipSpan.dataset.dirty === '1') {
     tipSpan.textContent = amount
     delete tipSpan.dataset.dirty
     tip.setAttribute('aria-label', t(lang, 'tipAria', { acc: game.accuracy, goal: game.level.goals[0] }))
-    tip.classList.toggle('won', !!game.rating)
+    const goal = game.level.goals[0]
+    const reached = !!game.rating || game.accuracy >= goal
+    tip.classList.toggle('won', reached)
+    status.classList.toggle('won', reached)
+    $('goalFill').style.setProperty('--p', Math.min(1, game.accuracy / goal).toFixed(3))
   }
   if (game.probed && !lastProbed) {
     $('notice').textContent = t(lang, 'antiProbe')
@@ -386,21 +399,27 @@ function shoot(source) {
   audio.flow(game.activePower)
 }
 
-function show(mode) {
+function show(mode, keep = false) {
+  // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
+  const scroll = keep ? modal.scrollTop : 0
+  const focused = keep ? document.activeElement?.closest?.('#panel [data-action]')?.dataset.action : null
   paused = true
   drag = null
   stop()
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => pauseMenu(game, audio.haptics, lang, data),
+    pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on),
     ranking: () => ranking(data, canSave, lang),
     result: () => results(game, data, lang),
   }
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
-  modal.scrollTop = 0
+  modal.dataset.mode = mode
   if (!modal.open) modal.showModal()
-  $('panel').querySelector('.big').focus({ preventScroll: true })
+  const again = focused && [...$('panel').querySelectorAll('[data-action]')].find((el) => el.dataset.action === focused)
+  if (again) again.focus({ preventScroll: true })
+  else $('panel').querySelector('.big').focus({ preventScroll: true })
+  modal.scrollTop = scroll
 }
 
 function resume() {
@@ -428,11 +447,12 @@ function action(name) {
       save()
       soundButton()
       updateEnvHUD(true)
+      if (currentDialog === 'pause') show('pause', true)
       break
     case 'haptics':
       audio.toggleHaptics()
       save()
-      show('pause')
+      show('pause', true)
       break
     case 'reset':
     case 'newrun':
@@ -452,14 +472,6 @@ function action(name) {
 }
 
 document.addEventListener('pointerdown', () => audio.unlock(), true)
-$('lang').onclick = (e) => {
-  const btn = e.target.closest('button[data-lang]')
-  if (btn) {
-    audio.play('click')
-    setLanguage(btn.dataset.lang)
-    btn.blur()
-  }
-}
 $('zoom').onclick = (e) => {
   const btn = e.target.closest('button[data-zoom]')
   if (btn) {
@@ -486,7 +498,7 @@ $('support').onpointerdown = (e) => {
 $('support').onclick = (e) => {
   if (!e.detail && !e.pointerType) triggerSupport()
 }
-for (const id of ['ranking', 'sound', 'pause', 'reset']) $(id).onclick = () => action(id)
+for (const id of ['ranking', 'sound', 'pause']) $(id).onclick = () => action(id)
 $('runBadge').onclick = () => action('ranking')
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()

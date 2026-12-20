@@ -1,7 +1,20 @@
 export const LANGS = ['en', 'vi', 'es']
 
+export const LANG_NAMES = { en: 'English', vi: 'Tiếng Việt', es: 'Español' }
+
 export function normalizeLang(code) {
   return LANGS.includes(code) ? code : 'en'
+}
+
+// First browser-preferred language we ship (by prefix), else English.
+export function detectLang(preferred) {
+  const list =
+    preferred ?? (typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : [])
+  for (const tag of list || []) {
+    const prefix = String(tag || '').toLowerCase().slice(0, 2)
+    if (LANGS.includes(prefix)) return prefix
+  }
+  return 'en'
 }
 
 export const ROOM_NAMES = {
@@ -247,6 +260,11 @@ export const UI = {
     ranking: 'Xếp hạng',
     sound: 'Âm thanh',
     pause: 'Tạm dừng',
+    menu: 'Menu',
+    settings: 'Cài đặt',
+    howToPlay: 'Cách chơi',
+    roomLabel: 'Phòng',
+    weatherLabel: 'Thời tiết',
     prev: '← Trước',
     nextPage: 'Sau →',
     nextStage: 'Màn tiếp theo',
@@ -359,6 +377,11 @@ export const UI = {
     ranking: 'Ranking',
     sound: 'Sound',
     pause: 'Pause',
+    menu: 'Menu',
+    settings: 'Settings',
+    howToPlay: 'How to play',
+    roomLabel: 'Room',
+    weatherLabel: 'Weather',
     prev: '← Prev',
     nextPage: 'Next →',
     nextStage: 'Next Stage',
@@ -471,6 +494,11 @@ export const UI = {
     ranking: 'Ránking',
     sound: 'Sonido',
     pause: 'Pausa',
+    menu: 'Menú',
+    settings: 'Ajustes',
+    howToPlay: 'Cómo jugar',
+    roomLabel: 'Sala',
+    weatherLabel: 'Clima',
     prev: '← Ant.',
     nextPage: 'Sig. →',
     nextStage: 'Siguiente nivel',

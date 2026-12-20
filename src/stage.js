@@ -12,7 +12,9 @@ const room = document.querySelector('#sky')
 const upright = document.querySelector('#portrait')
 const bowl = document.querySelector('#bowl')
 const deck = document.querySelector('.deck')
-const banner = document.querySelector('.level')
+// Top HUD row (logo, score/goal pill, tools): the scene is framed below its bottom edge.
+const banner = document.querySelector('header')
+const field = canvas.parentElement
 const envHud = document.querySelector('#env-hud') || document.querySelector('#wind')
 const backdrop = document.querySelector('#backdrop')
 // The scene canvas is transparent: the static room lives on its own layer beneath it,
@@ -43,7 +45,8 @@ let w,
   zoomMode = 'fit',
   reserve = 0,
   qualityCap = 2,
-  sizedAt = 0
+  sizedAt = 0,
+  zoomMid = -1
 let lastGame
 export function getZoom() {
   return { mode: zoomMode, factor: userZoom, percent: Math.round(userZoom * 100) }
@@ -77,6 +80,12 @@ function resize(repaint = false) {
   const nextGround = Math.round(meterTop - clamp(nextH * 0.017, 4, 20))
   roomAbove = nextGround - bannerBottom - 12
   reserve = envHud ? Math.max(0, envHud.getBoundingClientRect().bottom - bannerBottom) : 0
+  // The floating zoom stack centres itself in the free band between the top HUD and the deck.
+  const mid = Math.round((bannerBottom + meterTop) / 2)
+  if (mid !== zoomMid) {
+    zoomMid = mid
+    field.style.setProperty('--zoom-mid', mid + 'px')
+  }
   const sized = nextDpr !== dpr || nextW !== w || nextH !== h
   const regrounded = nextGround !== ground
   dpr = nextDpr

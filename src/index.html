@@ -20,29 +20,25 @@
       <header>
         <h1><img id="logo" alt="Pipi Shot"></h1>
         <div class="level">
-          <button class="level-select stepped run-badge" aria-label="Endless score" id="runBadge"><i data-icon="trophy"></i><span id="runScore">0 pts</span><small id="runStreak" hidden></small></button>
-          <div class="progress">
-            <div id="tip" title="Water landed in the bowl vs challenge goal"><i data-icon="target"></i><span></span></div>
+          <div class="status">
+            <button class="stat score run-badge" aria-label="Endless score" id="runBadge"><i data-icon="trophy"></i><span id="runScore">0 pts</span><small id="runStreak" hidden></small></button>
+            <span class="sep" aria-hidden="true"></span>
+            <div class="stat goal">
+              <div id="tip" title="Water landed in the bowl vs challenge goal"><i data-icon="target"></i><span></span></div>
+              <span class="bar" aria-hidden="true"><span id="goalFill"></span></span>
+            </div>
           </div>
         </div>
         <div class="tools">
           <button id="ranking" class="tool stepped" title="Ranking" aria-label="Ranking" data-icon="trophy"></button>
           <button id="sound" class="tool stepped" title="Sound (M)" aria-label="Sound"></button>
-          <button id="reset" class="tool stepped" title="Retry (R)" aria-label="Retry" data-icon="again"></button>
-          <button id="pause" class="tool stepped" title="Pause (Esc)" aria-label="Pause" data-icon="pause"></button>
+          <button id="pause" class="tool stepped" title="Menu (Esc)" aria-label="Menu" data-icon="menu"></button>
         </div>
       </header>
-      <div id="utility-bar">
-        <div id="lang" class="lang-switch" role="group" aria-label="Language">
-          <button type="button" data-lang="en" aria-pressed="true">EN</button>
-          <button type="button" data-lang="vi" aria-pressed="false">VI</button>
-          <button type="button" data-lang="es" aria-pressed="false">ES</button>
-        </div>
-        <div id="zoom" class="zoom-switch" role="group" aria-label="Zoom controls">
-          <button type="button" data-zoom="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
-          <button type="button" data-zoom="fit" aria-pressed="true" aria-label="Fit" title="Fit (0)">Fit</button>
-          <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
-        </div>
+      <div id="zoom" class="zoom-switch" role="group" aria-label="Zoom controls">
+        <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <button type="button" data-zoom="fit" aria-pressed="true" aria-label="Fit" title="Fit (0)">Fit</button>
+        <button type="button" data-zoom="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
       </div>
       <div id="env-hud">
         <div id="wind" hidden></div>

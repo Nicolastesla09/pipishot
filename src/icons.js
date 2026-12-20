@@ -12,6 +12,7 @@ const shapes = {
   mute: '<path d="M11 4 6 8H3v8h3l5 4z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/>',
   pause:
     '<rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor" stroke="none"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor" stroke="none"/>',
+  menu: '<path stroke-width="2.6" d="M4 7h16M4 12h16M4 17h16"/>',
   again: '<path stroke-width="2.6" d="M4 10a8.2 8.2 0 1 1 .5 6M4 4v6h6"/>',
   close: '<path d="M5 5l14 14m0-14L5 19"/>',
   down: '<path stroke-width="2.8" d="m6 9 6 6 6-6"/>',

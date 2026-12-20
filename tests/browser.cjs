@@ -42,14 +42,13 @@ async function layout(browser) {
         '#runBadge',
         '#ranking',
         '#tip',
+        '#physics',
         '#drink',
         '#sound',
-        '#reset',
         '#pause',
         '#tank',
         '#support',
         '#zoom',
-        '#lang',
         '#fire',
         '#angle',
         '#power',
@@ -172,7 +171,9 @@ async function touch(browser) {
   await touch('End')
   assert.ok(Number(await p.inputValue('#power')) > 70)
   assert.ok(Number(await p.inputValue('#angle')) < 48)
-  await p.locator('#reset').tap()
+  await p.locator('#pause').tap()
+  await p.getByRole('button', { name: /New Run/ }).tap()
+  await p.locator('dialog').waitFor({ state: 'hidden' })
   await capture(p, 'touch-start')
   const boost = await p.locator('#drink').boundingBox()
   const bottle = [Math.round(boost.x + boost.width * 0.5), Math.round(boost.y + boost.height * 0.5)]

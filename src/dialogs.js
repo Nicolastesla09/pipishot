@@ -2,7 +2,7 @@ import { TANK } from './physics.js'
 import { icon, starsRow } from './icons.js'
 import { rank, total, characterLevel, allEvolutions, characterDrink } from './ranking.js'
 import { toiletName } from './toilets.js'
-import { LANGS, t, weatherMeta, formatNumber, roomName, materialName } from './i18n.js'
+import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName, materialName } from './i18n.js'
 
 const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
@@ -15,100 +15,109 @@ const closeBtn = (lang) =>
 const title = (str) => '<h2 id="dialog-title">' + str + '</h2>'
 const backBtn = (lang) => button('resume', t(lang, 'back'), 'big')
 
-export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null) {
+const toggle = (action, label, on, iconName = '') =>
+  '<div class="set-row"><span class="set-label">' +
+  (iconName ? icon(iconName) : '') +
+  label +
+  '</span><button type="button" class="switch" role="switch" aria-checked="' +
+  on +
+  '" aria-label="' +
+  label +
+  '" data-action="' +
+  action +
+  '"><span class="knob"></span></button></div>'
+const cell = (key, value, wide = false) =>
+  '<div class="kv' +
+  (wide ? ' wide' : '') +
+  '"><dt>' +
+  key +
+  '</dt><dd>' +
+  value +
+  '</dd></div>'
+
+export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
   const drink = game.drinkInfo || characterDrink(game.rankPoints || 0, lang)
-  const mat = materialName(game.toilet, lang)
+  const runScore = data?.run?.score || 0
+  const streak = data?.run?.streak || 0
   const bankNote = game.level.bumpers?.length
     ? '<p class="env-note">' + t(lang, 'bankNote') + '</p>'
     : ''
-  const runScore = data?.run?.score || 0
-  const streak = data?.run?.streak || 0
-  const envInfo =
-    '<div class="env-meta">' +
-    '<span class="weather-tag evo-badge">' +
-    t(lang, 'charTitle') +
-    ': <strong>' +
-    t(lang, 'charLevel', { n: game.evolution.level }) +
-    ' · ' +
-    game.evolution.name +
-    '</strong></span>' +
-    '<span class="weather-tag" style="border-color:' +
-    drink.color +
-    '88">' +
-    t(lang, 'drinkBuff') +
-    ': <strong style="color:' +
-    drink.accent +
+  const info =
+    '<dl class="menu-info" aria-label="' +
+    t(lang, 'endlessMode') +
     '">' +
-    drink.name +
-    '</strong> · ' +
-    drink.effect +
-    '</span>' +
-    '<span class="weather-tag">' +
-    icon(wMeta.icon) +
-    wMeta.label +
-    ' · ' +
-    wMeta.effect +
-    '</span>' +
-    '<span class="weather-tag">' +
-    t(lang, 'toiletLabel') +
-    ': <strong>' +
-    toiletName(game.toilet, lang) +
-    '</strong></span>' +
-    '<span class="weather-tag">' +
-    t(lang, 'materialLabel') +
-    ': <strong>' +
-    mat +
-    '</strong></span>' +
-    '</div>'
-  const langRow =
-    '<div class="lang-row" role="group" aria-label="' +
+    cell(t(lang, 'score'), '<strong>' + formatNumber(runScore, lang) + '</strong>') +
+    cell(t(lang, 'streak'), '<strong>×' + streak + '</strong>') +
+    cell(
+      t(lang, 'charTitle'),
+      t(lang, 'charLevel', { n: game.evolution.level }) + ' · ' + game.evolution.name,
+    ) +
+    cell(t(lang, 'roomLabel'), game.level.name) +
+    cell(
+      t(lang, 'weatherLabel'),
+      icon(wMeta.icon) + wMeta.label + '<small>' + wMeta.effect + '</small>',
+    ) +
+    cell(
+      t(lang, 'toiletLabel'),
+      toiletName(game.toilet, lang) + '<small>' + materialName(game.toilet, lang) + '</small>',
+    ) +
+    cell(
+      t(lang, 'drinkBuff'),
+      '<span style="color:' + drink.accent + '">' + drink.name + '</span><small>' + drink.effect + '</small>',
+      true,
+    ) +
+    '</dl>'
+  const langSwitch =
+    '<div class="set-row lang-set"><span class="set-label">' +
+    t(lang, 'language') +
+    '</span><div class="seg" role="group" aria-label="' +
     t(lang, 'language') +
     '">' +
-    LANGS.map((code) =>
-      button('lang:' + code, code.toUpperCase(), code === lang ? 'lang-active' : ''),
+    LANGS.map(
+      (code) =>
+        '<button type="button" data-action="lang:' +
+        code +
+        '" lang="' +
+        code +
+        '" aria-pressed="' +
+        (code === lang) +
+        '">' +
+        LANG_NAMES[code] +
+        '</button>',
     ).join('') +
-    '</div>'
+    '</div></div>'
   return (
+    '<div class="menu-col">' +
+    '<div class="menu-head">' +
+    title(t(lang, 'menu')) +
     closeBtn(lang) +
-    title(t(lang, 'pause')) +
-    '<p><strong>' +
-    t(lang, 'endlessMode') +
-    ' · ' +
-    game.level.name +
-    '</strong><br>' +
-    t(lang, 'score') +
-    ': <strong>' +
-    formatNumber(runScore, lang) +
-    '</strong> · ' +
-    t(lang, 'streak') +
-    ': <strong>×' +
-    streak +
-    '</strong></p>' +
-    envInfo +
+    '</div>' +
+    button('resume', t(lang, 'resume'), 'big') +
+    '<div class="menu-actions">' +
+    button('newrun', icon('again') + t(lang, 'newRun')) +
+    '</div>' +
+    '<section class="menu-settings" aria-label="' +
+    t(lang, 'settings') +
+    '">' +
+    langSwitch +
+    toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
+    toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
+    '</section></div><div class="menu-col">' +
+    info +
+    '<details class="howto"><summary>' +
+    t(lang, 'howToPlay') +
+    '</summary>' +
     bankNote +
     '<p>' +
     t(lang, 'pauseControls') +
-    '</p>' +
-    '<p>' +
+    '</p><p>' +
     t(lang, 'pauseGoals', { goals, acc: game.accuracy }) +
-    '</p>' +
-    '<p class="env-note">' +
+    '</p><p class="env-note">' +
     t(lang, 'itemsCarryNote') +
-    '</p>' +
-    langRow +
-    '<div class="secondary">' +
-    button(
-      'haptics',
-      icon('vibrate') + ' ' + t(lang, 'haptics') + ': ' + t(lang, hapticsOn ? 'on' : 'off'),
-      hapticsOn ? '' : 'muted',
-    ) +
-    '</div>' +
-    button('resume', t(lang, 'resume'), 'big') +
-    '<div class="secondary">' +
-    button('ranking', t(lang, 'ranking')) +
-    button('newrun', t(lang, 'newRun')) +
+    '</p></details>' +
+    button('ranking', icon('trophy') + t(lang, 'ranking'), 'menu-rank') +
     '</div>'
   )
 }
