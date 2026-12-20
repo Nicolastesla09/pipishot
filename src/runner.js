@@ -123,6 +123,13 @@ function shoe({ fill, stroke, c, linear }, point, back, pal, evoId) {
   c.save()
   c.translate(...point)
   if (back) c.scale(0.97, 1)
+  if (evoId === 'rookie') {
+    // Simple dark cartoon flats matching the goofy stick-leg rookie silhouette
+    fill('M-9 5 Q-8 0 0 1 L12 2 Q18 3 17 7 Q16 10 9 10 L-6 10 Q-10 9 -9 5 Z', '#2b1e16', ink, 1.8)
+    fill('M-7 4 Q3 3 13 5 L12 6.5 Q2 5 -7 6 Z', back ? '#120d0a' : '#4a3528')
+    c.restore()
+    return
+  }
   fill('M-10 3 Q-9 -8 -6 -8 L1 -6 Q4 -13 9 -7 L13 -3 Q25 -2 24 5 Q24 9 17 10 L-8 10 Q-12 9 -10 3', ink)
   fill('M-9 4 L-8 -5 L-3 -6 L2 -4 L6 -9 Q11 -6 13 -3 Q22 -2 23 5 L6 8 Z', linear(-4, -8, 0, 7, ...pal.shoe))
   if (evoId === 'prehistoric') {
@@ -237,61 +244,83 @@ function head(b, p, t) {
     )
   }
 
-  ribbon(b, t, p.wind, 0, pal)
-  ribbon(b, t, p.wind, 1, pal)
-  oval(-32, -7, 6.6, 6.8, radial(-35, -10, 0, -32, -7, 7, ...pal.knot), 0, pal.bandStroke, 1)
-  // Pearl-white head. Warm key, cool shadow and a reflected lower edge.
-  oval(
-    0,
-    0,
-    32.6,
-    32.7,
-    radial(
-      -14,
-      -15,
-      1,
-      0,
-      0,
-      33,
-      [0, '#fffcdf'],
-      [0.42, '#fffff9'],
-      [0.68, '#f1f0e7'],
-      [0.91, '#b9c3c8'],
-      [0.98, '#94a6af'],
-      [1, '#dae6e7'],
-    ),
-    0,
-    ink,
-    2.35,
-  )
+  if (evoId !== 'rookie') {
+    ribbon(b, t, p.wind, 0, pal)
+    ribbon(b, t, p.wind, 1, pal)
+    oval(-32, -7, 6.6, 6.8, radial(-35, -10, 0, -32, -7, 7, ...pal.knot), 0, pal.bandStroke, 1)
+  }
+  // Rookie Lv.1 uses warm peach cartoon skin; evolved tiers use pearl-white.
+  const headFill =
+    evoId === 'rookie'
+      ? radial(
+          -14,
+          -15,
+          1,
+          0,
+          0,
+          33,
+          [0, '#fff2e6'],
+          [0.45, '#ffe0c7'],
+          [0.75, '#f2c3a4'],
+          [0.95, '#c99375'],
+          [1, '#e6b89c'],
+        )
+      : radial(
+          -14,
+          -15,
+          1,
+          0,
+          0,
+          33,
+          [0, '#fffcdf'],
+          [0.42, '#fffff9'],
+          [0.68, '#f1f0e7'],
+          [0.91, '#b9c3c8'],
+          [0.98, '#94a6af'],
+          [1, '#dae6e7'],
+        )
+  oval(0, 0, 32.6, 32.7, headFill, 0, ink, 2.35)
   c.save()
   c.beginPath()
   c.arc(0, 0, 32.6, 0, Math.PI * 2)
   c.clip()
-  fill('M-32 -6 Q1 0 34 -12 L36 5 Q18 -7 -34 1Z', linear(0, -8, 1, 4, '#232d4245', '#232d4200'))
-  fill(
-    'M-30 -16 Q5 -9 29 -20 L35 -7 Q6 3 -34 -5 Z',
-    linear(0, -18, 2, 0, '#0c182a4a', '#0c182a20', '#0c182a00'),
-  )
-  // Headband (non-red theme per character evolution)
-  fill(
-    'M-35 -24 C-23 -14 11 -14 31 -24 L36 -11 C18 -2 -20 -2 -35 -9Z',
-    linear(-32, 0, 33, 1, ...pal.band),
-    pal.bandStroke,
-    1.1,
-  )
-  stroke('M-30 -18 Q-6 -10 24 -20', pal.bandHi, 1.45)
-  stroke('M-33 -10 Q-8 -4 19 -9', '#0a162645', 2.7)
-  // Crest/fang ornaments on evolved headbands
-  if (evoId === 'ninja') {
-    b.box(3, -21, 18, 9, 2.5, linear(3, -21, 21, -12, '#9cf8ff', '#28d8f0', '#0b6885'), '#0a1d26', 1.2)
-  } else if (evoId === 'paladin') {
-    fill('M9 -20 L16 -25 L22 -16 L15 -9 L8 -15 Z', '#fff4b0', '#704b04', 1.2)
-  } else if (evoId === 'warlord') {
-    fill('M10 -21 L18 -24 L15 -16 L22 -16 L11 -9 L13 -15 Z', '#ffe659', '#14144d', 1)
-  } else if (evoId === 'prehistoric') {
-    for (const fx of [-16, -2, 12, 24]) {
-      fill(`M${fx - 3} -15 L${fx + 3} -15 L${fx + 1} -5 Z`, '#fff7db', '#382108', 1.1)
+  if (evoId === 'rookie') {
+    // Glossy dark bowl-cut hair cap + cute highlight dot + soft rosy cheeks
+    oval(2, 11, 6, 3.5, '#ff8e7a33')
+    oval(26, 10, 5, 3, '#ff8e7a33')
+    fill(
+      'M-36 -34 H36 V-6 Q24 -14 14 -6 Q2 -15 -10 -6 Q-22 -14 -36 -5 Z',
+      linear(-20, -34, 18, -4, '#362116', '#1c100a', '#0c0704'),
+      ink,
+      2.2,
+    )
+    oval(18, -19, 3.2, 2.2, '#ffffffcc', -0.4)
+  } else {
+    fill('M-32 -6 Q1 0 34 -12 L36 5 Q18 -7 -34 1Z', linear(0, -8, 1, 4, '#232d4245', '#232d4200'))
+    fill(
+      'M-30 -16 Q5 -9 29 -20 L35 -7 Q6 3 -34 -5 Z',
+      linear(0, -18, 2, 0, '#0c182a4a', '#0c182a20', '#0c182a00'),
+    )
+    // Headband (non-red theme per character evolution)
+    fill(
+      'M-35 -24 C-23 -14 11 -14 31 -24 L36 -11 C18 -2 -20 -2 -35 -9Z',
+      linear(-32, 0, 33, 1, ...pal.band),
+      pal.bandStroke,
+      1.1,
+    )
+    stroke('M-30 -18 Q-6 -10 24 -20', pal.bandHi, 1.45)
+    stroke('M-33 -10 Q-8 -4 19 -9', '#0a162645', 2.7)
+    // Crest/fang ornaments on evolved headbands
+    if (evoId === 'ninja') {
+      b.box(3, -21, 18, 9, 2.5, linear(3, -21, 21, -12, '#9cf8ff', '#28d8f0', '#0b6885'), '#0a1d26', 1.2)
+    } else if (evoId === 'paladin') {
+      fill('M9 -20 L16 -25 L22 -16 L15 -9 L8 -15 Z', '#fff4b0', '#704b04', 1.2)
+    } else if (evoId === 'warlord') {
+      fill('M10 -21 L18 -24 L15 -16 L22 -16 L11 -9 L13 -15 Z', '#ffe659', '#14144d', 1)
+    } else if (evoId === 'prehistoric') {
+      for (const fx of [-16, -2, 12, 24]) {
+        fill(`M${fx - 3} -15 L${fx + 3} -15 L${fx + 1} -5 Z`, '#fff7db', '#382108', 1.1)
+      }
     }
   }
   c.restore()
@@ -577,6 +606,21 @@ function head(b, p, t) {
     stroke('M4 6 L13 7 M20 6 L27 5', ink, 2.8)
     fill('M8 15 L24 14 L23 20 L9 21 Z', 'white', ink, 1.8)
     fill('M-13 -10 q-3 6 0 9 q3 -3 0 -9Z', '#78ecff', '#1b7a9e', 1)
+  } else if (evoId === 'rookie') {
+    // Iconic deadpan unimpressed face for Lv.1 cartoon rookie
+    if (p.blink) {
+      stroke('M6 6 L13 6 M20 5 L27 5', ink, 2.4)
+    } else {
+      oval(9.5, 5.5, 2.3, 2.1, ink)
+      oval(23, 4.8, 2.1, 1.9, ink)
+      stroke('M5.5 3.4 L13.5 3.6 M19.5 2.8 L26.8 3', ink, 1.8)
+    }
+    if (p.firing) {
+      oval(16.5, 16, 4.2, 3.2, ink)
+      oval(16.5, 17.5, 2.1, 1.3, '#ff7a64')
+    } else {
+      stroke('M11 16.5 Q13.5 13.5 16.5 15.5 Q19.5 13.5 22 16.2', ink, 2.6)
+    }
   } else {
     // SERIOUS STOIC AIMING FACE (no smiling curve)
     if (p.blink) {
@@ -699,25 +743,54 @@ export function runner(b, p, t) {
     c.restore()
   }
 
-  limb(b, hip, frontKnee, 6.75 * bulk, true)
-  limb(b, frontKnee, frontFoot, 6.4 * bulk, true)
+  const legScale = evoId === 'rookie' ? 0.56 : bulk
+  const armScale = evoId === 'rookie' ? 0.62 : bulk
+
+  limb(b, hip, frontKnee, 6.75 * legScale, true)
+  limb(b, frontKnee, frontFoot, 6.4 * legScale, true)
   shoe(b, frontFoot, true, pal, evoId)
-  limb(b, farShoulder, farElbow, 5.6 * bulk, true)
-  limb(b, farElbow, farHand, 5.35 * bulk, true)
+  limb(b, farShoulder, farElbow, 5.6 * armScale, true)
+  limb(b, farElbow, farHand, 5.35 * armScale, true)
   glove(b, farHand, true)
-  limb(b, hip, backKnee, 7.35 * bulk)
-  limb(b, backKnee, backFoot, 6.7 * bulk)
+  limb(b, hip, backKnee, 7.35 * legScale)
+  limb(b, backKnee, backFoot, 6.7 * legScale)
   shoe(b, backFoot, false, pal, evoId)
 
   // Bend through the spine instead of skewing the figure.
-  const torso = `M${sx} ${sy} Q${sx + 0.4 * (hx - sx) - 5} ${sy + 0.53 * (hy - sy)} ${hx} ${hy}`
-  stroke(torso, ink, 20 * bulk)
-  const torsoMat =
-    evoId === 'prehistoric'
-      ? linear(sx - 10, sy + 1, sx + 10, sy - 4, '#c78c56', '#9e6839', '#6e4522', '#422811')
-      : linear(sx - 10, sy + 1, sx + 10, sy - 4, '#716055', '#333840', '#171c24', '#0b111a')
-  stroke(torso, torsoMat, 17 * bulk)
-  oval(hx, hy, 9.5 * bulk, 9.4 * bulk, evoId === 'prehistoric' ? '#7a4d24' : '#161b23')
+  if (evoId === 'rookie') {
+    // Plump buttoned red capsule cardigan torso aligned along spine
+    c.save()
+    c.translate((sx + hx) * 0.5, (sy + hy) * 0.5)
+    c.rotate(Math.atan2(-(hx - sx), hy - sy))
+    b.box(
+      -20,
+      -34,
+      40,
+      68,
+      20,
+      linear(-20, -10, 20, 14, '#ff684f', '#e03522', '#9c1b10'),
+      ink,
+      2.4,
+    )
+    // Soft warm key highlight along front left edge + subtle collar rim
+    stroke('M-11 -22 Q-14 0 -10 21', '#ffb09e66', 3.2)
+    stroke('M-11 -32 Q0 -26 11 -32', '#6e110a', 2)
+    // Vertical cardigan buttons down the front
+    for (const by of [-18, -6, 6, 18]) {
+      oval(6, by, 2.1, 2.1, '#6b130a')
+      oval(5.3, by - 0.7, 0.8, 0.8, '#ff9b85aa')
+    }
+    c.restore()
+  } else {
+    const torso = `M${sx} ${sy} Q${sx + 0.4 * (hx - sx) - 5} ${sy + 0.53 * (hy - sy)} ${hx} ${hy}`
+    stroke(torso, ink, 20 * bulk)
+    const torsoMat =
+      evoId === 'prehistoric'
+        ? linear(sx - 10, sy + 1, sx + 10, sy - 4, '#c78c56', '#9e6839', '#6e4522', '#422811')
+        : linear(sx - 10, sy + 1, sx + 10, sy - 4, '#716055', '#333840', '#171c24', '#0b111a')
+    stroke(torso, torsoMat, 17 * bulk)
+    oval(hx, hy, 9.5 * bulk, 9.4 * bulk, evoId === 'prehistoric' ? '#7a4d24' : '#161b23')
+  }
 
   // Full character torso costumes
   if (evoId === 'brawler') {
@@ -790,20 +863,22 @@ export function runner(b, p, t) {
     }
   }
 
-  limb(b, shoulders, p.head, 6.4 * Math.min(1.22, bulk))
-  limb(b, shoulders, elbow, 6.15 * bulk)
-  limb(b, elbow, grip, 5.85 * bulk)
-  const [ex, ey] = elbow,
-    [gx, gy] = grip
-  c.save()
-  c.translate(gx + (ex - gx) * 0.31, gy + (ey - gy) * 0.31)
-  c.rotate(Math.atan2(gy - ey, gx - ex))
-  fill('M-3 -6 L3 -6 L3 6 L-3 6Z', linear(0, -6, 0, 6, ...pal.wrist))
-  if (evoId === 'prehistoric') {
-    // Ivory bone spike guard
-    fill('M-1 -6 L1 -13 L3 -6 Z', '#fff7db', '#382108', 1)
+  limb(b, shoulders, p.head, 6.4 * (evoId === 'rookie' ? 0.62 : Math.min(1.22, bulk)))
+  limb(b, shoulders, elbow, 6.15 * armScale)
+  limb(b, elbow, grip, 5.85 * armScale)
+  if (evoId !== 'rookie') {
+    const [ex, ey] = elbow,
+      [gx, gy] = grip
+    c.save()
+    c.translate(gx + (ex - gx) * 0.31, gy + (ey - gy) * 0.31)
+    c.rotate(Math.atan2(gy - ey, gx - ex))
+    fill('M-3 -6 L3 -6 L3 6 L-3 6Z', linear(0, -6, 0, 6, ...pal.wrist))
+    if (evoId === 'prehistoric') {
+      // Ivory bone spike guard
+      fill('M-1 -6 L1 -13 L3 -6 Z', '#fff7db', '#382108', 1)
+    }
+    c.restore()
   }
-  c.restore()
   glove(b, grip, false)
   head(b, p, t)
   if (p.drinking > 0.08) {
