@@ -5,7 +5,7 @@ import { STEP, TANK, fly, targetX } from '../src/physics.js'
 import { pose } from '../src/rig.js'
 import { career, recordWin, total, rank, characterLevel, allEvolutions } from '../src/ranking.js'
 import { selectMenu, results, pauseMenu } from '../src/dialogs.js'
-import { WIN_MOODS, LOSE_MOODS, pickSpeech } from '../src/character.js'
+import { WIN_MOODS, LOSE_MOODS, SPEECH, pickSpeech } from '../src/character.js'
 import { TOILETS, pickRandomToilet, toiletName } from '../src/toilets.js'
 import { levelAt } from '../src/levels.js'
 import { t, roomName } from '../src/i18n.js'
@@ -283,6 +283,8 @@ test('3x aim support has no time limit while aiming, ends after shot release, an
   assert.equal(g.supports, 0)
   assert.equal(g.useSupport(), false)
   for (const lang of ['en', 'vi', 'es']) {
+    assert.ok(SPEECH[lang].win.length >= 25, `Expected 25+ win quotes for ${lang}`)
+    assert.ok(SPEECH[lang].lose.length >= 20, `Expected 20+ lose quotes for ${lang}`)
     assert.ok(pickSpeech('support', lang).length > 0)
   }
 })
