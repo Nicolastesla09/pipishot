@@ -14,7 +14,10 @@ const bowl = document.querySelector('#bowl')
 const deck = document.querySelector('.deck')
 const banner = document.querySelector('.level')
 const envHud = document.querySelector('#env-hud') || document.querySelector('#wind')
-const c = canvas.getContext('2d', { alpha: false })
+const backdrop = document.querySelector('#backdrop')
+// The scene canvas is transparent: the static room lives on its own layer beneath it,
+// so no full-screen background blit happens per frame.
+const c = canvas.getContext('2d')
 const b = brushes(c)
 function layer(w, h) {
   const el = document.createElement('canvas')
@@ -22,9 +25,11 @@ function layer(w, h) {
   el.height = h
   return el.getContext('2d')
 }
-const background = layer(1, 1)
+const background = backdrop.getContext('2d')
 const body = layer(620, 600)
 const projection = layer(160, 160)
+const softened = layer(160, 160)
+const tiny = layer(56, 56)
 const bodyBrush = brushes(body)
 let w,
   h,
@@ -35,7 +40,10 @@ let w,
   roomAbove,
   zoom = 1,
   userZoom = 1,
-  zoomMode = 'fit'
+  zoomMode = 'fit',
+  reserve = 0,
+  qualityCap = 2,
+  sizedAt = 0
 let lastGame
 export function getZoom() {
   return { mode: zoomMode, factor: userZoom, percent: Math.round(userZoom * 100) }
@@ -56,31 +64,61 @@ export function setZoom(action) {
 function changeRoom(index) {
   paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, ground, baseY, index)
 }
-function resize() {
-  dpr = Math.min(window.devicePixelRatio, 2)
-  w = canvas.clientWidth
-  h = canvas.clientHeight
-  if (!w || !h) return
-  canvas.width = background.canvas.width = Math.round(w * dpr)
-  canvas.height = background.canvas.height = Math.round(h * dpr)
-  background.setTransform(dpr, 0, 0, dpr, 0, 0)
+// Re-measure the stage. The backing stores are only reallocated when the pixel size
+// changes, and the room is only repainted when its inputs (size, dpr, ground) change.
+// Layout-only changes (banner/HUD text reflowing) merely refresh cached numbers.
+function resize(repaint = false) {
+  const nextDpr = Math.min(window.devicePixelRatio, qualityCap)
+  const nextW = canvas.clientWidth
+  const nextH = canvas.clientHeight
+  if (!nextW || !nextH) return
   const meterTop = deck.getBoundingClientRect().top
-  ground = Math.round(meterTop - clamp(h * 0.017, 4, 20))
-  roomAbove = ground - banner.getBoundingClientRect().bottom - 12
+  const bannerBottom = banner.getBoundingClientRect().bottom
+  const nextGround = Math.round(meterTop - clamp(nextH * 0.017, 4, 20))
+  roomAbove = nextGround - bannerBottom - 12
+  reserve = envHud ? Math.max(0, envHud.getBoundingClientRect().bottom - bannerBottom) : 0
+  const sized = nextDpr !== dpr || nextW !== w || nextH !== h
+  const regrounded = nextGround !== ground
+  dpr = nextDpr
+  w = nextW
+  h = nextH
+  ground = nextGround
+  if (sized) {
+    sizedAt = performance.now()
+    canvas.width = background.canvas.width = Math.round(w * dpr)
+    canvas.height = background.canvas.height = Math.round(h * dpr)
+    background.setTransform(dpr, 0, 0, dpr, 0, 0)
+  }
   const portrait = clamp((ground / w - 0.57) / 0.67, 0, 1)
   baseX = Math.min(w / (WIDTH + portrait * 1.86), ground / 3.88)
   baseY = Math.min(baseX * (1.02 + portrait * 0.94), ground / 3.84)
-  changeRoom(lastGame?.level.room || 0)
+  if (sized || regrounded || repaint) changeRoom(lastGame?.level.room || 0)
   if (lastGame) draw(lastGame)
 }
-const observer = new ResizeObserver(resize)
-for (const el of [canvas, deck, banner]) observer.observe(el)
-room.addEventListener('load', resize)
-atlas.addEventListener('load', resize)
-upright.addEventListener('load', resize)
-bowl.addEventListener('load', resize)
-document.fonts.ready.then(resize)
+// ResizeObserver can fire dozens of times a second while HUD text changes width;
+// coalesce into at most one measurement per frame.
+let pending = 0
+function scheduleResize() {
+  if (pending) return
+  pending = requestAnimationFrame(() => {
+    pending = 0
+    resize()
+  })
+}
+const observer = new ResizeObserver(scheduleResize)
+for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
+for (const el of [room, atlas, upright, bowl]) el.addEventListener('load', () => resize(true))
+document.fonts.ready.then(() => resize())
 resize()
+// Lower the pixel-density ceiling (never raised again) when the device cannot keep up.
+export function resizedAt() {
+  return sizedAt
+}
+export function setQualityCap(cap) {
+  if (cap >= qualityCap) return
+  qualityCap = cap
+  resize()
+}
 export function worldScale() {
   return baseX
 }
@@ -94,11 +132,8 @@ function metrics(g) {
   if (g.level.bumpers) {
     for (const bm of g.level.bumpers) stagePeak = Math.max(stagePeak, bm.y1 + 0.35, bm.y2 + 0.35)
   }
-  const reserve =
-    envHud && w * 0.8 < h && w < 741
-      ? Math.max(0, envHud.getBoundingClientRect().bottom - banner.getBoundingClientRect().bottom)
-      : 0
-  const fitScale = clamp((roomAbove - reserve) / (baseY * (stagePeak + 0.12)), 0.46, 1)
+  const hudReserve = envHud && w * 0.8 < h && w < 741 ? reserve : 0
+  const fitScale = clamp((roomAbove - hudReserve) / (baseY * (stagePeak + 0.12)), 0.46, 1)
   const targetZoom = fitScale * userZoom
   zoom = lastGame === g && g.motion ? zoom + (targetZoom - zoom) * 0.22 : targetZoom
   if (Math.abs(zoom - targetZoom) < 0.001) zoom = targetZoom
@@ -122,10 +157,16 @@ const mirrorFade = stops(projection.createLinearGradient(0, 0, 0, 160), [
 function floorLight(img, light, shade) {
   const [image, x, y, width, height, foot] = img
   const s = projection
+  // Soft edges without a per-frame CSS blur filter: shrink twice, then let the
+  // bilinear upscale smear the silhouette.
   s.clearRect(0, 0, 160, 160)
-  s.filter = 'blur(1.2px)'
   s.drawImage(image, 0, 0, 160, 160)
-  s.filter = 'none'
+  tiny.clearRect(0, 0, 56, 56)
+  tiny.drawImage(s.canvas, 0, 0, 56, 56)
+  softened.clearRect(0, 0, 160, 160)
+  softened.drawImage(tiny.canvas, 0, 0, 160, 160)
+  s.clearRect(0, 0, 160, 160)
+  s.drawImage(softened.canvas, 0, 0)
   s.globalCompositeOperation = 'source-in'
   s.fillStyle = '#201809'
   s.fillRect(0, 0, 160, 160)
@@ -137,9 +178,7 @@ function floorLight(img, light, shade) {
   c.drawImage(s.canvas, 0, y - foot, width, height)
   c.restore()
   s.clearRect(0, 0, 160, 160)
-  s.filter = 'blur(.95px)'
-  s.drawImage(image, 0, 0, 160, 160)
-  s.filter = 'none'
+  s.drawImage(softened.canvas, 0, 0)
   s.globalCompositeOperation = 'destination-in'
   s.fillStyle = mirrorFade
   s.fillRect(0, 0, 160, 160)
@@ -265,7 +304,7 @@ export function draw(g) {
     lift = level.lift || 0
   const t = g.motion ? g.time : 0
   c.setTransform(1, 0, 0, 1, 0, 0)
-  c.drawImage(background.canvas, 0, 0)
+  c.clearRect(0, 0, canvas.width, canvas.height)
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.lineJoin = 'round'
   c.lineCap = 'round'

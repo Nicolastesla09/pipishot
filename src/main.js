@@ -5,7 +5,7 @@ import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo } from './icons.js'
-import { draw, worldScale, setZoom, getZoom } from './stage.js'
+import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
 import { normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
@@ -599,7 +599,40 @@ function finish() {
   audio.play(game.rating ? 'win' : 'lose')
   show('result')
 }
+// Frame-time governor: if the device cannot hold ~45 fps, step the canvas pixel density
+// down (2 -> 1.5 -> 1.25 -> 1). It never steps back up, which avoids oscillation.
+const QUALITY_STEPS = [1.5, 1.25, 1]
+let quality = 2,
+  govFrom = performance.now() + 2000,
+  govSum = 0,
+  govCount = 0,
+  govSlow = 0,
+  govWindow = 0
+function govern(now, dt) {
+  if (document.hidden || paused || dt > 250 || now < govFrom || resizedAt() + 2000 > now) {
+    // Warm-up, pause, tab switch or a recent resize: restart the measurement window.
+    govSum = govCount = govSlow = govWindow = 0
+    return
+  }
+  if (!govWindow) govWindow = now
+  govSum += dt
+  govCount++
+  if (dt > 40) govSlow++
+  if (now - govWindow < 1500) return
+  const average = govSum / govCount,
+    slowShare = govSlow / govCount
+  govSum = govCount = govSlow = govWindow = 0
+  // A steady 30 Hz cadence (battery saver) is smooth, not overloaded: require real drops.
+  if (average <= 22 || slowShare < 0.1) return
+  const effective = Math.min(window.devicePixelRatio, quality)
+  const next = QUALITY_STEPS.find((step) => step < effective - 0.01)
+  if (!next) return
+  quality = next
+  govFrom = now + 2000
+  setQualityCap(next)
+}
 function frame(now) {
+  govern(now, now - last)
   accumulator += Math.min(0.1, (now - last) / 1000)
   last = now
   if (!paused) {

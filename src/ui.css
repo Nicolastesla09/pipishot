@@ -99,11 +99,15 @@ button.held:not(:disabled) {
   filter: brightness(0.96);
 }
 #field,
+#backdrop,
 #scene {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+#backdrop {
+  pointer-events: none;
 }
 #scene {
   cursor: crosshair;
@@ -1510,4 +1514,41 @@ td:last-child {
   dialog {
     backdrop-filter: none;
   }
+}
+/* Touch devices: the glass HUD sits over an animating canvas, so a live backdrop blur is
+   re-rendered by the GPU every frame. Use more opaque panels instead of blurring. */
+@media (pointer: coarse) {
+  :root {
+    --glass: linear-gradient(135deg, #193238f6, #0a1c24f2);
+  }
+  .level-select,
+  .tool,
+  .stepped:not(.big),
+  .gauge,
+  #wind,
+  #tip,
+  .lang-switch,
+  .zoom-switch,
+  #physics,
+  .controls {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .level-select {
+    background: #10272bee;
+  }
+  #tip {
+    background: #09202bee;
+  }
+  .controls {
+    background: linear-gradient(108deg, #10272efa, #10242af8 61%, #0f2128fa);
+  }
+}
+/* Fixed-width digits keep HUD pills from resizing every time a number changes. */
+#tip,
+.run-badge,
+#runScore,
+#runStreak,
+output {
+  font-variant-numeric: tabular-nums;
 }
