@@ -255,7 +255,7 @@ export function draw(g) {
   drawBowl(m, t, tx, lift, g.toilet)
   const p = drawActor(m, g, t)
   foregroundWeather(b, m, t, level)
-  if (!g.firing && !g.ended && g.spent < TANK) aim(b, m, g, forecast, t)
+  if ((!g.firing || g.supportActive) && !g.ended && g.spent < TANK) aim(b, m, g, forecast, t)
   stream(b, m, g)
   drawSpeech(b, m, g, p)
 }

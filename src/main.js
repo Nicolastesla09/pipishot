@@ -1,7 +1,7 @@
 import { pauseMenu, selectMenu, results, ranking, PAGE_SIZE } from './dialogs.js'
 import { Sounds } from './audio.js'
 import { career, recordWin, total, characterLevel } from './ranking.js'
-import { Game, BOOST } from './game.js'
+import { Game, BOOST, SUPPORT_DURATION } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo, starsRow } from './icons.js'
@@ -59,6 +59,7 @@ function applyLangUI() {
   $('holdHint').textContent = t(lang, 'holdHint')
   $('fireKeyHint').textContent = t(lang, 'fireKeyHint')
   $('drinkKeyHint').textContent = t(lang, 'drinkKeyHint')
+  $('supportKeyHint').textContent = t(lang, 'supportKeyHint')
   $('tank').title = t(lang, 'waterLeft')
   $('tank').setAttribute('aria-label', t(lang, 'waterLeft'))
   $('stamina').title = t(lang, 'stamina')
@@ -97,6 +98,8 @@ function setLanguage(next) {
   applyLangUI()
   if (game) {
     lastBottles = -1
+    lastSupports = -1
+    lastSupportActive = false
     lastRating = -1
     $('tip').querySelector('span').dataset.dirty = '1'
     updateEnvHUD(true)
@@ -132,6 +135,8 @@ let drag,
   page = 0,
   lastStamina = -1,
   lastBottles = -1,
+  lastSupports = -1,
+  lastSupportActive = false,
   lastSpent = -1,
   lastRating = -1
 
@@ -166,6 +171,21 @@ function updateHUD() {
     drink.title = t(lang, 'drinkTitle', { n: game.bottles, boost: BOOST })
     lastBottles = game.bottles
   }
+  const supActive = game.supportActive
+  if (game.supports !== lastSupports || supActive !== lastSupportActive) {
+    const sup = $('support')
+    sup.querySelector('span').textContent = supActive
+      ? Math.max(1, Math.ceil(game.supportUntil - game.time)) + 's'
+      : String(game.supports)
+    sup.classList.toggle('active', supActive)
+    sup.classList.toggle('empty', game.supports <= 0 && !supActive)
+    sup.setAttribute('aria-label', t(lang, 'supportAria', { n: game.supports }))
+    sup.title = t(lang, 'supportTitle', { n: game.supports })
+    lastSupports = game.supports
+    lastSupportActive = supActive
+  } else if (supActive) {
+    $('support').querySelector('span').textContent = Math.max(1, Math.ceil(game.supportUntil - game.time)) + 's'
+  }
   const tip = $('tip')
   const tipSpan = tip.querySelector('span')
   const amount = game.accuracy + ' / ' + game.level.goals[0] + '%'
@@ -189,6 +209,25 @@ function updateHUD() {
       })
     lastRating = game.rating
   }
+}
+
+function triggerSupport() {
+  if (paused || game.ended || game.spent === TANK) return
+  const used = game.useSupport()
+  const notice = $('notice')
+  notice.textContent = used
+    ? t(lang, 'supportUsed', { sec: SUPPORT_DURATION })
+    : game.supportActive
+      ? t(lang, 'supportAlready')
+      : t(lang, 'supportEmpty')
+  game.noticeEnd = game.time + 1.4
+  if (used && game.motion)
+    $('support').animate?.([{ scale: '1.22' }, { scale: '1' }], {
+      duration: 280,
+      easing: 'ease-out',
+    })
+  updateHUD()
+  draw(game)
 }
 
 function drink() {
@@ -282,7 +321,8 @@ function start(index, keepToilet = false) {
   paused = false
   drag = null
   currentDialog = null
-  lastStamina = lastBottles = lastSpent = lastRating = -1
+  lastStamina = lastBottles = lastSupports = lastSpent = lastRating = -1
+  lastSupportActive = false
   adjust(game.angle, game.power)
   applyLangUI()
   updateEnvHUD(true)
@@ -398,6 +438,14 @@ $('drink').onpointerdown = (e) => {
 $('drink').onclick = (e) => {
   if (!e.detail && !e.pointerType) drink()
 }
+$('support').onpointerdown = (e) => {
+  if (e.button !== 0) return
+  e.preventDefault()
+  triggerSupport()
+}
+$('support').onclick = (e) => {
+  if (!e.detail && !e.pointerType) triggerSupport()
+}
 for (const id of ['ranking', 'sound', 'pause', 'select', 'reset']) $(id).onclick = () => action(id)
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()
@@ -476,6 +524,7 @@ document.addEventListener('keydown', (e) => {
     action('pause')
   }
   if (e.code === 'KeyB') drink()
+  if (e.code === 'KeyH') triggerSupport()
   if (e.code === 'KeyM') action('sound')
   if (e.code === 'KeyR') action('reset')
 })

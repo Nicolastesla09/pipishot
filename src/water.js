@@ -5,7 +5,9 @@ export function aim(b, m, game, forecast, t) {
   const { c, oval, stroke, linear, radial } = b
   const { X, Y, u } = m
   const { path } = forecast
-  const limit = game.level.guide
+  const assisted = !!game.supportActive
+  const onTarget = forecast.type === 'water'
+  const limit = assisted ? 999 : game.level.guide
   let travelled = 0
   // There may be too little free space between the glove and the torso
   // even for one guide dot. Keep the selected direction visible there.
@@ -21,7 +23,7 @@ export function aim(b, m, game, forecast, t) {
     stroke(arrow, '#ffb839', 4)
     c.restore()
   }
-  const gap = Math.max(8, u * 0.18)
+  const gap = Math.max(8, u * (assisted ? 0.2 : 0.18))
   let step = gap * (0.8 + ((t * 0.72) % 1))
   const radius = clamp(u * 0.029, 1.7, 5.4)
   for (let i = 1; i < path.length; i++) {
@@ -40,18 +42,39 @@ export function aim(b, m, game, forecast, t) {
     const meters = Math.hypot(z.x - a.x, z.y - a.y)
     while (step < length) {
       const along = (travelled + (meters * step) / length) / limit
-      if (along >= 1) break
-      c.globalAlpha = clamp(3.25 * (1 - along), 0, 1)
+      if (!assisted && along >= 1) break
+      c.globalAlpha = assisted ? 0.92 : clamp(3.25 * (1 - along), 0, 1)
       const x = X(a.x) + (dx * step) / length,
         y = Y(a.y) + (dy * step) / length
-      const r = radius * (1 - 0.45 * along * along)
-      oval(x, y, r * 3, r * 3, radial(x, y, 0, x, y, r * 3, '#ffce188c', '#ffc21b00'))
-      oval(x, y, r, r, linear(x, y - r, x, y + r, '#fffee3', '#ffe94e', '#ffb51a'), 0, '#feac14a3', 0.55)
+      const r = assisted ? radius * 0.92 : radius * (1 - 0.45 * along * along)
+      if (assisted && onTarget) {
+        oval(x, y, r * 2.8, r * 2.8, radial(x, y, 0, x, y, r * 2.8, '#28f5be80', '#28f5be00'))
+        oval(x, y, r, r, linear(x, y - r, x, y + r, '#e6fff7', '#5effc8', '#14c99e'), 0, '#14d4a8aa', 0.6)
+      } else {
+        oval(x, y, r * 3, r * 3, radial(x, y, 0, x, y, r * 3, '#ffce188c', '#ffc21b00'))
+        oval(x, y, r, r, linear(x, y - r, x, y + r, '#fffee3', '#ffe94e', '#ffb51a'), 0, '#feac14a3', 0.55)
+      }
       step += gap
     }
     step -= length
     travelled += meters
-    if (travelled >= limit) break
+    if (!assisted && travelled >= limit) break
+  }
+  if (assisted && path.length > 1) {
+    const end = path.at(-1)
+    const ex = X(end.x),
+      ey = Y(end.y)
+    const pulse = 1 + Math.sin(t * 7) * 0.14
+    const ringR = clamp(u * 0.14, 9, 17) * pulse
+    c.globalAlpha = 0.96
+    const col = onTarget ? '#45ffc8' : '#ffd24a'
+    oval(ex, ey, ringR, ringR, onTarget ? '#22f0b530' : '#ffd24a24', 0, col, 2.2)
+    stroke(
+      `M${ex - ringR * 1.45} ${ey} H${ex - ringR * 0.55} M${ex + ringR * 0.55} ${ey} H${ex + ringR * 1.45} M${ex} ${ey - ringR * 1.45} V${ey - ringR * 0.55} M${ex} ${ey + ringR * 0.55} V${ey + ringR * 1.45}`,
+      col,
+      2,
+    )
+    oval(ex, ey, 2.6, 2.6, '#fff')
   }
   c.globalAlpha = 1
   // Compact physics vectors near launch origin: v0 (cyan) and net a (amber-coral)

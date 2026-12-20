@@ -32,6 +32,8 @@ const shapes = {
   heat: '<path d="M12 2c2 4-2 6 0 10a4 4 0 0 0 4-4c3 3 3 10-4 13-7-3-7-10-4-13 0 2 1 3 2 3 0-3 0-5 2-9Z" fill="currentColor" stroke-width="1.2"/>',
   physics: '<path d="M4 20V4m0 16h16M4 16l6-6 4 3 6-7"/>',
   vibrate: '<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 8v8M21 8v8"/>',
+  support:
+    '<circle cx="12" cy="12" r="8"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>',
 }
 export const icon = (name) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`

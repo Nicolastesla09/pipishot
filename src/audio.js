@@ -196,6 +196,7 @@ export class Sounds {
     else if (event === 'miss') this.vibrate([14], 140)
     else if (event === 'bounce') this.vibrate([14, 22, 10], 80)
     else if (event === 'drink') this.vibrate([12, 25, 22], 0)
+    else if (event === 'support') this.vibrate([10, 22, 16], 0)
     else if (event === 'head' || event === 'body' || event === 'leg') this.vibrate([32, 26, 32], 120)
     else if (event === 'star') this.vibrate([18, 25, 36], 0)
     else if (event === 'win') this.vibrate([28, 35, 28, 35, 75], 0)
@@ -220,6 +221,10 @@ export class Sounds {
     if (event === 'drink') {
       this.tone(560, 0.16, 1040, 0.075)
       this.tone(810, 0.19, 1320, 0.057, 0.13)
+    }
+    if (event === 'support') {
+      this.tone(660, 0.12, 1320, 0.065)
+      this.tone(990, 0.16, 1560, 0.05, 0.08)
     }
     if (event === 'leg') this.tone(250, 0.22, 890, 0.09, 0, 'triangle')
     if (event === 'body') this.tone(360, 0.18, 160, 0.09, 0, 'triangle')

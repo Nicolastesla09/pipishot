@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Game, BOOST } from '../src/game.js'
+import { Game, BOOST, SUPPORTS, SUPPORT_DURATION } from '../src/game.js'
 import { STEP, TANK, fly, targetX } from '../src/physics.js'
 import { pose } from '../src/rig.js'
 import { career, recordWin, total, rank, characterLevel, allEvolutions } from '../src/ranking.js'
@@ -249,4 +249,25 @@ test('6-tier rank evolution peaks at Prehistoric Apex and boosts stamina regen +
   advance(rookie, 120)
   advance(apex, 120)
   assert.ok(apex.stamina > rookie.stamina)
+})
+
+test('3x aim support activates, blocks double-use, expires after duration, and caps at 3', () => {
+  const g = new Game(0, false)
+  assert.equal(g.supports, SUPPORTS)
+  assert.equal(SUPPORTS, 3)
+  assert.equal(g.supportActive, false)
+  for (let i = 0; i < 3; i++) {
+    assert.equal(g.useSupport(), true)
+    assert.equal(g.supportActive, true)
+    assert.equal(g.supports, 2 - i)
+    // Cannot stack while active
+    assert.equal(g.useSupport(), false)
+    advance(g, Math.ceil(SUPPORT_DURATION * 120) + 5)
+    assert.equal(g.supportActive, false)
+  }
+  assert.equal(g.supports, 0)
+  assert.equal(g.useSupport(), false)
+  for (const lang of ['en', 'vi', 'es']) {
+    assert.ok(pickSpeech('support', lang).length > 0)
+  }
 })

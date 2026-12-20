@@ -9,6 +9,8 @@ import { characterLevel } from './ranking.js'
 
 export const BOOST = 35
 export const BOTTLES = 3
+export const SUPPORTS = 3
+export const SUPPORT_DURATION = 6
 
 export class Game {
   constructor(index, motion = true, toilet = null, opts = {}) {
@@ -24,6 +26,8 @@ export class Game {
     this.reaction = this.selfHits = 0
     this.stamina = 100
     this.bottles = BOTTLES
+    this.supports = SUPPORTS
+    this.supportUntil = -1
     this.beads = []
     this.lastShot = -1
     this.misses = { short: 0, far: 0, wall: 0 }
@@ -78,6 +82,17 @@ export class Game {
       started: this.time,
     }
     if (notify && priority >= 2) this.feedback('talk')
+  }
+  get supportActive() {
+    return !this.ended && this.time < this.supportUntil
+  }
+  useSupport() {
+    if (this.supports <= 0 || this.supportActive || this.ended || this.spent >= TANK) return false
+    this.supports--
+    this.supportUntil = this.time + SUPPORT_DURATION
+    this.feedback('support')
+    this.say('support', 2, 1.9)
+    return true
   }
   drink() {
     if (this.bottles <= 0 || this.stamina >= 100 || this.ended || this.spent >= TANK) return false
