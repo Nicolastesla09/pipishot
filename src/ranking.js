@@ -83,7 +83,7 @@ export function recordWin(data, g, lang = 'en') {
   )
   const old = data.records[g.index]?.points || 0
   const gain = Math.max(0, points - old)
-  if (gain > 0) data.records[g.index] = { points, hits: g.hits, time }
+  if (gain > 0) data.records[g.index] = { points, hits: Math.min(TANK, g.hits), time }
   data.best[g.index] = Math.max(data.best[g.index] || 0, g.rating)
   const updated = rank(before + gain, lang)
   const beforeEvo = characterLevel(before, lang)

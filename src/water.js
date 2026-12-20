@@ -26,15 +26,30 @@ export function aim(b, m, game, forecast, t) {
   const gap = Math.max(8, u * (assisted ? 0.2 : 0.18))
   let step = gap * (0.8 + ((t * 0.72) % 1))
   const radius = clamp(u * 0.029, 1.7, 5.4)
+  if (assisted && path.length > 1) {
+    // Crisp continuous billiards cue guide line along the entire path
+    c.save()
+    c.beginPath()
+    c.moveTo(X(path[0].x), Y(path[0].y))
+    for (let i = 1; i < path.length; i++) c.lineTo(X(path[i].x), Y(path[i].y))
+    c.setLineDash([9, 6])
+    c.lineDashOffset = -t * 36
+    c.lineWidth = 2.6
+    c.strokeStyle = onTarget ? '#45ffc8cc' : '#ffd24abb'
+    c.shadowColor = onTarget ? '#28f5be88' : '#ffb81c66'
+    c.shadowBlur = 8
+    c.stroke()
+    c.restore()
+  }
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1],
       z = path[i]
     if (z.bounced) {
       const bx = X(z.x),
         by = Y(z.y)
-      c.globalAlpha = 0.92
-      oval(bx, by, radius * 2.1, radius * 2.1, '#5ef6ff38', 0, '#72f7ff', 1.6)
-      oval(bx, by, radius * 0.85, radius * 0.85, '#fff')
+      c.globalAlpha = 0.96
+      oval(bx, by, radius * (assisted ? 2.9 : 2.1), radius * (assisted ? 2.9 : 2.1), '#5ef6ff44', 0, '#72f7ff', assisted ? 2.2 : 1.6)
+      oval(bx, by, radius * 1.1, radius * 1.1, '#fff')
     }
     const dx = X(z.x) - X(a.x),
       dy = Y(z.y) - Y(a.y)
@@ -46,9 +61,9 @@ export function aim(b, m, game, forecast, t) {
       c.globalAlpha = assisted ? 0.92 : clamp(3.25 * (1 - along), 0, 1)
       const x = X(a.x) + (dx * step) / length,
         y = Y(a.y) + (dy * step) / length
-      const r = assisted ? radius * 0.92 : radius * (1 - 0.45 * along * along)
+      const r = assisted ? radius * 0.85 : radius * (1 - 0.45 * along * along)
       if (assisted && onTarget) {
-        oval(x, y, r * 2.8, r * 2.8, radial(x, y, 0, x, y, r * 2.8, '#28f5be80', '#28f5be00'))
+        oval(x, y, r * 2.6, r * 2.6, radial(x, y, 0, x, y, r * 2.6, '#28f5be80', '#28f5be00'))
         oval(x, y, r, r, linear(x, y - r, x, y + r, '#e6fff7', '#5effc8', '#14c99e'), 0, '#14d4a8aa', 0.6)
       } else {
         oval(x, y, r * 3, r * 3, radial(x, y, 0, x, y, r * 3, '#ffce188c', '#ffc21b00'))
@@ -75,6 +90,18 @@ export function aim(b, m, game, forecast, t) {
       2,
     )
     oval(ex, ey, 2.6, 2.6, '#fff')
+    if (forecast.bounces > 0 || onTarget) {
+      const label = forecast.bounces > 0 ? `BANK ×${forecast.bounces}` : 'LOCKED'
+      c.save()
+      c.font = '800 10px "Be Vietnam Pro", sans-serif'
+      c.textAlign = 'center'
+      c.strokeStyle = '#071d22dd'
+      c.lineWidth = 3
+      c.strokeText(label, ex, ey - ringR - 6)
+      c.fillStyle = col
+      c.fillText(label, ex, ey - ringR - 6)
+      c.restore()
+    }
   }
   c.globalAlpha = 1
   const level = game.level

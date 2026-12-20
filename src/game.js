@@ -8,9 +8,10 @@ import { normalizeLang, roomName } from './i18n.js'
 import { characterLevel } from './ranking.js'
 
 export const BOOST = 35
+export const WATER_BOOST = 70
+export const DRINK_DURATION = 0.9
 export const BOTTLES = 3
 export const SUPPORTS = 3
-export const SUPPORT_DURATION = 6
 
 export class Game {
   constructor(index, motion = true, toilet = null, opts = {}) {
@@ -26,8 +27,10 @@ export class Game {
     this.reaction = this.selfHits = 0
     this.stamina = 100
     this.bottles = BOTTLES
+    this.drinkAnim = 0
     this.supports = SUPPORTS
-    this.supportUntil = -1
+    this.supportActive = false
+    this.supportFired = false
     this.beads = []
     this.lastShot = -1
     this.misses = { short: 0, far: 0, wall: 0 }
@@ -63,7 +66,7 @@ export class Game {
     return stars(this.hits, this.level.goals)
   }
   get accuracy() {
-    return Math.floor((this.hits * 100) / TANK)
+    return Math.min(100, Math.floor((this.hits * 100) / TANK))
   }
   get activePower() {
     return this.power * (0.61 + 0.0039 * this.stamina) * weatherOf(this.level).speedScale
@@ -83,21 +86,27 @@ export class Game {
     }
     if (notify && priority >= 2) this.feedback('talk')
   }
-  get supportActive() {
-    return !this.ended && this.time < this.supportUntil
-  }
   useSupport() {
     if (this.supports <= 0 || this.supportActive || this.ended || this.spent >= TANK) return false
     this.supports--
-    this.supportUntil = this.time + SUPPORT_DURATION
+    this.supportActive = true
+    this.supportFired = false
     this.feedback('support')
     this.say('support', 2, 1.9)
     return true
   }
   drink() {
-    if (this.bottles <= 0 || this.stamina >= 100 || this.ended || this.spent >= TANK) return false
+    if (
+      this.bottles <= 0 ||
+      this.ended ||
+      this.spent >= TANK ||
+      (this.stamina >= 100 && this.spent <= 0)
+    )
+      return false
     this.stamina = Math.min(100, this.stamina + BOOST)
+    this.spent = Math.max(0, this.spent - WATER_BOOST)
     this.bottles--
+    this.drinkAnim = DRINK_DURATION
     this.feedback('drink')
     this.say('drink', 2, 1.8)
     return true
@@ -127,11 +136,22 @@ export class Game {
     }
     this.spent++
     this.cooldown = 2
-    if (this.spent >= TANK) this.firing = false
+    if (this.spent >= TANK) {
+      this.firing = false
+      this.supportActive = false
+      this.supportFired = false
+    }
   }
   tap(on) {
+    const wasFiring = this.firing
     this.firing = on && this.spent < TANK && !this.ended
-    if (this.firing) this.emit()
+    if (this.firing) {
+      if (this.supportActive) this.supportFired = true
+      this.emit()
+    } else if (wasFiring && this.supportActive && this.supportFired) {
+      this.supportActive = false
+      this.supportFired = false
+    }
   }
   ricochet(d, hit) {
     this.bankHits++
@@ -235,6 +255,7 @@ export class Game {
   step() {
     if (this.ended) return
     this.reaction = Math.max(0, this.reaction - STEP)
+    this.drinkAnim = Math.max(0, this.drinkAnim - STEP)
     stepPose(this, STEP)
     if (!this.firing && this.spent < TANK && this.time - this.lastShot >= 0.26) {
       this.stamina = Math.min(100, this.stamina + STEP * 15 * this.evolution.staminaRegen)

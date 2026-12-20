@@ -110,8 +110,8 @@ test('a continuous default hold misses the objective, three well-timed boosts ca
     const g = new Game(0, false)
     if (assist) g.power = 72
     g.tap(true)
-    for (let frame = 0; frame < 1000 && !g.ended; frame++) {
-      if (assist && [99, 199, 299].includes(frame)) assert.ok(g.drink())
+    for (let frame = 0; frame < 2400 && !g.ended; frame++) {
+      if (assist && [150, 350, 550].includes(frame)) assert.ok(g.drink())
       g.step()
     }
     assert.equal(g.rating, assist ? 3 : 0)

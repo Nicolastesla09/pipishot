@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Game, BOOST, SUPPORTS, SUPPORT_DURATION } from '../src/game.js'
+import { Game, BOOST, WATER_BOOST, SUPPORTS } from '../src/game.js'
 import { STEP, TANK, fly, targetX } from '../src/physics.js'
 import { pose } from '../src/rig.js'
 import { career, recordWin, total, rank, characterLevel, allEvolutions } from '../src/ranking.js'
@@ -61,23 +61,24 @@ test('kidney strength drains faster at high pressure, restores only on release, 
   advance(full, 400)
   assert.equal(full.stamina, 100)
 })
-test('three drinks replenish stamina but leave the ammunition unchanged', () => {
+test('three drinks replenish both water and stamina and trigger drinking animation', () => {
   const g = new Game(0)
   for (let i = 0; i < 3; i++) {
     g.tap(true)
-    advance(g, i === 0 ? 214 : 43)
+    advance(g, i === 0 ? 214 : 90)
     g.tap(false)
     const energy = g.stamina,
       spent = g.spent
     assert.ok(g.drink())
     assert.equal(g.stamina, Math.min(100, energy + BOOST))
-    assert.equal(g.spent, spent)
+    assert.equal(g.spent, Math.max(0, spent - WATER_BOOST))
+    assert.ok(g.drinkAnim > 0)
     assert.equal(g.bottles, 2 - i)
   }
   g.tap(true)
   advance(g, 4)
   assert.equal(g.drink(), false)
-  advance(g, 850)
+  advance(g, 1600)
   assert.ok(g.ended)
   assert.equal(g.spent, TANK)
   assert.equal(new Game(g.index).bottles, 3)
@@ -257,7 +258,7 @@ test('6-tier rank evolution peaks at Prehistoric Apex and boosts stamina regen +
   assert.ok(apex.stamina > rookie.stamina)
 })
 
-test('3x aim support activates, blocks double-use, expires after duration, and caps at 3', () => {
+test('3x aim support has no time limit while aiming, ends after shot release, and caps at 3', () => {
   const g = new Game(0, false)
   assert.equal(g.supports, SUPPORTS)
   assert.equal(SUPPORTS, 3)
@@ -268,7 +269,14 @@ test('3x aim support activates, blocks double-use, expires after duration, and c
     assert.equal(g.supports, 2 - i)
     // Cannot stack while active
     assert.equal(g.useSupport(), false)
-    advance(g, Math.ceil(SUPPORT_DURATION * 120) + 5)
+    // Unlimited time while aiming (30s = 3600 steps)
+    advance(g, 3600)
+    assert.equal(g.supportActive, true)
+    // Deactivates cleanly after completing an assisted shot burst
+    g.tap(true)
+    advance(g, 10)
+    assert.equal(g.supportActive, true)
+    g.tap(false)
     assert.equal(g.supportActive, false)
   }
   assert.equal(g.supports, 0)

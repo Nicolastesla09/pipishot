@@ -385,6 +385,11 @@ function head(b, p, t) {
     oval(10, 6, 3.6, 2.4, ink)
     oval(23, 5, 3, 2.2, ink)
     stroke('M11 18 Q16 16 22 18', ink, 2.3)
+  } else if (mood === 'drinking') {
+    // Happy gulping eyes & open mouth tilted toward bottle
+    stroke('M4 7 Q9 2 14 7 M20 6 Q24 2 28 6', ink, 2.6)
+    oval(17, 17, 4.6, 5.2, ink)
+    oval(17, 19.2, 2.8, 2.2, '#4cc9ff')
   } else if (mood === 'strained') {
     stroke('M2 -1 L14 3 M28 -2 L20 2', ink, 3)
     stroke('M4 6 L13 7 M20 6 L27 5', ink, 2.8)
@@ -527,4 +532,19 @@ export function runner(b, p, t) {
   c.restore()
   glove(b, grip, false)
   head(b, p, t)
+  if (p.drinking > 0.08) {
+    // Tilted blue water bottle lifted toward the stickman's mouth
+    c.save()
+    c.translate(p.farHand[0], p.farHand[1])
+    c.rotate(-0.82 - p.drinking * 0.52)
+    b.box(-7, -26, 14, 24, 4, '#d6f7ff', '#0b4a6e', 1.4)
+    b.box(-5.5, -16, 11, 13, 2.5, linear(-6, -16, 6, -3, '#54d9ff', '#0c8fe8'))
+    b.box(-4, -31, 8, 6, 1.5, '#0995ff', '#073c63', 1.2)
+    stroke('M-2.5 -10 H2.5 M0 -12.5 V-7.5', '#ffffffdd', 1.4)
+    // Gulp droplets entering mouth
+    const d1 = (t * 16) % 8
+    oval(0, -34 - d1, 2, 2.8, '#5eeaff')
+    oval(-1.5, -39 - ((d1 + 4) % 8), 1.6, 2.2, '#b9f7ff')
+    c.restore()
+  }
 }

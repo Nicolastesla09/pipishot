@@ -47,12 +47,22 @@ export function pose(g, t) {
   const grip = [-4.5, -ORIGIN.y * 100 + 1.5]
   const backFoot = [-41, -10],
     frontFoot = zone === 'leg' ? [9 + 15 * flinch, -10 - 23 * flinch] : [9, -10]
-  const farHand = [grip[0] + 0.5, grip[1] - 5]
+  const drinking =
+    g.drinkAnim > 0 && g.motion
+      ? Math.sin(clamp((0.9 - g.drinkAnim) / 0.9, 0, 1) * Math.PI)
+      : 0
+  const baseHand = [grip[0] + 0.5, grip[1] - 5]
+  const mouthTarget = [head[0] + 24, head[1] + 15]
+  const farHand = [
+    baseHand[0] + (mouthTarget[0] - baseHand[0]) * drinking,
+    baseHand[1] + (mouthTarget[1] - baseHand[1]) * drinking,
+  ]
   const elbow = joint(shoulders, grip, 34, 33, -1)
   const farShoulder = [shoulders[0] + 2, shoulders[1] + 0.5]
   let mood = 'focused'
   if (zone) mood = zone
   else if (g.endMood) mood = g.endMood
+  else if (drinking > 0.15) mood = 'drinking'
   else if (g.firing) mood = g.stamina < 30 ? 'strained' : 'firing'
   else if (weather === 'cold') mood = 'shivering'
   else if (weather === 'heat') mood = 'sweating'
@@ -76,13 +86,15 @@ export function pose(g, t) {
     mood,
     weather,
     shiver,
+    drinking,
     evolution: g.evolution || { level: 1, id: 'rookie', bulk: 0.86 },
     nod:
       flinch * (zone === 'head' ? -0.27 : 0.3) -
       aim * 0.1 +
       breath * 0.009 +
       recoil * 0.055 +
-      shiver * 0.8,
+      shiver * 0.8 -
+      drinking * 0.24,
     blink: g.motion && (t % 4.13 > 3.97 || (t % 9.2 > 4.17 && t % 9.2 < 4.25)),
     wind: windAt(g.level, t) * 0.055 + recoil * 0.65,
     firing: g.firing,

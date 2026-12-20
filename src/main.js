@@ -1,7 +1,7 @@
 import { pauseMenu, selectMenu, results, ranking, PAGE_SIZE } from './dialogs.js'
 import { Sounds } from './audio.js'
 import { career, recordWin, total, characterLevel } from './ranking.js'
-import { Game, BOOST, SUPPORT_DURATION } from './game.js'
+import { Game, BOOST } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo } from './icons.js'
@@ -201,17 +201,13 @@ function updateHUD() {
   const supActive = game.supportActive
   if (game.supports !== lastSupports || supActive !== lastSupportActive) {
     const sup = $('support')
-    sup.querySelector('span').textContent = supActive
-      ? Math.max(1, Math.ceil(game.supportUntil - game.time)) + 's'
-      : String(game.supports)
+    sup.querySelector('span').textContent = supActive ? 'ON' : String(game.supports)
     sup.classList.toggle('active', supActive)
     sup.classList.toggle('empty', game.supports <= 0 && !supActive)
     sup.setAttribute('aria-label', t(lang, 'supportAria', { n: game.supports }))
     sup.title = t(lang, 'supportTitle', { n: game.supports })
     lastSupports = game.supports
     lastSupportActive = supActive
-  } else if (supActive) {
-    $('support').querySelector('span').textContent = Math.max(1, Math.ceil(game.supportUntil - game.time)) + 's'
   }
   const tip = $('tip')
   const tipSpan = tip.querySelector('span')
@@ -236,11 +232,11 @@ function triggerSupport() {
   const used = game.useSupport()
   const notice = $('notice')
   notice.textContent = used
-    ? t(lang, 'supportUsed', { sec: SUPPORT_DURATION })
+    ? t(lang, 'supportUsed')
     : game.supportActive
       ? t(lang, 'supportAlready')
       : t(lang, 'supportEmpty')
-  game.noticeEnd = game.time + 1.4
+  game.noticeEnd = game.time + 1.8
   if (used && game.motion)
     $('support').animate?.([{ scale: '1.22' }, { scale: '1' }], {
       duration: 280,
@@ -252,20 +248,27 @@ function triggerSupport() {
 
 function drink() {
   if (paused || game.ended || game.spent === TANK) return
-  const prior = Math.floor(game.stamina)
+  const priorStamina = Math.floor(game.stamina)
+  const priorWater = Math.ceil((100 * (TANK - game.spent)) / TANK)
   const used = game.drink()
   const notice = $('notice')
+  const gainWater = Math.ceil((100 * (TANK - game.spent)) / TANK) - priorWater
+  const gainStamina = Math.floor(game.stamina) - priorStamina
   notice.textContent = used
-    ? t(lang, 'drinkGain', { n: Math.floor(game.stamina) - prior })
+    ? t(lang, 'drinkGain', { water: gainWater, stamina: gainStamina })
     : game.bottles
       ? t(lang, 'drinkFull')
       : t(lang, 'drinkEmpty')
-  game.noticeEnd = game.time + 1.1
-  if (used && game.motion)
-    $('stamina').animate?.([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], {
-      duration: 450,
-    })
+  game.noticeEnd = game.time + 1.3
+  if (used && game.motion) {
+    for (const id of ['tank', 'stamina']) {
+      $(id).animate?.([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], {
+        duration: 450,
+      })
+    }
+  }
   updateHUD()
+  draw(game)
 }
 
 function updateEnvHUD(force = false) {
