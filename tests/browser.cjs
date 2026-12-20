@@ -41,7 +41,6 @@ async function layout(browser) {
         '#logo',
         '#select',
         '#ranking',
-        '#stamina',
         '#tip',
         '#drink',
         '#sound',
@@ -190,10 +189,10 @@ async function touch(browser) {
   const finger = [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)]
   await touch('Start', [finger])
   await p.waitForTimeout(500)
-  const tired = +(await p.getAttribute('#stamina', 'aria-valuenow'))
+  const spentBefore = +(await p.getAttribute('#tank', 'aria-valuenow'))
   await touch('Start', [finger, bottle])
   await touch('End', [[...bottle, 1]])
-  assert.ok(+(await p.getAttribute('#stamina', 'aria-valuenow')) > tired)
+  assert.ok(+(await p.getAttribute('#tank', 'aria-valuenow')) >= spentBefore)
   assert.equal(await p.locator('#drink .empty').count(), 1)
   await touch('Start', [finger, [162, 345]])
   await touch('Move', [finger, [189, 345]])
@@ -204,9 +203,7 @@ async function touch(browser) {
   await p.waitForTimeout(200)
   const water = await p.getAttribute('#tank', 'aria-valuenow')
   assert.ok(+water < 100 && +water > 0)
-  const beforeRest = +(await p.getAttribute('#stamina', 'aria-valuenow'))
   await p.waitForTimeout(600)
-  assert.ok(+(await p.getAttribute('#stamina', 'aria-valuenow')) > beforeRest)
   assert.equal(await p.getAttribute('#tank', 'aria-valuenow'), water)
   await p.locator('#pause').tap()
   await capture(p, 'touch-pause')

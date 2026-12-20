@@ -62,8 +62,6 @@ function applyLangUI() {
   $('supportKeyHint').textContent = t(lang, 'supportKeyHint')
   $('tank').title = t(lang, 'waterLeft')
   $('tank').setAttribute('aria-label', t(lang, 'waterLeft'))
-  $('stamina').title = t(lang, 'stamina')
-  $('stamina').setAttribute('aria-label', t(lang, 'stamina'))
   $('tip').title = t(lang, 'tipTitle')
   $('physics').title = t(lang, 'physicsTitle')
   $('ranking').title = t(lang, 'ranking')
@@ -160,7 +158,6 @@ let drag,
   trigger,
   currentDialog,
   page = 0,
-  lastStamina = -1,
   lastBottles = -1,
   lastSupports = -1,
   lastSupportActive = false,
@@ -180,15 +177,6 @@ function updateHUD() {
     $('tank').querySelector('.liquid div').style.width = water + '%'
     if (game.spent >= TANK) stop()
     lastSpent = game.spent
-  }
-  const energy = Math.floor(game.stamina)
-  if (energy !== lastStamina) {
-    const gauge = $('stamina')
-    gauge.querySelector('span').textContent = energy + '%'
-    gauge.setAttribute('aria-valuenow', energy)
-    gauge.querySelector('.liquid div').style.width = energy + '%'
-    gauge.classList.toggle('low', energy < 40)
-    lastStamina = energy
   }
   if (game.bottles !== lastBottles) {
     const drink = $('drink')
@@ -248,24 +236,20 @@ function triggerSupport() {
 
 function drink() {
   if (paused || game.ended || game.spent === TANK) return
-  const priorStamina = Math.floor(game.stamina)
   const priorWater = Math.ceil((100 * (TANK - game.spent)) / TANK)
   const used = game.drink()
   const notice = $('notice')
   const gainWater = Math.ceil((100 * (TANK - game.spent)) / TANK) - priorWater
-  const gainStamina = Math.floor(game.stamina) - priorStamina
   notice.textContent = used
-    ? t(lang, 'drinkGain', { water: gainWater, stamina: gainStamina })
+    ? t(lang, 'drinkGain', { water: gainWater })
     : game.bottles
       ? t(lang, 'drinkFull')
       : t(lang, 'drinkEmpty')
   game.noticeEnd = game.time + 1.3
   if (used && game.motion) {
-    for (const id of ['tank', 'stamina']) {
-      $(id).animate?.([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], {
-        duration: 450,
-      })
-    }
+    $('tank').animate?.([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], {
+      duration: 450,
+    })
   }
   updateHUD()
   draw(game)
@@ -344,7 +328,7 @@ function start(index, keepToilet = false) {
   paused = false
   drag = null
   currentDialog = null
-  lastStamina = lastBottles = lastSupports = lastSpent = lastRating = -1
+  lastBottles = lastSupports = lastSpent = lastRating = -1
   lastSupportActive = false
   adjust(game.angle, game.power)
   applyLangUI()

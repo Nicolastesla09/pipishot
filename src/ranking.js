@@ -4,12 +4,12 @@ import { RANK_NAMES, EVOLUTION_NAMES, normalizeLang } from './i18n.js'
 const tierFloors = [0, 500, 2100, 5000, 10000, 18000, 30000, 50000]
 
 export const EVOLUTIONS = [
-  { level: 1, min: 0, id: 'rookie', bulk: 0.86, swayScale: 1.0, staminaRegen: 1.0 },
-  { level: 2, min: 500, id: 'brawler', bulk: 1.0, swayScale: 0.92, staminaRegen: 1.06 },
-  { level: 3, min: 2100, id: 'ninja', bulk: 1.08, swayScale: 0.84, staminaRegen: 1.12 },
-  { level: 4, min: 5000, id: 'paladin', bulk: 1.18, swayScale: 0.76, staminaRegen: 1.18 },
-  { level: 5, min: 18000, id: 'warlord', bulk: 1.28, swayScale: 0.68, staminaRegen: 1.24 },
-  { level: 6, min: 50000, id: 'prehistoric', bulk: 1.42, swayScale: 0.6, staminaRegen: 1.32 },
+  { level: 1, min: 0, id: 'rookie', bulk: 0.86, swayScale: 1.0, staminaRegen: 1.0, scoreBonus: 1.0 },
+  { level: 2, min: 500, id: 'brawler', bulk: 1.0, swayScale: 0.9, staminaRegen: 1.06, scoreBonus: 1.05 },
+  { level: 3, min: 2100, id: 'ninja', bulk: 1.08, swayScale: 0.8, staminaRegen: 1.12, scoreBonus: 1.1 },
+  { level: 4, min: 5000, id: 'paladin', bulk: 1.18, swayScale: 0.72, staminaRegen: 1.18, scoreBonus: 1.15 },
+  { level: 5, min: 18000, id: 'warlord', bulk: 1.28, swayScale: 0.64, staminaRegen: 1.24, scoreBonus: 1.2 },
+  { level: 6, min: 50000, id: 'prehistoric', bulk: 1.42, swayScale: 0.55, staminaRegen: 1.32, scoreBonus: 1.25 },
 ]
 
 export function characterLevel(points, lang = 'en') {
@@ -73,21 +73,21 @@ export function recordWin(data, g, lang = 'en') {
   if (!g.rating) return
   const before = total(data)
   const time = Math.round((g.time - g.began) * 10) / 10
-  const points = Math.round(
+  const beforeEvo = characterLevel(before, lang)
+  const rawPoints =
     2.5 * g.hits +
-      150 * g.rating +
-      Math.max(0, 170 - 5 * time) +
-      25 * g.bottles +
-      1.5 * Math.max(0, TANK - g.spent) +
-      140 +
-      110 * Math.log2(g.index + 1),
-  )
+    150 * g.rating +
+    Math.max(0, 170 - 5 * time) +
+    25 * g.bottles +
+    1.5 * Math.max(0, TANK - g.spent) +
+    140 +
+    110 * Math.log2(g.index + 1)
+  const points = Math.round(rawPoints * beforeEvo.scoreBonus)
   const old = data.records[g.index]?.points || 0
   const gain = Math.max(0, points - old)
   if (gain > 0) data.records[g.index] = { points, hits: Math.min(TANK, g.hits), time }
   data.best[g.index] = Math.max(data.best[g.index] || 0, g.rating)
   const updated = rank(before + gain, lang)
-  const beforeEvo = characterLevel(before, lang)
   const evolution = characterLevel(before + gain, lang)
   return {
     points,

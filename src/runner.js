@@ -181,13 +181,59 @@ function head(b, p, t) {
   c.translate(...p.head)
   c.rotate(p.nod)
 
-  // Wild spiky primal hair behind the head for Prehistoric Apex
-  if (evoId === 'prehistoric') {
+  // Distinct full character silhouettes behind/around the head
+  if (evoId === 'ninja') {
+    // Dark shinobi hood/cowl framing the head
+    oval(-1, -1, 36.2, 36.2, linear(-20, -34, 24, 32, '#432180', '#201042', '#110824'), 0, '#0a0516', 2)
+  } else if (evoId === 'paladin') {
+    // Flowing golden knight helmet plume crest
+    const wave = Math.sin(t * 4.5) * 4
     fill(
-      'M-30 -18 L-42 -36 L-22 -28 L-20 -49 L-6 -33 L6 -52 L14 -32 L29 -45 L24 -25 L36 -28 L26 -14 Z',
-      linear(-20, -52, 20, -14, '#2b1d12', '#17100a'),
-      '#0b0805',
+      `M-2 -30 C-18 -54 -40 ${-50 + wave} -52 ${-34 + wave} C-38 -30 -24 -34 -10 -24 Z`,
+      linear(-52, -52, 0, -24, '#247bff', '#144aa8', '#0a2961'),
+      '#091c40',
       1.6,
+    )
+    fill(
+      'M-6 -26 C-28 -30 -38 -14 -34 10 L-22 14 C-18 -2 -12 -14 28 -18 C22 -36 -4 -40 -6 -26 Z',
+      linear(-34, -36, 26, 0, '#fff4b0', '#e0a91d', '#7a5406'),
+      '#4a3102',
+      1.8,
+    )
+  } else if (evoId === 'warlord') {
+    // Horned indigo-and-gold Thunder-God Kabuto helmet
+    fill(
+      'M-18 -22 L-46 -50 L-12 -32 L0 -46 L12 -32 L46 -50 L18 -22 Z',
+      linear(-40, -50, 40, -20, '#fff29c', '#f5b822', '#9e6b05'),
+      '#261b04',
+      1.6,
+    )
+    fill(
+      'M-36 -8 Q-34 -38 0 -38 Q34 -38 36 -8 L24 -12 Q0 -26 -24 -12 Z',
+      linear(-30, -38, 30, -8, '#4f5fff', '#222b8a', '#0f1442'),
+      '#0a0d2b',
+      1.8,
+    )
+  } else if (evoId === 'prehistoric') {
+    // Wild shaggy caveman mane + twin mammoth-tusk crown
+    fill(
+      'M-32 -14 L-48 -30 L-30 -28 L-42 -50 L-18 -34 L-12 -58 L-2 -38 L10 -60 L16 -36 L34 -50 L26 -28 L42 -32 L30 -14 Z',
+      linear(-24, -60, 24, -14, '#3b2412', '#1a0f07'),
+      '#0c0703',
+      1.8,
+    )
+    // Twin curved ivory mammoth tusks
+    fill(
+      'M-26 -14 Q-52 -24 -46 -52 Q-38 -32 -18 -24 Z',
+      linear(-50, -52, -18, -14, '#fffdf0', '#e8d49e', '#997a3d'),
+      '#382108',
+      1.5,
+    )
+    fill(
+      'M22 -18 Q48 -28 46 -54 Q34 -34 14 -24 Z',
+      linear(14, -54, 48, -18, '#fffdf0', '#e8d49e', '#997a3d'),
+      '#382108',
+      1.5,
     )
   }
 
@@ -237,12 +283,13 @@ function head(b, p, t) {
   stroke('M-30 -18 Q-6 -10 24 -20', pal.bandHi, 1.45)
   stroke('M-33 -10 Q-8 -4 19 -9', '#0a162645', 2.7)
   // Crest/fang ornaments on evolved headbands
-  if (evoId === 'paladin') {
-    fill('M9 -20 L16 -24 L21 -16 L15 -10 L8 -15 Z', '#fff4b0', '#704b04', 1.2)
+  if (evoId === 'ninja') {
+    b.box(3, -21, 18, 9, 2.5, linear(3, -21, 21, -12, '#9cf8ff', '#28d8f0', '#0b6885'), '#0a1d26', 1.2)
+  } else if (evoId === 'paladin') {
+    fill('M9 -20 L16 -25 L22 -16 L15 -9 L8 -15 Z', '#fff4b0', '#704b04', 1.2)
   } else if (evoId === 'warlord') {
     fill('M10 -21 L18 -24 L15 -16 L22 -16 L11 -9 L13 -15 Z', '#ffe659', '#14144d', 1)
   } else if (evoId === 'prehistoric') {
-    // Ivory bone & saber-tooth fang ornaments along the headband
     for (const fx of [-16, -2, 12, 24]) {
       fill(`M${fx - 3} -15 L${fx + 3} -15 L${fx + 1} -5 Z`, '#fff7db', '#382108', 1.1)
     }
@@ -574,28 +621,82 @@ export function runner(b, p, t) {
     farHand,
   } = p
 
-  // Evolution aura behind high-tier characters
+  // Evolution aura & signature back gear (cape, katana, thunder-drums, giant club)
   if (pal.aura) {
     const pulse = 1 + Math.sin(t * 4.2) * 0.08
+    const ax = hip[0] - 8,
+      ay = hip[1] - 32
     oval(
-      hip[0] - 8,
-      hip[1] - 32,
-      46 * pulse,
-      78 * pulse,
-      radial(hip[0] - 8, hip[1] - 32, 6, hip[0] - 8, hip[1] - 32, 76 * pulse, pal.aura, '#00000000'),
+      ax,
+      ay,
+      (evoId === 'prehistoric' ? 62 : 48) * pulse,
+      (evoId === 'prehistoric' ? 92 : 78) * pulse,
+      radial(ax, ay, 6, ax, ay, (evoId === 'prehistoric' ? 92 : 76) * pulse, pal.aura, '#00000000'),
     )
   }
 
-  // Warlord lightning sparks behind torso
-  if (evoId === 'warlord') {
-    const flick = Math.sin(t * 22) > -0.2
-    if (flick) {
+  const [sx, sy] = shoulders,
+    [hx, hy] = hip
+
+  if (evoId === 'ninja') {
+    // Katana sword strapped diagonally across back
+    c.save()
+    c.translate(sx - 6, sy + 14)
+    c.rotate(-0.92)
+    b.box(-46, -3.5, 58, 7, 2, linear(-46, 0, 12, 0, '#1d142b', '#4d3a69', '#1a1126'), '#08050d', 1.4)
+    b.box(10, -8, 4, 16, 1.5, '#4ef3ff', '#0a3340', 1)
+    b.box(14, -3.2, 22, 6.4, 2, linear(14, 0, 36, 0, '#5a22d4', '#1d0d40'), '#090414', 1.2)
+    c.restore()
+  } else if (evoId === 'paladin') {
+    // Flowing royal blue knight cape fluttering in wind behind torso
+    const wave = Math.sin(t * 3.8 + p.wind) * 8
+    fill(
+      `M${sx - 6} ${sy - 4} Q${sx - 44} ${sy + 26 + wave * 0.5} ${hx - 54} ${hy + 54 + wave} L${hx - 14} ${hy + 44 + wave * 0.4} Q${hx - 10} ${hy + 12} ${sx + 4} ${sy + 6} Z`,
+      linear(hx - 54, sy, sx + 4, hy + 50, '#2a7dff', '#1348a8', '#0a2559'),
+      '#081a3d',
+      1.8,
+    )
+    stroke(`M${sx - 10} ${sy + 4} Q${sx - 34} ${sy + 28} ${hx - 40} ${hy + 48 + wave * 0.7}`, '#7bb4ff88', 2)
+  } else if (evoId === 'warlord') {
+    // Floating Raijin thunder-drum ring + crackling lightning arcs behind shoulders
+    c.save()
+    c.translate(sx - 10, sy - 6)
+    oval(0, 0, 44, 44, null, 0, '#4855fa88', 3.5)
+    for (let i = 0; i < 6; i++) {
+      const a = t * 0.6 + (i * Math.PI * 2) / 6
+      const dx = Math.cos(a) * 44,
+        dy = Math.sin(a) * 44
+      oval(dx, dy, 8, 8, radial(dx - 2, dy - 2, 0, dx, dy, 8, '#fff29c', '#d9a41a', '#573c05'), 0, '#14144d', 1.4)
+    }
+    c.restore()
+    if (Math.sin(t * 20) > -0.3) {
       stroke(
-        `M${shoulders[0] - 28} ${shoulders[1] - 20} l10 14 l-8 6 l12 18 M${shoulders[0] + 24} ${shoulders[1] - 12} l-8 14 l7 5 l-9 16`,
+        `M${sx - 34} ${sy - 26} l12 16 l-9 7 l14 20 M${sx + 26} ${sy - 14} l-9 15 l8 6 l-10 18`,
         '#7ef0ff',
-        2.2,
+        2.5,
       )
     }
+  } else if (evoId === 'prehistoric') {
+    // Giant spiked prehistoric stone/wood club strapped across back
+    c.save()
+    c.translate(sx - 8, sy + 12)
+    c.rotate(-0.88)
+    fill(
+      'M-46 -4 L18 -14 Q36 -14 38 0 Q36 14 18 14 L-46 5 Z',
+      linear(-46, 0, 38, 0, '#593616', '#8c5a2b', '#4d2d11'),
+      '#241306',
+      2,
+    )
+    // Bone/stone spikes on club head
+    for (const [spX, spY, dir] of [
+      [12, -13, -1],
+      [24, -14, -1],
+      [18, 13, 1],
+      [30, 11, 1],
+    ]) {
+      fill(`M${spX - 4} ${spY} L${spX + 4} ${spY} L${spX} ${spY + dir * 10} Z`, '#f2ead2', '#382108', 1.1)
+    }
+    c.restore()
   }
 
   limb(b, hip, frontKnee, 6.75 * bulk, true)
@@ -609,46 +710,84 @@ export function runner(b, p, t) {
   shoe(b, backFoot, false, pal, evoId)
 
   // Bend through the spine instead of skewing the figure.
-  const [sx, sy] = shoulders,
-    [hx, hy] = hip
   const torso = `M${sx} ${sy} Q${sx + 0.4 * (hx - sx) - 5} ${sy + 0.53 * (hy - sy)} ${hx} ${hy}`
   stroke(torso, ink, 20 * bulk)
-  stroke(torso, linear(sx - 10, sy + 1, sx + 10, sy - 4, '#716055', '#333840', '#171c24', '#0b111a'), 17 * bulk)
-  oval(hx, hy, 9.5 * bulk, 9.4 * bulk, '#161b23')
+  const torsoMat =
+    evoId === 'prehistoric'
+      ? linear(sx - 10, sy + 1, sx + 10, sy - 4, '#c78c56', '#9e6839', '#6e4522', '#422811')
+      : linear(sx - 10, sy + 1, sx + 10, sy - 4, '#716055', '#333840', '#171c24', '#0b111a')
+  stroke(torso, torsoMat, 17 * bulk)
+  oval(hx, hy, 9.5 * bulk, 9.4 * bulk, evoId === 'prehistoric' ? '#7a4d24' : '#161b23')
 
-  // Signature torso armor / primal pelt by evolution tier
-  if (evoId === 'paladin') {
-    // Golden royal shoulder pauldron & trim sash
-    stroke(`M${sx - 10} ${sy + 4} L${hx + 8} ${hy - 4}`, '#f2c12e', 5)
-    oval(sx - 2, sy + 1, 13, 9, linear(sx - 15, sy - 8, sx + 10, sy + 10, '#fff2ad', '#d9a41a', '#6e4c04'), -0.3, '#4f3504', 1.4)
-  } else if (evoId === 'warlord') {
-    // Armored spiked shoulder guard
+  // Full character torso costumes
+  if (evoId === 'brawler') {
+    // Crisp white & emerald Karate Gi + tied black martial arts belt
     fill(
-      `M${sx - 16} ${sy - 2} L${sx - 26} ${sy - 14} L${sx - 8} ${sy - 8} L${sx + 10} ${sy - 12} L${sx + 12} ${sy + 8} L${sx - 14} ${sy + 10} Z`,
-      linear(sx - 20, sy - 14, sx + 12, sy + 10, '#5a6bff', '#232c8c', '#0e1340'),
-      '#ffe87a',
-      1.3,
+      `M${sx - 13} ${sy - 2} L${sx + 12} ${sy - 2} L${hx + 14} ${hy + 12} L${hx - 14} ${hy + 12} Z`,
+      linear(sx - 14, sy, sx + 14, hy, '#ffffff', '#e6f5ee', '#b2d4c5'),
+      '#0b3d2b',
+      1.6,
     )
-  } else if (evoId === 'prehistoric') {
-    // Leopard-spotted prehistoric fur pelt draped across chest & waist
+    stroke(`M${sx - 10} ${sy - 1} L${hx + 5} ${hy - 4}`, '#139e66', 4.5)
+    b.box(hx - 14, hy - 5, 28, 7, 2, '#141a21', '#080b0f', 1.2)
+    stroke(`M${hx + 2} ${hy + 1} l6 16 M${hx - 2} ${hy + 1} l-6 14`, '#141a21', 4.5)
+  } else if (evoId === 'ninja') {
+    // Shinobi vest + cyan kunai harness straps
     fill(
-      `M${sx - 18} ${sy - 4} Q${sx} ${sy - 12} ${sx + 12} ${sy + 4} L${hx + 16} ${hy + 12} Q${hx} ${hy + 22} ${hx - 18} ${hy + 8} Z`,
-      linear(sx - 16, sy - 4, hx + 16, hy + 16, '#e0a24a', '#bd7a28', '#784611'),
-      '#382108',
+      `M${sx - 13} ${sy - 2} L${sx + 12} ${sy - 2} L${hx + 13} ${hy + 8} L${hx - 13} ${hy + 8} Z`,
+      linear(sx - 13, sy, sx + 13, hy, '#4a2591', '#26124d', '#14082b'),
+      '#090414',
+      1.5,
+    )
+    stroke(`M${sx - 10} ${sy + 2} L${hx + 10} ${hy - 2} M${sx + 8} ${sy + 2} L${hx - 10} ${hy - 2}`, '#42f2ff', 2.4)
+  } else if (evoId === 'paladin') {
+    // Polished steel & gold breastplate + winged shoulder pauldron
+    fill(
+      `M${sx - 16} ${sy - 4} L${sx + 14} ${sy - 4} L${hx + 15} ${hy + 6} L${hx} ${hy + 14} L${hx - 16} ${hy + 6} Z`,
+      linear(sx - 16, sy - 4, sx + 14, hy + 12, '#e6f0f5', '#9ab2bf', '#546b78'),
+      '#30404a',
       1.8,
     )
-    // Leopard spots
+    stroke(`M${sx - 12} ${sy + 4} L${hx + 10} ${hy - 2}`, '#f2c12e', 5)
+    oval(sx - 2, sy + 1, 14, 10, linear(sx - 16, sy - 9, sx + 12, sy + 11, '#fff2ad', '#d9a41a', '#6e4c04'), -0.3, '#4f3504', 1.6)
+  } else if (evoId === 'warlord') {
+    // Armored spiked chestplate + glowing cyan plasma core
+    fill(
+      `M${sx - 17} ${sy - 4} L${sx + 16} ${sy - 4} L${hx + 16} ${hy + 8} L${hx - 17} ${hy + 8} Z`,
+      linear(sx - 17, sy, sx + 16, hy, '#4e5fff', '#222b85', '#101442'),
+      '#ffe87a',
+      1.6,
+    )
+    oval((sx + hx) * 0.5, (sy + hy) * 0.5, 7, 7, radial((sx + hx) * 0.5, (sy + hy) * 0.5, 0, (sx + hx) * 0.5, (sy + hy) * 0.5, 7, '#fff', '#4ef5ff', '#165a9e'), 0, '#ffe87a', 1.4)
+    fill(
+      `M${sx - 16} ${sy - 2} L${sx - 28} ${sy - 16} L${sx - 8} ${sy - 8} L${sx + 10} ${sy - 12} L${sx + 12} ${sy + 8} L${sx - 14} ${sy + 10} Z`,
+      linear(sx - 20, sy - 14, sx + 12, sy + 10, '#5a6bff', '#232c8c', '#0e1340'),
+      '#ffe87a',
+      1.4,
+    )
+  } else if (evoId === 'prehistoric') {
+    // Full leopard-spotted fur tunic + bone & fang necklace
+    fill(
+      `M${sx - 20} ${sy - 5} Q${sx} ${sy - 14} ${sx + 15} ${sy + 4} L${hx + 19} ${hy + 14} Q${hx} ${hy + 25} ${hx - 20} ${hy + 10} Z`,
+      linear(sx - 18, sy - 5, hx + 19, hy + 18, '#e6a84c', '#bd7a28', '#73420e'),
+      '#382108',
+      2,
+    )
     for (const [ox, oy, rx, ry] of [
-      [-8, 12, 3.2, 2.4],
-      [4, 24, 3.8, 2.6],
-      [-5, 38, 3.5, 2.5],
-      [7, 48, 3, 2.2],
-      [-9, 54, 2.8, 2],
+      [-9, 12, 3.6, 2.6],
+      [5, 22, 4.2, 2.8],
+      [-6, 36, 3.8, 2.7],
+      [8, 48, 3.4, 2.5],
+      [-10, 56, 3.2, 2.2],
     ]) {
       oval(sx + ox, sy + oy, rx, ry, '#3b2109')
     }
-    // Jagged fur edge
-    stroke(`M${hx - 18} ${hy + 8} l5 8 l6 -6 l6 8 l6 -6 l7 7 l4 -8`, '#4f2c0b', 2)
+    stroke(`M${hx - 20} ${hy + 10} l6 9 l7 -7 l7 9 l6 -7 l7 8 l5 -8`, '#4f2c0b', 2.2)
+    // Ivory bone & fang necklace across collarbone
+    stroke(`M${sx - 10} ${sy + 4} Q${sx} ${sy + 14} ${sx + 12} ${sy + 4}`, '#382108', 1.8)
+    for (const nx of [-7, -2, 3, 8]) {
+      fill(`M${sx + nx - 2} ${sy + 9} L${sx + nx + 2} ${sy + 9} L${sx + nx} ${sy + 17} Z`, '#fff7db', '#382108', 0.9)
+    }
   }
 
   limb(b, shoulders, p.head, 6.4 * Math.min(1.22, bulk))

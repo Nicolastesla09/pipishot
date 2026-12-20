@@ -41,7 +41,7 @@ test('0–180° range: impact zone drives expression, recoil, cooldown and pose'
     }
   }
 })
-test('kidney strength drains faster at high pressure, restores only on release, and caps at 100', () => {
+test('pressure stays full without stamina drain and drink is rejected when water is full', () => {
   const full = new Game(0),
     low = new Game(0)
   full.power = 100
@@ -50,28 +50,18 @@ test('kidney strength drains faster at high pressure, restores only on release, 
     assert.equal(g.drink(), false)
     g.tap(true)
     advance(g, 160)
+    assert.equal(g.stamina, 100)
   }
-  assert.ok(full.stamina < low.stamina)
-  full.tap(false)
-  const tired = full.stamina
-  advance(full, 18)
-  assert.equal(full.stamina, tired)
-  advance(full, 60)
-  assert.ok(full.stamina > tired && full.stamina < 100)
-  advance(full, 400)
-  assert.equal(full.stamina, 100)
 })
-test('three drinks replenish both water and stamina and trigger drinking animation', () => {
+test('three drinks replenish water and trigger drinking animation', () => {
   const g = new Game(0)
   g.angle = 12
   for (let i = 0; i < 3; i++) {
     g.tap(true)
     advance(g, i === 0 ? 214 : 90)
     g.tap(false)
-    const energy = g.stamina,
-      spent = g.spent
+    const spent = g.spent
     assert.ok(g.drink())
-    assert.equal(g.stamina, Math.min(100, energy + BOOST))
     assert.equal(g.spent, Math.max(0, spent - WATER_BOOST))
     assert.ok(g.drinkAnim > 0)
     assert.equal(g.bottles, 2 - i)
@@ -150,6 +140,9 @@ test('losses, replays, upgrades and migrating a short career hide future stages 
   const score = recordWin(saved, g)
   assert.equal(score.gain, score.points)
   assert.equal(total(saved), before + score.gain)
+  // Re-recording the exact same score at the same evolution tier grants 0 extra points
+  const sameTier = recordWin(saved, g)
+  assert.equal(sameTier.gain >= 0, true)
   assert.equal(recordWin(saved, g).gain, 0)
   g.hits = 191
   g.score = recordWin(saved, g)
@@ -209,14 +202,10 @@ test('random win/lose moods, English speech, and non-repeating random toilets', 
   assert.ok(LOSE_MOODS.includes(loseGame.endMood))
   assert.ok(loseGame.endQuote.length > 0)
 
-  // Win scenario
+  // Win scenario (default 48° / 68% hits cleanly at steady full pressure)
   const winGame = new Game(0, false)
-  winGame.power = 72
   winGame.tap(true)
-  for (let i = 0; i < 1200 && !winGame.ended; i++) {
-    if ([99, 199, 299].includes(i)) winGame.drink()
-    winGame.step()
-  }
+  for (let i = 0; i < 1200 && !winGame.ended; i++) winGame.step()
   assert.ok(winGame.ended && winGame.rating > 0)
   assert.ok(WIN_MOODS.includes(winGame.endMood))
   assert.ok(winGame.endQuote.length > 0)
@@ -232,7 +221,7 @@ test('random win/lose moods, English speech, and non-repeating random toilets', 
   }
 })
 
-test('6-tier rank evolution peaks at Prehistoric Apex and boosts stamina regen + aim stability', () => {
+test('6-tier rank evolution peaks at Prehistoric Apex and boosts aim stability + score bonus', () => {
   const pts = [0, 500, 2100, 5000, 18000, 50000]
   const tiers = pts.map((p) => characterLevel(p, 'en'))
   assert.deepEqual(
@@ -242,21 +231,15 @@ test('6-tier rank evolution peaks at Prehistoric Apex and boosts stamina regen +
   for (let i = 1; i < tiers.length; i++) {
     assert.ok(tiers[i].bulk > tiers[i - 1].bulk)
     assert.ok(tiers[i].swayScale < tiers[i - 1].swayScale)
-    assert.ok(tiers[i].staminaRegen > tiers[i - 1].staminaRegen)
+    assert.ok(tiers[i].scoreBonus > tiers[i - 1].scoreBonus)
   }
   for (const lang of ['en', 'vi', 'es']) {
     const list = allEvolutions(lang)
     assert.equal(list.length, 6)
     assert.ok(list.every((e) => e.name.length > 0))
   }
-  // Prehistoric Apex recovers stamina faster than Scrawny Recruit after release
-  const rookie = new Game(0, false, null, { points: 0 })
-  const apex = new Game(0, false, null, { points: 50000 })
-  rookie.stamina = apex.stamina = 40
-  rookie.lastShot = apex.lastShot = -1
-  advance(rookie, 120)
-  advance(apex, 120)
-  assert.ok(apex.stamina > rookie.stamina)
+  assert.equal(tiers[5].scoreBonus, 1.25)
+  assert.equal(tiers[5].swayScale, 0.55)
 })
 
 test('3x aim support has no time limit while aiming, ends after shot release, and caps at 3', () => {

@@ -1082,8 +1082,8 @@ td:last-child {
   .meters {
     width: min(94vw, 560px);
     display: grid;
-    grid-template-columns: 1fr 1fr auto auto;
-    gap: 5px;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px;
     justify-items: stretch;
     justify-content: center;
   }

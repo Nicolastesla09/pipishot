@@ -80,6 +80,7 @@ test('thresholds, hold, release, and final settling of the last drops', () => {
     [0, 1, 1, 2, 2, 3],
   )
   const g = new Game(0, false)
+  g.angle = 12
   g.tap(true)
   for (let i = 0; i < 120; i++) g.step()
   g.tap(false)
@@ -105,10 +106,11 @@ test('a wider portrait projection uses the visible water opening', () => {
   }
 })
 
-test('a continuous default hold misses the objective, three well-timed boosts can win it', () => {
+test('short aim misses the objective while a clean shot clears stage 1', () => {
   for (const assist of [false, true]) {
     const g = new Game(0, false)
     if (assist) g.power = 72
+    else g.angle = 12
     g.tap(true)
     for (let frame = 0; frame < 2400 && !g.ended; frame++) {
       if (assist && [150, 350, 550].includes(frame) && !g.cleared) assert.ok(g.drink())

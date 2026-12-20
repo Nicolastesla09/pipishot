@@ -107,11 +107,11 @@ export class Game {
     if (
       this.bottles <= 0 ||
       this.ended ||
-      this.spent >= TANK ||
-      (this.stamina >= 100 && this.spent <= 0)
+      this.cleared ||
+      this.spent <= 0 ||
+      this.spent >= TANK
     )
       return false
-    this.stamina = Math.min(100, this.stamina + BOOST)
     this.spent = Math.max(0, this.spent - WATER_BOOST)
     this.bottles--
     this.drinkAnim = DRINK_DURATION
@@ -126,7 +126,7 @@ export class Game {
       ...launch(
         this.angle,
         this.power,
-        this.stamina,
+        100,
         spread,
         this.level,
         this.time,
@@ -136,12 +136,6 @@ export class Game {
     })
     if (this.spent === 0) this.began = this.time
     this.lastShot = this.time
-    const drain = (0.16 + 0.0024 * this.power) * weatherOf(this.level).staminaRate
-    this.stamina = Math.max(0, this.stamina - drain)
-    if (this.stamina < 28 && this.time - this.lastLowWarn > 4.5) {
-      this.say('low_stamina', 1, 1.9, false)
-      this.lastLowWarn = this.time
-    }
     this.spent++
     this.cooldown = 2
     if (this.spent >= TANK) {
@@ -285,9 +279,6 @@ export class Game {
     this.reaction = Math.max(0, this.reaction - STEP)
     this.drinkAnim = Math.max(0, this.drinkAnim - STEP)
     stepPose(this, STEP)
-    if (!this.firing && this.spent < TANK && this.time - this.lastShot >= 0.26) {
-      this.stamina = Math.min(100, this.stamina + STEP * 15 * this.evolution.staminaRegen)
-    }
     if (this.cooldown > 0) this.cooldown--
     if (this.firing) this.emit()
     stepLiquid(this)
