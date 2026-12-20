@@ -427,13 +427,15 @@ export function drawBumpers(b, m, level, g, t) {
       isCeil ? '#c4983f' : '#243a40',
       1.6,
     )
-    // Glowing billiard emerald/cyan felt cushion strip
+    // Glowing billiard cushion strip distinct by kind (ceiling / backwall / angled cushion)
     const cushionColor =
       flash > 0
         ? b.linear(0, -thick * 0.3, 0, thick * 0.3, '#ffffff', '#63f6ff', '#1ac4e0')
         : isWall
           ? b.linear(0, -thick * 0.3, 0, thick * 0.3, '#72ffd1', '#1ab889', '#0e694e')
-          : b.linear(0, -thick * 0.3, 0, thick * 0.3, '#88f4ff', '#15b9d6', '#0b667d')
+          : isCeil
+            ? b.linear(0, -thick * 0.3, 0, thick * 0.3, '#88f4ff', '#15b9d6', '#0b667d')
+            : b.linear(0, -thick * 0.3, 0, thick * 0.3, '#fff099', '#f5b822', '#9e6808')
     b.box(0, -thick * 0.3, len, thick * 0.6, thick * 0.3, cushionColor)
     // End brass bumper caps
     for (const ex of [0, len]) {

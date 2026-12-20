@@ -206,7 +206,7 @@ function solve(index) {
   const aim = () => {
     let bestErr = 0.22,
       found = null
-    const angles = l.wall || l.bumpers?.length ? [38, 45, 52, 58, 63, 68, 72] : [45, 50, 55]
+    const angles = l.wall || l.bumpers?.length ? [32, 38, 44, 50, 56, 62, 68, 74] : [45, 50, 55]
     for (const angle of angles) {
       for (let power = 40; power <= 100; power += 2) {
         const f = predict(l, g.time, angle, power, g.stamina)
@@ -235,6 +235,20 @@ function solve(index) {
   }
   return g
 }
+test('campaign stages feature abundant ceilings, backwalls, and angled cushions', () => {
+  let withBumpers = 0
+  const kinds = new Set()
+  for (let i = 0; i < TOTAL_LEVELS; i++) {
+    const l = levelAt(i)
+    if (l.bumpers?.length) {
+      withBumpers++
+      for (const bm of l.bumpers) kinds.add(bm.kind)
+    }
+  }
+  assert.ok(withBumpers >= 18, `Expected at least 18 campaign stages with bumpers, got ${withBumpers}`)
+  assert.ok(kinds.has('ceiling') && kinds.has('backwall') && kinds.has('cushion'))
+})
+
 for (const index of [...Array(TOTAL_LEVELS).keys(), 25, 47, 99]) {
   test('reachable with bursts, stage ' + (index + 1), () => {
     const g = solve(index)

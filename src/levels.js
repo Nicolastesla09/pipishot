@@ -17,13 +17,34 @@ export const WEATHER_META = {
 // 20 curated, progressively harder stages across all 10 rooms, 5 active weather types,
 // moving/elevated bowls, blocking walls, and billiards bank-shot bumpers.
 const CAMPAIGN = [
-  // 01: Intro - calm tropical garden
+  // 01: Intro - calm tropical garden (no bumpers so first shot is clean)
   { room: 0, weather: 'calm', x: 9.52, goals: [50, 68, 85], guide: 2.9 },
-  // 02: Rainy Tokyo with headwind
-  { room: 1, weather: 'wind', x: 9.68, wind: -3.2, gust: 1.0, gustRate: 1.4, goals: [51, 69, 86], guide: 2.68 },
-  // 03: Autumn elevated bowl with tailwind
-  { room: 2, weather: 'wind', x: 9.04, lift: 0.65, wind: 4.2, gust: 1.2, gustRate: 1.5, goals: [52, 70, 86], guide: 2.5 },
-  // 04: Moving aquarium bowl
+  // 02: Rainy Tokyo with headwind + angled overhead cushion
+  {
+    room: 1,
+    weather: 'wind',
+    x: 9.68,
+    wind: -3.2,
+    gust: 1.0,
+    gustRate: 1.4,
+    bumpers: [{ x1: 6.2, y1: 3.95, x2: 10.6, y2: 3.6, bounce: 0.85, kind: 'cushion' }],
+    goals: [51, 69, 86],
+    guide: 2.68,
+  },
+  // 03: Autumn elevated bowl with tailwind + backwall bumper
+  {
+    room: 2,
+    weather: 'wind',
+    x: 9.04,
+    lift: 0.65,
+    wind: 4.2,
+    gust: 1.2,
+    gustRate: 1.5,
+    bumpers: [{ x1: 11.15, y1: 0.6, x2: 11.15, y2: 4.25, bounce: 0.86, kind: 'backwall' }],
+    goals: [52, 70, 86],
+    guide: 2.5,
+  },
+  // 04: Moving aquarium bowl + ceiling bank rail
   {
     room: 3,
     weather: 'calm',
@@ -31,21 +52,25 @@ const CAMPAIGN = [
     move: 0.95,
     rate: 1.15,
     wind: -2.0,
+    bumpers: [{ x1: 4.6, y1: 4.05, x2: 10.9, y2: 4.05, bounce: 0.85, kind: 'ceiling' }],
     goals: [54, 71, 87],
     guide: 2.34,
   },
-  // 05: Pool hall wall + backwall billiard bank shot
+  // 05: Pool hall wall + backwall + ceiling corner pocket
   {
     room: 9,
     weather: 'calm',
     x: 9.28,
     wall: [5.95, 2.95],
     wind: -3.2,
-    bumpers: [{ x1: 11.15, y1: 0.55, x2: 11.15, y2: 4.2, bounce: 0.86, kind: 'backwall' }],
+    bumpers: [
+      { x1: 4.5, y1: 4.25, x2: 11.15, y2: 4.25, bounce: 0.85, kind: 'ceiling' },
+      { x1: 11.15, y1: 0.55, x2: 11.15, y2: 4.25, bounce: 0.86, kind: 'backwall' },
+    ],
     goals: [55, 72, 87],
     guide: 2.2,
   },
-  // 06: Desert sandstorm headwind
+  // 06: Desert sandstorm headwind + angled deflector cushion
   {
     room: 4,
     weather: 'sandstorm',
@@ -53,10 +78,11 @@ const CAMPAIGN = [
     wind: -4.2,
     gust: 1.6,
     gustRate: 1.8,
+    bumpers: [{ x1: 5.6, y1: 4.1, x2: 9.9, y2: 3.7, bounce: 0.85, kind: 'cushion' }],
     goals: [56, 73, 88],
     guide: 2.08,
   },
-  // 07: Misty mountain fog with elevated moving bowl
+  // 07: Misty mountain fog with elevated moving bowl + backwall + angled cushion
   {
     room: 5,
     weather: 'fog',
@@ -65,20 +91,27 @@ const CAMPAIGN = [
     move: 0.72,
     rate: 0.95,
     wind: 2.5,
+    bumpers: [
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.15, bounce: 0.86, kind: 'backwall' },
+      { x1: 7.4, y1: 4.15, x2: 11.1, y2: 3.7, bounce: 0.85, kind: 'cushion' },
+    ],
     goals: [58, 74, 88],
     guide: 1.96,
   },
-  // 08: Underground pool hall ceiling bank shot
+  // 08: Underground pool hall ceiling + wall + backwall bank shot
   {
     room: 9,
     weather: 'calm',
     x: 9.2,
     wall: [6.05, 2.1],
-    bumpers: [{ x1: 4.3, y1: 3.75, x2: 10.6, y2: 3.75, bounce: 0.84, kind: 'ceiling' }],
+    bumpers: [
+      { x1: 4.3, y1: 3.75, x2: 11.1, y2: 3.75, bounce: 0.84, kind: 'ceiling' },
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 3.75, bounce: 0.86, kind: 'backwall' },
+    ],
     goals: [59, 75, 89],
     guide: 1.86,
   },
-  // 09: Arctic cold chamber shivering
+  // 09: Arctic cold chamber shivering + angled ice roof bumper
   {
     room: 6,
     weather: 'cold',
@@ -87,10 +120,14 @@ const CAMPAIGN = [
     gust: 0.9,
     gustRate: 1.9,
     lift: 0.38,
+    bumpers: [
+      { x1: 5.0, y1: 4.15, x2: 9.6, y2: 3.85, bounce: 0.86, kind: 'cushion' },
+      { x1: 11.15, y1: 0.7, x2: 11.15, y2: 4.2, bounce: 0.86, kind: 'backwall' },
+    ],
     goals: [60, 76, 89],
     guide: 1.76,
   },
-  // 10: Volcanic sauna heat updraft
+  // 10: Volcanic sauna heat updraft + ceiling + backwall
   {
     room: 7,
     weather: 'heat',
@@ -100,10 +137,14 @@ const CAMPAIGN = [
     gustRate: 1.7,
     move: 0.65,
     rate: 1.05,
+    bumpers: [
+      { x1: 4.6, y1: 4.2, x2: 11.1, y2: 4.2, bounce: 0.85, kind: 'ceiling' },
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.86, kind: 'backwall' },
+    ],
     goals: [61, 77, 90],
     guide: 1.66,
   },
-  // 11: Rooftop gale crosswinds + tall wall
+  // 11: Rooftop gale crosswinds + tall wall + high cushion + backwall
   {
     room: 8,
     weather: 'wind',
@@ -112,20 +153,27 @@ const CAMPAIGN = [
     gust: 2.0,
     gustRate: 1.9,
     wall: [5.85, 2.85],
+    bumpers: [
+      { x1: 7.0, y1: 4.25, x2: 11.1, y2: 3.9, bounce: 0.85, kind: 'cushion' },
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.87, kind: 'backwall' },
+    ],
     goals: [62, 78, 90],
     guide: 1.58,
   },
-  // 12: Pool hall angled cushion deflector
+  // 12: Pool hall double angled cushions + wall
   {
     room: 9,
     weather: 'calm',
     x: 9.25,
     wall: [6.1, 2.65],
-    bumpers: [{ x1: 6.45, y1: 3.9, x2: 9.3, y2: 3.45, bounce: 0.85, kind: 'cushion' }],
+    bumpers: [
+      { x1: 6.45, y1: 3.9, x2: 9.3, y2: 3.45, bounce: 0.85, kind: 'cushion' },
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.87, kind: 'backwall' },
+    ],
     goals: [63, 79, 91],
     guide: 1.5,
   },
-  // 13: Foggy Tokyo rain moving elevated bowl
+  // 13: Foggy Tokyo rain moving elevated bowl + ceiling rail
   {
     room: 1,
     weather: 'fog',
@@ -136,10 +184,11 @@ const CAMPAIGN = [
     wind: -3.2,
     gust: 1.2,
     gustRate: 1.5,
+    bumpers: [{ x1: 4.5, y1: 4.15, x2: 10.9, y2: 4.15, bounce: 0.85, kind: 'ceiling' }],
     goals: [64, 80, 91],
     guide: 1.42,
   },
-  // 14: Desert sandstorm under ceiling bumper
+  // 14: Desert sandstorm under ceiling bumper + backwall + corner angled cushion
   {
     room: 4,
     weather: 'sandstorm',
@@ -147,22 +196,29 @@ const CAMPAIGN = [
     wind: 4.5,
     gust: 2.1,
     gustRate: 2.0,
-    bumpers: [{ x1: 4.6, y1: 4.1, x2: 10.7, y2: 4.1, bounce: 0.84, kind: 'ceiling' }],
+    bumpers: [
+      { x1: 4.6, y1: 4.1, x2: 11.1, y2: 4.1, bounce: 0.84, kind: 'ceiling' },
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.1, bounce: 0.86, kind: 'backwall' },
+      { x1: 9.7, y1: 4.1, x2: 11.1, y2: 3.1, bounce: 0.86, kind: 'cushion' },
+    ],
     goals: [65, 80, 92],
     guide: 1.35,
   },
-  // 15: Arctic cold + wall + backwall cushion
+  // 15: Arctic cold + wall + backwall + angled ceiling cushion
   {
     room: 6,
     weather: 'cold',
     x: 9.18,
     wall: [5.9, 2.55],
     wind: -3.0,
-    bumpers: [{ x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.25, bounce: 0.86, kind: 'backwall' }],
+    bumpers: [
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.25, bounce: 0.86, kind: 'backwall' },
+      { x1: 6.2, y1: 4.2, x2: 10.8, y2: 3.8, bounce: 0.85, kind: 'cushion' },
+    ],
     goals: [66, 81, 92],
     guide: 1.28,
   },
-  // 16: Volcanic sauna heat + wall + moving bowl
+  // 16: Volcanic sauna heat + wall + moving bowl + backwall
   {
     room: 7,
     weather: 'heat',
@@ -174,10 +230,14 @@ const CAMPAIGN = [
     gust: 1.8,
     gustRate: 2.1,
     wall: [5.75, 2.75],
+    bumpers: [
+      { x1: 4.8, y1: 4.25, x2: 11.1, y2: 4.25, bounce: 0.85, kind: 'ceiling' },
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.25, bounce: 0.86, kind: 'backwall' },
+    ],
     goals: [67, 82, 93],
     guide: 1.21,
   },
-  // 17: Rooftop gale enclosed corner (ceiling + backwall)
+  // 17: Rooftop gale enclosed corner (ceiling + backwall + corner angled rail)
   {
     room: 8,
     weather: 'wind',
@@ -188,11 +248,12 @@ const CAMPAIGN = [
     bumpers: [
       { x1: 4.4, y1: 4.05, x2: 11.15, y2: 4.05, bounce: 0.84, kind: 'ceiling' },
       { x1: 11.15, y1: 0.6, x2: 11.15, y2: 4.05, bounce: 0.86, kind: 'backwall' },
+      { x1: 9.8, y1: 4.05, x2: 11.15, y2: 3.0, bounce: 0.86, kind: 'cushion' },
     ],
     goals: [68, 83, 93],
     guide: 1.15,
   },
-  // 18: Foggy alpine cold peak with moving bowl + wall
+  // 18: Foggy alpine cold peak with moving bowl + wall + ceiling + backwall
   {
     room: 5,
     weather: 'fog',
@@ -204,10 +265,14 @@ const CAMPAIGN = [
     gust: 1.8,
     gustRate: 1.9,
     wall: [5.8, 2.6],
+    bumpers: [
+      { x1: 4.6, y1: 4.2, x2: 11.1, y2: 4.2, bounce: 0.85, kind: 'ceiling' },
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.86, kind: 'backwall' },
+    ],
     goals: [69, 83, 94],
     guide: 1.09,
   },
-  // 19: Desert storm billiards angled cushion + moving bowl
+  // 19: Desert storm billiards angled cushion + moving bowl + backwall
   {
     room: 4,
     weather: 'sandstorm',
@@ -218,11 +283,14 @@ const CAMPAIGN = [
     gust: 2.0,
     gustRate: 2.2,
     wall: [5.92, 2.7],
-    bumpers: [{ x1: 6.4, y1: 4.05, x2: 9.5, y2: 3.55, bounce: 0.85, kind: 'cushion' }],
+    bumpers: [
+      { x1: 6.4, y1: 4.05, x2: 9.5, y2: 3.55, bounce: 0.85, kind: 'cushion' },
+      { x1: 11.1, y1: 0.6, x2: 11.1, y2: 4.2, bounce: 0.86, kind: 'backwall' },
+    ],
     goals: [70, 84, 94],
     guide: 1.03,
   },
-  // 20: Grand Finale — Underground Pool Hall + ceiling + backwall + gale + moving elevated bowl
+  // 20: Grand Finale — Underground Pool Hall + ceiling + backwall + corner bank + gale + moving bowl
   {
     room: 9,
     weather: 'wind',
@@ -237,6 +305,7 @@ const CAMPAIGN = [
     bumpers: [
       { x1: 4.5, y1: 4.2, x2: 11.15, y2: 4.2, bounce: 0.85, kind: 'ceiling' },
       { x1: 11.15, y1: 0.6, x2: 11.15, y2: 4.2, bounce: 0.87, kind: 'backwall' },
+      { x1: 9.85, y1: 4.2, x2: 11.15, y2: 3.1, bounce: 0.86, kind: 'cushion' },
     ],
     goals: [72, 85, 95],
     guide: 0.96,
@@ -329,11 +398,15 @@ function rawLevel(index, seed = 0) {
   const wall = index % 3 !== 1
   const wind = Math.round(3 + 3.5 * scale + 2 * random()) * (random() > 0.5 ? -1 : 1)
   const bumpers = []
-  if (index % 2 === 0) {
-    bumpers.push({ x1: 4.5, y1: 4.05 + random() * 0.35, x2: 11.15, y2: 4.05 + random() * 0.35, bounce: 0.85, kind: 'ceiling' })
+  const ceilY = 4.05 + random() * 0.3
+  if (index % 2 === 0 || index % 3 === 0) {
+    bumpers.push({ x1: 4.5, y1: ceilY, x2: 11.15, y2: ceilY, bounce: 0.85, kind: 'ceiling' })
   }
-  if (index % 3 === 0 || index % 5 === 0) {
-    bumpers.push({ x1: 11.15, y1: 0.6, x2: 11.15, y2: 4.2, bounce: 0.86, kind: 'backwall' })
+  if (index % 2 === 1 || index % 3 === 0) {
+    bumpers.push({ x1: 11.15, y1: 0.6, x2: 11.15, y2: ceilY, bounce: 0.86, kind: 'backwall' })
+  }
+  if (index % 3 === 1 || index % 5 === 0) {
+    bumpers.push({ x1: 6.2 + random() * 1.4, y1: ceilY - 0.05, x2: 9.8 + random() * 1.2, y2: ceilY - 0.45, bounce: 0.85, kind: 'cushion' })
   }
   return {
     room,
