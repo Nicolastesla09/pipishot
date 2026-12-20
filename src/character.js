@@ -1,7 +1,29 @@
 import { normalizeLang } from './i18n.js'
 
-export const WIN_MOODS = ['ecstatic', 'smug', 'relieved', 'wink', 'champion']
-export const LOSE_MOODS = ['crying', 'angry', 'deadpan', 'shocked', 'embarrassed']
+export const WIN_MOODS = [
+  'ecstatic',
+  'smug',
+  'relieved',
+  'wink',
+  'champion',
+  'evil_grin',
+  'heart_eyes',
+  'money_eyes',
+  'boss',
+  'zen',
+]
+export const LOSE_MOODS = [
+  'crying',
+  'angry',
+  'deadpan',
+  'shocked',
+  'embarrassed',
+  'dizzy',
+  'soul_out',
+  'clown',
+  'frozen_statue',
+  'rage_fire',
+]
 
 export const SPEECH = {
   en: {

@@ -78,6 +78,7 @@ export function recordWin(data, g, lang = 'en') {
       150 * g.rating +
       Math.max(0, 170 - 5 * time) +
       25 * g.bottles +
+      1.5 * Math.max(0, TANK - g.spent) +
       140 +
       110 * Math.log2(g.index + 1),
   )

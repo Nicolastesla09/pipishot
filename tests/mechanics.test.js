@@ -63,6 +63,7 @@ test('kidney strength drains faster at high pressure, restores only on release, 
 })
 test('three drinks replenish both water and stamina and trigger drinking animation', () => {
   const g = new Game(0)
+  g.angle = 12
   for (let i = 0; i < 3; i++) {
     g.tap(true)
     advance(g, i === 0 ? 214 : 90)
@@ -284,4 +285,26 @@ test('3x aim support has no time limit while aiming, ends after shot release, an
   for (const lang of ['en', 'vi', 'es']) {
     assert.ok(pickSpeech('support', lang).length > 0)
   }
+})
+
+test('reaching target clears immediately, picks from 10 win/lose moods, and awards rank points', () => {
+  assert.equal(WIN_MOODS.length, 10)
+  assert.equal(LOSE_MOODS.length, 10)
+  const g = new Game(0, false)
+  g.began = 0
+  g.time = 2.5
+  const needed = Math.ceil((g.level.goals[0] * TANK) / 100)
+  g.spent = needed
+  g.hits = needed - 1
+  g.firing = true
+  g.splash({ x: g.level.x, y: 0.81, vx: 1, vy: -3, id: 1, age: 0.5 }, { type: 'water', nx: 0, ny: 1 })
+  assert.equal(g.cleared, true)
+  assert.equal(g.firing, false)
+  assert.ok(g.spent < TANK)
+  assert.ok(WIN_MOODS.includes(g.endMood))
+  advance(g, 160)
+  assert.equal(g.ended, true)
+  const saved = career({})
+  const score = recordWin(saved, g, 'en')
+  assert.ok(score && score.points > 0 && saved.best[0] >= 1)
 })

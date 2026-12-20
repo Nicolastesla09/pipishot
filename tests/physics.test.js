@@ -111,13 +111,26 @@ test('a continuous default hold misses the objective, three well-timed boosts ca
     if (assist) g.power = 72
     g.tap(true)
     for (let frame = 0; frame < 2400 && !g.ended; frame++) {
-      if (assist && [150, 350, 550].includes(frame)) assert.ok(g.drink())
+      if (assist && [150, 350, 550].includes(frame) && !g.cleared) assert.ok(g.drink())
       g.step()
     }
-    assert.equal(g.rating, assist ? 3 : 0)
-    assert.equal(g.spent, TANK)
+    if (assist) {
+      assert.ok(g.rating >= 1 && g.cleared)
+    } else {
+      assert.equal(g.rating, 0)
+      assert.equal(g.spent, TANK)
+    }
     assert.ok(g.ended)
   }
+})
+
+test('360-degree angle launch handles negative angles (-180° to 180°)', () => {
+  const down = launch(-90, 60)
+  assert.ok(down.vy < -5 && Math.abs(down.vx) < 0.01)
+  const backDown = launch(-135, 60)
+  assert.ok(backDown.vx < 0 && backDown.vy < 0)
+  const back = launch(-180, 60)
+  assert.ok(back.vx < -5 && Math.abs(back.vy) < 0.01)
 })
 
 test('retries match, location changes, guide gets shorter and goals stay randomized <= 50%', () => {

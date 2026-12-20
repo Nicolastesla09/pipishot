@@ -63,7 +63,9 @@ export function pose(g, t) {
   if (zone) mood = zone
   else if (g.endMood) mood = g.endMood
   else if (drinking > 0.15) mood = 'drinking'
-  else if (g.firing) mood = g.stamina < 30 ? 'strained' : 'firing'
+  else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
+  else if (g.firing) mood = g.stamina < 30 ? 'strained' : g.power >= 95 ? 'super_saiyan' : 'firing'
+  else if (g.angle < -25 || g.angle > 115) mood = 'side_eye'
   else if (weather === 'cold') mood = 'shivering'
   else if (weather === 'heat') mood = 'sweating'
   else if (weather === 'sandstorm') mood = 'squinting'

@@ -31,6 +31,9 @@ export class Game {
     this.supports = SUPPORTS
     this.supportActive = false
     this.supportFired = false
+    this.cleared = false
+    this.emote = ''
+    this.emoteUntil = 0
     this.beads = []
     this.lastShot = -1
     this.misses = { short: 0, far: 0, wall: 0 }
@@ -86,11 +89,16 @@ export class Game {
     }
     if (notify && priority >= 2) this.feedback('talk')
   }
+  flashEmote(name, duration = 1.3) {
+    this.emote = name
+    this.emoteUntil = this.time + duration
+  }
   useSupport() {
     if (this.supports <= 0 || this.supportActive || this.ended || this.spent >= TANK) return false
     this.supports--
     this.supportActive = true
     this.supportFired = false
+    this.flashEmote('sniper', 1.6)
     this.feedback('support')
     this.say('support', 2, 1.9)
     return true
@@ -143,6 +151,10 @@ export class Game {
     }
   }
   tap(on) {
+    if (this.cleared || this.ended) {
+      this.firing = false
+      return
+    }
     const wasFiring = this.firing
     this.firing = on && this.spent < TANK && !this.ended
     if (this.firing) {
@@ -156,6 +168,7 @@ export class Game {
   ricochet(d, hit) {
     this.bankHits++
     this.bumperFlash[hit.bumperIndex] = this.time
+    this.flashEmote('genius', 1.2)
     if (this.time - this.lastBankFeedback > 0.07) {
       this.feedback('bounce')
       this.lastBankFeedback = this.time
@@ -207,6 +220,21 @@ export class Game {
       if (this.rating > old) {
         this.feedback('star')
         this.say('star', 2, 1.9, false)
+        if (this.motion) this.celebrate(d)
+      }
+      if (this.rating >= 1 && !this.cleared) {
+        this.cleared = true
+        this.firing = false
+        this.supportActive = false
+        this.supportFired = false
+        this.endMood = pickMood(true)
+        this.endQuote = pickSpeech('win', this.lang)
+        this.speech = {
+          text: this.endQuote,
+          until: this.time + 6,
+          priority: 5,
+          started: this.time,
+        }
         if (this.motion) this.celebrate(d)
       }
     }
@@ -281,11 +309,15 @@ export class Game {
       return d.life > 0 && d.y > (d.surface || 0)
     })
     this.time += STEP
-    if (this.spent === TANK && !this.drops.length) {
+    if (this.cleared) {
+      this.settle = (this.settle || 0) + STEP
+      if ((!this.drops.length && this.settle > 0.72) || this.settle > 1.25) {
+        this.ended = true
+      }
+    } else if (this.spent === TANK && !this.drops.length) {
       if (!this.endMood) {
-        const won = this.rating > 0
-        this.endMood = pickMood(won)
-        this.endQuote = pickSpeech(won ? 'win' : 'lose', this.lang)
+        this.endMood = pickMood(false)
+        this.endQuote = pickSpeech('lose', this.lang)
         this.speech = {
           text: this.endQuote,
           until: this.time + 6,

@@ -78,7 +78,7 @@ async function layout(browser) {
 async function win(p) {
   const angle = p.locator('#angle')
   await angle.press('Home')
-  assert.equal(await angle.inputValue(), '0')
+  assert.equal(await angle.inputValue(), '-180')
   await angle.press('End')
   assert.equal(await angle.inputValue(), '180')
   await p.keyboard.press('r')

@@ -322,6 +322,62 @@ function head(b, p, t) {
     oval(28, 10, 2.5, 4, '#5eeaff', -0.3)
     fill('M6 14 Q16 27 26 13 Z', 'white', ink, 2)
     stroke('M10 18 Q16 20 23 17', ink, 1.4)
+  } else if (mood === 'evil_grin') {
+    stroke('M1 -4 L15 5 M29 -4 L19 4', ink, 3.4)
+    oval(9, 7, 3.2, 4.2, '#ff5353', -0.2, ink, 1.2)
+    oval(23, 6, 2.8, 3.8, '#ff5353', 0.2, ink, 1.2)
+    fill('M4 15 Q16 26 28 11 Q17 18 4 15 Z', '#fff', ink, 1.8)
+    stroke('M10 17 v4 M16 18 v4 M22 15 v4', ink, 1.2)
+  } else if (mood === 'heart_eyes') {
+    for (const [hx, hy] of [
+      [9, 6],
+      [23, 5],
+    ]) {
+      fill(
+        `M${hx} ${hy + 5} C${hx - 7} ${hy} ${hx - 6} ${hy - 6} ${hx} ${hy - 2} C${hx + 6} ${hy - 6} ${hx + 7} ${hy} ${hx} ${hy + 5} Z`,
+        '#ff3b78',
+        '#7d0a30',
+        1,
+      )
+    }
+    oval(2, 14, 9, 6, radial(2, 14, 0, 2, 14, 9, '#ff6d9a88', '#ff6d9a00'))
+    stroke('M9 17 Q16 24 23 15', ink, 2.6)
+  } else if (mood === 'money_eyes') {
+    c.save()
+    c.font = '900 13px "Be Vietnam Pro", sans-serif'
+    c.textAlign = 'center'
+    c.fillStyle = '#0ea34a'
+    c.strokeStyle = '#062b15'
+    c.lineWidth = 2.5
+    for (const [mx, my] of [
+      [9, 10],
+      [23, 9],
+    ]) {
+      c.strokeText('$', mx, my)
+      c.fillText('$', mx, my)
+    }
+    c.restore()
+    fill('M7 15 Q16 24 26 13 Z', '#fff', ink, 1.8)
+    stroke('M10 18 Q17 20 23 16', '#0ea34a', 1.6)
+  } else if (mood === 'boss') {
+    // Gold monocle + raised brow + curled handlebar mustache
+    stroke('M2 -5 Q8 -10 15 -3 M20 1 L28 0', ink, 2.7)
+    oval(10, 6, 3.2, 5, ink)
+    oval(23, 5, 2.6, 4.5, ink)
+    oval(10, 6, 8, 8, '#9cf5ff28', 0, '#ffd447', 2.2)
+    stroke('M3 10 Q-4 20 -12 24', '#ffd447', 1.4)
+    fill(
+      'M16 14 Q9 10 2 17 Q8 19 16 16 Q24 19 30 16 Q23 10 16 14 Z',
+      '#1d1a16',
+      ink,
+      1.2,
+    )
+  } else if (mood === 'zen') {
+    // Peaceful meditating eyes + glowing floating golden halo
+    stroke('M4 7 Q9 11 14 7 M19 6 Q23 10 28 6', ink, 2.5)
+    stroke('M10 17 Q16 21 22 17', ink, 2.2)
+    oval(0, -40, 20, 5.5, null, 0, '#ffe35c', 3.4)
+    oval(0, -40, 20, 5.5, null, 0, '#fff9cc', 1.4)
   } else if (mood === 'crying') {
     stroke('M3 -2 Q8 1 13 -1 M19 -1 Q24 1 28 -3', ink, 2.4)
     stroke('M4 5 Q9 9 14 5 M19 5 Q24 8 28 4', ink, 2.7)
@@ -337,6 +393,85 @@ function head(b, p, t) {
     fill('M7 15 L25 14 L24 21 L8 21 Z', 'white', ink, 2)
     stroke('M12 15 v6 M17 15 v6 M21 15 v6', ink, 1.3)
     stroke('M-16 -24 q4 4 0 8 M-10 -24 q-4 4 0 8 M-17 -19 q4 -4 8 0', '#ff2d2d', 2.4)
+  } else if (mood === 'dizzy') {
+    for (const [dx, dy] of [
+      [10, 6],
+      [23, 5],
+    ]) {
+      stroke(
+        `M${dx} ${dy} m-1 0 a1 1 0 1 0 2 0 a2.6 2.6 0 1 0 -5.2 0 a4.4 4.4 0 1 0 8.8 0`,
+        ink,
+        1.8,
+      )
+    }
+    stroke('M8 18 q4 -4 8 0 t8 -1', ink, 2.5)
+    for (let i = 0; i < 3; i++) {
+      const a = t * 4.5 + i * ((Math.PI * 2) / 3)
+      oval(Math.cos(a) * 18, -37 + Math.sin(a) * 4.5, 3, 3, '#ffe34a', 0, '#966b05', 0.8)
+    }
+  } else if (mood === 'soul_out') {
+    // Blank stunned stare + translucent ghost soul floating upward
+    oval(10, 6, 4.6, 5.4, '#eaf3f8', 0, ink, 1.8)
+    oval(23, 5, 4, 5, '#eaf3f8', 0, ink, 1.8)
+    oval(16, 18, 5, 6.5, ink)
+    const rise = (t * 14) % 10
+    fill(
+      `M18 ${10 - rise} Q26 ${-10 - rise} 34 ${2 - rise} Q38 ${-18 - rise} 28 ${-26 - rise} Q16 ${-28 - rise} 18 ${-12 - rise} Z`,
+      'rgba(220,248,255,0.68)',
+      'rgba(100,180,210,0.6)',
+      1.2,
+    )
+  } else if (mood === 'clown') {
+    oval(9, 6, 3.3, 5.5, ink)
+    oval(23, 5, 2.8, 5, ink)
+    // Bright round clown nose & cheek dots
+    oval(16, 11, 5.4, 5.2, radial(14, 9, 0, 16, 11, 5.4, '#ff8e96', '#ff1f38', '#8a0516'), 0, '#61040e', 1)
+    oval(1, 14, 3.5, 3.5, '#ff6ea3aa')
+    stroke('M7 20 Q16 14 25 20', '#d61c2e', 3)
+  } else if (mood === 'frozen_statue') {
+    oval(0, 0, 32, 32, 'rgba(130,145,160,0.34)')
+    stroke('M-10 -12 l6 9 l-4 8 M18 -14 l-4 7 l5 6', '#42515e', 1.8)
+    stroke('M4 6 h10 M19 5 h9', ink, 2.5)
+    stroke('M9 18 h14', ink, 2.5)
+  } else if (mood === 'rage_fire') {
+    oval(2, 6, 26, 20, radial(2, 6, 0, 2, 6, 26, '#ff4d1a88', '#ff4d1a00'))
+    stroke('M1 -4 L15 5 M29 -5 L19 4', ink, 3.8)
+    oval(9, 8, 4.2, 4.5, '#ffe640', 0, '#c41c00', 1.4)
+    oval(23, 7, 3.8, 4.2, '#ffe640', 0, '#c41c00', 1.4)
+    fill('M5 14 L27 12 L25 24 L7 24 Z', '#4a0600', ink, 2)
+    fill('M8 14 L24 13 L23 17 L9 18 Z', '#fff')
+    // Flickering flames behind crown
+    const fl = Math.sin(t * 24) * 3
+    fill(`M-22 -28 Q-12 ${-54 + fl} -2 -34 Q8 ${-58 - fl} 18 -34 Q28 ${-48 + fl} 28 -26 Z`, '#ff6a00cc')
+  } else if (mood === 'sniper') {
+    // Tactical cyan crosshair monocle when Aim Support is active
+    stroke('M1 -3 L14 2 M28 -4 L20 1', ink, 3)
+    oval(10.4, 6.2, 3.2, 5.4, ink)
+    oval(23, 5, 7, 7, '#0ff5c428', 0, '#28ffca', 2.2)
+    stroke('M23 -4 v18 M14 5 h18', '#28ffca', 1.3)
+    oval(23, 5, 1.8, 1.8, '#fff')
+    stroke('M8 16 Q16 18 24 14', ink, 2.8)
+  } else if (mood === 'genius') {
+    stroke('M2 -5 Q9 -9 15 -2 M19 1 L28 -2', ink, 2.8)
+    oval(10, 6, 3.2, 5.4, ink)
+    oval(23, 5, 2.6, 5, ink)
+    stroke('M9 16 Q17 20 25 13', ink, 2.7)
+    stroke('M30 -24 l3 -7 3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 Z', '#ffe84d', 1.5)
+  } else if (mood === 'super_saiyan') {
+    stroke('M1 -4 L14 3 M29 -5 L20 3', ink, 3.5)
+    oval(10, 6.5, 3.6, 5, '#4ef5ff', 0, ink, 1.4)
+    oval(23, 5.5, 3.1, 4.6, '#4ef5ff', 0, ink, 1.4)
+    fill('M7 14 L25 13 L24 21 L8 21 Z', 'white', ink, 2)
+    stroke('M12 14 v7 M17 14 v7 M21 14 v7', ink, 1.3)
+    stroke('M-24 -32 l8 -12 M22 -32 l8 -12 M0 -36 l0 -14', '#ffe94f', 2.8)
+  } else if (mood === 'side_eye') {
+    // Hilarious skeptical sideways glare when aiming backward/downward
+    stroke('M2 -1 h12 M19 -4 Q24 -8 29 -2', ink, 2.8)
+    oval(10, 6.5, 4.8, 4.5, 'white', 0, ink, 1.8)
+    oval(7.8, 6.5, 2.2, 2.8, ink)
+    oval(23, 5.5, 4.2, 4.2, 'white', 0, ink, 1.8)
+    oval(21, 5.5, 2, 2.5, ink)
+    stroke('M9 17 L20 15.5', ink, 2.8)
   } else if (mood === 'deadpan') {
     stroke('M-12 -14 v14 M-5 -15 v16 M3 -15 v15 M11 -14 v13', '#4e637875', 2)
     stroke('M3 7 L15 7 M19 6 L29 6', ink, 2.8)
