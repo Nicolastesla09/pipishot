@@ -1,5 +1,53 @@
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 
+/* =================================================================================================
+ * LEVEL DATA REFERENCE (everything below is plain JSON; physics is a pure function of (level, time))
+ *
+ * Common   { room 0-9, weather, x (bowl centre, m), goals:[g1,g2,g3] (generated, see randomGoals),
+ *            guide (preview length, m), wind, gust, gustRate, phase, lift, move, rate, wall:[x,top],
+ *            bumpers:[...], rope:{...}, space?:true }
+ *   Goals: first star >= 50%, g1 ramps 50..62 with stage number, g2 = min(85, g1+15), g3 = min(95, g1+28).
+ *
+ * Climates  weather: 'calm'|'wind'|'sandstorm'|'fog'|'cold'|'heat'  (existing) and
+ *   'rain'      drag 0.128, speed x0.985, hand sway 0.7 deg, +0.9 m/s^2 downward push
+ *   'snow'      drag 0.124, speed x0.92, shivering hands (sway 2.2 deg at 13 rad/s)
+ *   'storm'     drag 0.138, speed x0.955, push 1.3, steady wind x1.25, gust x1.6 plus a built-in 1.3 m/s
+ *               gust train that exists even when level.gust is 0, sway 1.9 deg; lightning every ~7.3 s
+ *   'lowgrav'   gravity x0.55, drag 0.104 (floaty jet: much longer range; lower the power)
+ *   'humid'     drag 0.124, speed x0.965, stream scatter x3.2, sway 0.9 deg
+ *   level.space = true suppresses the low-gravity floating-dust overlay (use it for star-field rooms).
+ *
+ * Obstacles  level.bumpers[] entries (all collide as swept two-sided segments, 4-bounce cap):
+ *   static    { kind:'ceiling'|'backwall'|'cushion', x1,y1,x2,y2, bounce }               (unchanged)
+ *   pad       { kind:'pad', x1, x2, y, bounce?=1.05 }   trampoline: mat surface at height y (m, use 0.3-0.5 so the
+ *             springs and legs read), width x2-x1 (1.2-2 m). bounce is capped at 1.05 and still counts as
+ *             one of the 4 allowed bounces per drop.
+ *   pendulum  { kind:'pendulum', px, py, length, amp, rate, phase?, bob?=0.8, bounce?=0.7 }
+ *             industrial lamp on a chain. (px,py) = hanging point (m, usually on the ceiling), length (m),
+ *             amp = max swing angle (rad, 0.3-0.7), rate (rad/s), angle(t) = amp*sin(rate*t+phase) from
+ *             straight down (+ swings toward +x). Colliders form a closed shell: the rod, the lamp rim
+ *             (`bob` m wide, perpendicular to the rod), two sloped sides and a cap.
+ *   fan       { kind:'fan', cx, cy, r, blades:2|3, rate, phase?, hw?, bounce?=0.7 }
+ *             hub (cx,cy) on a down-rod, blade length r (m, 0.8-1.2), rate rad/s (sign = direction, + is
+ *             anticlockwise), hw = blade half-width (default min(0.11, 0.12*r)). Each blade is a closed
+ *             paddle (two long edges + tip) from radius 0.1 m to r at angle rate*t+phase+i*2pi/blades.
+ *   slider    { kind:'slider', x1,y1,x2,y2, dx, dy, rate, phase?, thick?=0.3, bounce?=0.7 }
+ *             solid frosted-glass panel, centre line (x1,y1)-(x2,y2) at rest, `thick` m thick, shifted by
+ *             (dx,dy)*sin(rate*t+phase) so it travels +-(dx,dy). Best as a vertical pane (x1=x2) with
+ *             dx = 0.8-1.4, dy = 0 (rails are drawn along the travel; with dy = 0 the upper rail hangs from
+ *             the ceiling). Keep y1 >= 0.1 so the lower rail sits on the floor.
+ *   Moving obstacles bounce the stream in their own frame (a swinging bar kicks the water). The preview
+ *   (predict) evaluates each obstacle at the time the drop reaches it.
+ *
+ * Tightrope  level.rope = { y, sway, rate, phase? }
+ *   y     stand height of the stickman's feet above the floor (m, use 1.6-2.6)
+ *   sway  peak balance wobble in degrees: the launch angle oscillates by +-sway and the launch point
+ *         slides up to 0.009*sway m; rate = wobble speed (rad/s). The preview uses the same function,
+ *         so it shows the angle the stream has at this very instant.
+ *   The camera, self-collision capsules, pose (arms out, body counter-lean), poles, platform and wire
+ *   all follow from this one field.
+ * ================================================================================================= */
+
 // Levels are a deterministic function of (stage index, career seed), including on retry.
 export const TOTAL_LEVELS = 20
 
@@ -12,6 +60,11 @@ export const WEATHER_META = {
   fog: { ...weatherMeta('fog', 'en') },
   cold: { ...weatherMeta('cold', 'en') },
   heat: { ...weatherMeta('heat', 'en') },
+  rain: { ...weatherMeta('rain', 'en') },
+  snow: { ...weatherMeta('snow', 'en') },
+  storm: { ...weatherMeta('storm', 'en') },
+  lowgrav: { ...weatherMeta('lowgrav', 'en') },
+  humid: { ...weatherMeta('humid', 'en') },
 }
 
 // 20 curated, progressively harder stages across all 10 rooms, 5 active weather types,
@@ -357,14 +410,18 @@ function cloneLevel(def, lang = 'en') {
     goals: [...def.goals],
     bumpers: def.bumpers ? def.bumpers.map((b) => ({ ...b })) : undefined,
     wall: def.wall ? [...def.wall] : undefined,
+    rope: def.rope ? { ...def.rope } : undefined,
   }
 }
 
-function randomGoals(index, seed = 0) {
+// Star goals (% of the 200-drop tank that must land in the bowl). The first star is never
+// below 50% and ramps up with the stage number: ~50-54 early, 58-62 from stage 40 on.
+export function randomGoals(index, seed = 0) {
   const rng = makeRng(((Math.imul(index + 17, 2654435761) ^ Math.imul(seed | 0, 1597334677)) ^ 0x517cc1b7) | 0)
-  const g1 = 25 + Math.floor(rng() * 26) // Random integer in [25, 50]
-  const g2 = Math.min(78, g1 + 18)
-  const g3 = Math.min(92, g1 + 34)
+  const ramp = Math.min(1, Math.max(0, index) / 40)
+  const g1 = 50 + Math.round(8 * ramp) + Math.floor(rng() * 5)
+  const g2 = Math.min(85, g1 + 15)
+  const g3 = Math.min(95, g1 + 28)
   return [g1, g2, g3]
 }
 
@@ -428,4 +485,83 @@ function rawLevel(index, seed = 0) {
 
 export function levelAt(index, seed = 0, lang = 'en') {
   return cloneLevel(rawLevel(index, seed), lang)
+}
+
+// Reference stages showing every new mechanic (not part of the campaign). Used by the tests and for
+// screenshots; the 40-stage campaign should copy these shapes.
+export const DEMO_LEVELS = {
+  rain: { room: 1, weather: 'rain', x: 9.3, wind: -1.5, gust: 0.6, goals: [50, 65, 78], guide: 2.4 },
+  snow: { room: 6, weather: 'snow', x: 9.3, wind: 1.2, goals: [50, 65, 78], guide: 2.4 },
+  storm: {
+    room: 8,
+    weather: 'storm',
+    x: 9.2,
+    wind: -2.5,
+    gust: 1.2,
+    gustRate: 1.9,
+    goals: [50, 65, 78],
+    guide: 2.0,
+  },
+  lowgrav: { room: 3, weather: 'lowgrav', x: 9.4, goals: [50, 65, 78], guide: 2.4 },
+  humid: { room: 7, weather: 'humid', x: 9.3, wind: 1.0, goals: [50, 65, 78], guide: 2.4 },
+  pendulum: {
+    room: 9,
+    weather: 'calm',
+    x: 9.3,
+    bumpers: [
+      { x1: 4.5, y1: 4.3, x2: 11.1, y2: 4.3, bounce: 0.85, kind: 'ceiling' },
+      { kind: 'pendulum', px: 6.9, py: 4.3, length: 2.15, amp: 0.55, rate: 1.7, phase: 0.4 },
+    ],
+    goals: [50, 65, 78],
+    guide: 2.2,
+  },
+  fan: {
+    room: 3,
+    weather: 'calm',
+    x: 9.3,
+    bumpers: [{ kind: 'fan', cx: 6.7, cy: 3.15, r: 0.95, blades: 3, rate: 2.6 }],
+    goals: [50, 65, 78],
+    guide: 2.2,
+  },
+  slider: {
+    room: 2,
+    weather: 'calm',
+    x: 9.3,
+    bumpers: [{ kind: 'slider', x1: 6.6, y1: 0.14, x2: 6.6, y2: 2.5, dx: 1.0, dy: 0, rate: 1.5 }],
+    goals: [50, 65, 78],
+    guide: 2.2,
+  },
+  pad: {
+    room: 0,
+    weather: 'calm',
+    x: 9.5,
+    bumpers: [{ kind: 'pad', x1: 5.9, x2: 7.6, y: 0.42, bounce: 1.05 }],
+    goals: [50, 65, 78],
+    guide: 2.2,
+  },
+  rope: {
+    room: 0,
+    weather: 'calm',
+    x: 9.3,
+    rope: { y: 2.0, sway: 4, rate: 1.3 },
+    goals: [50, 65, 78],
+    guide: 2.2,
+  },
+  stormfan: {
+    room: 8,
+    weather: 'storm',
+    x: 9.2,
+    wind: -2.5,
+    gust: 1.2,
+    gustRate: 1.9,
+    bumpers: [
+      { kind: 'fan', cx: 6.7, cy: 3.15, r: 0.95, blades: 3, rate: 2.6 },
+      { x1: 4.5, y1: 4.3, x2: 11.1, y2: 4.3, bounce: 0.85, kind: 'ceiling' },
+    ],
+    goals: [50, 65, 78],
+    guide: 2.0,
+  },
+}
+export function demoLevel(name, lang = 'en') {
+  return cloneLevel(DEMO_LEVELS[name], lang)
 }

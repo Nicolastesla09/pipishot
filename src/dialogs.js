@@ -1,6 +1,15 @@
 import { TANK } from './physics.js'
-import { icon, starsRow } from './icons.js'
-import { rank, total, characterLevel, allEvolutions, characterDrink } from './ranking.js'
+import { icon, starsRow, emblem } from './icons.js'
+import {
+  rank,
+  total,
+  characterLevel,
+  allEvolutions,
+  characterDrink,
+  srTier,
+  srLadder,
+  SR_START,
+} from './ranking.js'
 import { toiletName } from './toilets.js'
 import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName, materialName } from './i18n.js'
 
@@ -44,6 +53,166 @@ const cell = (key, value, wide = false) =>
   value +
   '</dd></div>'
 
+const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '\u2212' + Math.abs(n) : '\u00b10')
+
+// "Gold II · 1,312 SR" for the HUD tooltip, dialogs and aria labels.
+export function srText(sr, lang = 'en') {
+  const tier = srTier(sr, lang)
+  return t(lang, 'srLine', { label: tier.label, sr: formatNumber(tier.sr, lang) })
+}
+
+// Inline-SVG sparkline of the SR trajectory over the last games (built from the stored deltas).
+export function sparkline(data, lang = 'en') {
+  const deltas = Array.isArray(data.srHist) ? data.srHist : []
+  if (!deltas.length) return '<p class="sr-empty">' + t(lang, 'srNoGames') + '</p>'
+  const now = data.sr ?? SR_START
+  const pts = [now - deltas.reduce((a, b) => a + b, 0)]
+  for (const d of deltas) pts.push(pts[pts.length - 1] + d)
+  const lo = Math.min(...pts),
+    hi = Math.max(...pts),
+    span = Math.max(24, hi - lo),
+    mid = (hi + lo) / 2
+  const W = 300,
+    H = 52,
+    pad = 5
+  const xy = pts.map((v, i) => [
+    pad + (i * (W - 2 * pad)) / Math.max(1, pts.length - 1),
+    H / 2 - ((v - mid) / span) * (H - 2 * pad),
+  ])
+  const line = xy.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ')
+  const area = 'M' + xy[0][0].toFixed(1) + ',' + H + ' L' + line.replaceAll(' ', ' L') + ' L' + xy[xy.length - 1][0].toFixed(1) + ',' + H + 'Z'
+  const last = xy[xy.length - 1]
+  const color = srTier(now, lang).color
+  return (
+    '<svg class="sr-spark" viewBox="0 0 ' +
+    W +
+    ' ' +
+    H +
+    '" role="img" aria-label="' +
+    t(lang, 'srLast') +
+    ': ' +
+    deltas.map(signed).join(', ') +
+    '" style="--c:' +
+    color +
+    '"><path class="area" d="' +
+    area +
+    '"/><polyline points="' +
+    line +
+    '"/><circle cx="' +
+    last[0].toFixed(1) +
+    '" cy="' +
+    last[1].toFixed(1) +
+    '" r="3"/></svg>'
+  )
+}
+
+function skillSection(data, lang) {
+  const sr = data.sr ?? SR_START
+  const tier = srTier(sr, lang)
+  const ladder = srLadder(sr, lang)
+    .map(
+      (r) =>
+        '<li class="' +
+        r.state +
+        '" style="--c:' +
+        r.color +
+        '"' +
+        (r.state === 'current' ? ' aria-current="true"' : '') +
+        '>' +
+        emblem(r.id) +
+        '<span class="nm">' +
+        r.name +
+        '</span><small>' +
+        formatNumber(r.min, lang) +
+        (r.max ? '' : '+') +
+        '</small></li>',
+    )
+    .join('')
+  return (
+    '<section class="sr-card" style="--c:' +
+    tier.color +
+    '" aria-label="' +
+    t(lang, 'srSection') +
+    '"><h3>' +
+    t(lang, 'srSection') +
+    '</h3><div class="sr-hero">' +
+    emblem(tier.id, 'hero') +
+    '<div class="sr-hero-text"><span class="sr-tier">' +
+    tier.label +
+    '</span><strong class="sr-num">' +
+    formatNumber(sr, lang) +
+    ' <small>' +
+    t(lang, 'srUnit') +
+    '</small></strong></div></div>' +
+    '<div class="sr-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+    Math.round(100 * tier.progress) +
+    '"><div style="width:' +
+    100 * tier.progress +
+    '%"></div></div>' +
+    '<p class="sr-next">' +
+    (tier.next
+      ? t(lang, 'srToNext', {
+          n: formatNumber(tier.next - sr, lang),
+          name: srTier(tier.next, lang).label,
+        })
+      : t(lang, 'srTop')) +
+    '</p><dl class="sr-stats"><div><dt>' +
+    t(lang, 'srPeak') +
+    '</dt><dd>' +
+    formatNumber(Math.max(sr, data.srPeak || 0), lang) +
+    '</dd></div><div><dt>' +
+    t(lang, 'srGames') +
+    '</dt><dd>' +
+    formatNumber(data.srGames || 0, lang) +
+    '</dd></div><div class="spark"><dt>' +
+    t(lang, 'srLast') +
+    '</dt><dd>' +
+    sparkline(data, lang) +
+    '</dd></div></dl><ul class="sr-ladder" aria-label="' +
+    t(lang, 'srTiers') +
+    '">' +
+    ladder +
+    '</ul></section>'
+  )
+}
+
+// Result-dialog block: emblem, "Gold II · 1,312 SR (+18)" and, when the division changes, a banner.
+function srResult(sr, lang) {
+  if (!sr) return ''
+  const after = srTier(sr.after, lang)
+  const before = srTier(sr.before, lang)
+  const dir = after.key > before.key ? 'promoted' : after.key < before.key ? 'demoted' : ''
+  const cls = sr.delta > 0 ? 'up' : sr.delta < 0 ? 'down' : 'flat'
+  const sparks = dir === 'promoted' ? Array.from({ length: 10 }, (_, i) => '<span style="--i:' + i + '"></span>').join('') : ''
+  const banner = dir
+    ? '<p class="sr-banner ' +
+      dir +
+      (after.index !== before.index ? ' major' : '') +
+      '" role="status"><span class="burst" aria-hidden="true">' +
+      sparks +
+      '</span>' +
+      t(lang, dir === 'promoted' ? 'srPromoted' : 'srDemoted', { label: after.label }) +
+      '</p>'
+    : ''
+  return (
+    '<div class="sr-result ' +
+    dir +
+    '" style="--c:' +
+    after.color +
+    '">' +
+    banner +
+    '<div class="sr-line">' +
+    emblem(after.id, dir ? 'pulse' : '') +
+    '<span class="sr-line-text"><strong>' +
+    srText(sr.after, lang) +
+    '</strong><b class="sr-delta ' +
+    cls +
+    '">(' +
+    signed(sr.delta) +
+    ')</b></span></div></div>'
+  )
+}
+
 export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, confirmNew = false) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
@@ -59,6 +228,11 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     '">' +
     cell(t(lang, 'score'), '<strong>' + formatNumber(runScore, lang) + '</strong>') +
     cell(t(lang, 'streak'), '<strong>×' + streak + '</strong>') +
+    cell(
+      t(lang, 'srRow'),
+      emblem(srTier(data?.sr ?? SR_START).id, 'inline') + srText(data?.sr ?? SR_START, lang),
+      true,
+    ) +
     cell(
       t(lang, 'charTitle'),
       t(lang, 'charLevel', { n: game.evolution.level }) + ' · ' + game.evolution.name,
@@ -186,25 +360,19 @@ export function ranking(data, canSave, lang = 'en') {
       )
     })
     .join('')
-  return (
-    closeBtn(lang) +
-    title(t(lang, 'ranking')) +
-    '<div class="badge">' +
+  const evoSection =
+    '<details class="fold evo-fold"><summary>' +
+    icon('trophy') +
+    '<span>' +
+    t(lang, 'evoSection') +
+    '</span><em>' +
+    t(lang, 'charLevel', { n: evo.level }) +
+    '</em></summary><div class="fold-body"><div class="badge">' +
     icon('trophy') +
     r.name +
     ' · ' +
     t(lang, 'points', { n: formatNumber(r.points, lang) }) +
-    '</div>' +
-    '<div class="stats run-summary"><span>' +
-    t(lang, 'bestScore') +
-    '<strong>' +
-    formatNumber(data.bestScore || 0, lang) +
-    '</strong></span><span>' +
-    t(lang, 'streak') +
-    '<strong>×' +
-    (data.bestStreak || 0) +
-    '</strong></span></div>' +
-    '<div class="rank-bar"><div style="width:' +
+    '</div><div class="rank-bar"><div style="width:' +
     100 * r.progress +
     '%"></div></div>' +
     (r.next
@@ -218,7 +386,21 @@ export function ranking(data, canSave, lang = 'en') {
       : t(lang, 'charMax')) +
     '</span></div><ul class="evo-list">' +
     ladder +
-    '</ul></div>' +
+    '</ul></div></div></details>'
+  return (
+    closeBtn(lang) +
+    title(t(lang, 'ranking')) +
+    skillSection(data, lang) +
+    '<div class="stats run-summary"><span>' +
+    t(lang, 'bestScore') +
+    '<strong>' +
+    formatNumber(data.bestScore || 0, lang) +
+    '</strong></span><span>' +
+    t(lang, 'streak') +
+    '<strong>×' +
+    (data.bestStreak || 0) +
+    '</strong></span></div>' +
+    evoSection +
     (top.length
       ? '<table><caption>' +
         t(lang, 'rankTableCaption') +
@@ -234,7 +416,9 @@ export function ranking(data, canSave, lang = 'en') {
         rows +
         '</tbody></table>'
       : '<p>' + t(lang, 'noRecords') + '</p>') +
-    '<p>' +
+    '<p class="sr-help">' +
+    t(lang, 'srHelp') +
+    '</p><p>' +
     t(lang, 'rankHelp') +
     '</p>' +
     (canSave ? '' : '<p>' + t(lang, 'noSave') + '</p>') +
@@ -332,6 +516,7 @@ export function results(game, data, lang = game.lang || 'en') {
     starsRow(game.rating) +
     '</div>' +
     statsHtml +
+    srResult(game.sr, lang) +
     text +
     (won
       ? button('next', t(lang, 'nextChallenge'), 'big') +

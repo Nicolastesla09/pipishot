@@ -1,4 +1,4 @@
-import { ORIGIN, clamp, windAt } from './physics.js'
+import { ORIGIN, clamp, windAt, originOf, standY, ropeBalance } from './physics.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -19,13 +19,20 @@ export function stepPose(g, dt) {
   g.tilt += (g.angle - g.tilt) * (1 - Math.exp(-dt * 16))
 }
 
+const farShoulderOf = (shoulders) => [shoulders[0] + 2, shoulders[1] + 0.5]
+
 export function pose(g, t) {
   const aim = clamp((g.tilt - 44) / 38, -1, 1) - clamp((g.tilt - 92) / 82, 0, 1)
   const zone = g.reaction > 0 ? g.zone : ''
   const weather = g.level.weather || 'calm'
-  const shiver = weather === 'cold' && g.motion ? Math.sin(t * 28) * 0.045 : 0
+  const shiver = (weather === 'cold' || weather === 'snow') && g.motion ? Math.sin(t * 28) * 0.045 : 0
   const windSway =
-    (weather === 'wind' || weather === 'sandstorm') && g.motion ? Math.sin(t * 3.1) * 0.032 : 0
+    (weather === 'wind' || weather === 'sandstorm' || weather === 'storm') && g.motion
+      ? Math.sin(t * 3.1) * (weather === 'storm' ? 0.05 : 0.032)
+      : 0
+  // Tightrope: the whole body counter-leans against the wire's wobble (visible balance).
+  const rope = g.level.rope && g.motion ? ropeBalance(g.level, t) : null
+  const balance = rope ? rope.osc * Math.min(1, (g.level.rope.sway || 0) / 6) : 0
   const flinch =
     zone && g.motion ? clamp(g.reaction * 3, 0, 1) * (1 - Math.exp((g.reaction - 1.04) * 26)) : 0
   const recoil = g.motion ? g.kick : 0
@@ -38,6 +45,7 @@ export function pose(g, t) {
       (g.power - 65) * 0.0015 +
       shiver +
       windSway +
+      balance * 0.13 +
       flinch * (zone === 'body' ? -0.32 : zone === 'leg' ? 0.15 : 0.23),
     -0.15,
     0.99,
@@ -46,19 +54,24 @@ export function pose(g, t) {
   const head = [shoulders[0] - 6 * Math.sin(lean) + 1, shoulders[1] - 35]
   const grip = [-4.5, -ORIGIN.y * 100 + 1.5]
   const backFoot = [-41, -10],
-    frontFoot = zone === 'leg' ? [9 + 15 * flinch, -10 - 23 * flinch] : [9, -10]
+    frontFoot = zone === 'leg' ? [9 + 15 * flinch, -10 - 23 * flinch] : [9 + balance * 1.6, -10]
   const drinking =
     g.drinkAnim > 0 && g.motion
       ? Math.sin(clamp((0.9 - g.drinkAnim) / 0.9, 0, 1) * Math.PI)
       : 0
   const baseHand = [grip[0] + 0.5, grip[1] - 5]
   const mouthTarget = [head[0] + 24, head[1] + 15]
-  const farHand = [
+  let farHand = [
     baseHand[0] + (mouthTarget[0] - baseHand[0]) * drinking,
     baseHand[1] + (mouthTarget[1] - baseHand[1]) * drinking,
   ]
+  if (g.level.rope) {
+    // Free arm held out behind and up like a balance pole, flapping with the wobble.
+    const out = [farShoulderOf(shoulders)[0] - 54 + balance * 6, farShoulderOf(shoulders)[1] - 20 - balance * 14]
+    farHand = [farHand[0] + (out[0] - farHand[0]) * (1 - drinking), farHand[1] + (out[1] - farHand[1]) * (1 - drinking)]
+  }
   const elbow = joint(shoulders, grip, 34, 33, -1)
-  const farShoulder = [shoulders[0] + 2, shoulders[1] + 0.5]
+  const farShoulder = farShoulderOf(shoulders)
   let mood = 'focused'
   if (zone) mood = zone
   else if (g.endMood) mood = g.endMood
@@ -66,11 +79,11 @@ export function pose(g, t) {
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
   else if (g.firing) mood = g.stamina < 30 ? 'strained' : g.power >= 95 ? 'super_saiyan' : 'firing'
   else if (g.angle < -25 || g.angle > 115) mood = 'side_eye'
-  else if (weather === 'cold') mood = 'shivering'
-  else if (weather === 'heat') mood = 'sweating'
-  else if (weather === 'sandstorm') mood = 'squinting'
+  else if (weather === 'cold' || weather === 'snow') mood = 'shivering'
+  else if (weather === 'heat' || weather === 'humid') mood = 'sweating'
+  else if (weather === 'sandstorm' || weather === 'rain') mood = 'squinting'
   else if (weather === 'fog') mood = 'peering'
-  else if (weather === 'wind') mood = 'bracing'
+  else if (weather === 'wind' || weather === 'storm') mood = 'bracing'
   return {
     hip,
     shoulders,
@@ -100,6 +113,8 @@ export function pose(g, t) {
       drinking * 0.24,
     blink: g.motion && (t % 4.13 > 3.97 || (t % 9.2 > 4.17 && t % 9.2 < 4.25)),
     wind: windAt(g.level, t) * 0.055 + recoil * 0.65,
+    rope: !!g.level.rope,
+    balance,
     firing: g.firing,
   }
 }
@@ -109,6 +124,8 @@ export function pose(g, t) {
 export function bodyCollider(g) {
   const p = pose(g, g.time)
   const aspect = g.aspect
+  const o = originOf(g.level, g.time),
+    stand = standY(g.level)
   const zones = [
     ['head', p.head, p.head, 33],
     ['body', p.head, p.shoulders, 7],
@@ -133,8 +150,8 @@ export function bodyCollider(g) {
     const samples = Math.ceil(32 * Math.hypot(dx, dy)) || 1
     for (let n = 0; n <= samples; n++) {
       const t = n / samples
-      const cx = ((x + dx * t - ORIGIN.x) * 100) / aspect
-      const cy = -(y + dy * t) * 100
+      const cx = ((x + dx * t - o.x) * 100) / aspect
+      const cy = -(y + dy * t - stand) * 100
       // Let the stream clear the glove, which surrounds the outlet.
       if (cx * cx + (cy + 78) ** 2 < 13.5 ** 2 || cx > 35) continue
       for (const [zone, a, b, r] of zones) {

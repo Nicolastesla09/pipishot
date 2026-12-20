@@ -1,6 +1,7 @@
 import { brushes, contact } from './paint.js'
 export { contact }
 import { windAt } from './physics.js'
+import { prng } from './paint.js'
 
 function drawProceduralRoom(c, b, w, h, seam, room) {
   const { linear, radial, fill, stroke, box } = b
@@ -357,10 +358,172 @@ export function sunlight(b, m, t, room, level) {
   }
 }
 
+// ---- Precipitation / atmosphere overlays ---------------------------------------------------------
+// Sprites are painted once; each frame is at most ~120 drawImage calls plus a couple of fills
+// (no filters, no shadowBlur, no per-frame gradients).
+let flakeSprite
+function sprites() {
+  if (flakeSprite) return
+  const mk = (w, h) => {
+    const cv = document.createElement('canvas')
+    cv.width = w
+    cv.height = h
+    return cv
+  }
+  flakeSprite = mk(24, 24)
+  const g = flakeSprite.getContext('2d')
+  const grad = g.createRadialGradient(12, 12, 0, 12, 12, 12)
+  grad.addColorStop(0, 'rgba(255,255,255,0.95)')
+  grad.addColorStop(0.45, 'rgba(240,250,255,0.5)')
+  grad.addColorStop(1, 'rgba(240,250,255,0)')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 24, 24)
+}
+const frac = (x) => x - Math.floor(x)
+function rainfall(c, m, t, level, count, heavy) {
+  const { w, ground } = m
+  const wind = windAt(level, t)
+  const slant = Math.max(-0.45, Math.min(0.45, wind * (heavy ? 0.05 : 0.025) + (heavy ? 0.12 : 0.04)))
+  const span = w + Math.abs(slant) * ground
+  c.save()
+  c.lineCap = 'round'
+  // Two batched strokes (distant thin streaks, near thick ones): one path each, no per-drop state.
+  for (let near = 0; near < 2; near++) {
+    c.beginPath()
+    for (let i = 0; i < count; i++) {
+      const isNear = i % 3 === 0
+      if ((isNear ? 1 : 0) !== near) continue
+      const speed = (heavy ? 1.55 : 1.05) * (isNear ? 1.25 : 0.85)
+      const y = frac(i * 0.381966 + t * speed * (0.9 + 0.2 * frac(i * 0.7))) * (ground + 40) - 30
+      const x = frac(i * 0.618034 + 0.11) * span - (slant > 0 ? slant * ground : 0) + slant * y
+      const len = (isNear ? 30 : 20) * (heavy ? 1.15 : 1)
+      c.moveTo(x, y)
+      c.lineTo(x + slant * len, y + len)
+    }
+    c.strokeStyle = near ? 'rgba(228,240,255,0.6)' : 'rgba(205,225,250,0.34)'
+    c.lineWidth = near ? 1.8 : 1.2
+    c.stroke()
+  }
+  c.restore()
+}
+function snowfall(c, m, t, level, count) {
+  sprites()
+  const { w, ground } = m
+  const wind = windAt(level, t)
+  c.save()
+  for (let i = 0; i < count; i++) {
+    const size = 4 + (i % 4) * 1.8
+    const y = frac(i * 0.381966 + t * (0.045 + 0.02 * (i % 5)) * (0.7 + size * 0.07)) * (ground + 20) - 10
+    const x =
+      (((frac(i * 0.618034 + 0.3) * w + Math.sin(t * 0.9 + i * 1.7) * 14 + t * wind * 5) % w) + w) % w
+    c.globalAlpha = 0.45 + (i % 3) * 0.2
+    c.drawImage(flakeSprite, x - size / 2, y - size / 2, size, size)
+  }
+  c.restore()
+}
+// Lightning: one strike every ~7.3 s (a quick double flash). Deterministic in t.
+const STRIKE = 7.3
+function lightning(c, m, t) {
+  const k = (t + 3.1) % STRIKE
+  if (k > 0.55) return
+  const a = k < 0.04 ? (k / 0.04) * 0.8 : k < 0.12 ? 0.8 - ((k - 0.04) / 0.08) * 0.65 : k < 0.2 ? 0.15 + ((k - 0.12) / 0.08) * 0.45 : 0.6 * (1 - (k - 0.2) / 0.35)
+  const { w, h, ground } = m
+  if (k < 0.3) {
+    const rnd = prng(Math.floor((t + 3.1) / STRIKE) * 977 + 13)
+    let x = w * (0.18 + rnd() * 0.5),
+      y = 0
+    c.save()
+    c.beginPath()
+    c.moveTo(x, y)
+    while (y < ground * 0.62) {
+      y += ground * (0.05 + rnd() * 0.05)
+      x += (rnd() - 0.45) * w * 0.07
+      c.lineTo(x, y)
+    }
+    c.lineJoin = 'miter'
+    c.strokeStyle = `rgba(150,170,255,${(a * 0.55).toFixed(3)})`
+    c.lineWidth = 5
+    c.stroke()
+    c.strokeStyle = `rgba(255,255,255,${(a * 0.95).toFixed(3)})`
+    c.lineWidth = 2
+    c.stroke()
+    c.restore()
+  }
+  c.fillStyle = `rgba(232,240,255,${(a * 0.42).toFixed(3)})`
+  c.fillRect(0, 0, w, h)
+}
+// Static climate tints are baked into the backdrop layer once (no per-frame full-screen fill).
+const TINTS = {
+  rain: 'rgba(40,64,96,0.16)',
+  storm: 'rgba(12,22,46,0.38)',
+  snow: 'rgba(190,225,255,0.1)',
+  humid: 'rgba(205,238,232,0.13)',
+  lowgrav: 'rgba(110,90,190,0.1)',
+}
+export function weatherTint(ctx, w, h, weather) {
+  const tint = TINTS[weather]
+  if (!tint) return
+  ctx.fillStyle = tint
+  ctx.fillRect(0, 0, w, h)
+}
+function humidHaze(b, m, t) {
+  const { w, ground } = m
+  const c = b.c
+  c.save()
+  c.strokeStyle = 'rgba(238,255,250,0.1)'
+  c.lineWidth = 3
+  for (let i = 0; i < 7; i++) {
+    const y0 = ground * (0.2 + i * 0.11)
+    c.beginPath()
+    for (let x = 0; x <= w + 40; x += 40) {
+      const y = y0 + Math.sin(x * 0.024 + t * 2.1 + i * 1.3) * 5
+      if (!x) c.moveTo(x, y)
+      else c.lineTo(x, y)
+    }
+    c.stroke()
+  }
+  c.restore()
+  c.fillStyle = 'rgba(240,255,252,0.18)'
+  c.beginPath()
+  for (let i = 0; i < 28; i++) {
+    const x = w * frac(i * 0.37 + 0.05) + Math.sin(t * 0.5 + i) * 12
+    const y = ground * (0.15 + 0.75 * frac(i * 0.61 + t * 0.02))
+    c.moveTo(x + 2.2, y)
+    c.arc(x, y, 2.2, 0, Math.PI * 2)
+  }
+  c.fill()
+}
+function floaters(b, m, t, level) {
+  // Low gravity: dust motes and droplets drift upwards, slowly. Space rooms keep their own sky.
+  if (level.space) return
+  const { w, ground } = m
+  const c = b.c
+  for (const [col, par] of [['rgba(220,210,255,0.5)', 0], ['rgba(190,240,255,0.5)', 1]]) {
+    c.fillStyle = col
+    c.beginPath()
+    for (let i = par; i < 36; i += 2) {
+      const x = w * frac(i * 0.7071 + 0.2) + Math.sin(t * 0.4 + i * 2) * 18
+      const y = ground * (1 - frac(i * 0.4142 + t * (0.018 + 0.012 * (i % 4))))
+      const r = 1.4 + (i % 3) * 0.9
+      c.moveTo(x + r, y)
+      c.arc(x, y, r, 0, Math.PI * 2)
+    }
+    c.fill()
+  }
+}
+
 export function foregroundWeather(b, m, t, level) {
   const weather = level?.weather || 'calm'
   const { w, h, ground } = m
   const c = b.c
+  if (t) {
+    if (weather === 'rain' || weather === 'storm') {
+      rainfall(c, m, t, level, weather === 'storm' ? 96 : 72, weather === 'storm')
+      if (weather === 'storm') lightning(c, m, t)
+    } else if (weather === 'snow') snowfall(c, m, t, level, 84)
+    else if (weather === 'humid') humidHaze(b, m, t)
+    else if (weather === 'lowgrav') floaters(b, m, t, level)
+  }
   if (weather === 'fog') {
     // Drifting translucent fog banks veiling the right half / toilet area
     for (let i = 0; i < 6; i++) {

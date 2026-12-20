@@ -214,7 +214,7 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     const goals = new Set()
     for (let i = 1; i < seq.length; i++) {
       assert.notEqual(seq[i].room, seq[i - 1].room)
-      assert.ok(seq[i].goals[0] >= 25 && seq[i].goals[0] <= 50)
+      assert.ok(seq[i].goals[0] >= 50 && seq[i].goals[0] <= 62)
       assert.ok(seq[i].guide < seq[i - 1].guide)
       goals.add(seq[i].goals[0])
     }

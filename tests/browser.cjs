@@ -39,6 +39,7 @@ async function layout(browser) {
     const issues = await p.evaluate(() => {
       const ids = [
         '#logo',
+        '#srBadge',
         '#runBadge',
         '#ranking',
         '#tip',
@@ -81,17 +82,22 @@ async function win(p) {
   await angle.press('End')
   assert.equal(await angle.inputValue(), '180')
   await p.keyboard.press('r')
-  for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight')
-  assert.equal(await p.inputValue('#power'), '72')
+  // Stage-1 goal is now >= 50%: power 70 (not 72, which overshoots the lid) is the clean shot.
+  for (let i = 0; i < 2; i++) await p.keyboard.press('ArrowRight')
+  assert.equal(await p.inputValue('#power'), '70')
   await p.keyboard.press('r')
   assert.match(await p.locator('#notice').innerText(), /Retry already used/)
-  assert.equal(await p.inputValue('#power'), '72')
+  assert.equal(await p.inputValue('#power'), '70')
   await p.keyboard.down('Space')
   for (const [i, percent] of [76, 51, 26].entries()) {
+    // With a >= 50% first-star goal the stage can clear before the tank gets this low.
     await p.waitForFunction(
-      (percent) => +document.querySelector('#tank').getAttribute('aria-valuenow') <= percent,
+      (percent) =>
+        +document.querySelector('#tank').getAttribute('aria-valuenow') <= percent ||
+        document.querySelector('dialog')?.open,
       percent,
     )
+    if (await p.evaluate(() => document.querySelector('dialog')?.open)) break
     await p.keyboard.press('b')
     assert.equal(await p.locator('#drink i.empty').count(), i + 1)
   }

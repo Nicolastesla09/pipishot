@@ -96,6 +96,12 @@ export class Sounds {
       cold: [640, 3.0, 0.02],
       heat: [340, 1.8, 0.016],
       fog: [260, 1.4, 0.014],
+      // Rain hisses (high, wide band); snow is a hushed low whisper; a storm adds wind roar.
+      rain: [1500, 0.8, 0.03],
+      snow: [360, 3.2, 0.011],
+      storm: [820 + Math.min(520, Math.abs(windStrength) * 48), 0.9, 0.046],
+      lowgrav: [200, 4.4, 0.012],
+      humid: [300, 1.5, 0.017],
       calm: [460, 2.2, 0.015],
     }[weather] || [460, 2.2, 0.015]
     if (!this.ambient) {

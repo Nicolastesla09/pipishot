@@ -1,9 +1,10 @@
-import { TANK, WIDTH, RIM, ORIGIN, targetX, predict, clamp, bowlScale } from './physics.js'
+import { TANK, WIDTH, RIM, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop } from './physics.js'
 import { brushes, stops } from './paint.js'
 import { runner } from './runner.js'
 import { pose, bodyCollider } from './rig.js'
-import { paintRoom, sunlight, foregroundWeather, contact } from './room.js'
+import { paintRoom, sunlight, foregroundWeather, contact, weatherTint } from './room.js'
 import { drawBumpers, obstruction } from './bumpers.js'
+import { drawRope } from './circus.js'
 import { floorWater, aim, stream } from './water.js'
 import { toiletSprite } from './toilets.js'
 
@@ -63,8 +64,10 @@ export function setZoom(action) {
   }
   return getZoom()
 }
-function changeRoom(index) {
+function changeRoom(index, level = lastGame?.level) {
   paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, ground, baseY, index)
+  // Rain, snow, storm and humidity darken or veil the room once, on the static layer.
+  if (!level?.space) weatherTint(background, w, h, level?.weather)
 }
 // Re-measure the stage. The backing stores are only reallocated when the pixel size
 // changes, and the room is only repainted when its inputs (size, dpr, ground) change.
@@ -132,8 +135,10 @@ function metrics(g) {
   if (g.level.lift) stagePeak = Math.max(stagePeak, g.level.lift + 2.15)
   if (g.level.wall) stagePeak = Math.max(stagePeak, g.level.wall[1] + 0.65)
   if (g.level.bumpers) {
-    for (const bm of g.level.bumpers) stagePeak = Math.max(stagePeak, bm.y1 + 0.35, bm.y2 + 0.35)
+    for (const bm of g.level.bumpers) stagePeak = Math.max(stagePeak, bumperTop(bm) + 0.35)
   }
+  // Tightrope: the raised stickman (head about 1.9 m above the wire) must stay in frame.
+  if (g.level.rope) stagePeak = Math.max(stagePeak, standY(g.level) + 2.1)
   const hudReserve = envHud && w * 0.8 < h && w < 741 ? reserve : 0
   const fitScale = clamp((roomAbove - hudReserve) / (baseY * (stagePeak + 0.12)), 0.46, 1)
   const targetZoom = fitScale * userZoom
@@ -198,14 +203,20 @@ function drawActor(m, g, t) {
   body.setTransform(2.5, 0, 0, 2.5, 500, 600)
   body.clearRect(-200, -240, 248, 240)
   runner(bodyBrush, p, t)
-  const x = X(ORIGIN.x),
-    foot = Y(0),
+  const stand = standY(g.level)
+  const x = X(originOf(g.level, g.time).x),
+    foot = Y(stand),
     factor = u / 100
   const img = [body.canvas, x - factor * 200, foot - factor * 240, factor * 248, factor * 240, foot]
-  floorLight(img, 0.25, 0.27)
-  contact(b, x - u * 0.1, foot, u * 0.69, u * 0.085, 0.43)
-  for (const [fx, fy] of [p.backFoot, p.frontFoot])
-    contact(b, x + (fx + 6) * factor, foot, factor * 23, factor * 4, Math.min(0.85, 8.5 / -fy))
+  if (stand) {
+    // Far above the floor: no mirror image, only a faint soft shadow down on the tiles.
+    contact(b, x - u * 0.1, Y(0), u * 0.8, u * 0.07, 0.2)
+  } else {
+    floorLight(img, 0.25, 0.27)
+    contact(b, x - u * 0.1, foot, u * 0.69, u * 0.085, 0.43)
+    for (const [fx, fy] of [p.backFoot, p.frontFoot])
+      contact(b, x + (fx + 6) * factor, foot, factor * 23, factor * 4, Math.min(0.85, 8.5 / -fy))
+  }
   c.drawImage(...img.slice(0, 5))
   return p
 }
@@ -218,8 +229,8 @@ function drawSpeech(b, m, g, p) {
   if (alpha <= 0.02) return
   const { X, Y, u, w } = m
   const factor = u / 100
-  const anchorX = X(ORIGIN.x) + p.head[0] * factor
-  const anchorY = Y(0) + (p.head[1] - 42) * factor
+  const anchorX = X(originOf(g.level, g.time).x) + p.head[0] * factor
+  const anchorY = Y(standY(g.level)) + (p.head[1] - 42) * factor
   const fontSize = Math.round(clamp(u * 0.135, 11, 14))
   c.save()
   c.globalAlpha = alpha
@@ -285,7 +296,8 @@ function drawBowl(m, t, tx, lift, toiletId) {
 }
 export function draw(g) {
   if (!baseX) return
-  if (lastGame?.level.room !== g.level.room) changeRoom(g.level.room)
+  if (lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather)
+    changeRoom(g.level.room, g.level)
   g.aspect = baseY / baseX
   g.level.scale = bowlScale(g.aspect)
   const forecast = predict(
@@ -312,6 +324,7 @@ export function draw(g) {
   c.lineCap = 'round'
   sunlight(b, m, t, level.room, level)
   floorWater(b, m, g)
+  if (level.rope) drawRope(b, m, g, t)
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true)
   if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false)

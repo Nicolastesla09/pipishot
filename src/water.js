@@ -1,4 +1,4 @@
-import { ORIGIN, RIM, clamp, targetX } from './physics.js'
+import { RIM, clamp, targetX, originOf } from './physics.js'
 
 // Sample guide dots at equal screen distances so the portrait projection stays legible.
 export function aim(b, m, game, forecast, t) {
@@ -14,7 +14,8 @@ export function aim(b, m, game, forecast, t) {
   if (forecast.type === 'self' && forecast.age < 0.13) {
     const angle = (game.angle * Math.PI) / 180
     c.save()
-    c.translate(X(ORIGIN.x), Y(ORIGIN.y))
+    const o = originOf(game.level, game.time)
+    c.translate(X(o.x), Y(o.y))
     c.rotate(Math.atan2(-m.sy * Math.sin(angle), m.sx * Math.cos(angle)))
     const factor = Math.max(0.56, u / 100)
     c.scale(factor, factor)
@@ -227,7 +228,7 @@ export function stream(b, m, g) {
   }
   for (const d of g.drops) add(d)
   const d = g.drops.at(-1)
-  if (g.firing && d?.age < 0.025) add({ ...d, ...ORIGIN, age: 0 })
+  if (g.firing && d?.age < 0.025) add({ ...d, x: d.ox ?? d.x, y: d.oy ?? d.y, age: 0 })
   pour()
   for (const d of g.beads) {
     const x = X(d.x),

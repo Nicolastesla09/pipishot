@@ -1,4 +1,4 @@
-import { pauseMenu, results, ranking } from './dialogs.js'
+import { pauseMenu, results, ranking, srText } from './dialogs.js'
 import { Sounds } from './audio.js'
 import {
   career,
@@ -8,17 +8,23 @@ import {
   resetRun,
   retryRun,
   reloadPenalty,
+  srTier,
+  recordSr,
+  settleAbandoned,
+  attemptSnapshot,
 } from './ranking.js'
 import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
-import { icon, logo } from './icons.js'
+import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
 import { LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
 $('logo').src = logo
+// Shared gradients for the skill-rank emblems (referenced by url(#srg-...) from every emblem).
+document.body.insertAdjacentHTML('afterbegin', emblemDefs)
 let game
 let paused = false,
   last = performance.now(),
@@ -35,6 +41,10 @@ let canSave = stored !== undefined
 // A saved choice always wins; first visit follows the browser's preferred languages.
 let lang = stored?.lang ? normalizeLang(stored.lang) : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
+// Per-stage bookkeeping for skill rating: aim supports at stage start and whether it is a retry.
+let stage = { supports0: 0, retried: false }
+let attemptDirty = false,
+  lastAttemptSave = 0
 let lastToilet = null
 let lastTelAt = 0
 let lastWindText = ''
@@ -61,8 +71,23 @@ function syncLangPills() {
   }
 }
 
+// Tier emblem at the left of the status pill: emblem only, name + SR in the tooltip / aria label.
+function updateSrBadge() {
+  const el = $('srBadge')
+  const tier = srTier(data.sr, lang)
+  if (el.dataset.tier !== tier.id) {
+    el.innerHTML = emblem(tier.id)
+    el.dataset.tier = tier.id
+  }
+  const label = srText(data.sr, lang)
+  el.title = label
+  el.setAttribute('aria-label', label)
+  el.style.setProperty('--c', tier.color)
+}
+
 function applyLangUI() {
   syncLangPills()
+  updateSrBadge()
   document.documentElement.lang = lang
   document.title = t(lang, 'pageTitle')
   $('field').setAttribute('aria-label', t(lang, 'fieldAria'))
@@ -379,6 +404,7 @@ function start(index, keepToilet = false) {
     supports: data.run.supports,
   })
   game.feedback = (event) => audio.play(event)
+  stage = { supports0: game.supports, retried: !!data.run.retried }
   paused = false
   drag = null
   currentDialog = null
@@ -399,8 +425,18 @@ function retryStage() {
     game.noticeEnd = game.time + 2.2
     return
   }
+  // The attempt thrown away here is settled as a loss, so a retry never dodges an SR drop.
+  const abandoned = settleAbandoned(data)
   save()
   start(res.index, true)
+  if (abandoned) srNotice(abandoned.delta)
+}
+
+function srNotice(delta, prefix = '') {
+  if (!delta) return
+  $('notice').textContent =
+    prefix + t(lang, 'srAbandonNote', { n: (delta > 0 ? '+' : '\u2212') + Math.abs(delta) })
+  game.noticeEnd = game.time + 3.5
 }
 
 // New run wipes the score, so from the menu it takes two taps within 3 s.
@@ -426,6 +462,8 @@ function confirmNewRun() {
 
 function startNewRun() {
   disarmNewRun()
+  // Abandoning a stage in progress through New Run settles that attempt as a loss too.
+  settleAbandoned(data)
   resetRun(data)
   save()
   start(0, false)
@@ -559,6 +597,7 @@ $('support').onclick = (e) => {
 }
 for (const id of ['ranking', 'sound', 'pause']) $(id).onclick = () => action(id)
 $('runBadge').onclick = () => action('ranking')
+$('srBadge').onclick = () => action('ranking')
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()
   resume()
@@ -655,9 +694,31 @@ window.addEventListener('blur', loseFocus)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) loseFocus()
 })
+// Persist the latest accuracy of the running attempt when the page goes away.
+const flushAttempt = () => {
+  if (attemptDirty && data.attempt) {
+    save()
+    attemptDirty = false
+  }
+}
+window.addEventListener('pagehide', flushAttempt)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) flushAttempt()
+})
 
 function finish() {
   data.run.active = false
+  game.sr = recordSr(data, {
+    level: game.level,
+    index: game.index,
+    accuracy: game.accuracy,
+    goals: game.level.goals,
+    time: game.time - (game.began ?? game.time),
+    supportsUsed: Math.max(0, stage.supports0 - game.supports),
+    retried: stage.retried,
+  })
+  attemptDirty = false
+  updateSrBadge()
   if (game.rating) {
     game.score = recordWin(data, game, lang)
   } else {
@@ -705,16 +766,30 @@ function govern(now, dt) {
 }
 // Persist "this stage is in progress" as soon as it is really played (water fired or an aim support
 // used) and keep the saved inventory current, so a reload cannot be used as a free retry.
-function syncActiveRun() {
+function syncActiveRun(now) {
   const run = data.run
   if (game.ended) return
+  let dirty = false
   if (!run.active) {
     if (game.spent <= 0 && !game.supportActive) return
     run.active = true
-  } else if (run.bottles === game.bottles && run.supports === game.supports) return
-  run.bottles = game.bottles
-  run.supports = game.supports
-  save()
+    dirty = true
+  } else if (run.bottles !== game.bottles || run.supports !== game.supports) dirty = true
+  if (dirty) {
+    run.bottles = game.bottles
+    run.supports = game.supports
+  }
+  // Snapshot of the attempt (accuracy so far, supports used) so a reload can be settled as a loss.
+  const used = Math.max(0, stage.supports0 - game.supports)
+  if (!data.attempt || data.attempt.acc !== game.accuracy || data.attempt.used !== used) {
+    data.attempt = attemptSnapshot(game, used, stage.retried)
+    attemptDirty = true
+  }
+  if (dirty || (attemptDirty && now - lastAttemptSave > 1000)) {
+    save()
+    attemptDirty = false
+    lastAttemptSave = now
+  }
 }
 function frame(now) {
   govern(now, now - last)
@@ -725,7 +800,7 @@ function frame(now) {
       game.step()
       accumulator -= STEP
     }
-    syncActiveRun()
+    syncActiveRun(now)
     updateHUD()
     updateEnvHUD(false)
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
@@ -737,11 +812,17 @@ function frame(now) {
 soundButton()
 applyLangUI()
 // A page that was closed or reloaded in the middle of a stage pays for it (see reloadPenalty).
+// The abandoned attempt is settled in SR first (from the accuracy it had reached), then the run
+// penalty applies as before.
+const abandonedOnLoad = settleAbandoned(data)
 const reloaded = reloadPenalty(data)
-if (reloaded) save()
+if (reloaded || abandonedOnLoad) save()
 start(data.run.round || 0)
 if (reloaded) {
   $('notice').textContent = t(lang, reloaded === 'retry' ? 'reloadRetryNote' : 'reloadLostNote')
   game.noticeEnd = game.time + 4
+  if (abandonedOnLoad?.delta)
+    $('notice').textContent +=
+      ' · ' + t(lang, 'srAbandonNote', { n: (abandonedOnLoad.delta > 0 ? '+' : '\u2212') + Math.abs(abandonedOnLoad.delta) })
 }
 requestAnimationFrame(frame)

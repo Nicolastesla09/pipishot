@@ -2,6 +2,7 @@
 // partition, a glass splash deflector, a tiled pillar and a tiled step. The artwork is static, so
 // it is painted once into an offscreen canvas (see stamp) and only the wet hit flash is per frame.
 import { contact, prng, stamp } from './paint.js'
+import { OBSTACLE_KINDS, drawObstacle } from './obstacles.js'
 
 const TILE = {
   wall: { hi: '#d3f0ec', mid: '#97d2cb', lo: '#62aaa6', grout: '#3e6e70' },
@@ -349,6 +350,10 @@ export function drawBumpers(b, m, level, g) {
   const list = level.bumpers
   for (let i = 0; i < list.length; i++) {
     const bm = list[i]
+    if (OBSTACLE_KINDS[bm.kind]) {
+      drawObstacle(b, m, bm, i, g)
+      continue
+    }
     const art = KIND[bm.kind] || cushionArt
     const x1 = X(bm.x1),
       y1 = Y(bm.y1)

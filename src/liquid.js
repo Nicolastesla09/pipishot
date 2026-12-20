@@ -1,4 +1,4 @@
-import { STEP, G, RIM, targetX, clamp } from './physics.js'
+import { STEP, G, RIM, targetX, clamp, weatherOf } from './physics.js'
 
 // Secondary water has its own life cycle. It can transfer volume into a
 // puddle but can never be counted a second time by the scoring system.
@@ -134,7 +134,7 @@ export function stepLiquid(g) {
     d.age += STEP
     if (d.state === 'slide') runOff(g, d)
     if (d.state === 'air') {
-      d.vy -= G * STEP
+      d.vy -= G * (weatherOf(g.level).gravity || 1) * STEP
       d.x += d.vx * STEP
       d.y += d.vy * STEP
       if (d.y <= 0.012) bounce(d)

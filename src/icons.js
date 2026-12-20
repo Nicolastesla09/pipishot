@@ -31,6 +31,11 @@ const shapes = {
   fog: '<path d="M4 9h16M2 13h18M5 17h14"/>',
   cold: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19M9 4l3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3" stroke-width="1.8"/>',
   heat: '<path d="M12 2c2 4-2 6 0 10a4 4 0 0 0 4-4c3 3 3 10-4 13-7-3-7-10-4-13 0 2 1 3 2 3 0-3 0-5 2-9Z" fill="currentColor" stroke-width="1.2"/>',
+  rain: '<path d="M6 14a4.5 4.5 0 1 1 1.5-8.7A5.5 5.5 0 0 1 18 7.5a3.6 3.6 0 0 1-.5 6.5H6Z"/><path d="M8 17.5l-1 3M12 17.5l-1 3M16 17.5l-1 3"/>',
+  snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.6l3 2.4 3-2.4M9 20.4l3-2.4 3 2.4" stroke-width="1.8"/>',
+  storm: '<path d="M6 13a4.5 4.5 0 1 1 1.5-8.7A5.5 5.5 0 0 1 18 6.5a3.6 3.6 0 0 1-.5 6.5"/><path d="m12.5 10-3.5 5.2h3.4L11 21l5-6.4h-3.6l1.6-4.6Z" fill="currentColor" stroke-width="1"/>',
+  lowgrav: '<circle cx="12" cy="12" r="3.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)"/><path d="M12 3v3M12 18v3" stroke-width="1.8"/>',
+  humid: '<path d="M12 2.5c-2 3.7-6.5 8-6.5 12a6.5 6.5 0 0 0 13 0c0-4-4.5-8.3-6.5-12Z"/><path d="M9 15q0 3 3 3.6" stroke-width="1.8"/>',
   physics: '<path d="M4 20V4m0 16h16M4 16l6-6 4 3 6-7"/>',
   vibrate: '<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 8v8M21 8v8"/>',
   support:
@@ -88,3 +93,70 @@ export const starsRow = (n) =>
       (i) => `<svg aria-hidden="true" viewBox="0 0 24 24" class="${i < n ? 'lit' : ''}">${star}</svg>`,
     )
     .join('')
+
+// ---- Skill-rank emblems -------------------------------------------------------------------------
+// One crisp 64x64 shield per tier. Every emblem uses three gradients from the shared sprite
+// (emblemDefs, injected once into the page): rim (metallic), face (dark enamel) and glyph (bright
+// metal), so the same markup works in the HUD, the result dialog and the ranking ladder.
+const EMBLEM_COLORS = {
+  bronze: ['#ffd7ac', '#dc8a4a', '#6a300e', '#4a2410', '#26110a'],
+  silver: ['#ffffff', '#c7d3de', '#66778a', '#34475a', '#1a2733'],
+  gold: ['#fff6b4', '#ffc93c', '#965a06', '#50360a', '#2a1c05'],
+  platinum: ['#effffc', '#52e6d3', '#17756f', '#0d4a52', '#06242b'],
+  diamond: ['#e6f8ff', '#62c8ff', '#1b58aa', '#12356a', '#081a3a'],
+  master: ['#f6e6ff', '#b681ff', '#552aa2', '#381a72', '#1b0a3a'],
+  grandmaster: ['#ffdcd8', '#ff5d68', '#86102c', '#561325', '#2a0711'],
+  legend: ['#fffab8', '#ffab4a', '#d8238e', '#4a1264', '#1e0630'],
+}
+const SHIELD = 'M32 3 L57 11 V32 C57 47 46 57 32 62 C18 57 7 47 7 32 V11 Z'
+const SHIELD_IN = 'M32 8 L52 14.5 V32 C52 44 43.5 52.5 32 57 C20.5 52.5 12 44 12 32 V14.5 Z'
+const chevron = (y) => `M19 ${y} L32 ${y + 10} L45 ${y} V${y + 7} L32 ${y + 17} L19 ${y + 7} Z`
+const WING = 'M9 13 L1.5 16.5 L5 21 L1.5 25.5 L5.5 29.5 L3.5 35 L9 36.5 L12 29 Z'
+const wings = (id) =>
+  `<g fill="url(#srg-${id}-r)"><path d="${WING}"/><path d="${WING}" transform="translate(64 0) scale(-1 1)"/></g>`
+const STAR =
+  'M32 17 L34.6 23 L41 23.6 L36.2 27.9 L37.7 34.2 L32 30.9 L26.3 34.2 L27.8 27.9 L23 23.6 L29.4 23Z'
+const GLYPHS = {
+  bronze: () => `<path d="${chevron(28)}"/>`,
+  silver: () => `<path d="${chevron(21)}"/><path d="${chevron(33)}"/>`,
+  gold: () => `<path d="${chevron(17)}"/><path d="${chevron(28)}"/><path d="${chevron(39)}"/>`,
+  platinum: () => `<path d="${STAR}"/><path d="${chevron(38)}"/>`,
+  diamond: () =>
+    '<path d="M19 27 L25.5 20 H38.5 L45 27 L32 46Z"/>' +
+    '<g fill="#fff" opacity=".42"><path d="M25.5 20 H38.5 L35 27 H29Z"/><path d="M32 46 L29 27 H35Z" opacity=".55"/></g>' +
+    '<g fill="#000" opacity=".22"><path d="M19 27 L25.5 20 L29 27Z"/><path d="M45 27 L38.5 20 L35 27Z"/></g>',
+  master: () =>
+    '<path d="M17 41 L15 24 L24 31.5 L32 19 L40 31.5 L49 24 L47 41Z"/><path d="M17 44.5 H47 V49 H17Z"/>' +
+    '<g fill="#fff" opacity=".4"><circle cx="15" cy="23" r="2.4"/><circle cx="32" cy="18" r="2.6"/><circle cx="49" cy="23" r="2.4"/></g>',
+  grandmaster: () =>
+    '<path d="M17 40 L15 24 L24 31.5 L32 17 L40 31.5 L49 24 L47 40Z"/><path d="M17 43.5 H47 V48 H17Z"/>' +
+    '<path d="M32 25 L35 31 L32 37 L29 31Z" fill="#7a0a26"/>',
+  legend: () =>
+    '<path d="M32 14 C34.5 23 43 27 43 38 C43 46.5 38 52 32 52 C26 52 21 46.5 21 38 C21 32.5 24.5 29.5 26.5 25.5 C27 30 29.5 32 31.5 32 C30 25 29.5 19.5 32 14Z"/>' +
+    '<path d="M32 33 C34 38 38 40 38 44.5 C38 48 35.5 49.5 32 49.5 C28.5 49.5 26 48 26 44.5 C26 41 29.5 39 32 33Z" fill="#fff" opacity=".6"/>',
+}
+const buildEmblem = (id) => {
+  const decorated = ['platinum', 'grandmaster', 'legend'].includes(id)
+  return (
+    (decorated ? wings(id) : '') +
+    `<path d="${SHIELD}" fill="url(#srg-${id}-r)"/>` +
+    `<path d="${SHIELD_IN}" fill="url(#srg-${id}-f)"/>` +
+    `<path d="${SHIELD_IN}" fill="none" stroke="url(#srg-${id}-r)" stroke-width="1.1" opacity=".75"/>` +
+    `<path d="M32 8 L52 14.5 V24 C42 19 30 18.5 12 24 V14.5Z" fill="#fff" opacity=".1"/>` +
+    `<g fill="url(#srg-${id}-g)" stroke="#000" stroke-opacity=".35" stroke-width=".7" stroke-linejoin="round">${GLYPHS[id]()}</g>`
+  )
+}
+export const SR_EMBLEM_IDS = Object.keys(EMBLEM_COLORS)
+export const emblem = (id, cls = '') =>
+  `<svg class="emblem emblem-${id}${cls ? ' ' + cls : ''}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${buildEmblem(SR_EMBLEM_IDS.includes(id) ? id : 'bronze')}</svg>`
+export const emblemDefs =
+  '<svg class="emblem-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs>' +
+  SR_EMBLEM_IDS.map((id) => {
+    const [l, m, d, f1, f2] = EMBLEM_COLORS[id]
+    return (
+      `<linearGradient id="srg-${id}-r" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${l}"/><stop offset=".45" stop-color="${m}"/><stop offset="1" stop-color="${d}"/></linearGradient>` +
+      `<linearGradient id="srg-${id}-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${f1}"/><stop offset="1" stop-color="${f2}"/></linearGradient>` +
+      `<linearGradient id="srg-${id}-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${l}"/><stop offset=".6" stop-color="${m}"/><stop offset="1" stop-color="${m}"/></linearGradient>`
+    )
+  }).join('') +
+  '</defs></svg>'

@@ -71,7 +71,7 @@ test('moving bowl is sampled at impact, not at launch', () => {
 })
 test('thresholds, hold, release, and final settling of the last drops', () => {
   const [g1, g2, g3] = levelAt(0).goals
-  assert.ok(g1 >= 25 && g1 <= 50, `Expected stage 1 goal in [25, 50], got ${g1}`)
+  assert.ok(g1 >= 50 && g1 <= 54, `Expected stage 1 goal in [50, 54], got ${g1}`)
   const d1 = Math.ceil((g1 * TANK) / 100)
   const d2 = Math.ceil((g2 * TANK) / 100)
   const d3 = Math.ceil((g3 * TANK) / 100)
@@ -109,7 +109,7 @@ test('a wider portrait projection uses the visible water opening', () => {
 test('short aim misses the objective while a clean shot clears stage 1', () => {
   for (const assist of [false, true]) {
     const g = new Game(0, false)
-    if (assist) g.power = 72
+    if (assist) g.power = 70
     else g.angle = 12
     g.tap(true)
     for (let frame = 0; frame < 2400 && !g.ended; frame++) {
@@ -135,7 +135,7 @@ test('360-degree angle launch handles negative angles (-180° to 180°)', () => 
   assert.ok(back.vx < -5 && Math.abs(back.vy) < 0.01)
 })
 
-test('retries match, location changes, guide gets shorter and goals stay randomized <= 50%', () => {
+test('retries match, location changes, guide gets shorter and goals stay randomized in 50-62%', () => {
   let prev = levelAt(0)
   const seenGoals = new Set([prev.goals[0]])
   for (let i = 1; i < 1000; i++) {
@@ -143,7 +143,9 @@ test('retries match, location changes, guide gets shorter and goals stay randomi
     assert.deepEqual(l, levelAt(i))
     assert.ok(l.guide < prev.guide && l.guide > 0.85, `guide ${l.guide} vs ${prev.guide} at ${i}`)
     assert.notEqual(l.room, prev.room, `room repeat at ${i}`)
-    assert.ok(l.goals[0] >= 25 && l.goals[0] <= 50, `goal ${l.goals[0]} out of [25, 50] at ${i}`)
+    assert.ok(l.goals[0] >= 50 && l.goals[0] <= 62, `goal ${l.goals[0]} out of [50, 62] at ${i}`)
+    assert.equal(l.goals[1], Math.min(85, l.goals[0] + 15))
+    assert.equal(l.goals[2], Math.min(95, l.goals[0] + 28))
     assert.ok(l.goals[0] < l.goals[1] && l.goals[1] < l.goals[2] && l.goals[2] <= 100)
     seenGoals.add(l.goals[0])
     prev = l

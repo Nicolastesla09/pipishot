@@ -1,5 +1,5 @@
 import { TANK } from './physics.js'
-import { RANK_NAMES, EVOLUTION_NAMES, drinkMeta, normalizeLang } from './i18n.js'
+import { RANK_NAMES, EVOLUTION_NAMES, drinkMeta, normalizeLang, t } from './i18n.js'
 
 const tierFloors = [0, 500, 2100, 5000, 10000, 18000, 30000, 50000]
 
@@ -225,7 +225,10 @@ export function career(stored) {
     Number.isInteger(stored?.bestStreak) ? stored.bestStreak : 0,
     run.streak,
   )
-  return { best, records, seed, run, bestScore, bestStreak }
+  const sr = srFields(stored)
+  // The in-flight attempt snapshot only makes sense while the stage is flagged active.
+  const attempt = run.active ? validAttempt(stored?.attempt) : null
+  return { best, records, seed, run, bestScore, bestStreak, ...sr, attempt }
 }
 
 export const total = (data) => data.records.reduce((n, r) => n + r.points, 0)
@@ -308,4 +311,222 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
     supports,
     gift,
   }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Skill rating (SR). Cumulative points measure how much someone played; SR measures how well.
+//
+//   p  performance of one stage attempt, 0..1          (stagePerformance)
+//   D  stage difficulty on the rating scale, 900..2400 (stageDifficulty)
+//   E  expected result  = 1 / (1 + 10^((D - SR) / 400))
+//   delta = round(K * (p - E)),  K = 40 for the first 20 rated attempts, then 24
+//   SR' = clamp(SR + delta, 0, 4000)
+// ---------------------------------------------------------------------------------------------
+export const SR_START = 1000
+export const SR_MIN = 0
+export const SR_MAX = 4000
+export const SR_HISTORY = 10
+export const SR_PLACEMENT_GAMES = 20
+export const SR_K_PLACEMENT = 40
+export const SR_K = 24
+export const SR_D_MIN = 900
+export const SR_D_MAX = 2400
+// An abandoned attempt (retry, reload, new run mid-stage) always costs at least this much below
+// the expected result, so quitting a bad attempt is never cheaper than finishing it.
+export const SR_ABANDON_MARGIN = 0.15
+
+const SR_TIER_DEFS = [
+  { id: 'bronze', divs: [0, 1000, 1050], next: 1100, color: '#d9884a' },
+  { id: 'silver', divs: [1100, 1150, 1200], next: 1250, color: '#cdd8e2' },
+  { id: 'gold', divs: [1250, 1300, 1350], next: 1400, color: '#ffcb3d' },
+  { id: 'platinum', divs: [1400, 1450, 1500], next: 1550, color: '#52e6d3' },
+  { id: 'diamond', divs: [1550, 1600, 1650], next: 1700, color: '#62c8ff' },
+  { id: 'master', divs: [1700, 1750, 1800], next: 1850, color: '#c08bff' },
+  { id: 'grandmaster', divs: [1850, 1900, 1950], next: 2000, color: '#ff6670' },
+  { id: 'legend', divs: null, next: null, color: '#ffa94d' },
+]
+export const SR_TIER_IDS = SR_TIER_DEFS.map((d) => d.id)
+const ROMAN = ['III', 'II', 'I']
+
+export const clampSr = (n) => Math.max(SR_MIN, Math.min(SR_MAX, Math.round(Number(n) || 0)))
+
+// Tier, division and progress for an SR value. Divisions run III (lowest) -> II -> I; Legend has none.
+export function srTier(sr, lang = 'en') {
+  const value = clampSr(sr)
+  let index = 0
+  for (let i = 0; i < SR_TIER_DEFS.length; i++) {
+    const floor = SR_TIER_DEFS[i].divs ? SR_TIER_DEFS[i].divs[0] : 2000
+    if (value >= floor) index = i
+  }
+  const def = SR_TIER_DEFS[index]
+  const name = t(lang, 'srTier_' + def.id)
+  if (!def.divs) {
+    return {
+      id: def.id,
+      index,
+      name,
+      division: 0,
+      divisionLabel: '',
+      label: name,
+      sr: value,
+      floor: 2000,
+      next: null,
+      progress: 1,
+      key: index * 3,
+      color: def.color,
+    }
+  }
+  const division = def.divs.filter((f) => value >= f).length - 1
+  const floor = def.divs[division]
+  const next = division < 2 ? def.divs[division + 1] : def.next
+  const divisionLabel = ROMAN[division]
+  return {
+    id: def.id,
+    index,
+    name,
+    division: 3 - division,
+    divisionLabel,
+    label: name + ' ' + divisionLabel,
+    sr: value,
+    floor,
+    next,
+    progress: Math.max(0, Math.min(1, (value - floor) / (next - floor))),
+    key: index * 3 + division,
+    color: def.color,
+  }
+}
+
+// The 8 tiers with their SR thresholds, for the ladder list.
+export function srLadder(sr, lang = 'en') {
+  const current = srTier(sr, lang).index
+  return SR_TIER_DEFS.map((def, index) => ({
+    id: def.id,
+    index,
+    name: t(lang, 'srTier_' + def.id),
+    min: def.divs ? def.divs[0] : 2000,
+    max: def.next,
+    color: def.color,
+    state: index === current ? 'current' : index < current ? 'passed' : 'locked',
+  }))
+}
+
+const WEATHER_SEVERITY = { calm: 0, wind: 30, fog: 45, cold: 50, heat: 55, sandstorm: 65 }
+
+// Stage difficulty on the rating scale. Reads only what a level offers and ignores anything
+// unknown, so new level features (obstacle lists, tightropes) simply add to it when present.
+export function stageDifficulty(level = {}, index = 0) {
+  const i = Math.max(0, Math.floor(Number(index)) || 0)
+  let d = 900 + 70 * Math.min(i, 14) + 12 * Math.max(0, i - 14)
+  const bumpers = Array.isArray(level?.bumpers) ? level.bumpers.length : 0
+  const listed = Array.isArray(level?.obstacles) ? level.obstacles : []
+  const movers = listed.filter((o) => o && (o.move || o.moving || o.rate)).length
+  const obstacles = Math.min(3, bumpers) + (level?.wall ? 1 : 0) + Math.min(4, listed.length)
+  d += 35 * Math.min(5, obstacles)
+  d += 45 * Math.min(2, (level?.move ? 1 : 0) + movers)
+  d += WEATHER_SEVERITY[level?.weather] || 0
+  if (level?.rope) d += 110
+  const goal = Number(level?.goals?.[0])
+  if (Number.isFinite(goal)) d += Math.max(-20, Math.min(60, 2 * (goal - 50)))
+  return Math.max(SR_D_MIN, Math.min(SR_D_MAX, Math.round(d)))
+}
+
+export const expectedResult = (sr, difficulty) => 1 / (1 + Math.pow(10, (difficulty - sr) / 400))
+export const srK = (games) => (games < SR_PLACEMENT_GAMES ? SR_K_PLACEMENT : SR_K)
+
+const unit = (n) => Math.max(0, Math.min(1, n))
+const penaltyOf = (supportsUsed, retried) =>
+  Math.min(0.15, 0.05 * Math.max(0, supportsUsed || 0)) + (retried ? 0.08 : 0)
+const lossPerformance = (acc, first, supportsUsed, retried) =>
+  Math.max(0, 0.45 * Math.pow(unit(acc / (first || 50)), 2) - penaltyOf(supportsUsed, retried) / 2)
+
+// Performance of one attempt, 0..1.
+//  loss: 0.45 * (accuracy / first goal)^2   -> a near miss keeps ~0.4, a flop ~0
+//  win:  0.55 + 0.15 per extra star + up to 0.10 for accuracy above the first goal + up to 0.05 for speed
+//  penalties: 0.05 per aim support used (max 0.15) and 0.08 for a retried stage (halved on a loss);
+//  a win never rates below 0.30.
+export function stagePerformance({ accuracy = 0, goals = [50, 68, 85], time = NaN, supportsUsed = 0, retried = false }) {
+  const acc = Math.max(0, Math.min(100, Number(accuracy) || 0))
+  const list = (Array.isArray(goals) && goals.length ? goals : [50]).map(Number).filter(Number.isFinite)
+  const first = list[0] || 50
+  const stars = list.filter((g) => acc >= g).length
+  const won = stars > 0
+  const penalty = penaltyOf(supportsUsed, retried)
+  let p
+  if (won) {
+    const speed = Number.isFinite(time) ? unit(1 - (time - 10) / 30) : 0
+    p = 0.55 + 0.15 * (stars - 1) + 0.1 * unit((acc - first) / Math.max(1, 100 - first)) + 0.05 * speed
+    p = Math.max(0.3, p - penalty)
+  } else p = lossPerformance(acc, first, supportsUsed, retried)
+  return { p: Math.min(1, p), won, stars }
+}
+
+function srFields(stored) {
+  const sr = Number.isFinite(stored?.sr) ? clampSr(stored.sr) : SR_START
+  const peakRaw = Number.isFinite(stored?.srPeak) ? clampSr(stored.srPeak) : sr
+  const games = Number.isSafeInteger(stored?.srGames) && stored.srGames > 0 ? stored.srGames : 0
+  const hist = (Array.isArray(stored?.srHist) ? stored.srHist : [])
+    .filter((n) => Number.isFinite(n))
+    .map((n) => Math.max(-200, Math.min(200, Math.round(n))))
+    .slice(-SR_HISTORY)
+  return { sr, srPeak: Math.max(sr, peakRaw), srGames: games, srHist: hist }
+}
+
+function validAttempt(a) {
+  if (!a || typeof a !== 'object') return null
+  const goals = Array.isArray(a.goals) ? a.goals.filter((g) => Number.isFinite(g) && g > 0 && g <= 100) : []
+  if (!goals.length || !Number.isFinite(a.acc) || !Number.isFinite(a.d)) return null
+  return {
+    acc: Math.max(0, Math.min(100, a.acc)),
+    goals: goals.slice(0, 3),
+    d: Math.max(SR_D_MIN, Math.min(SR_D_MAX, Math.round(a.d))),
+    used: Math.max(0, Math.min(10, Number.isInteger(a.used) ? a.used : 0)),
+    retried: a.retried === true,
+  }
+}
+
+// Snapshot of the stage in progress, saved while it is active so a reload can be settled later.
+export function attemptSnapshot(game, supportsUsed = 0, retried = false) {
+  return validAttempt({
+    acc: game.accuracy,
+    goals: game.level?.goals,
+    d: stageDifficulty(game.level, game.index),
+    used: supportsUsed,
+    retried,
+  })
+}
+
+function applySr(data, p, e, d) {
+  const before = clampSr(data.sr ?? SR_START)
+  const k = srK(data.srGames || 0)
+  const after = clampSr(before + Math.round(k * (p - e)))
+  const delta = after - before
+  data.sr = after
+  data.srPeak = Math.max(data.srPeak || 0, after)
+  data.srGames = (data.srGames || 0) + 1
+  data.srHist = [...(data.srHist || []), delta].slice(-SR_HISTORY)
+  return { before, after, delta, p, e, d, k }
+}
+
+// Called once when a stage really ends (win or loss). `input` is stagePerformance's input plus
+// `level` and `index`. Returns raw numbers; use srTier() to label them in a language.
+export function recordSr(data, input) {
+  const d = stageDifficulty(input.level, input.index)
+  const { p, won } = stagePerformance(input)
+  const e = expectedResult(data.sr ?? SR_START, d)
+  data.attempt = null
+  return { ...applySr(data, p, e, d), won }
+}
+
+// An attempt that was thrown away (retry button, reload, new run mid-stage) is settled as a loss:
+// p comes from the accuracy it had reached, but is capped at E - 0.15 so it can never gain SR and
+// never costs less than 0.15 * K. Flops pay the normal loss; near misses pay the minimum.
+export function settleAbandoned(data) {
+  const a = validAttempt(data.attempt)
+  data.attempt = null
+  if (!a) return null
+  const e = expectedResult(data.sr ?? SR_START, a.d)
+  const lost = lossPerformance(a.acc, a.goals[0], a.used, a.retried)
+  const p = Math.max(0, Math.min(lost, e - SR_ABANDON_MARGIN))
+  return { ...applySr(data, p, e, a.d), won: false, abandoned: true }
 }

@@ -23,6 +23,10 @@ export function stars(hits, goals) {
   return goals.filter((percent) => hits * 100 >= percent * TANK).length
 }
 
+// Per-climate physics. Optional fields (default in brackets): gravity [1] scales g, push [0] is an
+// extra downward acceleration (m/s^2), windMul [1] scales the steady wind, gustMul [1] scales
+// the level's gust and gustAdd [0] adds a built-in gust (m/s) that is independent of level.gust,
+// spread [1] scales the per-drop stream scatter (humid air breaks the jet up).
 export const WEATHER = {
   calm: { drag: 0.115, speedScale: 1, swayAmp: 0, swayFreq: 0, thermal: 0, staminaRate: 1 },
   wind: { drag: 0.118, speedScale: 1, swayAmp: 1.5, swayFreq: 2.6, thermal: 0, staminaRate: 1.05 },
@@ -37,6 +41,46 @@ export const WEATHER = {
   fog: { drag: 0.135, speedScale: 0.95, swayAmp: 1.1, swayFreq: 1.8, thermal: 0, staminaRate: 1.04 },
   cold: { drag: 0.122, speedScale: 0.89, swayAmp: 2.8, swayFreq: 16.0, thermal: 0, staminaRate: 1.15 },
   heat: { drag: 0.108, speedScale: 1.07, swayAmp: 1.8, swayFreq: 2.3, thermal: 0.72, staminaRate: 1.32 },
+  rain: {
+    drag: 0.128,
+    speedScale: 0.985,
+    swayAmp: 0.7,
+    swayFreq: 2.2,
+    thermal: 0,
+    staminaRate: 1.06,
+    push: 0.9,
+  },
+  snow: { drag: 0.124, speedScale: 0.92, swayAmp: 2.2, swayFreq: 13.0, thermal: 0, staminaRate: 1.12 },
+  storm: {
+    drag: 0.138,
+    speedScale: 0.955,
+    swayAmp: 1.9,
+    swayFreq: 3.4,
+    thermal: 0,
+    staminaRate: 1.14,
+    push: 1.3,
+    windMul: 1.25,
+    gustMul: 1.6,
+    gustAdd: 1.3,
+  },
+  lowgrav: {
+    drag: 0.104,
+    speedScale: 1,
+    swayAmp: 0,
+    swayFreq: 0,
+    thermal: 0,
+    staminaRate: 0.96,
+    gravity: 0.55,
+  },
+  humid: {
+    drag: 0.124,
+    speedScale: 0.965,
+    swayAmp: 0.9,
+    swayFreq: 2.0,
+    thermal: 0,
+    staminaRate: 1.18,
+    spread: 3.2,
+  },
 }
 
 export function weatherOf(level) {
@@ -44,11 +88,38 @@ export function weatherOf(level) {
 }
 
 export function windAt(level, time = 0, windScale = 1) {
-  const base =
-    (level?.wind || 0) +
+  const w = weatherOf(level)
+  const phase = level?.phase || 0
+  let base =
+    (level?.wind || 0) * (w.windMul || 1) +
     (level?.windShift || 0) +
-    (level?.gust || 0) * Math.sin(time * (level?.gustRate || 1.7) + (level?.phase || 0))
+    (level?.gust || 0) *
+      (w.gustMul || 1) *
+      Math.sin(time * (level?.gustRate || 1.7) + phase)
+  // Thunderstorm squalls: a second, faster gust train that exists on every storm stage.
+  if (w.gustAdd) base += w.gustAdd * Math.sin(time * 2.9 + phase * 1.7 + 0.8)
   return base * windScale
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tightrope (level.rope = { y, sway, rate, phase? }). The stickman stands `y` metres above the
+// floor on a wire and constantly rebalances: the launch angle oscillates by up to `sway` degrees
+// and the launch point slides a few centimetres. Pure function of (level, time).
+export function standY(level) {
+  return level?.rope?.y || 0
+}
+export function ropeBalance(level, time = 0) {
+  const r = level?.rope
+  if (!r) return { angle: 0, dx: 0, osc: 0 }
+  const ph = r.phase || 0
+  const k = (r.rate || 1) * time + ph
+  const osc = 0.8 * Math.sin(k) + 0.2 * Math.sin(1.73 * k + 1.1 + ph)
+  const sway = r.sway || 0
+  return { angle: sway * osc, dx: 0.009 * sway * Math.sin(k - 0.9), osc }
+}
+export function originOf(level, time = 0) {
+  const r = ropeBalance(level, time)
+  return { x: ORIGIN.x + r.dx, y: ORIGIN.y + standY(level) }
 }
 
 export function effectiveShot(
@@ -66,10 +137,11 @@ export function effectiveShot(
     ? (Math.sin(time * w.swayFreq) * w.swayAmp + Math.cos(time * w.swayFreq * 0.63) * w.swayAmp * 0.35) *
       swayScale
     : 0
-  const effAngle = angle + sway + spread * 0.53
+  const rope = level?.rope ? ropeBalance(level, time).angle : 0
+  const effAngle = angle + sway + rope + spread * (w.spread || 1) * 0.53
   const speed =
     (3.34 + power * 0.079) *
-    (0.61 + 0.0039 * stamina + 0.006 * spread) *
+    (0.61 + 0.0039 * stamina + 0.006 * spread * (w.spread || 1)) *
     w.speedScale *
     speedScaleBonus
   return { angle: effAngle, speed, sway }
@@ -96,32 +168,37 @@ export function launch(
     speedScaleBonus,
   )
   const a = (effAngle * Math.PI) / 180
+  const origin = originOf(level, time)
   return {
-    ...ORIGIN,
+    ...origin,
+    ox: origin.x,
+    oy: origin.y,
     vx: Math.cos(a) * speed,
     vy: Math.sin(a) * speed,
     age: 0,
     bounces: 0,
     ax: 0,
-    ay: -G,
+    ay: -G * (weatherOf(level).gravity || 1),
   }
 }
 
 export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale = 1) {
-  let wind, drag, thermal
+  let wind, drag, thermal, down
   if (typeof windOrLevel === 'number') {
     wind = windOrLevel * windScale
     drag = dragOverride ?? 0.115
     thermal = 0
+    down = G
   } else {
     const w = weatherOf(windOrLevel)
     wind = windAt(windOrLevel, time, windScale)
     drag = dragOverride ?? w.drag
     thermal = w.thermal
+    down = G * (w.gravity || 1) + (w.push || 0)
   }
   return {
     ax: (wind - d.vx) * drag,
-    ay: -G + thermal - d.vy * drag,
+    ay: -down + thermal - d.vy * drag,
   }
 }
 
@@ -194,6 +271,225 @@ function contact(x, y, dx, dy, scale, add) {
     add({ t, nx: sy / length, ny: (-sx * scale) / length, type: i >= 16 ? 'lid' : 'rim' })
   }
 }
+// ---------------------------------------------------------------------------------------------
+// Obstacle geometry. Static kinds (ceiling, backwall, cushion, pad) are one fixed segment.
+// Moving kinds are pure functions of time so predict() and the live simulation agree exactly:
+//   pendulum { px, py, length, amp, rate, phase?, bob? }  rod pivot->tip + a closed `bob`-wide lamp shell
+//   fan      { cx, cy, r, blades, rate, phase?, hw? }     `blades` closed paddles (half-width hw), rad/s
+//   slider   { x1, y1, x2, y2, dx, dy, rate, phase?, thick? } solid panel (thick m) shifted by (dx,dy)*sin(rate t+phase)
+//   pad      { x1, x2, y, bounce? }                       trampoline top, bounce capped at 1.05
+export const PAD_BOUNCE = 1.05
+export const PENDULUM_BOB = 0.8
+export const SLIDER_THICK = 0.3
+export const FAN_HUB = 0.1
+export const MOVING_KINDS = { pendulum: 1, fan: 1, slider: 1 }
+export const isMoving = (bm) => !!MOVING_KINDS[bm.kind]
+const TAU = Math.PI * 2
+export function pendulumPose(bm, time) {
+  const th = (bm.amp || 0) * Math.sin((bm.rate || 1) * time + (bm.phase || 0))
+  const s = Math.sin(th),
+    c = Math.cos(th)
+  return { th, tx: bm.px + bm.length * s, ty: bm.py - bm.length * c, s, c }
+}
+export function fanAngle(bm, time) {
+  return (bm.rate || 1) * time + (bm.phase || 0)
+}
+export function sliderOffset(bm, time) {
+  const k = Math.sin((bm.rate || 1) * time + (bm.phase || 0))
+  return { ox: (bm.dx || 0) * k, oy: (bm.dy || 0) * k }
+}
+function put(out, i, x1, y1, x2, y2) {
+  const s = out[i]
+  if (s) {
+    s.x1 = x1
+    s.y1 = y1
+    s.x2 = x2
+    s.y2 = y2
+  } else out[i] = { x1, y1, x2, y2 }
+}
+// Segments of one obstacle at `time`. Pass `out` to reuse the previous result's objects.
+export function bumperSegments(bm, time, out = []) {
+  let n = 0
+  switch (bm.kind) {
+    case 'pendulum': {
+      // Rod, then the lamp as a closed shell: rim, two sloped sides and a flat cap, so the
+      // stream cannot slip into the shade.
+      const { tx, ty, s, c } = pendulumPose(bm, time)
+      put(out, n++, bm.px, bm.py, tx, ty)
+      const half = (bm.bob ?? PENDULUM_BOB) / 2
+      if (half > 0) {
+        const hr = half * 1.12,
+          q = half * 0.18
+        const ax = tx - c * half,
+          ay = ty - s * half,
+          bx = tx + c * half,
+          by = ty + s * half
+        const cx0 = tx - s * hr,
+          cy0 = ty + c * hr // cap centre, up the rod from the rim
+        const lx = cx0 - c * q,
+          ly = cy0 - s * q,
+          rx = cx0 + c * q,
+          ry = cy0 + s * q
+        put(out, n++, ax, ay, bx, by)
+        put(out, n++, ax, ay, lx, ly)
+        put(out, n++, bx, by, rx, ry)
+        put(out, n++, lx, ly, rx, ry)
+      }
+      break
+    }
+    case 'fan': {
+      // Each blade is a thin steel paddle: two long edges and a tip edge (closed from outside).
+      const count = Math.max(1, Math.round(bm.blades || 3))
+      const a0 = fanAngle(bm, time)
+      const hw = bm.hw ?? Math.min(0.11, bm.r * 0.12)
+      for (let i = 0; i < count; i++) {
+        const a = a0 + (i * TAU) / count
+        const c = Math.cos(a),
+          s = Math.sin(a)
+        const ex = bm.cx + c * bm.r,
+          ey = bm.cy + s * bm.r
+        put(out, n++, bm.cx + c * FAN_HUB - s * hw, bm.cy + s * FAN_HUB + c * hw, ex - s * hw, ey + c * hw)
+        put(out, n++, bm.cx + c * FAN_HUB + s * hw, bm.cy + s * FAN_HUB - c * hw, ex + s * hw, ey - c * hw)
+        put(out, n++, ex - s * hw, ey + c * hw, ex + s * hw, ey - c * hw)
+      }
+      break
+    }
+    case 'slider': {
+      // A solid glass panel: its two faces and two end edges (thickness `thick`, default 0.3 m).
+      const { ox, oy } = sliderOffset(bm, time)
+      const ax = bm.x1 + ox,
+        ay = bm.y1 + oy,
+        bx = bm.x2 + ox,
+        by = bm.y2 + oy
+      const len = Math.hypot(bx - ax, by - ay) || 1
+      const h = (bm.thick ?? SLIDER_THICK) / 2
+      const nx = (-(by - ay) / len) * h,
+        ny = ((bx - ax) / len) * h
+      put(out, n++, ax + nx, ay + ny, bx + nx, by + ny)
+      put(out, n++, ax - nx, ay - ny, bx - nx, by - ny)
+      put(out, n++, ax + nx, ay + ny, ax - nx, ay - ny)
+      put(out, n++, bx + nx, by + ny, bx - nx, by - ny)
+      break
+    }
+    case 'pad': {
+      const y = bm.y ?? bm.y1
+      put(out, n++, bm.x1, y, bm.x2, y)
+      break
+    }
+    default:
+      put(out, n++, bm.x1, bm.y1, bm.x2, bm.y2)
+  }
+  out.length = n
+  return out
+}
+// Highest point an obstacle can reach (camera framing).
+export function bumperTop(bm) {
+  switch (bm.kind) {
+    case 'pendulum':
+      return bm.py
+    case 'fan':
+      return bm.cy + bm.r
+    case 'slider':
+      return Math.max(bm.y1, bm.y2) + Math.max(0, bm.dy || 0, -(bm.dy || 0))
+    case 'pad':
+      return (bm.y ?? bm.y1) + 0.2
+    default:
+      return Math.max(bm.y1, bm.y2)
+  }
+}
+// Two time samples per step are cached per obstacle: every live drop asks for the same pair.
+const segCache = new WeakMap()
+function segmentsAt(bm, time, keep) {
+  let e = segCache.get(bm)
+  if (!e) segCache.set(bm, (e = { t0: NaN, s0: null, t1: NaN, s1: null, flip: 0 }))
+  if (e.t0 === time) return e.s0
+  if (e.t1 === time) return e.s1
+  // Recompute into the older slot, reusing its segment objects (no allocation per step), but never
+  // clobber `keep` (the start-of-step geometry that the caller still needs).
+  let second = e.flip === 1
+  if ((second && e.s1 === keep) || (!second && e.s0 === keep)) second = !second
+  if (second) {
+    e.t1 = time
+    e.s1 = bumperSegments(bm, time, e.s1 || [])
+    e.flip = 0
+    return e.s1
+  }
+  e.t0 = time
+  e.s0 = bumperSegments(bm, time, e.s0 || [])
+  e.flip = 1
+  return e.s0
+}
+// Earliest contact (0..1 of the step) between the drop path and one segment that moves
+// linearly from `a` to `b` during the step. The signed area cross(drop - p1, p2 - p1) is
+// quadratic in the step fraction, so solve it exactly rather than sampling.
+function sweepMoving(x, y, dx, dy, a, b, bounce, kind, index) {
+  // Cheap reject: path box vs the box swept by the segment during this step.
+  if (
+    Math.max(x, x + dx) < Math.min(a.x1, a.x2, b.x1, b.x2) ||
+    Math.min(x, x + dx) > Math.max(a.x1, a.x2, b.x1, b.x2) ||
+    Math.max(y, y + dy) < Math.min(a.y1, a.y2, b.y1, b.y2) ||
+    Math.min(y, y + dy) > Math.max(a.y1, a.y2, b.y1, b.y2)
+  )
+    return null
+  const ex0 = a.x2 - a.x1,
+    ey0 = a.y2 - a.y1
+  const dEx = b.x2 - b.x1 - ex0,
+    dEy = b.y2 - b.y1 - ey0
+  const Ax = x - a.x1,
+    Ay = y - a.y1
+  const dPx = b.x1 - a.x1,
+    dPy = b.y1 - a.y1
+  const dAx = dx - dPx,
+    dAy = dy - dPy
+  const c0 = Ax * ey0 - Ay * ex0
+  const c1 = Ax * dEy + dAx * ey0 - (Ay * dEx + dAy * ex0)
+  const c2 = dAx * dEy - dAy * dEx
+  const roots = []
+  if (Math.abs(c2) < 1e-12) {
+    if (Math.abs(c1) > 1e-12) roots.push(-c0 / c1)
+  } else {
+    const disc = c1 * c1 - 4 * c2 * c0
+    if (disc >= 0) {
+      const sq = Math.sqrt(disc)
+      const r1 = (-c1 - sq) / (2 * c2),
+        r2 = (-c1 + sq) / (2 * c2)
+      roots.push(Math.min(r1, r2), Math.max(r1, r2))
+    }
+  }
+  for (const t of roots) {
+    if (t < 0 || t > 1) continue
+    const ex = ex0 + dEx * t,
+      ey = ey0 + dEy * t
+    const len2 = ex * ex + ey * ey
+    if (len2 < 1e-12) continue
+    const px = Ax + dAx * t,
+      py = Ay + dAy * t
+    const u = (px * ex + py * ey) / len2
+    if (u < 0 || u > 1) continue
+    const len = Math.sqrt(len2)
+    let nx = -ey / len,
+      ny = ex / len
+    if (dAx * nx + dAy * ny > 0) {
+      nx = -nx
+      ny = -ny
+    }
+    return {
+      t,
+      nx,
+      ny,
+      type: 'bumper',
+      kind,
+      bounce,
+      bumperIndex: index,
+      moving: true,
+      // Velocity of the contact point on the obstacle (m/s).
+      vsx: (dPx + dEx * u) / STEP,
+      vsy: (dPy + dEy * u) / STEP,
+    }
+  }
+  return null
+}
+
 export function fly(d, level, time, player, windScale = 1) {
   const { x, y } = d
   integrate(d, level, STEP, undefined, time, windScale)
@@ -206,12 +502,22 @@ export function fly(d, level, time, player, windScale = 1) {
   if (level.bumpers) {
     for (let i = 0; i < level.bumpers.length; i++) {
       const bm = level.bumpers[i]
+      if (bm.kind === 'pendulum' || bm.kind === 'fan' || bm.kind === 'slider') {
+        const now = segmentsAt(bm, time),
+          next = segmentsAt(bm, time + STEP, now)
+        const bounce = bm.bounce ?? 0.7
+        for (let k = 0; k < now.length; k++) add(sweepMoving(x, y, dx, dy, now[k], next[k], bounce, bm.kind, i))
+        continue
+      }
+      const pad = bm.kind === 'pad'
+      const y1 = pad ? (bm.y ?? bm.y1) : bm.y1,
+        y2 = pad ? y1 : bm.y2
       const sx = bm.x2 - bm.x1,
-        sy = bm.y2 - bm.y1
+        sy = y2 - y1
       const cross = dx * sy - dy * sx
       if (Math.abs(cross) < 1e-10) continue
-      const t = ((bm.x1 - x) * sy - (bm.y1 - y) * sx) / cross
-      const u = ((bm.x1 - x) * dy - (bm.y1 - y) * dx) / cross
+      const t = ((bm.x1 - x) * sy - (y1 - y) * sx) / cross
+      const u = ((bm.x1 - x) * dy - (y1 - y) * dx) / cross
       if (t < 0 || t > 1 || u < 0 || u > 1) continue
       const len = Math.hypot(sx, sy) || 1
       let nx = -sy / len,
@@ -226,7 +532,7 @@ export function fly(d, level, time, player, windScale = 1) {
         ny,
         type: 'bumper',
         kind: bm.kind || 'cushion',
-        bounce: bm.bounce ?? 0.84,
+        bounce: pad ? Math.min(bm.bounce ?? PAD_BOUNCE, PAD_BOUNCE) : (bm.bounce ?? 0.84),
         bumperIndex: i,
       })
     }
@@ -248,15 +554,25 @@ export function fly(d, level, time, player, windScale = 1) {
     if (Math.min(d.y, y) <= h + 1.01) contact(rel, y - (level.lift || 0), mx, dy, scale, add)
     if (level.lift) add(box(rel, y, mx, dy, -0.73, 1.05, level.lift, 'base'))
   }
-  if (player && x < ORIGIN.x + 0.42 && y < 2.3 && x > 0.1) add(player(x, y, dx, dy))
+  if (player && x < ORIGIN.x + 0.5 && y < 2.3 + standY(level) && x > 0.1) add(player(x, y, dx, dy))
   if (d.y <= 0) add({ t: -y / dy, nx: 0, ny: 1, type: 'floor' })
   if (impact) {
     if (impact.type === 'bumper' && impact.bounce > 0 && (d.bounces || 0) < 4) {
-      const vn = d.vx * impact.nx + d.vy * impact.ny
-      d.vx = (d.vx - vn * impact.nx) * 0.96 - vn * impact.nx * impact.bounce
-      d.vy = (d.vy - vn * impact.ny) * 0.96 - vn * impact.ny * impact.bounce
+      // Bounce in the obstacle's frame, so a swinging or spinning part kicks the stream.
+      const vsx = impact.vsx || 0,
+        vsy = impact.vsy || 0
+      const rx = d.vx - vsx,
+        ry = d.vy - vsy
+      const vn = rx * impact.nx + ry * impact.ny
+      d.vx = vsx + (rx - vn * impact.nx) * 0.96 - vn * impact.nx * impact.bounce
+      d.vy = vsy + (ry - vn * impact.ny) * 0.96 - vn * impact.ny * impact.bounce
       d.x = x + dx * impact.t + impact.nx * 0.01
       d.y = y + dy * impact.t + impact.ny * 0.01
+      // A moving part keeps moving for the rest of this step; carry the drop along with it.
+      if (impact.moving) {
+        d.x += d.vx * (1 - impact.t) * STEP
+        d.y += d.vy * (1 - impact.t) * STEP
+      }
       d.bounces = (d.bounces || 0) + 1
       return { ...impact, bounced: true }
     }
@@ -279,9 +595,12 @@ export function predict(
   windScale = 1,
 ) {
   const d = launch(angle, power, stamina, 0, level, time, swayScale, speedScaleBonus)
-  const path = [{ ...ORIGIN }]
-  for (let i = 0; i < 540; i++) {
-    const hit = fly(d, level, time + STEP * i, player, windScale)
+  const path = [{ x: d.x, y: d.y }]
+  // Accumulate the clock exactly like the live game does (time += STEP) so that moving
+  // obstacles are sampled at bit-identical instants, and cached positions are reused.
+  let t = time
+  for (let i = 0; i < 540; i++, t += STEP) {
+    const hit = fly(d, level, t, player, windScale)
     if (hit?.bounced) {
       path.push({ x: d.x, y: d.y, bounced: true })
       continue

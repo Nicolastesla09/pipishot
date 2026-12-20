@@ -370,10 +370,11 @@ export class Game {
       if (hit) this.splash(d, hit)
       return !hit
     })
+    const gravity = G * (weatherOf(this.level).gravity || 1)
     this.fx = this.fx.filter((d) => {
       d.x += d.vx * STEP
       d.y += d.vy * STEP
-      d.vy -= G * STEP
+      d.vy -= gravity * STEP
       d.life -= STEP
       return d.life > 0 && d.y > (d.surface || 0)
     })
