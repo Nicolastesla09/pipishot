@@ -1,0 +1,120 @@
+import { STEP, G, RIM, targetX, clamp } from './physics.js'
+
+// Secondary water has its own life cycle. It can transfer volume into a
+// puddle but can never be counted a second time by the scoring system.
+function pool(g, d) {
+  let x = d.x,
+    volume = d.volume
+  for (let i = g.wetSpots.length - 1; i >= 0; i--) {
+    const f = g.wetSpots[i]
+    if (Math.abs(x - f.x) > 0.064 + f.radius * 0.84) continue
+    volume += f.volume
+    x += ((f.x - x) * f.volume) / volume
+    g.wetSpots.splice(i, 1)
+  }
+  g.wetSpots.push({ x, volume, last: g.time, radius: Math.min(0.6, 0.075 + 0.046 * Math.sqrt(volume)) })
+}
+
+function bounce(d) {
+  d.y = 0.012
+  d.vy = Math.abs(d.vy) * (0.12 + d.seed * 0.16)
+  d.vx *= 0.18 + d.seed * 0.26
+  if (d.vy < 0.39) {
+    d.vy = 0
+    d.state = 'roll'
+  }
+}
+
+export function spill(g, d, hit) {
+  const seed = 0.5 + Math.sin(34.52 * d.id + 0.8) * 0.5
+  const bead = { x: d.x, y: d.y, vx: d.vx, vy: d.vy, seed, volume: 1, age: 0, state: 'air', trace: [] }
+  if (hit.type === 'floor') bounce(bead)
+  else if (hit.type === 'self') {
+    bead.vx = 0.08 * d.vx + hit.nx * 0.27
+    bead.vy = -0.12 + hit.ny * 0.28
+  } else {
+    const fixed = hit.type === 'wall'
+    const dx =
+      (d.x - (fixed ? g.level.wall[0] : targetX(g.level, g.time + STEP * hit.t))) /
+      (fixed ? 1 : g.level.scale || 1)
+    const height = fixed ? g.level.wall[1] : g.level.lift || 0
+    const side = hit.nx < -0.05 || (hit.ny > 0.9 && dx < 0) ? -1 : 1
+    Object.assign(bead, {
+      state: 'slide',
+      dx,
+      fixed,
+      side,
+      height,
+      surface: hit.type,
+      vx: d.vx * 0.035,
+      vy: -0.04,
+      stop: fixed || hit.type === 'base' ? 0 : height + (dx < 0 ? 0.41 : 0.58),
+    })
+    // Coalescence also shortens the time it takes to overcome surface tension.
+    const near = g.beads.find(
+      (p) =>
+        p.state === 'slide' &&
+        p.surface === hit.type &&
+        Math.abs(p.dx - dx) < 0.035 &&
+        Math.abs(p.y - d.y) < 0.042 &&
+        p.volume < 4,
+    )
+    if (near) {
+      near.volume++
+      return
+    }
+  }
+  g.beads.push(bead)
+}
+
+function runOff(g, d) {
+  const tx = d.fixed ? g.level.wall[0] : targetX(g.level, g.time + STEP)
+  const v = d.fixed ? 0 : (tx - targetX(g.level, g.time)) / STEP
+  if (d.age > (0.045 + d.seed * 0.15) / d.volume) {
+    const depth = d.height + RIM - d.y
+    // Effective downhill force on a wet glaze, slowed by viscosity.
+    const accel = G * (0.28 + 0.05 * d.volume)
+    d.vy -= STEP * (accel + d.vy * (2.8 + 2 * d.seed))
+    d.y += d.vy * STEP
+    d.vx *= Math.exp(-STEP * 4.3)
+    d.dx += d.vx * STEP
+    if (d.surface === 'rim' && d.dx < 0) {
+      d.dx -= 0.23 * STEP
+      d.dx = Math.max(d.dx, -0.565 + 1.42 * Math.max(0, depth - 0.11) ** 1.5)
+    } else if (d.surface === 'lid') {
+      d.dx = clamp(d.dx, 0.38 + Math.max(0.0, depth + 0.4) * 0.17, 1.055)
+    } else if (d.fixed || d.surface === 'base') {
+      const limit = d.fixed ? 0.234 : 0.88
+      d.dx = clamp(d.dx, d.fixed ? -limit : -0.725, d.fixed ? limit : 1.045)
+    }
+  }
+  d.x = tx + d.dx * (d.fixed ? 1 : g.level.scale || 1)
+  if (d.y <= d.stop || d.age > 2.85) {
+    d.state = 'air'
+    d.vx += v + d.side * (0.09 + 0.32 * d.seed)
+  }
+}
+export function stepLiquid(g) {
+  g.beads = g.beads.filter((d) => {
+    d.age += STEP
+    if (d.state === 'slide') runOff(g, d)
+    if (d.state === 'air') {
+      d.vy -= G * STEP
+      d.x += d.vx * STEP
+      d.y += d.vy * STEP
+      if (d.y <= 0.012) bounce(d)
+    } else if (d.state === 'roll') {
+      d.vx *= Math.exp(-STEP * 7)
+      d.x += d.vx * STEP
+      if (Math.abs(d.vx) < 0.065 || d.age > 4) {
+        pool(g, d)
+        return false
+      }
+    }
+    if (Math.floor(d.age / STEP) % 3 === 0) {
+      d.trace.push([d.x, d.y])
+      if (d.trace.length > 5) d.trace.shift()
+    }
+    return true
+  })
+}

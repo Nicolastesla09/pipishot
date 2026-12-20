@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Game } from '../src/game.js'
+import { pose } from '../src/rig.js'
+import { ORIGIN, TANK } from '../src/physics.js'
+
+function span(a, b, expected) {
+  const d = Math.hypot(a[0] - b[0], a[1] - b[1])
+  assert.ok(Math.abs(d - expected) < 0.001, 'Limb length in cm: ' + d + ' vs ' + expected)
+}
+
+test('feet stay planted, hands stay on target and the joints keep their lengths', () => {
+  for (const angle of [0, 8, 33, 48, 65, 82])
+    for (const power of [10, 70, 100]) {
+      const g = new Game(0)
+      g.angle = angle
+      g.power = power
+      for (let frame = 0; frame < 325; frame++) {
+        if (frame === 70) g.tap(true)
+        if (frame === 180) g.tap(false)
+        g.step()
+        const p = pose(g, g.time)
+        assert.deepEqual(p.backFoot, [-41, -10])
+        assert.deepEqual(p.frontFoot, [9, -10])
+        assert.ok(Math.hypot(p.grip[0], p.grip[1] + ORIGIN.y * 100) < 7)
+        span(p.hip, p.frontKnee, 40)
+        span(p.hip, p.backKnee, 40)
+        span(p.backFoot, p.backKnee, 39)
+        span(p.frontFoot, p.frontKnee, 39.5)
+        span(p.shoulders, p.elbow, 34)
+        span(p.elbow, p.grip, 33)
+        span(p.farShoulder, p.farElbow, 31)
+        span(p.farElbow, p.farHand, 32)
+      }
+    }
+})
+
+test('increasing power increases recoil, and recoil decays after release', () => {
+  function fire(power) {
+    const g = new Game(0)
+    g.power = power
+    g.tap(true)
+    for (let i = 0; i < 44; i++) g.step()
+    const kick = g.kick
+    g.tap(false)
+    for (let i = 0; i < 120; i++) g.step()
+    assert.ok(Math.abs(g.kick) < 0.001)
+    return kick
+  }
+  assert.ok(fire(100) > 2 * fire(35))
+})
+
+test('droplets leave floor marks only on misses, and splashes cannot score extra hits', () => {
+  for (const badAim of [true, false]) {
+    const g = new Game(0)
+    if (badAim) {
+      g.angle = 18
+      g.power = 10
+    }
+    if (!badAim) g.power = 71
+    g.tap(true)
+    for (let i = 0; i < 3000 && !g.ended; i++) {
+      if (!badAim) {
+        if (g.stamina < 97) g.tap(false)
+        if (!g.firing && g.stamina === 100) g.tap(true)
+      }
+      g.step()
+    }
+    assert.ok(g.ended)
+    if (badAim) {
+      assert.equal(g.hits, 0)
+      assert.equal(
+        g.wetSpots.reduce((n, f) => n + f.volume, 0),
+        TANK,
+      )
+    } else {
+      assert.ok(g.hits <= TANK)
+      assert.equal(g.rating, 3)
+      assert.equal(g.wetSpots.length, 0)
+    }
+  }
+})

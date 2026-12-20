@@ -1,0 +1,251 @@
+// Short filtered noise bursts supply the splash, ambient weather, billiards bounce,
+// flush chime, separate from the score chimes, plus mobile haptic vibration feedback.
+export class Sounds {
+  constructor(enabled, haptics = true) {
+    this.on = enabled
+    this.haptics = haptics
+    this.power = 0
+    this.lastVibe = 0
+    this.lastFlowVibe = 0
+    this.ambient = null
+    this.ambientWeatherType = 'calm'
+  }
+  unlock() {
+    if (!this.on) return
+    try {
+      if (!this.ctx) {
+        const c = (this.ctx = new AudioContext())
+        this.output = c.createGain()
+        this.output.gain.value = 0.76
+        this.output.connect(c.destination)
+        this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
+        const data = this.noise.getChannelData(0)
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {})
+    } catch {
+      /* Audio is optional. */
+    }
+  }
+  toggle() {
+    this.on = !this.on
+    this.unlock()
+    if (!this.output) return
+    this.output.gain.setTargetAtTime(this.on ? 0.76 : 0, this.ctx.currentTime, 0.01)
+    if (!this.on) {
+      this.flow(0)
+      this.ambientWeather('calm', 0)
+    }
+  }
+  toggleHaptics() {
+    this.haptics = !this.haptics
+    if (this.haptics) this.vibrate([18], 0)
+    return this.haptics
+  }
+  vibrate(pattern, minGap = 60) {
+    if (!this.haptics) return
+    try {
+      if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      if (minGap > 0 && now - this.lastVibe < minGap) return
+      this.lastVibe = now
+      navigator.vibrate(pattern)
+    } catch {
+      /* Haptics are optional. */
+    }
+  }
+  filtered(center, q) {
+    const c = this.ctx,
+      source = c.createBufferSource(),
+      filter = c.createBiquadFilter(),
+      gain = c.createGain()
+    filter.type = 'bandpass'
+    filter.Q.value = q
+    filter.frequency.value = center
+    source.buffer = this.noise
+    source.connect(filter).connect(gain).connect(this.output)
+    return { source, filter, gain: gain.gain }
+  }
+  ambientWeather(weather = 'calm', windStrength = 0) {
+    if (!this.output || !this.on || this.ctx?.state !== 'running') {
+      if (this.ambient) {
+        try {
+          this.ambient.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08)
+          this.ambient.source.stop(this.ctx.currentTime + 0.3)
+        } catch {}
+        this.ambient = null
+        this.ambientWeatherType = 'calm'
+      }
+      return
+    }
+    const active = weather && weather !== 'calm'
+    if (!active && Math.abs(windStrength) < 2) {
+      if (this.ambient) {
+        const t = this.ctx.currentTime
+        this.ambient.gain.setTargetAtTime(0, t, 0.12)
+        this.ambient.source.stop(t + 0.4)
+        this.ambient = null
+        this.ambientWeatherType = 'calm'
+      }
+      return
+    }
+    const t = this.ctx.currentTime
+    const cfg = {
+      wind: [520 + Math.min(480, Math.abs(windStrength) * 55), 2.4, 0.022],
+      sandstorm: [900, 1.1, 0.032],
+      cold: [640, 3.0, 0.02],
+      heat: [340, 1.8, 0.016],
+      fog: [260, 1.4, 0.014],
+      calm: [460, 2.2, 0.015],
+    }[weather] || [460, 2.2, 0.015]
+    if (!this.ambient) {
+      this.ambient = this.filtered(cfg[0], cfg[1])
+      this.ambient.gain.value = 0
+      this.ambient.source.loop = true
+      this.ambient.source.start()
+    }
+    this.ambientWeatherType = weather
+    this.ambient.filter.frequency.setTargetAtTime(cfg[0], t, 0.18)
+    this.ambient.filter.Q.setTargetAtTime(cfg[1], t, 0.18)
+    this.ambient.gain.setTargetAtTime(cfg[2], t, 0.25)
+  }
+  flow(power) {
+    if (!this.output) return
+    if (!this.on) power = 0
+    if (power > 0) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      if (!this.power) this.vibrate([12], 0)
+      else if (now - this.lastFlowVibe > 165) {
+        this.lastFlowVibe = now
+        this.vibrate([5], 120)
+      }
+    }
+    if (this.power === power) return
+    this.power = power
+    const t = this.ctx.currentTime
+    if (!power) {
+      if (!this.jet) return
+      this.jet.gain.setTargetAtTime(0, t, 0.027)
+      this.jet.source.stop(t + 0.22)
+      this.jet = null
+      return
+    }
+    if (!this.jet) {
+      this.jet = this.filtered(2000, 1.5)
+      this.jet.gain.value = 0
+      this.jet.source.loop = true
+      this.jet.source.start()
+    }
+    this.jet.filter.frequency.setTargetAtTime(1300 + power * 19, t, 0.05)
+    this.jet.gain.setTargetAtTime(0.018 + 0.00038 * power, t, 0.036)
+  }
+  tone(freq, dur = 0.08, end = freq, volume = 0.04, delay = 0, type = 'sine') {
+    if (!this.on || this.ctx?.state !== 'running') return
+    const c = this.ctx,
+      t = c.currentTime + delay
+    const osc = c.createOscillator(),
+      env = c.createGain()
+    osc.type = type
+    osc.frequency.setValueAtTime(freq, t)
+    osc.frequency.exponentialRampToValueAtTime(end, t + dur)
+    env.gain.setValueAtTime(0.0001, t)
+    env.gain.exponentialRampToValueAtTime(volume, t + 0.008)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    osc.connect(env).connect(this.output)
+    osc.start(t)
+    osc.stop(t + dur)
+  }
+  surface(wet) {
+    const c = this.ctx,
+      t = c.currentTime
+    const dur = 0.085 + Math.random() * 0.1
+    const grain = this.filtered((wet ? 700 : 1600) + Math.random() * 1200, 0.91)
+    grain.filter.frequency.exponentialRampToValueAtTime(wet ? 460 : 950, t + dur)
+    grain.gain.setValueAtTime(0.0001, t)
+    grain.gain.exponentialRampToValueAtTime(wet ? 0.15 : 0.1, t + 0.01)
+    grain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    grain.source.start(t, Math.random() * 1.65, dur)
+    if (wet)
+      for (let i = 0; i < 3; i++) {
+        const f = 315 + Math.random() * 680
+        this.tone(
+          f,
+          0.043 + Math.random() * 0.052,
+          f * 1.72,
+          0.018 + Math.random() * 0.018,
+          0.03 * i * Math.random(),
+        )
+      }
+  }
+  flush() {
+    if (!this.on || this.ctx?.state !== 'running') return
+    const c = this.ctx,
+      t = c.currentTime
+    const dur = 0.42
+    const s = this.filtered(380, 1.4)
+    s.filter.frequency.exponentialRampToValueAtTime(1400, t + 0.14)
+    s.filter.frequency.exponentialRampToValueAtTime(280, t + dur)
+    s.gain.setValueAtTime(0.0001, t)
+    s.gain.exponentialRampToValueAtTime(0.11, t + 0.06)
+    s.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    s.source.start(t, 0, dur)
+  }
+  play(event) {
+    // Haptics run even when audio is muted so silent mobile users still feel feedback.
+    if (event === 'splash') this.vibrate([8], 120)
+    else if (event === 'miss') this.vibrate([14], 140)
+    else if (event === 'bounce') this.vibrate([14, 22, 10], 80)
+    else if (event === 'drink') this.vibrate([12, 25, 22], 0)
+    else if (event === 'head' || event === 'body' || event === 'leg') this.vibrate([32, 26, 32], 120)
+    else if (event === 'star') this.vibrate([18, 25, 36], 0)
+    else if (event === 'win') this.vibrate([28, 35, 28, 35, 75], 0)
+    else if (event === 'lose') this.vibrate([65, 45, 115], 0)
+    else if (event === 'click') this.vibrate([8], 0)
+
+    if (!this.on || this.ctx?.state !== 'running') return
+    if (event === 'splash' || event === 'miss') this.surface(event === 'splash')
+    if (event === 'bounce') {
+      // Crisp billiard cushion clack + watery ping
+      const c = this.ctx,
+        t = c.currentTime
+      const click = this.filtered(2600, 3.2)
+      click.gain.setValueAtTime(0.0001, t)
+      click.gain.exponentialRampToValueAtTime(0.11, t + 0.004)
+      click.gain.exponentialRampToValueAtTime(0.0001, t + 0.055)
+      click.source.start(t, Math.random(), 0.06)
+      this.tone(760, 0.08, 1180, 0.075, 0, 'triangle')
+    }
+    if (event === 'flush') this.flush()
+    if (event === 'talk') this.tone(420, 0.045, 580, 0.028)
+    if (event === 'drink') {
+      this.tone(560, 0.16, 1040, 0.075)
+      this.tone(810, 0.19, 1320, 0.057, 0.13)
+    }
+    if (event === 'leg') this.tone(250, 0.22, 890, 0.09, 0, 'triangle')
+    if (event === 'body') this.tone(360, 0.18, 160, 0.09, 0, 'triangle')
+    if (event === 'head') {
+      this.tone(620, 0.15, 1300, 0.076)
+      this.tone(990, 0.29, 250, 0.063, 0.12)
+    }
+    if (event === 'click') this.tone(490, 0.1, 680, 0.05)
+    if (event === 'star') {
+      this.tone(987, 0.22, 987, 0.075)
+      this.tone(1480, 0.26, 1480, 0.052, 0.08)
+    }
+    if (event === 'win') {
+      this.flush()
+      const tune = [523, 659, 784, 1046, 1318]
+      tune.forEach((v, n) => this.tone(v, 0.34, v, 0.068, n * 0.095, 'triangle'))
+      this.tone(1568, 0.45, 1568, 0.042, 0.46, 'sine')
+    }
+    if (event === 'lose') {
+      const tune = [
+        [370, 349],
+        [311, 293],
+        [261, 233],
+        [220, 155],
+      ]
+      tune.forEach(([a, b], n) => this.tone(a, 0.29, b, 0.068, n * 0.19, 'triangle'))
+    }
+  }
+}

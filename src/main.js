@@ -1,0 +1,519 @@
+import { pauseMenu, selectMenu, results, ranking, PAGE_SIZE } from './dialogs.js'
+import { Sounds } from './audio.js'
+import { career, recordWin } from './ranking.js'
+import { Game, BOOST } from './game.js'
+import { pickRandomToilet, defaultToilet } from './toilets.js'
+import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
+import { icon, logo, starsRow } from './icons.js'
+import { draw, worldScale } from './stage.js'
+import { normalizeLang, t, weatherMeta } from './i18n.js'
+
+const $ = (id) => document.getElementById(id)
+document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
+$('logo').src = logo
+let game
+let paused = false,
+  last = performance.now(),
+  accumulator = 0
+
+// Reuse the original key so previously earned stars, audio and language settings survive.
+const storageKey = 'pipi-duck-1'
+let stored
+try {
+  stored = JSON.parse(localStorage.getItem(storageKey))
+} catch {}
+const data = career(stored)
+let canSave = stored !== undefined
+let lang = normalizeLang(stored?.lang)
+const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
+let lastToilet = null
+let lastTelAt = 0
+let lastWindText = ''
+
+function save() {
+  try {
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({ ...data, sound: audio.on, haptics: audio.haptics, lang }),
+    )
+    canSave = true
+  } catch {
+    canSave = false
+  }
+}
+
+function applyLangUI() {
+  document.documentElement.lang = lang
+  document.title = t(lang, 'pageTitle')
+  $('field').setAttribute('aria-label', t(lang, 'fieldAria'))
+  $('scene').setAttribute('aria-label', t(lang, 'sceneAria'))
+  document.querySelector('.deck').setAttribute('aria-label', t(lang, 'controlsAria'))
+  $('angleLabel').textContent = t(lang, 'angle')
+  $('angle').setAttribute('aria-label', t(lang, 'angle'))
+  $('angle').title = t(lang, 'angleTitle')
+  $('powerLabel').textContent = t(lang, 'power')
+  $('power').setAttribute('aria-label', t(lang, 'power'))
+  $('fireText').textContent = t(lang, 'fire')
+  $('fire').setAttribute('aria-label', t(lang, 'fire'))
+  $('dragHint').textContent = t(lang, 'dragHint')
+  $('holdHint').textContent = t(lang, 'holdHint')
+  $('fireKeyHint').textContent = t(lang, 'fireKeyHint')
+  $('drinkKeyHint').textContent = t(lang, 'drinkKeyHint')
+  $('tank').title = t(lang, 'waterLeft')
+  $('tank').setAttribute('aria-label', t(lang, 'waterLeft'))
+  $('stamina').title = t(lang, 'stamina')
+  $('stamina').setAttribute('aria-label', t(lang, 'stamina'))
+  $('tip').title = t(lang, 'tipTitle')
+  $('physics').title = t(lang, 'physicsTitle')
+  $('ranking').title = t(lang, 'ranking')
+  $('ranking').setAttribute('aria-label', t(lang, 'ranking'))
+  $('sound').title = t(lang, 'sound') + ' (M)'
+  $('sound').setAttribute('aria-label', t(lang, 'sound'))
+  $('reset').title = t(lang, 'retry') + ' (R)'
+  $('reset').setAttribute('aria-label', t(lang, 'retry'))
+  $('pause').title = t(lang, 'pause') + ' (Esc)'
+  $('pause').setAttribute('aria-label', t(lang, 'pause'))
+  $('lang').setAttribute('aria-label', t(lang, 'language'))
+  for (const btn of $('lang').querySelectorAll('button[data-lang]')) {
+    btn.setAttribute('aria-pressed', btn.dataset.lang === lang)
+  }
+  if (game) {
+    $('levelName').textContent = t(lang, 'stage') + ' ' + String(game.index + 1).padStart(2, '0')
+    $('select').setAttribute(
+      'aria-label',
+      t(lang, 'selectAria', { n: game.index + 1, name: game.level.name }),
+    )
+    $('angle').setAttribute('aria-valuetext', t(lang, 'angleUnit', { n: game.angle }))
+    $('power').setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: game.power }))
+  }
+}
+
+function setLanguage(next) {
+  const code = normalizeLang(next)
+  if (code === lang && game) return
+  lang = code
+  if (game) game.setLang(lang)
+  save()
+  applyLangUI()
+  if (game) {
+    lastBottles = -1
+    lastRating = -1
+    $('tip').querySelector('span').dataset.dirty = '1'
+    updateEnvHUD(true)
+    updateHUD()
+    if (currentDialog) show(currentDialog)
+    draw(game)
+  }
+}
+
+function adjust(angle, power) {
+  const a = $('angle'),
+    p = $('power')
+  game.angle = clamp(Math.round(angle), +a.min, +a.max)
+  game.power = clamp(Math.round(power), +p.min, +p.max)
+  a.value = game.angle
+  p.value = game.power
+  for (const input of [a, p]) {
+    const frac = (input.value - input.min) / (input.max - input.min)
+    input.style.setProperty('--v', frac * 100 + '%')
+  }
+  $('degrees').textContent = a.value + '°'
+  $('percent').textContent = p.value + '%'
+  a.setAttribute('aria-valuetext', t(lang, 'angleUnit', { n: a.value }))
+  p.setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: p.value }))
+}
+
+const modal = document.querySelector('dialog')
+const fire = $('fire')
+const scene = $('scene')
+let drag,
+  trigger,
+  currentDialog,
+  page = 0,
+  lastStamina = -1,
+  lastBottles = -1,
+  lastSpent = -1,
+  lastRating = -1
+
+function soundButton() {
+  $('sound').innerHTML = icon(audio.on ? 'sound' : 'mute')
+  $('sound').setAttribute('aria-pressed', audio.on)
+}
+
+function updateHUD() {
+  if (game.spent !== lastSpent) {
+    const water = (100 * (TANK - game.spent)) / TANK
+    $('tank').querySelector('span').textContent = Math.ceil(water) + '%'
+    $('tank').setAttribute('aria-valuenow', Math.ceil(water))
+    $('tank').querySelector('.liquid div').style.width = water + '%'
+    if (game.spent >= TANK) stop()
+    lastSpent = game.spent
+  }
+  const energy = Math.floor(game.stamina)
+  if (energy !== lastStamina) {
+    const gauge = $('stamina')
+    gauge.querySelector('span').textContent = energy + '%'
+    gauge.setAttribute('aria-valuenow', energy)
+    gauge.querySelector('.liquid div').style.width = energy + '%'
+    gauge.classList.toggle('low', energy < 40)
+    lastStamina = energy
+  }
+  if (game.bottles !== lastBottles) {
+    const drink = $('drink')
+    for (const [i, bottle] of [...drink.children].entries())
+      bottle.classList.toggle('empty', i >= game.bottles)
+    drink.setAttribute('aria-label', t(lang, 'drinkAria', { n: game.bottles, boost: BOOST }))
+    drink.title = t(lang, 'drinkTitle', { n: game.bottles, boost: BOOST })
+    lastBottles = game.bottles
+  }
+  const tip = $('tip')
+  const tipSpan = tip.querySelector('span')
+  const amount = game.accuracy + ' / ' + game.level.goals[0] + '%'
+  if (tipSpan.textContent !== amount || tipSpan.dataset.dirty === '1') {
+    tipSpan.textContent = amount
+    delete tipSpan.dataset.dirty
+    tip.setAttribute('aria-label', t(lang, 'tipAria', { acc: game.accuracy, goal: game.level.goals[0] }))
+    tip.classList.toggle('won', !!game.rating)
+  }
+  if (game.time >= game.noticeEnd) {
+    $('notice').textContent = ''
+    game.noticeEnd = undefined
+  }
+  if (game.rating !== lastRating) {
+    $('stars').innerHTML = starsRow(game.rating)
+    $('stars').setAttribute('aria-label', t(lang, 'starsAria', { n: game.rating }))
+    if (game.rating && game.motion)
+      $('stars').children[game.rating - 1].animate?.([{ scale: '1.7' }, { scale: '1' }], {
+        duration: 330,
+        easing: 'ease-out',
+      })
+    lastRating = game.rating
+  }
+}
+
+function drink() {
+  if (paused || game.ended || game.spent === TANK) return
+  const prior = Math.floor(game.stamina)
+  const used = game.drink()
+  const notice = $('notice')
+  notice.textContent = used
+    ? t(lang, 'drinkGain', { n: Math.floor(game.stamina) - prior })
+    : game.bottles
+      ? t(lang, 'drinkFull')
+      : t(lang, 'drinkEmpty')
+  game.noticeEnd = game.time + 1.1
+  if (used && game.motion)
+    $('stamina').animate?.([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], {
+      duration: 450,
+    })
+  updateHUD()
+}
+
+function updateEnvHUD(force = false) {
+  const now = performance.now()
+  if (!force && now - lastTelAt < 75) return
+  lastTelAt = now
+  const weather = game.level.weather || 'calm'
+  const wMeta = weatherMeta(weather, lang)
+  const wSpeed = windAt(game.level, game.time)
+  const hasWind = Math.abs(game.level.wind || 0) > 0 || Math.abs(game.level.gust || 0) > 0
+  const showEnv = hasWind || weather !== 'calm'
+  const windEl = $('wind')
+  windEl.hidden = !showEnv
+  if (showEnv) {
+    const dir = wSpeed >= 0 ? '→' : '←'
+    const label = hasWind
+      ? (weather !== 'calm' && weather !== 'wind' ? wMeta.label + ' ' : '') +
+        dir +
+        ' ' +
+        Math.abs(wSpeed).toFixed(1) +
+        ' m/s'
+      : wMeta.label
+    if (force || label !== lastWindText) {
+      windEl.innerHTML = '<i>' + icon(wMeta.icon) + '</i>' + label
+      lastWindText = label
+    }
+  }
+  const tel = telemetry(game)
+  const phys = $('physics')
+  if (phys) {
+    const fmt = (n) => (n >= 0 ? '+' : '') + n.toFixed(1)
+    const vLbl = tel.live ? 'v' : 'v₀'
+    phys.innerHTML =
+      '<span class="tel-v"><b>' +
+      vLbl +
+      '</b> ' +
+      tel.v.toFixed(1) +
+      ' m/s <small>(' +
+      fmt(tel.vx) +
+      ', ' +
+      fmt(tel.vy) +
+      ')</small></span>' +
+      '<span class="tel-a"><b>a</b> ' +
+      tel.a.toFixed(1) +
+      ' m/s² <small>(' +
+      fmt(tel.ax) +
+      ', ' +
+      fmt(tel.ay) +
+      ')</small></span>'
+  }
+  audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
+}
+
+function start(index, keepToilet = false) {
+  if (index > data.best.length) return
+  $('notice').textContent = ''
+  stop()
+  if (modal.open) modal.close()
+  document.activeElement?.blur()
+  const toilet =
+    keepToilet && lastToilet
+      ? lastToilet
+      : lastToilet === null
+        ? defaultToilet(index)
+        : pickRandomToilet(lastToilet)
+  lastToilet = toilet
+  game = new Game(index, !matchMedia('(prefers-reduced-motion: reduce)').matches, toilet, {
+    seed: data.seed,
+    lang,
+  })
+  game.feedback = (event) => audio.play(event)
+  paused = false
+  drag = null
+  currentDialog = null
+  lastStamina = lastBottles = lastSpent = lastRating = -1
+  adjust(game.angle, game.power)
+  applyLangUI()
+  updateEnvHUD(true)
+  updateHUD()
+  draw(game)
+}
+
+function stop() {
+  trigger = null
+  game?.tap(false)
+  audio.flow(0)
+  fire.classList.remove('held')
+}
+
+function shoot(source) {
+  if (trigger !== null || paused || game.spent >= TANK) return
+  trigger = source
+  game.tap(true)
+  fire.classList.add('held')
+  audio.flow(game.activePower)
+}
+
+function show(mode) {
+  paused = true
+  drag = null
+  stop()
+  audio.ambientWeather('calm', 0)
+  if (mode === 'select' && currentDialog !== 'select') page = Math.floor(game.index / PAGE_SIZE)
+  currentDialog = mode
+  const screen = {
+    select: () => selectMenu(data, game, page, lang),
+    pause: () => pauseMenu(game, audio.haptics, lang),
+    ranking: () => ranking(data, canSave, lang),
+    result: () => results(game, data, lang),
+  }
+  $('panel').innerHTML = screen[mode]()
+  modal.scrollTop = 0
+  if (!modal.open) modal.showModal()
+  $('panel').querySelector('.big').focus({ preventScroll: true })
+}
+
+function resume() {
+  if (game.ended) {
+    if (currentDialog !== 'result') show('result')
+    return
+  }
+  modal.close()
+  document.activeElement?.blur()
+  paused = false
+  currentDialog = null
+  updateEnvHUD(true)
+}
+
+function action(name) {
+  audio.play('click')
+  if (name.startsWith('lang:')) {
+    setLanguage(name.slice(5))
+    return
+  }
+  if (name === 'sound' && !$('sound').matches(':focus-visible')) $('sound').blur()
+  switch (name) {
+    case 'sound':
+      audio.toggle()
+      save()
+      soundButton()
+      updateEnvHUD(true)
+      break
+    case 'haptics':
+      audio.toggleHaptics()
+      save()
+      show('pause')
+      break
+    case 'reset':
+      start(game.index, true)
+      break
+    case 'previous':
+    case 'more':
+      page += name === 'more' ? 1 : -1
+      show('select')
+      break
+    case 'ranking':
+    case 'pause':
+    case 'select':
+      show(name)
+      break
+    case 'resume':
+      resume()
+      break
+    case 'next':
+      start(game.index + 1, false)
+      break
+    default:
+      if (/^\d+$/.test(name)) start(+name, false)
+  }
+}
+
+document.addEventListener('pointerdown', () => audio.unlock(), true)
+$('lang').onclick = (e) => {
+  const btn = e.target.closest('button[data-lang]')
+  if (btn) {
+    audio.play('click')
+    setLanguage(btn.dataset.lang)
+    btn.blur()
+  }
+}
+// Secondary touches do not necessarily produce a click while the primary
+// pointer is captured by the fire button.
+$('drink').onpointerdown = (e) => {
+  if (e.button !== 0) return
+  e.preventDefault()
+  drink()
+}
+$('drink').onclick = (e) => {
+  if (!e.detail && !e.pointerType) drink()
+}
+for (const id of ['ranking', 'sound', 'pause', 'select', 'reset']) $(id).onclick = () => action(id)
+modal.addEventListener('cancel', (e) => {
+  e.preventDefault()
+  resume()
+})
+modal.onclick = (e) => {
+  if (e.target === modal) resume()
+  else {
+    const button = e.target.closest('[data-action]')
+    if (button) action(button.dataset.action)
+  }
+}
+for (const id of ['angle', 'power']) {
+  $(id).oninput = () => adjust($('angle').value, $('power').value)
+}
+scene.onpointerdown = (e) => {
+  if (paused || drag || e.button !== 0) return
+  scene.setPointerCapture(e.pointerId)
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: game.angle, power: game.power }
+  scene.style.cursor = 'grabbing'
+}
+scene.onpointermove = (e) => {
+  if (!drag || e.pointerId !== drag.id) return
+  const s = clamp(worldScale() * 0.033, 2.45, 5)
+  adjust(drag.angle - (e.clientY - drag.y) / s, drag.power + (e.clientX - drag.x) / s)
+}
+scene.onlostpointercapture = () => {
+  drag = null
+  scene.style.cursor = ''
+}
+fire.onpointerdown = (e) => {
+  if (e.button !== 0 || paused) return
+  e.preventDefault()
+  fire.setPointerCapture(e.pointerId)
+  shoot(e.pointerId)
+}
+fire.onpointerup =
+  fire.onpointercancel =
+  fire.onlostpointercapture =
+    (e) => {
+      if (trigger === e.pointerId) stop()
+    }
+fire.oncontextmenu = (e) => e.preventDefault()
+fire.onclick = (e) => {
+  if (e.detail === 0 && e.pointerType !== 'touch' && trigger === null) {
+    shoot('assist')
+    setTimeout(() => {
+      if (trigger === 'assist') stop()
+    }, 300)
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  audio.unlock()
+  if (paused) {
+    if (e.code === 'KeyP' && !e.repeat && currentDialog === 'pause') resume()
+    if (e.repeat && e.code === 'Space') e.preventDefault()
+    return
+  }
+  if (e.code === 'Space' || (e.code === 'Enter' && e.target === fire)) {
+    if (e.target.closest('button') && e.target !== fire && e.target.matches(':focus-visible')) return
+    e.preventDefault()
+    if (!e.repeat) shoot(e.code)
+    return
+  }
+  const arrows = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }
+  if (arrows[e.code]) {
+    if (e.target.tagName === 'INPUT') return
+    e.preventDefault()
+    const [a, p] = arrows[e.code]
+    adjust(game.angle + a, game.power + p)
+  }
+  if (e.repeat) return
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    e.preventDefault()
+    action('pause')
+  }
+  if (e.code === 'KeyB') drink()
+  if (e.code === 'KeyM') action('sound')
+  if (e.code === 'KeyR') action('reset')
+})
+document.addEventListener('keyup', (e) => {
+  if (trigger === e.code) stop()
+})
+function loseFocus() {
+  if (!paused && (game.firing || game.drops.length || game.level.move)) show('pause')
+  stop()
+  drag = null
+}
+window.addEventListener('blur', loseFocus)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) loseFocus()
+})
+
+function finish() {
+  game.score = recordWin(data, game, lang)
+  save()
+  audio.play(game.rating ? 'win' : 'lose')
+  show('result')
+}
+function frame(now) {
+  accumulator += Math.min(0.1, (now - last) / 1000)
+  last = now
+  if (!paused) {
+    while (accumulator >= STEP) {
+      game.step()
+      accumulator -= STEP
+    }
+    updateHUD()
+    updateEnvHUD(false)
+    audio.flow(game.firing ? Math.round(game.activePower) : 0)
+    draw(game)
+    if (game.ended) finish()
+  } else accumulator = 0
+  requestAnimationFrame(frame)
+}
+soundButton()
+applyLangUI()
+start(data.best.length)
+requestAnimationFrame(frame)

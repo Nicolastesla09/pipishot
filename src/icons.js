@@ -1,0 +1,87 @@
+const shapes = {
+  target:
+    '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+  trophy:
+    '<path d="M6 5H2v2q0 5 6 5 M18 5h4v2q0 5-6 5 M12 14v5 M7 21h10 M10 19h4"/><path d="M5 3h14l-1 6Q17 15 12 15T6 9Z" fill="currentColor" stroke-width="1.4"/><path d="m12 4.4 1.2 2.3 2.6.5-1.9 1.9.4 2.6L12 10.4l-2.3 1.3.4-2.6-1.9-1.9 2.6-.5Z" fill="#ae510b" stroke="none"/>',
+  kidney:
+    '<path d="M7 11q4-1 3.4 10m6.6-10q-4-1-3.4 10" stroke="#ffc1a0" stroke-width="1.5"/><g fill="#ff5d6e" stroke="#ff95a3" stroke-width=".8"><path d="M8 3c3 0 4 4 .9 6.1-1.9 1.3-1.4 2.9-.7 4.4C10 17.6 6.3 20 3 17 0 14 0 4 8 3Z"/><path d="M16 3c-3 0-4 4-.9 6.1 1.9 1.3 1.4 2.9.7 4.4C14 17.6 17.7 20 21 17 24 14 24 4 16 3Z"/></g><path d="M3.7 10q0-3.6 4-5M17 5q2.7 1.3 3.5 3.8" stroke="#ffdcce" stroke-width="1.5"/>',
+  bottle:
+    '<g transform="rotate(11,12,12)"><path d="M9 3h6v3q2.9 1.5 2.9 4v10q0 2-2 2H8.1q-2 0-2-2V10q0-2.5 2.9-4z" fill="#cbf7ff" stroke="#dffffe" stroke-width=".8"/><path d="M7 10q2 1 5 0t5 0v10q0 1-1.4 1H8.4Q7 21 7 20z" fill="#119dfc" stroke="none"/><path d="M8 10v9" stroke="#80eaff" stroke-width="1.4"/><rect x="8.4" y=".6" width="7.2" height="3.5" rx=".8" stroke="#88dcff" stroke-width=".5" fill="#09aaff"/><path d="M12 12v6m-3-3h6" stroke="white" stroke-width="1.7"/></g>',
+  sound:
+    '<path d="M11 4 6 8H3v8h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.7 5.1a9.4 9.4 0 0 1 0 13.8"/>',
+  mute: '<path d="M11 4 6 8H3v8h3l5 4z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/>',
+  pause:
+    '<rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor" stroke="none"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor" stroke="none"/>',
+  again: '<path stroke-width="2.6" d="M4 10a8.2 8.2 0 1 1 .5 6M4 4v6h6"/>',
+  close: '<path d="M5 5l14 14m0-14L5 19"/>',
+  down: '<path stroke-width="2.8" d="m6 9 6 6 6-6"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path stroke="#18282e" d="M12 14v3"/>',
+  angle:
+    '<path d="m3 19 15-15M3 19h18M10 12q4 2 4 7"/><circle cx="3.5" cy="18.5" r="1.8" fill="currentColor"/>',
+  bolt: '<path d="m14 1-11 13h8l-1 9L21 9h-8z" fill="currentColor" stroke-linejoin="round" stroke-width="1"/>',
+  flag: '<path d="M5 21V3"/><path d="M5 4c7-4 9 3 16-.4v10.2c-7 3.3-9-3.8-16 .2" fill="currentColor" stroke-width="1.4"/>',
+  drag: '<path d="M9 11V4.6a1.7 1.7 0 1 1 3.4 0v6M9 10v3.3l-1.6-2a1.7 1.7 0 0 0-2.9 1.8l4 6q1 1.7 4.4 1.7h2.3q4.8 0 4.8-5.3v-4q0-2-1.8-2.1l-5.8-1.1M4.5 3 2 5.5 4.5 8M18 3l2.5 2.5L18 8" stroke-width="1.8"/>',
+  drop: '<path d="M12 1.3c-1.7 3.2-7.6 9.8-7.6 14a7.6 7.6 0 1 0 15.2 0c0-4.2-5.9-10.8-7.6-14Z" stroke-width=".8" fill="currentColor"/><path d="M8 15q0 3 3 4" stroke="#fff" stroke-width="1.7"/>',
+  spray:
+    '<path stroke="none" fill="currentColor" d="M3 14Q1 9 18 3Q13 19 8 18q-4-.35-5-4M12 19Q13 15 24 15q-6 8-10 7-3-.6-2-3M3 8Q0 6 6 0q2 8-3 8"/>',
+  wind: '<path d="M3 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h8a3 3 0 1 1-3 3"/>',
+  sandstorm:
+    '<path d="M2 8h12a2.5 2.5 0 1 0-2-4M2 12h15a2.5 2.5 0 1 1-2 4"/><circle cx="19" cy="7" r="1.2" fill="currentColor"/><circle cx="21" cy="14" r="1.2" fill="currentColor"/><circle cx="16" cy="19" r="1.2" fill="currentColor"/>',
+  fog: '<path d="M4 9h16M2 13h18M5 17h14"/>',
+  cold: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19M9 4l3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3" stroke-width="1.8"/>',
+  heat: '<path d="M12 2c2 4-2 6 0 10a4 4 0 0 0 4-4c3 3 3 10-4 13-7-3-7-10-4-13 0 2 1 3 2 3 0-3 0-5 2-9Z" fill="currentColor" stroke-width="1.2"/>',
+  physics: '<path d="M4 20V4m0 16h16M4 16l6-6 4 3 6-7"/>',
+  vibrate: '<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 8v8M21 8v8"/>',
+}
+export const icon = (name) =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`
+
+// Hand-drawn slanted logotype. Extrusion, bevel and glints share a single silhouette.
+const P = 'M0 0H24Q38 0 38 14Q38 29 22 30H14V42H0ZM14 10V20H19Q24 20 24 15Q24 10 19 10Z'
+const I = 'M0 0H14V42H0Z'
+const S =
+  'M37 2 34 13Q26 10 20 10Q15 10 15 12.5Q15 14 23 16C34 18 37 21 37 28.5Q37 44 17 43Q7 43 -1 40L1 29Q8 32 17 32Q23 32 23 30Q23 28 15 26Q0 23 0 14Q0 -1 21 -1Q30 -1 37 2Z'
+const H = 'M0 0H14V15H26V0H40V42H26V27H14V42H0Z'
+const O =
+  'M0 21Q0 -1 21 -1Q42 -1 42 21Q42 43 21 43Q0 43 0 21ZM14 21Q14 32 21 32Q28 32 28 21Q28 10 21 10Q14 10 14 21Z'
+const T = 'M0 0H38V12H26V42H12V12H0Z'
+const paths = [
+  [0, P],
+  [40, I],
+  [58, P],
+  [98, I],
+  [122, S],
+  [162, H],
+  [205, O],
+  [247, T],
+]
+const brand = paths.map(([x, d]) => `<path d="${d}" transform="translate(${x} 0)"/>`)
+export const logo =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 86">
+<defs>
+  <linearGradient id="white" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".64" stop-color="#fff"/><stop offset="1" stop-color="#c8dde2"/></linearGradient>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff888"/><stop offset=".19" stop-color="#ffdf30"/><stop offset=".6" stop-color="#ffc113"/><stop offset="1" stop-color="#ff8a0a"/></linearGradient>
+  <g id="type">${brand.join('')}</g>
+</defs>
+<g transform="translate(20 22) rotate(-3.2 142 24) skewX(-13)" stroke-linejoin="round" fill-rule="evenodd">
+  <g fill="#081d24" stroke="#081d24" stroke-width="9"><use href="#type" y="5"/><use href="#type"/></g>
+  <use href="#type" fill="#823b10" y="3"/>
+  <g fill="url(#white)">${brand.slice(0, 4).join('')}</g>
+  <g fill="url(#sun)">${brand.slice(4).join('')}</g>
+  <path d="M91 56Q184 45 275 50Q172 52 113 60Z" fill="#ffb316"/>
+  <g fill="url(#sun)" stroke="#081d24" stroke-width="2.6">
+    <path d="M291 18C290 8 300-8 308-6C318-2 308 8 291 18Z"/>
+    <path d="M292 25C306 13 317 12 319 17C322 26 305 25 292 25Z"/>
+    <path d="M292 31C305 27 312 33 309 37Q305 43 292 31Z"/>
+  </g>
+  <path d="M304 -1q4 -3 5 0" fill="none" stroke="#fffdd3" stroke-width="2" stroke-linecap="round"/>
+</g></svg>`)
+const star =
+  '<path d="M12 2 Q12.5 2 13 3l2.5 5.3 6 .85Q23 9.4 22 10.6L17.5 15l1 6Q18.7 22.5 17 21.7L12 19l-5 2.7Q5.3 22.5 5.5 21l1-6L2 10.6Q1 9.4 2.5 9.15l6-.85L11 3Q11.5 2 12 2Z"/>'
+export const starsRow = (n) =>
+  [0, 1, 2]
+    .map(
+      (i) => `<svg aria-hidden="true" viewBox="0 0 24 24" class="${i < n ? 'lit' : ''}">${star}</svg>`,
+    )
+    .join('')

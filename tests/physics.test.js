@@ -1,0 +1,223 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { levelAt, TOTAL_LEVELS } from '../src/levels.js'
+import { Game } from '../src/game.js'
+import {
+  G,
+  STEP,
+  bowlScale,
+  ORIGIN,
+  TANK,
+  RIM,
+  HALF,
+  stars,
+  targetX,
+  launch,
+  integrate,
+  fly,
+  predict,
+  telemetry,
+  windAt,
+} from '../src/physics.js'
+
+function close(a, b, tolerance = 0.001) {
+  assert.ok(Math.abs(a - b) < tolerance, a + ' ≠ ' + b)
+}
+test('ballistic motion agrees with the analytic solution without air drag', () => {
+  const start = launch(48, 70)
+  const drop = { ...start }
+  for (let i = 0; i < 120; i++) integrate(drop, 0, STEP, 0)
+  close(drop.age, 1)
+  close(drop.x, ORIGIN.x + start.vx)
+  close(drop.y, ORIGIN.y + start.vy - G / 2)
+  close(drop.vy, start.vy - G)
+})
+test('wind, drag, pressure and kidney stamina affect range', () => {
+  const range = (wind, stamina, power) => predict({ x: 30, wind }, 0, 45, power, stamina).path.at(-1).x
+  const still = range(0, 100, 70)
+  assert.ok(range(-5, 100, 70) < still && still < range(5, 100, 70))
+  assert.ok(range(0, 40, 70) < still && range(0, 100, 65) < still)
+  const d = launch(48, 70)
+  const speed = d.vx
+  integrate(d, 0)
+  assert.ok(d.vx < speed)
+})
+test('swept contact catches the rim, lid, floor and barriers without awarding side hits', () => {
+  const level = levelAt(0)
+  function down(x) {
+    const d = { x, y: 2, vx: 0, vy: -250, age: 0 }
+    return fly(d, level, 0).type
+  }
+  assert.equal(down(level.x), 'water')
+  assert.equal(down(level.x - HALF - 0.04), 'rim')
+  assert.equal(down(level.x + HALF + 0.03), 'lid')
+  assert.equal(down(5), 'floor')
+  const d = { x: level.x - 0.72, y: 0.52, vx: 90, vy: 0, age: 0 }
+  assert.equal(fly(d, level, 0).type, 'rim')
+  assert.equal(predict(levelAt(4), 0, 45, 70, 100).type, 'wall')
+  assert.equal(predict(levelAt(0), 0, 8, 10, 100).type, 'floor')
+})
+test('moving bowl is sampled at impact, not at launch', () => {
+  const level = levelAt(3),
+    time = 0.13
+  const d = launch(47, 72)
+  const path = predict(level, time, 47, 72, 100)
+  let hit
+  for (let i = 0; !hit && i < 480; i++) hit = fly(d, level, time + STEP * i)
+  close(d.x, path.path.at(-1).x)
+  close(d.y, path.path.at(-1).y)
+  assert.equal(hit.type, path.type)
+  assert.ok(Math.abs(targetX(level, time + d.age) - level.x) > 0.5)
+})
+test('thresholds, hold, release, and final settling of the last drops', () => {
+  assert.deepEqual(
+    [99, 100, 135, 136, 169, 170].map((n) => stars(n, levelAt(0).goals)),
+    [0, 1, 1, 2, 2, 3],
+  )
+  const g = new Game(0, false)
+  g.tap(true)
+  for (let i = 0; i < 120; i++) g.step()
+  g.tap(false)
+  const used = g.spent
+  for (let i = 0; i < 240; i++) g.step()
+  assert.equal(g.spent, used)
+  assert.equal(g.drops.length, 0)
+  g.tap(true)
+  for (let i = 0; i < 1000 && !g.ended; i++) g.step()
+  assert.equal(g.spent, TANK)
+  assert.equal(g.drops.length, 0)
+  assert.equal(g.rating, 0)
+  assert.ok(g.ended)
+})
+
+test('a wider portrait projection uses the visible water opening', () => {
+  for (const aspect of [1, 1.45, 1.96]) {
+    const level = { ...levelAt(0), scale: bowlScale(aspect) }
+    for (const offset of [-0.53, -0.37, 0, 0.25, 0.52]) {
+      const drop = { x: level.x + offset * level.scale, y: 2, vx: 0, vy: -250, age: 0 }
+      assert.equal(fly(drop, level, 0).type, offset < -HALF ? 'rim' : offset > HALF ? 'lid' : 'water')
+    }
+  }
+})
+
+test('a continuous default hold misses the objective, three well-timed boosts can win it', () => {
+  for (const assist of [false, true]) {
+    const g = new Game(0, false)
+    if (assist) g.power = 72
+    g.tap(true)
+    for (let frame = 0; frame < 1000 && !g.ended; frame++) {
+      if (assist && [99, 199, 299].includes(frame)) assert.ok(g.drink())
+      g.step()
+    }
+    assert.equal(g.rating, assist ? 3 : 0)
+    assert.equal(g.spent, TANK)
+    assert.ok(g.ended)
+  }
+})
+
+test('retries match, location changes, guide gets shorter and requirements rise', () => {
+  let prev = levelAt(0)
+  for (let i = 1; i < 1000; i++) {
+    const l = levelAt(i)
+    assert.deepEqual(l, levelAt(i))
+    assert.ok(l.guide < prev.guide && l.guide > 0.85, `guide ${l.guide} vs ${prev.guide} at ${i}`)
+    assert.notEqual(l.room, prev.room, `room repeat at ${i}`)
+    assert.ok(l.goals[0] >= prev.goals[0] && l.goals[2] <= 100)
+    prev = l
+  }
+})
+
+test('billiards bumpers reflect trajectories, cap bounces, and match predict()', () => {
+  const ceilLevel = {
+    x: 9.2,
+    bumpers: [{ x1: 3.5, y1: 3.0, x2: 11.0, y2: 3.0, bounce: 0.85, kind: 'ceiling' }],
+  }
+  const pred = predict(ceilLevel, 0, 58, 78, 100)
+  assert.ok(pred.bounces >= 1, 'Expected at least 1 ceiling bounce')
+  assert.ok(pred.path.some((pt) => pt.bounced))
+
+  const d = launch(58, 78, 100, 0, ceilLevel, 0)
+  let hit,
+    bounces = 0
+  for (let i = 0; i < 540; i++) {
+    hit = fly(d, ceilLevel, STEP * i)
+    if (hit?.bounced) {
+      bounces++
+      hit = null
+    } else if (hit) break
+  }
+  assert.equal(bounces, pred.bounces)
+  assert.equal(hit?.type || 'out', pred.type)
+  close(d.x, pred.path.at(-1).x, 0.01)
+  close(d.y, pred.path.at(-1).y, 0.01)
+})
+
+test('weather affects drag, launch speed, gusting wind and telemetry', () => {
+  const sand = { x: 25, weather: 'sandstorm', wind: 0 }
+  const cold = { x: 25, weather: 'cold', wind: 0 }
+  const heat = { x: 25, weather: 'heat', wind: 0 }
+  const calm = { x: 25, weather: 'calm', wind: 0 }
+  const vOf = (l) => Math.hypot(launch(45, 70, 100, 0, l, 0).vx, launch(45, 70, 100, 0, l, 0).vy)
+  assert.ok(vOf(cold) < vOf(calm))
+  assert.ok(vOf(sand) < vOf(calm))
+  assert.ok(vOf(heat) > vOf(calm))
+  const gusty = { wind: -3, gust: 2, gustRate: 2, phase: 0 }
+  assert.notEqual(windAt(gusty, 0), windAt(gusty, Math.PI / 4))
+  const g = new Game(0, false)
+  const t0 = telemetry(g)
+  assert.equal(t0.live, false)
+  assert.ok(t0.v > 0 && t0.a > 0)
+  g.tap(true)
+  g.step()
+  const t1 = telemetry(g)
+  assert.equal(t1.live, true)
+  assert.ok(Number.isFinite(t1.vx) && Number.isFinite(t1.ay))
+})
+
+// A test player with access to the physical model (the HUD only renders a
+// short arc). Every 100 ms it may adjust angle & integer pressure or rest. No boosts.
+function solve(index) {
+  const g = new Game(index, false),
+    l = g.level
+  const aim = () => {
+    let bestErr = 0.22,
+      found = null
+    const angles = l.wall || l.bumpers?.length ? [38, 45, 52, 58, 63, 68, 72] : [45, 50, 55]
+    for (const angle of angles) {
+      for (let power = 40; power <= 100; power += 2) {
+        const f = predict(l, g.time, angle, power, g.stamina)
+        if (f.type !== 'water') continue
+        const err = Math.abs(f.path.at(-1).x - targetX(l, g.time + f.age))
+        if (err < bestErr) {
+          bestErr = err
+          found = { angle, power }
+        }
+      }
+    }
+    return found
+  }
+  for (let frame = 0; frame < 120 * 110 && !g.ended; frame++) {
+    if (g.spent < TANK && frame % 12 === 0) {
+      const shot = g.stamina >= 88 ? aim() : null
+      if (!shot) {
+        g.tap(false)
+      } else {
+        g.angle = shot.angle
+        g.power = shot.power
+        if (!g.firing) g.tap(true)
+      }
+    }
+    g.step()
+  }
+  return g
+}
+for (const index of [...Array(TOTAL_LEVELS).keys(), 25, 47, 99]) {
+  test('reachable with bursts, stage ' + (index + 1), () => {
+    const g = solve(index)
+    assert.ok(g.ended)
+    assert.ok(
+      g.rating >= 1,
+      `Stage ${index + 1} failed: hits=${g.hits}/${TANK} (${g.accuracy}%), goal=${g.level.goals[0]}%, misses=${JSON.stringify(g.misses)}`,
+    )
+  })
+}
