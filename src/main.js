@@ -1,6 +1,6 @@
 import { pauseMenu, results, ranking } from './dialogs.js'
 import { Sounds } from './audio.js'
-import { career, recordWin, total, characterLevel, resetRun } from './ranking.js'
+import { career, recordWin, total, characterLevel, resetRun, retryRun } from './ranking.js'
 import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
@@ -346,6 +346,7 @@ function updateEnvHUD(force = false) {
 }
 
 function start(index, keepToilet = false) {
+  disarmNewRun()
   $('notice').textContent = ''
   stop()
   if (modal.open) modal.close()
@@ -378,7 +379,41 @@ function start(index, keepToilet = false) {
   draw(game)
 }
 
+// Retry the current stage: same stage and toilet, inventory as it is now, streak lost.
+function retryStage() {
+  const res = retryRun(data, game)
+  if (!res.ok) {
+    $('notice').textContent = t(lang, res.reason === 'ended' ? 'retryEndedNote' : 'retryUsedNote')
+    game.noticeEnd = game.time + 2.2
+    return
+  }
+  save()
+  start(res.index, true)
+}
+
+// New run wipes the score, so from the menu it takes two taps within 3 s.
+let newRunArmed = false,
+  newRunTimer = 0
+function disarmNewRun() {
+  clearTimeout(newRunTimer)
+  newRunArmed = false
+}
+function confirmNewRun() {
+  if (newRunArmed) {
+    disarmNewRun()
+    startNewRun()
+    return
+  }
+  newRunArmed = true
+  newRunTimer = setTimeout(() => {
+    newRunArmed = false
+    if (currentDialog === 'pause') show('pause', true)
+  }, 3000)
+  show('pause', true)
+}
+
 function startNewRun() {
+  disarmNewRun()
   resetRun(data)
   save()
   start(0, false)
@@ -401,6 +436,7 @@ function shoot(source) {
 
 function show(mode, keep = false) {
   // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
+  if (!keep) disarmNewRun()
   const scroll = keep ? modal.scrollTop : 0
   const focused = keep ? document.activeElement?.closest?.('#panel [data-action]')?.dataset.action : null
   paused = true
@@ -409,7 +445,7 @@ function show(mode, keep = false) {
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on),
+    pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on, newRunArmed),
     ranking: () => ranking(data, canSave, lang),
     result: () => results(game, data, lang),
   }
@@ -427,6 +463,7 @@ function resume() {
     if (currentDialog !== 'result') show('result')
     return
   }
+  disarmNewRun()
   modal.close()
   document.activeElement?.blur()
   paused = false
@@ -455,8 +492,12 @@ function action(name) {
       show('pause', true)
       break
     case 'reset':
+    case 'retry':
+      retryStage()
+      break
     case 'newrun':
-      startNewRun()
+      if (currentDialog === 'pause') confirmNewRun()
+      else startNewRun()
       break
     case 'ranking':
     case 'pause':

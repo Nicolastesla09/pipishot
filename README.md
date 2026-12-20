@@ -20,7 +20,7 @@ Defaults to **English**, with instant live switching between **EN / VI / ES** (E
 - **Fire**: Hold the Fire button or `Space` to shoot, release to stop. Adjust angle and power mid-stream.
 - **Stamina & Bottles**: Yellow bar is remaining water (`200` units). Pink bar is kidney stamina—high pressure drains it faster and lowers launch range. Release to recover naturally, or press `B` / tap the bottles (3 per stage) to restore up to `35%` stamina.
 - **Scoring**: Wait for the last drop to settle. Hit the 1-star goal percentage to advance. Pause (`Esc` / `P`) to view 2- and 3-star targets, active weather effects, toilet skin, vibration toggle, and language selector.
-- **Shortcuts**: `Esc` / `P` pause, `R` retry, `B` drink bottle, `M` toggle sound, `Space` fire.
+- **Shortcuts**: `Esc` / `P` pause, `R` retry stage (once per stage, resets streak), `B` drink bottle, `M` toggle sound, `Space` fire.
 - **Language**: Use the **`EN | VI | ES`** pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
 
 ## Development

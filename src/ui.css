@@ -1482,12 +1482,57 @@ dialog[data-mode='pause'] .big {
   padding: 12px 8px;
   border-radius: 14px;
   font-size: 14px;
-  min-height: 46px;
+  min-height: 56px;
 }
 .menu-actions svg {
   width: 1.15em;
   height: 1.15em;
   color: var(--ice);
+}
+.menu-actions .lbl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  text-align: left;
+}
+.menu-actions .newrun .lbl {
+  align-items: center;
+  text-align: center;
+}
+.menu-actions .lbl small {
+  font-size: 0.74em;
+  font-weight: 600;
+  opacity: 0.72;
+}
+.menu-actions .retry {
+  justify-content: center;
+}
+.menu-actions .retry:disabled {
+  opacity: 0.55;
+}
+.menu-actions .retry:disabled .lbl {
+  align-items: center;
+  text-align: center;
+}
+.menu-actions .newrun.confirm {
+  background: linear-gradient(135deg, #7a2430, #4d1620);
+  border-color: #ff7b8c99;
+  color: #ffe4e8;
+  animation: confirm-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes confirm-pulse {
+  from {
+    box-shadow: 0 0 0 0 #ff5d7440;
+  }
+  to {
+    box-shadow: 0 0 0 5px #ff5d7433;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-actions .newrun.confirm {
+    animation: none;
+  }
 }
 .menu-settings,
 .menu-info,

@@ -12,6 +12,15 @@ const closeBtn = (lang) =>
   '">' +
   icon('close') +
   '</button>'
+const retryBtn = (lang, used) =>
+  '<button class="stepped retry" data-action="retry"' +
+  (used ? ' disabled' : '') +
+  '>' +
+  icon('again') +
+  '<span class="lbl">' +
+  t(lang, used ? 'retryUsed' : 'retryStage') +
+  (used ? '' : '<small>' + t(lang, 'retryCost') + '</small>') +
+  '</span></button>'
 const title = (str) => '<h2 id="dialog-title">' + str + '</h2>'
 const backBtn = (lang) => button('resume', t(lang, 'back'), 'big')
 
@@ -35,7 +44,7 @@ const cell = (key, value, wide = false) =>
   value +
   '</dd></div>'
 
-export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true) {
+export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, confirmNew = false) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
   const drink = game.drinkInfo || characterDrink(game.rankPoints || 0, lang)
@@ -96,8 +105,14 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     '</div>' +
     button('resume', t(lang, 'resume'), 'big') +
     '<div class="menu-actions">' +
-    button('newrun', icon('again') + t(lang, 'newRun')) +
-    '</div>' +
+    (game.ended ? '' : retryBtn(lang, !!data?.run?.retried)) +
+    '<button class="stepped newrun' +
+    (confirmNew ? ' confirm' : '') +
+    '" data-action="newrun">' +
+    (confirmNew
+      ? '<span class="lbl">' + t(lang, 'newRunConfirm') + '</span>'
+      : '<span class="lbl">' + t(lang, 'newRun') + '</span>') +
+    '</button></div>' +
     '<section class="menu-settings" aria-label="' +
     t(lang, 'settings') +
     '">' +

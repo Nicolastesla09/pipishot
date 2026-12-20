@@ -122,13 +122,27 @@ export function rank(points, lang = 'en') {
 }
 
 function defaultRun() {
-  return { round: 0, score: 0, streak: 0, bottles: START_ITEMS, supports: START_ITEMS }
+  return { round: 0, score: 0, streak: 0, bottles: START_ITEMS, supports: START_ITEMS, retried: false }
 }
 
 export function resetRun(data) {
   data.run = defaultRun()
   data.seed = Math.floor(Math.random() * 0x7fffffff) || 1
   return data.run
+}
+
+// Retry the current stage once per stage. Cost: the streak resets. No refunds: the retried stage
+// starts with the inventory held right now, so retrying never restores spent drinks/supports.
+// Refused once used, or after the stage has ended (the result is already settled).
+export function retryRun(data, game) {
+  if (!data.run) data.run = defaultRun()
+  if (game.ended) return { ok: false, reason: 'ended' }
+  if (data.run.retried) return { ok: false, reason: 'used' }
+  data.run.streak = 0
+  data.run.retried = true
+  data.run.bottles = Math.max(0, Math.min(MAX_ITEMS, game.bottles))
+  data.run.supports = Math.max(0, Math.min(MAX_ITEMS, game.supports))
+  return { ok: true, index: game.index }
 }
 
 // Original saves include zeroes for locked stages. Retain earned stars,
@@ -173,6 +187,7 @@ export function career(stored) {
             MAX_ITEMS,
             Math.max(0, Number.isInteger(rawRun.supports) ? rawRun.supports : START_ITEMS),
           ),
+          retried: rawRun.retried === true,
         }
       : defaultRun()
   const bestScore = Math.max(
@@ -240,6 +255,7 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
   }
 
   data.run.round = g.index + 1
+  data.run.retried = false
   data.run.score = (data.run.score || 0) + points
   data.run.streak = (data.run.streak || 0) + 1
   data.run.bottles = bottles

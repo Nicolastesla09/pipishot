@@ -7,6 +7,7 @@ import {
   career,
   recordWin,
   resetRun,
+  retryRun,
   total,
   rank,
   characterLevel,
@@ -374,4 +375,82 @@ test('anti-probe enforces minimum burst lock and shifts wind/bowl on repeated bu
     assert.ok(pickSpeech('probe', lang).length > 0)
     assert.ok(pickSpeech('bonus', lang).length > 0)
   }
+})
+
+test('retryRun: once per stage, drops the streak, keeps score, no refunds, identical stage', () => {
+  const saved = career({ best: [] })
+  saved.seed = 4242
+  saved.run = { round: 3, score: 1200, streak: 4, bottles: 3, supports: 3, retried: false }
+  const g = new Game(3, false, 'smart', { seed: saved.seed, bottles: 3, supports: 3 })
+  g.spent = 150
+  assert.equal(g.drink(), true)
+  assert.equal(g.useSupport(), true)
+  const before = levelAt(3, saved.seed)
+  const res = retryRun(saved, g)
+  assert.deepEqual(res, { ok: true, index: 3 })
+  assert.equal(saved.run.streak, 0)
+  assert.equal(saved.run.score, 1200)
+  assert.equal(saved.run.round, 3)
+  assert.equal(saved.run.retried, true)
+  // Inventory as held now (2/2), never restored to the stage start (3/3)
+  assert.equal(saved.run.bottles, 2)
+  assert.equal(saved.run.supports, 2)
+  // The restarted game is the very same stage: same goals, room, weather, wind, layout
+  const again = new Game(res.index, false, g.toilet, {
+    seed: saved.seed,
+    bottles: saved.run.bottles,
+    supports: saved.run.supports,
+  })
+  assert.deepEqual(again.level, { ...before, windShift: 0, xShift: 0 })
+  assert.equal(again.toilet, g.toilet)
+  assert.equal(again.spent, 0)
+  assert.equal(again.bottles, 2)
+  // Second attempt on the same stage is refused and changes nothing
+  saved.run.streak = 2
+  assert.deepEqual(retryRun(saved, again), { ok: false, reason: 'used' })
+  assert.equal(saved.run.streak, 2)
+  // Not offered once the stage has ended
+  const fresh = { run: { round: 0, score: 0, streak: 1, bottles: 3, supports: 3, retried: false } }
+  const done = new Game(0, false, null, {})
+  done.ended = true
+  assert.deepEqual(retryRun(fresh, done), { ok: false, reason: 'ended' })
+  assert.equal(fresh.run.streak, 1)
+  assert.equal(fresh.run.retried, false)
+})
+
+test('retried flag persists, is validated, and clears on a win or a new run', () => {
+  const saved = career({ run: { round: 2, score: 10, streak: 1, bottles: 2, supports: 2, retried: true } })
+  assert.equal(saved.run.retried, true)
+  assert.equal(career({ run: { round: 2, retried: 'yes' } }).run.retried, false)
+  assert.equal(career({}).run.retried, false)
+  assert.deepEqual(career(JSON.parse(JSON.stringify(saved))), saved)
+  const g = new Game(2, false, 'smart', { seed: saved.seed, bottles: 2, supports: 2 })
+  g.began = 0
+  g.time = 8
+  g.hits = 125
+  recordWin(saved, g, 'en')
+  assert.equal(saved.run.round, 3)
+  assert.equal(saved.run.retried, false)
+  saved.run.retried = true
+  resetRun(saved)
+  assert.equal(saved.run.retried, false)
+})
+
+test('pause menu offers Retry (with cost), shows it disabled once used, and hides it after the stage ends', () => {
+  const g = new Game(1, false, null, { lang: 'vi' })
+  const data = { run: { round: 1, score: 50, streak: 2, bottles: 3, supports: 3, retried: false } }
+  const open = pauseMenu(g, true, 'vi', data)
+  assert.match(open, /data-action="retry"/)
+  assert.doesNotMatch(open, /data-action="retry" disabled/)
+  assert.match(open, /Mất chuỗi/)
+  assert.match(open, /data-action="newrun"/)
+  data.run.retried = true
+  const used = pauseMenu(g, true, 'vi', data)
+  assert.match(used, /data-action="retry" disabled/)
+  assert.match(used, /Đã dùng lượt chơi lại/)
+  assert.match(pauseMenu(g, true, 'en', data), /Retry used/)
+  assert.match(pauseMenu(g, true, 'es', data), /Reintento usado/)
+  assert.match(pauseMenu(g, true, 'en', data, true, true), /newrun confirm[^>]*>.*Tap again to confirm/)
+  g.ended = true
+  assert.doesNotMatch(pauseMenu(g, true, 'en', data), /data-action="retry"/)
 })
