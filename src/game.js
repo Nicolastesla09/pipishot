@@ -14,6 +14,8 @@ export const BUFF_DURATION = 5.5
 export const BOTTLES = START_ITEMS
 export const SUPPORTS = START_ITEMS
 export const MIN_BURST = 10
+const SPEECH_COOLDOWN = 7
+const PRIORITY_GAP = 4
 export { MAX_ITEMS }
 
 export class Game {
@@ -53,11 +55,13 @@ export class Game {
     this.misses = { short: 0, far: 0, wall: 0 }
     this.bankHits = 0
     this.bumperFlash = []
+    this.bumperHit = []
     this.endMood = ''
     this.endQuote = ''
     this.speech = { text: '', until: 0, priority: 0, started: 0 }
     this.lastBankFeedback = -2
-    this.lastBankSpeech = -3
+    this.lineEnd = -99
+    this.lastPriorityLine = -99
     this.lastLowWarn = -5
     this.angle = 48
     this.tilt = this.angle
@@ -77,7 +81,8 @@ export class Game {
     this.feedback = () => {}
     const weather = this.level.weather || 'calm'
     const intro = this.level.bumpers?.length && weather === 'calm' ? 'start_bank' : 'start_' + weather
-    this.say(intro, 1, 2.8, false)
+    // The character stays quiet by default: intro only on the very first stage, or sometimes.
+    this.say(intro, 1, 2.0, false, index === 0 ? 1 : 0.25)
   }
   get rating() {
     return stars(this.hits, this.level.goals)
@@ -111,13 +116,25 @@ export class Game {
     this.evolution = characterLevel(this.rankPoints, this.lang)
     this.drinkInfo = characterDrink(this.rankPoints, this.lang)
   }
-  say(category, priority = 1, duration = 2.2, notify = true) {
+  // Speech is cosmetic. Non-end lines respect a global cooldown measured from the end of the
+  // previous line; priority-3 lines (self hits, probe) bypass it but are limited to one per 4 s.
+  say(category, priority = 1, duration = 1.8, notify = true, chance = 1) {
+    if (priority < 5) {
+      if (priority >= 3) {
+        if (this.time - this.lastPriorityLine < PRIORITY_GAP) return
+      } else if (this.time - this.lineEnd < SPEECH_COOLDOWN) return
+      if (chance < 1 && Math.random() >= chance) return
+    }
     if (this.time < this.speech.until && priority < this.speech.priority) return
     this.speech = {
       text: pickSpeech(category, this.lang),
       until: this.time + duration,
       priority,
       started: this.time,
+    }
+    if (priority < 5) {
+      this.lineEnd = this.speech.until
+      if (priority >= 3) this.lastPriorityLine = this.time
     }
     if (notify && priority >= 2) this.feedback('talk')
   }
@@ -132,7 +149,7 @@ export class Game {
     this.supportFired = false
     this.flashEmote('sniper', 1.6)
     this.feedback('support')
-    this.say('support', 2, 1.9)
+    this.say('support', 2, 1.8)
     return true
   }
   drink() {
@@ -154,7 +171,7 @@ export class Game {
     this.windShield = d.windShield || 1
     this.scoreBuff = Math.max(this.scoreBuff, d.scoreBuff || 1)
     this.feedback('drink')
-    this.say('drink', 2, 1.8)
+    this.say('drink', 2, 1.7)
     return true
   }
   triggerAntiProbe() {
@@ -172,7 +189,7 @@ export class Game {
       nextXShift = Math.max(minXShift, nextXShift)
     }
     this.level.xShift = nextXShift
-    this.say('probe', 3, 2.2)
+    this.say('probe', 3, 2.0)
     this.feedback('probe')
   }
   emit() {
@@ -242,17 +259,15 @@ export class Game {
   ricochet(d, hit) {
     this.bankHits++
     this.bumperFlash[hit.bumperIndex] = this.time
+    this.bumperHit[hit.bumperIndex] = { x: d.x, y: d.y, nx: hit.nx, ny: hit.ny }
     this.flashEmote('genius', 1.2)
     if (this.time - this.lastBankFeedback > 0.07) {
       this.feedback('bounce')
       this.lastBankFeedback = this.time
     }
-    if (this.time - this.lastBankSpeech > 2.4) {
-      this.say('bank', 2, 1.8, false)
-      this.lastBankSpeech = this.time
-    }
+    this.say('bank', 2, 1.6, false, 0.3)
     if (!this.motion) return
-    const sparks = ['#5cf2ff', '#ffe966', '#ffffff', '#7dffb3']
+    const sparks = ['#eafcff', '#bfe9f4', '#ffffff', '#9fd6e8']
     for (let i = 0; i < 4; i++) {
       const a = Math.atan2(hit.ny, hit.nx) + (Math.random() - 0.5) * 1.4
       const v = 1.6 + Math.random() * 2.2
@@ -295,7 +310,7 @@ export class Game {
       this.impact = this.time
       if (this.rating > old) {
         this.feedback('star')
-        this.say('star', 2, 1.9, false)
+        this.say('star', 2, 1.8, false, 0.3)
         if (this.motion) this.celebrate(d)
       }
       if (this.rating >= 1 && !this.cleared) {
@@ -327,7 +342,7 @@ export class Game {
           this.lastReaction = this.time
         }
         this.reaction = 1.04
-        this.say(hit.zone, 3, 2.0, false)
+        this.say(hit.zone, 3, 1.8, false)
       } else this.reaction = Math.max(this.reaction, 0.83)
       this.zone = hit.zone
       this.selfHits++

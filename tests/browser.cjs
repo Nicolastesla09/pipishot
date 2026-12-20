@@ -48,6 +48,7 @@ async function layout(browser) {
         '#pause',
         '#tank',
         '#support',
+        '#lang',
         '#zoom',
         '#fire',
         '#angle',

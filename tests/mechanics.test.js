@@ -8,6 +8,7 @@ import {
   recordWin,
   resetRun,
   retryRun,
+  reloadPenalty,
   total,
   rank,
   characterLevel,
@@ -18,7 +19,7 @@ import { results, pauseMenu, ranking } from '../src/dialogs.js'
 import { WIN_MOODS, LOSE_MOODS, SPEECH, pickSpeech } from '../src/character.js'
 import { TOILETS, TOILET_MATERIALS, toiletMaterial, pickRandomToilet, toiletName } from '../src/toilets.js'
 import { levelAt } from '../src/levels.js'
-import { t, roomName, materialName } from '../src/i18n.js'
+import { t, roomName, materialName, UI } from '../src/i18n.js'
 
 function advance(g, frames) {
   for (let i = 0; i < frames; i++) g.step()
@@ -453,4 +454,73 @@ test('pause menu offers Retry (with cost), shows it disabled once used, and hide
   assert.match(pauseMenu(g, true, 'en', data, true, true), /newrun confirm[^>]*>.*Tap again to confirm/)
   g.ended = true
   assert.doesNotMatch(pauseMenu(g, true, 'en', data), /data-action="retry"/)
+})
+
+test('active flag: validated, cleared by a win, retry and new run', () => {
+  assert.equal(career({}).run.active, false)
+  assert.equal(career({ run: { round: 2, active: 'yes' } }).run.active, false)
+  const saved = career({ run: { round: 2, score: 10, streak: 3, bottles: 2, supports: 1, active: true } })
+  assert.equal(saved.run.active, true)
+  assert.deepEqual(career(JSON.parse(JSON.stringify(saved))), saved)
+  const g = new Game(2, false, 'smart', { seed: saved.seed, bottles: 2, supports: 1 })
+  assert.deepEqual(retryRun(saved, g), { ok: true, index: 2 })
+  assert.equal(saved.run.active, false)
+  saved.run.active = true
+  resetRun(saved)
+  assert.equal(saved.run.active, false)
+  const won = career({ run: { round: 2, score: 10, streak: 3, active: true } })
+  const w = new Game(2, false, 'smart', { seed: won.seed })
+  w.began = 0
+  w.time = 8
+  w.hits = 125
+  recordWin(won, w, 'en')
+  assert.equal(won.run.active, false)
+})
+
+test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses the run', () => {
+  const idle = career({ run: { round: 4, score: 900, streak: 5, bottles: 2, supports: 2 } })
+  assert.equal(reloadPenalty(idle), null)
+  assert.equal(idle.run.streak, 5)
+  assert.equal(idle.run.retried, false)
+
+  const mid = career({ run: { round: 4, score: 900, streak: 5, bottles: 1, supports: 2, active: true } })
+  const seed = mid.seed
+  assert.equal(reloadPenalty(mid), 'retry')
+  assert.equal(mid.run.streak, 0)
+  assert.equal(mid.run.retried, true)
+  assert.equal(mid.run.active, false)
+  assert.equal(mid.run.score, 900)
+  assert.equal(mid.run.round, 4)
+  // Inventory is whatever was saved when the stage started being played: no refund
+  assert.equal(mid.run.bottles, 1)
+  assert.equal(mid.run.supports, 2)
+  assert.equal(mid.seed, seed)
+  // Not applied twice
+  assert.equal(reloadPenalty(mid), null)
+  assert.equal(mid.run.streak, 0)
+
+  // Second reload on the same stage (retry already spent): the run is forfeited
+  mid.run.active = true
+  mid.run.streak = 2
+  assert.equal(reloadPenalty(mid), 'lost')
+  assert.deepEqual(mid.run, {
+    round: 0,
+    score: 0,
+    streak: 0,
+    bottles: 3,
+    supports: 3,
+    retried: false,
+    active: false,
+  })
+  assert.notEqual(mid.seed, seed)
+  assert.equal(reloadPenalty({}), null)
+})
+
+test('reload notices exist in every language', () => {
+  for (const code of ['en', 'vi', 'es']) {
+    assert.ok(UI[code].reloadRetryNote, code + '.reloadRetryNote')
+    assert.ok(UI[code].reloadLostNote, code + '.reloadLostNote')
+  }
+  assert.equal(UI.vi.reloadRetryNote, 'Tải lại trang được tính là chơi lại')
+  assert.equal(UI.en.reloadLostNote, 'Run lost: reloaded after retry')
 })

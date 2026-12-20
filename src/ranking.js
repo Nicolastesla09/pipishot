@@ -122,7 +122,15 @@ export function rank(points, lang = 'en') {
 }
 
 function defaultRun() {
-  return { round: 0, score: 0, streak: 0, bottles: START_ITEMS, supports: START_ITEMS, retried: false }
+  return {
+    round: 0,
+    score: 0,
+    streak: 0,
+    bottles: START_ITEMS,
+    supports: START_ITEMS,
+    retried: false,
+    active: false,
+  }
 }
 
 export function resetRun(data) {
@@ -140,9 +148,26 @@ export function retryRun(data, game) {
   if (data.run.retried) return { ok: false, reason: 'used' }
   data.run.streak = 0
   data.run.retried = true
+  data.run.active = false
   data.run.bottles = Math.max(0, Math.min(MAX_ITEMS, game.bottles))
   data.run.supports = Math.max(0, Math.min(MAX_ITEMS, game.supports))
   return { ok: true, index: game.index }
+}
+
+// A stage that was started (water fired or an aim support used) is flagged active in the save, so
+// closing or reloading the page mid-stage cannot be used as a free retry that keeps the streak.
+// Called once on load: the first reload counts as the stage's retry, a reload after a retry forfeits the run.
+export function reloadPenalty(data) {
+  const run = data.run
+  if (!run?.active) return null
+  run.active = false
+  if (!run.retried) {
+    run.streak = 0
+    run.retried = true
+    return 'retry'
+  }
+  resetRun(data)
+  return 'lost'
 }
 
 // Original saves include zeroes for locked stages. Retain earned stars,
@@ -188,6 +213,7 @@ export function career(stored) {
             Math.max(0, Number.isInteger(rawRun.supports) ? rawRun.supports : START_ITEMS),
           ),
           retried: rawRun.retried === true,
+          active: rawRun.active === true,
         }
       : defaultRun()
   const bestScore = Math.max(
@@ -256,6 +282,7 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
 
   data.run.round = g.index + 1
   data.run.retried = false
+  data.run.active = false
   data.run.score = (data.run.score || 0) + points
   data.run.streak = (data.run.streak || 0) + 1
   data.run.bottles = bottles

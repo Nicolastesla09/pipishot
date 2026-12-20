@@ -1,12 +1,20 @@
 import { pauseMenu, results, ranking } from './dialogs.js'
 import { Sounds } from './audio.js'
-import { career, recordWin, total, characterLevel, resetRun, retryRun } from './ranking.js'
+import {
+  career,
+  recordWin,
+  total,
+  characterLevel,
+  resetRun,
+  retryRun,
+  reloadPenalty,
+} from './ranking.js'
 import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo } from './icons.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
-import { LANGS, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
+import { LANGS, LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -43,7 +51,18 @@ function save() {
   }
 }
 
+// HUD language pill: keeps aria-pressed in step with `lang` whichever control changed it.
+function syncLangPills() {
+  const group = $('lang')
+  group.setAttribute('aria-label', t(lang, 'language'))
+  for (const btn of group.querySelectorAll('button[data-lang]')) {
+    btn.setAttribute('aria-pressed', btn.dataset.lang === lang)
+    btn.title = LANG_NAMES[btn.dataset.lang]
+  }
+}
+
 function applyLangUI() {
+  syncLangPills()
   document.documentElement.lang = lang
   document.title = t(lang, 'pageTitle')
   $('field').setAttribute('aria-label', t(lang, 'fieldAria'))
@@ -513,6 +532,12 @@ function action(name) {
 }
 
 document.addEventListener('pointerdown', () => audio.unlock(), true)
+$('lang').onclick = (e) => {
+  const btn = e.target.closest('button[data-lang]')
+  if (!btn) return
+  action('lang:' + btn.dataset.lang)
+  btn.blur()
+}
 $('zoom').onclick = (e) => {
   const btn = e.target.closest('button[data-zoom]')
   if (btn) {
@@ -639,6 +664,7 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function finish() {
+  data.run.active = false
   if (game.rating) {
     game.score = recordWin(data, game, lang)
   } else {
@@ -684,6 +710,19 @@ function govern(now, dt) {
   govFrom = now + 2000
   setQualityCap(next)
 }
+// Persist "this stage is in progress" as soon as it is really played (water fired or an aim support
+// used) and keep the saved inventory current, so a reload cannot be used as a free retry.
+function syncActiveRun() {
+  const run = data.run
+  if (game.ended) return
+  if (!run.active) {
+    if (game.spent <= 0 && !game.supportActive) return
+    run.active = true
+  } else if (run.bottles === game.bottles && run.supports === game.supports) return
+  run.bottles = game.bottles
+  run.supports = game.supports
+  save()
+}
 function frame(now) {
   govern(now, now - last)
   accumulator += Math.min(0.1, (now - last) / 1000)
@@ -693,6 +732,7 @@ function frame(now) {
       game.step()
       accumulator -= STEP
     }
+    syncActiveRun()
     updateHUD()
     updateEnvHUD(false)
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
@@ -703,5 +743,12 @@ function frame(now) {
 }
 soundButton()
 applyLangUI()
+// A page that was closed or reloaded in the middle of a stage pays for it (see reloadPenalty).
+const reloaded = reloadPenalty(data)
+if (reloaded) save()
 start(data.run.round || 0)
+if (reloaded) {
+  $('notice').textContent = t(lang, reloaded === 'retry' ? 'reloadRetryNote' : 'reloadLostNote')
+  game.noticeEnd = game.time + 4
+}
 requestAnimationFrame(frame)
