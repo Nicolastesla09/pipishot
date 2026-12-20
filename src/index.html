@@ -50,6 +50,8 @@
         </div>
       </header>
       <div id="env-hud">
+        <div id="clock" hidden role="timer" aria-live="off"></div>
+        <div id="drunkTag" hidden></div>
         <div id="wind" hidden></div>
         <div id="physics" aria-live="off" title="Live velocity (v) and acceleration (a)"></div>
       </div>
@@ -77,6 +79,7 @@
           <input id="power" type="range" aria-label="Power" min="10" max="100" value="68">
         </div>
         <button id="fire" class="stepped big" aria-label="Hold to Fire" aria-keyshortcuts="Space"><i data-icon="spray"></i><span id="fireText">Hold to Fire</span></button>
+        <button id="mop" class="stepped big mop" hidden aria-keyshortcuts="Space"><i data-icon="again"></i><span id="mopText">Scrub 0/3</span></button>
       </div>
       <div class="hints" id="hints"><i data-icon="drag"></i><span id="dragHint">Drag to aim</span><span class="keys"><b></b><span id="holdHint">Hold</span> <kbd>Space</kbd> <span id="fireKeyHint">to fire</span><b></b><kbd>B</kbd> <span id="drinkKeyHint">drink</span><b></b><kbd>H</kbd> <span id="supportKeyHint">assist</span></span></div>
     </section>

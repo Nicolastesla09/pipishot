@@ -208,6 +208,9 @@ export class Sounds {
     else if (event === 'win') this.vibrate([28, 35, 28, 35, 75], 0)
     else if (event === 'lose') this.vibrate([65, 45, 115], 0)
     else if (event === 'click') this.vibrate([8], 0)
+    else if (event === 'bark') this.vibrate([40, 30, 40], 300)
+    else if (event === 'deny') this.vibrate([20], 300)
+    else if (event === 'mop') this.vibrate([10], 0)
 
     if (!this.on || this.ctx?.state !== 'running') return
     if (event === 'splash' || event === 'miss') this.surface(event === 'splash')
@@ -238,6 +241,29 @@ export class Sounds {
       this.tone(990, 0.29, 250, 0.063, 0.12)
     }
     if (event === 'click') this.tone(490, 0.1, 680, 0.05)
+    if (event === 'bark') {
+      // Two quick "woof" growls: a falling saw plus a noise snap.
+      for (const d of [0, 0.19]) {
+        this.tone(420, 0.13, 190, 0.085, d, 'sawtooth')
+        this.tone(210, 0.15, 120, 0.06, d, 'square')
+      }
+    }
+    if (event === 'deny') this.tone(180, 0.16, 120, 0.07, 0, 'square')
+    if (event === 'mop' || event === 'wipe') {
+      // Soapy scrub: a few rising hissy swishes.
+      const c = this.ctx,
+        t = c.currentTime
+      const swish = (at, dur) => {
+        const s = this.filtered(2200, 0.9)
+        s.filter.frequency.exponentialRampToValueAtTime(900, t + at + dur)
+        s.gain.setValueAtTime(0.0001, t + at)
+        s.gain.exponentialRampToValueAtTime(0.07, t + at + 0.05)
+        s.gain.exponentialRampToValueAtTime(0.0001, t + at + dur)
+        s.source.start(t + at, Math.random() * 1.5, dur)
+      }
+      if (event === 'mop') for (let i = 0; i < 4; i++) swish(i * 0.26, 0.22)
+      else this.tone(880, 0.2, 1320, 0.05, 0, 'triangle')
+    }
     if (event === 'star') {
       this.tone(987, 0.22, 987, 0.075)
       this.tone(1480, 0.26, 1480, 0.052, 0.08)

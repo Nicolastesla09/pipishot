@@ -12,8 +12,9 @@ import {
   recordSr,
   settleAbandoned,
   attemptSnapshot,
+  reviveRun,
 } from './ranking.js'
-import { Game } from './game.js'
+import { Game, MOP_PASSES } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
@@ -226,6 +227,7 @@ function soundButton() {
 }
 
 function updateHUD() {
+  updateStageHUD()
   if (game.spent !== lastSpent) {
     const water = (100 * (TANK - game.spent)) / TANK
     $('tank').querySelector('span').textContent = Math.ceil(water) + '%'
@@ -288,6 +290,48 @@ function updateHUD() {
   if (game.rating !== lastRating) {
     lastRating = game.rating
   }
+}
+
+let lastClock = null,
+  lastDrunk = null,
+  lastMop = null
+// Guard-dog clock, drunk tag and the Scrub button of the cleaning phase.
+function updateStageHUD() {
+  const left = game.mop ? null : game.timeLeft
+  const clockEl = $('clock')
+  const clockText = left === null ? '' : (left < 5 ? left.toFixed(1) : Math.ceil(left)) + 's'
+  if (clockText !== lastClock) {
+    clockEl.hidden = left === null
+    clockEl.textContent = clockText ? '⏱ ' + clockText : ''
+    clockEl.setAttribute('aria-label', t(lang, 'clockLabel') + ': ' + clockText)
+    clockEl.classList.toggle('warn', left !== null && left < 5)
+    lastClock = clockText
+  }
+  const drunkText = game.drunkLevel ? '🍺 ' + t(lang, 'drunk_' + game.drunkText) : ''
+  if (drunkText !== lastDrunk) {
+    $('drunkTag').hidden = !drunkText
+    $('drunkTag').textContent = drunkText
+    lastDrunk = drunkText
+  }
+  const mop = game.mop
+  const key = mop ? lang + mop.done + (mop.cleaning ? 'b' : 'i') : ''
+  if (key !== lastMop) {
+    $('fire').hidden = !!mop
+    $('mop').hidden = !mop
+    if (mop) {
+      $('mopText').textContent = mop.cleaning ? t(lang, 'mopBusy') : t(lang, 'mopBtn', { n: mop.done })
+      $('mop').disabled = mop.cleaning || mop.done >= MOP_PASSES
+      $('mop').title = t(lang, 'mopHint')
+      $('mop').setAttribute('aria-label', t(lang, 'mopHint'))
+    }
+    lastMop = key
+  }
+}
+
+function pressMop() {
+  if (paused || !game.mop) return
+  game.mopPress()
+  updateStageHUD()
 }
 
 function triggerSupport() {
@@ -383,7 +427,7 @@ function updateEnvHUD(force = false) {
   audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
 }
 
-function start(index, keepToilet = false) {
+function start(index, keepToilet = false, mop = false) {
   disarmNewRun()
   $('notice').textContent = ''
   stop()
@@ -402,19 +446,38 @@ function start(index, keepToilet = false) {
     points: total(data),
     bottles: data.run.bottles,
     supports: data.run.supports,
+    mop,
   })
-  game.feedback = (event) => audio.play(event)
+  game.feedback = (event) => {
+    audio.play(event)
+    if (event === 'deny' && !game.mop) {
+      $('notice').textContent = t(lang, game.timeUp ? 'timeUpNote' : 'dogWait')
+      game.noticeEnd = game.time + 1.8
+    }
+  }
   stage = { supports0: game.supports, retried: !!data.run.retried }
   paused = false
   drag = null
   currentDialog = null
   lastBottles = lastSupports = lastSpent = lastRating = -1
   lastSupportActive = false
+  lastClock = lastDrunk = lastMop = null
   adjust(game.angle, game.power)
   applyLangUI()
   updateEnvHUD(true)
   updateHUD()
   draw(game)
+  const note = mop
+    ? t(lang, 'revivedNote')
+    : game.level.dog
+      ? t(lang, 'dogNote', { n: game.level.timeLimit })
+      : game.drunkLevel
+        ? t(lang, 'drunkNote', { state: t(lang, 'drunk_' + game.drunkText) })
+        : ''
+  if (note) {
+    $('notice').textContent = note
+    game.noticeEnd = game.time + 3.4
+  }
 }
 
 // Retry the current stage: same stage and toilet, inventory as it is now, streak lost.
@@ -553,6 +616,13 @@ function action(name) {
     case 'pause':
       show(name)
       break
+    case 'revive': {
+      const res = reviveRun(data, game)
+      if (!res.ok) break
+      save()
+      start(res.index, true, true)
+      break
+    }
     case 'resume':
       resume()
       break
@@ -596,6 +666,7 @@ $('support').onclick = (e) => {
   if (!e.detail && !e.pointerType) triggerSupport()
 }
 for (const id of ['ranking', 'sound', 'pause']) $(id).onclick = () => action(id)
+$('mop').onclick = pressMop
 $('runBadge').onclick = () => action('ranking')
 $('srBadge').onclick = () => action('ranking')
 modal.addEventListener('cancel', (e) => {
@@ -654,6 +725,11 @@ document.addEventListener('keydown', (e) => {
   if (paused) {
     if (e.code === 'KeyP' && !e.repeat && currentDialog === 'pause') resume()
     if (e.repeat && e.code === 'Space') e.preventDefault()
+    return
+  }
+  if (game.mop && (e.code === 'Space' || e.code === 'Enter')) {
+    e.preventDefault()
+    if (!e.repeat) pressMop()
     return
   }
   if (e.code === 'Space' || (e.code === 'Enter' && e.target === fire)) {
@@ -805,6 +881,13 @@ function frame(now) {
     updateEnvHUD(false)
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
     draw(game)
+    if (game.mop?.complete) {
+      game.endMop()
+      lastSpent = lastBottles = -1
+      $('notice').textContent = t(lang, 'mopReady')
+      game.noticeEnd = game.time + 2.2
+      updateHUD()
+    }
     if (game.ended) finish()
   } else accumulator = 0
   requestAnimationFrame(frame)

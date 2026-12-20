@@ -119,7 +119,26 @@ function defaultRun() {
     supports: START_ITEMS,
     retried: false,
     active: false,
+    revived: false,
   }
+}
+
+// A lost stage can be revived once per run for REVIVE_COST drinks (the run keeps its streak and score).
+export const REVIVE_COST = 3
+export function canRevive(data, game) {
+  const run = data?.run
+  return !!run && !!game && game.ended && !game.rating && !run.revived && (run.bottles || 0) >= REVIVE_COST
+}
+// Pays for the revive immediately and flags it in the save, so a reload cannot refund the drinks or
+// the single revive. The replayed stage counts as a retried attempt for skill rating.
+export function reviveRun(data, game) {
+  if (!canRevive(data, game)) return { ok: false }
+  data.run.bottles -= REVIVE_COST
+  data.run.revived = true
+  data.run.retried = true
+  data.run.active = false
+  data.run.supports = Math.max(0, Math.min(MAX_ITEMS, game.supports))
+  return { ok: true, index: game.index }
 }
 
 export function resetRun(data) {
@@ -203,6 +222,7 @@ export function career(stored) {
           ),
           retried: rawRun.retried === true,
           active: rawRun.active === true,
+          revived: rawRun.revived === true,
         }
       : defaultRun()
   const bestScore = Math.max(

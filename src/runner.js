@@ -326,6 +326,31 @@ function head(b, p, t) {
   c.restore()
 
   const mood = p.mood || (p.zone ? p.zone : p.firing ? 'firing' : 'focused')
+  // Drunk overlay: more stars orbit the head and spin faster the drunker he is.
+  if (p.drunk > 0) {
+    const n = 2 + Math.round(p.drunk * 4)
+    const spin = 2.4 + p.drunk * 3.4
+    for (let i = 0; i < n; i++) {
+      const a = t * spin + (i * Math.PI * 2) / n
+      const sx = Math.cos(a) * (24 + p.drunk * 6),
+        sy = -44 + Math.sin(a) * 6
+      const r = 3 + (Math.sin(a) > 0 ? 1.2 : 0)
+      fill(
+        `M${sx} ${sy - r * 1.6} L${sx + r * 0.5} ${sy - r * 0.5} L${sx + r * 1.6} ${sy} L${sx + r * 0.5} ${sy + r * 0.5} L${sx} ${sy + r * 1.6} L${sx - r * 0.5} ${sy + r * 0.5} L${sx - r * 1.6} ${sy} L${sx - r * 0.5} ${sy - r * 0.5} Z`,
+        i % 2 ? '#ffe34a' : '#9cf2ff',
+        '#6d5206',
+        0.8,
+      )
+    }
+    // Slow spiral over the head, bigger with every drink.
+    c.save()
+    c.translate(0, -62)
+    c.rotate(t * (1.5 + p.drunk * 2))
+    let sp = 'M0 0'
+    for (let k = 1; k <= 30; k++) sp += ` L${Math.cos(k * 0.55) * k * 0.28 * (0.6 + p.drunk * 0.5)} ${Math.sin(k * 0.55) * k * 0.28 * (0.6 + p.drunk * 0.5)}`
+    stroke(sp, '#b26cff', 2.2)
+    c.restore()
+  }
   if (p.zone) {
     const blush = radial(2, 13, 0, 2, 13, 13, '#ff5d4fb8', '#ff766600')
     oval(2, 13, 13, 11, blush)
@@ -454,6 +479,29 @@ function head(b, p, t) {
     stroke('M10 17 Q16 21 22 17', ink, 2.2)
     oval(0, -40, 20, 5.5, null, 0, '#ffe35c', 3.4)
     oval(0, -40, 20, 5.5, null, 0, '#fff9cc', 1.4)
+  } else if (mood === 'sad') {
+    // Gloomy janitor face: brows raised in the middle, big wet eyes, a deep frown and one fat tear.
+    stroke('M3 0 L14 -6 M19 -6 L28 0', ink, 2.8)
+    oval(10, 8, 3.2, 4.6, ink)
+    oval(23, 7, 2.8, 4.2, ink)
+    oval(11, 6, 1, 1.3, '#fff')
+    oval(24, 5, 0.9, 1.1, '#fff')
+    stroke('M9 21 Q16 13 24 20', ink, 2.7)
+    const tear = (t * 9) % 6
+    fill(`M7 ${13 + tear} q-3 5 0 7 q3 -2 0 -7Z`, '#78ecff', '#1b7a9e', 1)
+    oval(3, 14, 9, 5, radial(3, 14, 0, 3, 14, 9, '#9fb8ff55', '#9fb8ff00'))
+  } else if (mood === 'drunk') {
+    // Tipsy: spiral eyes, flushed cheeks and a wobbly, sloppy grin.
+    for (const [dx, dy] of [
+      [10, 6],
+      [23, 5],
+    ]) {
+      stroke(`M${dx} ${dy} m-1 0 a1 1 0 1 0 2 0 a2.6 2.6 0 1 0 -5.2 0 a4.4 4.4 0 1 0 8.8 0`, ink, 1.8)
+    }
+    oval(3, 13, 11, 7, radial(3, 13, 0, 3, 13, 11, '#ff3d5fa0', '#ff3d5f00'))
+    oval(28, 12, 9, 6, radial(28, 12, 0, 28, 12, 9, '#ff3d5f90', '#ff3d5f00'))
+    stroke(`M7 17 q3 ${4 + Math.sin(t * 3)} 6 0 t6 0 t6 0`, ink, 2.6)
+    oval(20, 21, 3.2, 3.8, '#ff6d80', 0, ink, 1.1)
   } else if (mood === 'crying') {
     stroke('M3 -2 Q8 1 13 -1 M19 -1 Q24 1 28 -3', ink, 2.4)
     stroke('M4 5 Q9 9 14 5 M19 5 Q24 8 28 4', ink, 2.7)
@@ -642,6 +690,29 @@ function head(b, p, t) {
     }
   }
   c.restore()
+}
+
+// Cleaning phase: a wooden mop held out in front that swishes while a pass is running, shedding bubbles.
+function mopProp(b, p, t) {
+  const { c, fill, stroke, oval } = b
+  const [gx, gy] = p.grip
+  const active = p.mop.progress > 0 && p.mop.progress < 1
+  c.save()
+  c.translate(gx, gy)
+  c.rotate(0.95 + (active ? p.mop.swing * 0.42 : 0.04 * Math.sin(t * 2)))
+  stroke('M0 0 L58 0', '#2a1a0a', 5)
+  stroke('M0 0 L58 0', '#b57a3c', 3.2)
+  fill('M52 -7 L74 -9 L78 0 L74 9 L52 7 Z', '#5a6b7a', '#1c2630', 1.4)
+  for (let i = 0; i < 6; i++) stroke(`M${56 + i * 4} ${-8 + (i % 2)} l2 ${14 - (i % 2)}`, '#b8c9d6', 1.6)
+  c.restore()
+  if (active) {
+    for (let i = 0; i < 5; i++) {
+      const k = (t * 1.6 + i * 0.21) % 1
+      const bx = gx + 42 + i * 9 + Math.sin(t * 9 + i) * 4,
+        by = gy + 54 - k * 34
+      oval(bx, by, 3 + (i % 3), 3 + (i % 3), 'rgba(210,245,255,' + (0.7 * (1 - k)).toFixed(2) + ')', 0, '#ffffffaa', 0.9)
+    }
+  }
 }
 
 export function runner(b, p, t) {
@@ -880,6 +951,7 @@ export function runner(b, p, t) {
     c.restore()
   }
   glove(b, grip, false)
+  if (p.mop) mopProp(b, p, t)
   head(b, p, t)
   if (p.drinking > 0.08) {
     // Character-specific signature drink vessel lifted toward mouth.

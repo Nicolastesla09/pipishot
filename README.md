@@ -12,6 +12,12 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 - **Billiards Bank-Shot Obstacles**: Ceilings, backwalls, and angled reflective cushions let players ricochet the stream around barriers like pool bank shots, complete with impact flash sparks, bounce path markers, and clack audio.
 - **7 Randomized Toilets**: Classic Porcelain, 24K Golden Throne, Smart Bidet, Cyberpunk Neon, Ice Crystal, Rustic Oak, and Royal Jade — rotated randomly (never repeating back-to-back) on each stage transition while matching the exact ceramic collider.
 - **Expressive Stickman & Localized Speech**: 5 random win moods, 5 random lose moods, weather-reactive animations (shivering, sweating, squinting, bracing), self-hit reactions (`head`, `body`, `leg`), and a single comic speech bubble at stage end (win/lose quote) in EN/ES.
+- **Revive & Scrub**: lose a stage with 3+ drinks and, once per run, you can revive for 3 drinks: the stickman (sad face) runs to the bowl and scrubs it; tap **Scrub** three times (~1.1 s each), then the same stage restarts. The streak and run score are kept.
+- **Guard Dog stages**: from stage 15, about one stage in seven brings a dog that runs out and barks. While it is out you cannot pee (a running stream is cut); it runs in and out at random, and a **15 s clock** is on. Never two in a row.
+- **Drunk stickman**: from stage 7, about a third of stages (never together with the dog) have a tipsy-to-hammered stickman (stars circle his head, body reels) and the stream sways; the preview arc sways with it.
+- **Splash-back**: a drop that lands on the inner lip of the bowl rim sometimes falls in (chance rises near the lip, capped at 8% of the tank). The bowl and crosswind now jump at most twice per stage (3rd and 6th burst).
+- **Chatty stickman**: British/Australian/American slang remarks on hard stages, drunk or dog stages, low water, lucky splash-back, scrubbing, and telling-offs when you hit his head, body or feet (EN/ES).
+- **Room materials**: obstacles are drawn in the surface of their room (steel, ice, planks, basalt, moss, sandstone, neon, circus boards, tile); every room hosts exactly two campaign stages.
 - **Audio & Mobile Haptics**: Synthesized Web Audio for spray, surface splashes, billiards bounces, weather ambience, flush chimes, and win/lose fanfares, plus `navigator.vibrate` haptic patterns with a toggle in the Pause menu.
 
 ## How to Play
@@ -59,6 +65,7 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 - `src/rooms2.js` — 10 more painted backdrops (Circus Big Top, Rooftop at Night, Subway Station, Spaceship Lab, Ice Cave, Jungle Temple, Ship Deck in a Storm, Neon Arcade, Factory Floor, Moon Base), each painted once with a mirrored floor reflection.
 - `src/stage.js` — DPR-aware canvas composition, floor reflections, dynamic zoom fitting, speech bubble renderer, and frame orchestration.
 - `src/water.js` — Velocity-based stream ribbon rendering, guide dots, bounce markers, launch velocity/acceleration vectors, ripples, and splashes.
+- `src/dog.js` / `src/dogart.js` — guard-dog schedule (pure function of time), which stages get a dog or a drunk stickman, and the dog drawing.
 - `src/audio.js` — Procedural Web Audio engine (jet, splashes, bounce clack, weather bed, flush sweep, fanfares) and `navigator.vibrate` haptics.
 - `src/i18n.js` — Centralized `en` and `es` translations for UI, rooms, weather, toilets, and skill-rating tiers.
 - `src/dialogs.js` — Pause, unlocked-only Stage Picker, local Leaderboard, and Results modals.

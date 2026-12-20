@@ -15,7 +15,7 @@ import {
   allEvolutions,
 } from '../src/ranking.js'
 import { results, pauseMenu, ranking } from '../src/dialogs.js'
-import { WIN_MOODS, LOSE_MOODS, SPEECH, pickSpeech } from '../src/character.js'
+import { WIN_MOODS, LOSE_MOODS, SPEECH, CHATTER, pickSpeech } from '../src/character.js'
 import { TOILETS, TOILET_MATERIALS, toiletMaterial, pickRandomToilet, toiletName } from '../src/toilets.js'
 import { levelAt } from '../src/levels.js'
 import { t, roomName, materialName, UI } from '../src/i18n.js'
@@ -102,7 +102,7 @@ test('a floor hit bounces, rolls horizontally, merges and stops, without scoring
 })
 test('ceramic runoff attaches to the moving rim and lid and spawns material-deflected splashes', () => {
   for (const off of [-0.51, 0.58]) {
-    const g = new Game(9, true, 'classic')
+    const g = new Game(9, true, 'classic', { rand: () => 0.999 })
     const d = {
       x: targetX(g.level, 0) + off,
       y: 2,
@@ -367,7 +367,11 @@ test('anti-probe enforces minimum burst lock and shifts wind/bowl on repeated bu
   assert.equal(g.firing, false)
   assert.ok(g.spent >= MIN_BURST)
   assert.equal(g.probed, false)
-  // Second burst triggers anti-probe wind and/or bowl shift
+  // The 2nd burst is free; the 3rd triggers the (smaller) anti-probe wind and/or bowl shift
+  g.tap(true)
+  assert.equal(g.probed, false)
+  g.tap(false)
+  for (let i = 0; i < MIN_BURST * 3; i++) g.step()
   g.tap(true)
   assert.equal(g.probed, true)
   assert.ok(g.level.windShift !== 0 || g.level.xShift !== 0)
@@ -376,7 +380,7 @@ test('anti-probe enforces minimum burst lock and shifts wind/bowl on repeated bu
   }
 })
 
-test('stickman never speaks during play, only the end-of-stage quote', () => {
+test('stickman only chats with in-stage slang lines; the end-of-stage quote still wins', () => {
   for (const lang of ['en', 'es']) {
     for (const index of [0, 3, 8]) {
       const g = new Game(index, false, null, { lang })
@@ -401,9 +405,10 @@ test('stickman never speaks during play, only the end-of-stage quote', () => {
           watch()
         }
         if (g.cleared) break
-        assert.equal(g.speech.text, '', 'no speech mid-stage (' + lang + ' stage ' + index + ')')
+        assert.ok(!g.speech.text || g.speech.priority < 5, 'the end quote only appears at the end')
       }
-      assert.deepEqual([...texts].filter(Boolean), [], 'no speech text before the stage ends')
+      const chatter = new Set(Object.values(CHATTER[lang]).flat())
+      for (const text of texts) assert.ok(!text || chatter.has(text), 'mid-stage speech comes from the chatter pools: ' + text)
       g.angle = 48
       g.power = 68
       g.tap(true)
@@ -549,6 +554,7 @@ test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses
     supports: 3,
     retried: false,
     active: false,
+    revived: false,
   })
   assert.notEqual(mid.seed, seed)
   assert.equal(reloadPenalty({}), null)

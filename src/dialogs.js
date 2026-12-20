@@ -8,6 +8,7 @@ import {
   srTier,
   srLadder,
   SR_START,
+  canRevive,
 } from './ranking.js'
 import { toiletName } from './toilets.js'
 import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName, materialName } from './i18n.js'
@@ -463,7 +464,8 @@ export function results(game, data, lang = game.lang || 'en') {
       '</small></p>' +
       bankStat
     : '<p>' +
-      t(lang, 'needGoal', { goal: game.level.goals[0], advice: advice(game, lang) }) +
+      t(lang, game.timeUp ? 'timeUpNote' : 'needGoal', { goal: game.level.goals[0], advice: advice(game, lang) }) +
+      (game.timeUp ? ' ' + t(lang, 'needGoal', { goal: game.level.goals[0], advice: advice(game, lang) }) : '') +
       '</p>' +
       bankStat
   const statsHtml = won
@@ -510,9 +512,17 @@ export function results(game, data, lang = game.lang || 'en') {
         button('ranking', t(lang, 'ranking')) +
         button('newrun', t(lang, 'newRun')) +
         '</div>'
-      : button('newrun', t(lang, 'newRun'), 'big') +
-        '<div class="secondary">' +
-        button('ranking', t(lang, 'ranking')) +
-        '</div>')
+      : canRevive(data, game)
+        ? button('revive', icon('again') + '<span class="lbl">' + t(lang, 'reviveBtn') + '</span>', 'big revive') +
+          '<p class="revive-note">' +
+          t(lang, 'reviveNote') +
+          '</p><div class="secondary">' +
+          button('ranking', t(lang, 'ranking')) +
+          button('newrun', t(lang, 'newRun')) +
+          '</div>'
+        : button('newrun', t(lang, 'newRun'), 'big') +
+          '<div class="secondary">' +
+          button('ranking', t(lang, 'ranking')) +
+          '</div>')
   )
 }

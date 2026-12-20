@@ -35,6 +35,14 @@ export function pose(g, t) {
   const balance = rope ? rope.osc * Math.min(1, (g.level.rope.sway || 0) / 6) : 0
   const flinch =
     zone && g.motion ? clamp(g.reaction * 3, 0, 1) * (1 - Math.exp((g.reaction - 1.04) * 26)) : 0
+  // Drunk (level.drunk 0.3..1): the whole body reels, head lolling in slow circles.
+  const drunk = g.level.drunk || 0
+  const reel = drunk && g.motion ? drunk * (0.07 * Math.sin(t * 1.35 + 0.6) + 0.035 * Math.sin(t * 3.1)) : 0
+  const loll = drunk && g.motion ? drunk * (0.2 * Math.sin(t * 1.9) + 0.1 * Math.cos(t * 4.3)) : 0
+  // Cleaning phase after a revive: runs to the bowl and back, scrubbing, with a sad face.
+  const mop = g.mop && g.motion ? g.mopProgress || 0 : 0
+  const mopping = !!g.mop
+  const runCycle = mop > 0 && mop < 1 ? t * 27 : 0
   const recoil = g.motion ? g.kick : 0
   const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const hip = [-14 - aim * 2, -81 + 3 * recoil + aim]
@@ -45,6 +53,8 @@ export function pose(g, t) {
       (g.power - 65) * 0.0015 +
       shiver +
       windSway +
+      reel +
+      (mopping ? 0.28 + (mop > 0 && mop < 1 ? 0.06 * Math.sin(t * 22) : 0) : 0) +
       balance * 0.13 +
       flinch * (zone === 'body' ? -0.32 : zone === 'leg' ? 0.15 : 0.23),
     -0.15,
@@ -55,6 +65,13 @@ export function pose(g, t) {
   const grip = [-4.5, -ORIGIN.y * 100 + 1.5]
   const backFoot = [-41, -10],
     frontFoot = zone === 'leg' ? [9 + 15 * flinch, -10 - 23 * flinch] : [9 + balance * 1.6, -10]
+  if (runCycle) {
+    // Running legs: feet swing and lift in opposite phase.
+    backFoot[0] += 13 * Math.sin(runCycle)
+    backFoot[1] -= 9 * Math.max(0, Math.cos(runCycle))
+    frontFoot[0] -= 13 * Math.sin(runCycle)
+    frontFoot[1] -= 9 * Math.max(0, -Math.cos(runCycle))
+  }
   const drinking =
     g.drinkAnim > 0 && g.motion
       ? Math.sin(clamp((0.9 - g.drinkAnim) / 0.9, 0, 1) * Math.PI)
@@ -74,11 +91,13 @@ export function pose(g, t) {
   const farShoulder = farShoulderOf(shoulders)
   let mood = 'focused'
   if (zone) mood = zone
+  else if (mopping) mood = 'sad'
   else if (g.endMood) mood = g.endMood
   else if (drinking > 0.15) mood = 'drinking'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
   else if (g.firing) mood = g.stamina < 30 ? 'strained' : g.power >= 95 ? 'super_saiyan' : 'firing'
   else if (g.angle < -25 || g.angle > 115) mood = 'side_eye'
+  else if (drunk) mood = 'drunk'
   else if (weather === 'cold' || weather === 'snow') mood = 'shivering'
   else if (weather === 'heat' || weather === 'humid') mood = 'sweating'
   else if (weather === 'sandstorm' || weather === 'rain') mood = 'squinting'
@@ -104,7 +123,13 @@ export function pose(g, t) {
     drinking,
     evolution: g.evolution || { level: 1, id: 'rookie', bulk: 0.86 },
     drinkInfo: g.drinkInfo || null,
+    drunk,
+    mop: mopping ? { progress: mop, cycle: runCycle, swing: Math.sin(t * 17) } : null,
+    // Metres the whole figure is displaced along the floor while it runs to the bowl and back.
+    runX: mop > 0 ? 5.7 * Math.sin(Math.PI * mop) ** 0.8 : 0,
     nod:
+      loll +
+      (mopping ? 0.18 : 0) +
       flinch * (zone === 'head' ? -0.27 : 0.3) -
       aim * 0.1 +
       breath * 0.009 +

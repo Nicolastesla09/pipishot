@@ -10,6 +10,8 @@
 6. **Procedural Audio & Mobile Haptics**: Synthesize Web Audio effects (spray jet, splashes, billiard bounce, weather ambient bed, flush sweep, win/lose tunes) and `navigator.vibrate` haptics with a persisted toggle.
 7. **Full EN / ES Localization**: Centralize all UI strings, rooms, weather descriptions, toilet names, skill-rating tiers, and character dialogue with instant live switching from the HUD pill and Pause modal.
 
+8. **Revive, Dog & Drunk Modifiers**: one revive per run (3 drinks, streak kept, saved at once so a reload cannot refund it) with a 3-pass scrubbing phase; seeded guard-dog stages from stage 15 with a 15 s clock; seeded drunk-stickman stages from stage 7 (never combined with the dog); rim splash-back; fewer bowl jumps; slang chatter; room-themed obstacle materials.
+
 ## Verification
 
 - `npm test` — Validates analytic projectile motion, weather/drag/gusts, swept ceramic/bumper reflections, telemetry, stamina/bottles, secondary runoff, IK limb invariants, EN/ES translations, seeded shuffling, hidden future stages, random moods, toilet rotation, and automated solving of all 40 campaign stages (each must also clear the highest goal its tier can roll) plus representative endless stages, and the campaign coverage/shuffle invariants.

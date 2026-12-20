@@ -1,4 +1,5 @@
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
+import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT } from './dog.js'
 
 /* =================================================================================================
  * LEVEL DATA REFERENCE (everything below is plain JSON; physics is a pure function of (level, time))
@@ -230,7 +231,8 @@ const CAMPAIGN = [
     wall: [5.7, 2.1],
     bumpers: [fan(7.7, 3.4, 0.85, 3, 2.5), ceil(4.45), back(4.45, 11.15)],
   },
-  { room: 10, weather: 'wind', x: 9.3, wind: -2.0, gust: 1.0, gustRate: 1.7, rope: { y: 2.4, sway: 5.5, rate: 1.55, phase: 0.6 } },
+  // Moved from the circus to Autumn Maple Dusk so every room hosts exactly two stages (a wooden wire post there).
+  { room: 2, weather: 'wind', x: 9.3, wind: -2.0, gust: 1.0, gustRate: 1.7, rope: { y: 2.4, sway: 5.5, rate: 1.55, phase: 0.6 } },
   {
     room: 18,
     weather: 'fog',
@@ -527,8 +529,18 @@ function rawLevel(index, seed = 0) {
   return endlessChain(seed, index)
 }
 
+// Run-time modifiers layered on any stage (campaign or endless): a guard dog with a 15 s clock
+// (from stage 15) and a drunk stickman (from stage 7). Both are seeded, so a retry meets the same stage.
 export function levelAt(index, seed = 0, lang = 'en') {
-  return cloneLevel(rawLevel(index, seed), lang)
+  const level = cloneLevel(rawLevel(index, seed), lang)
+  if (hasDog(index, seed)) {
+    level.dog = dogOf(index, seed)
+    level.timeLimit = DOG_TIME_LIMIT
+  }
+  // A guard-dog stage already has the clock against you: it never stacks with a drunk stickman.
+  const drunk = level.dog ? 0 : drunkOf(index, seed)
+  if (drunk) level.drunk = drunk
+  return level
 }
 
 // Reference stages showing every new mechanic (not part of the campaign). Used by the tests and for

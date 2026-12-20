@@ -2447,3 +2447,79 @@ dialog[data-mode='ranking'] h2 {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- Revive, mopping, guard-dog clock and drunk tag ---- */
+#mop[hidden],
+#fire[hidden],
+#clock[hidden],
+#drunkTag[hidden] {
+  display: none !important;
+}
+#clock,
+#drunkTag {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: clamp(13px, 1.05vw, 17px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  border-radius: 99px;
+  padding: 0.44em 0.95em;
+  background: var(--glass);
+  border: var(--outline);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+#clock {
+  color: #ffe9a6;
+}
+#clock.warn {
+  color: #fff;
+  background: linear-gradient(#ff5a4a, #c4281c);
+  border-color: #ffb2a8;
+  animation: clock-pulse 0.5s ease-in-out infinite alternate;
+}
+@keyframes clock-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+#drunkTag {
+  color: #e3c4ff;
+}
+#mop {
+  background: linear-gradient(#bff1ff, #6fd2f2 46%, #35b2e0);
+  border-color: #9fe3f8;
+  box-shadow:
+    inset 0 2px 1px #e9fbff,
+    inset 0 -2px #2594c4,
+    0 5px #17699a,
+    0 6px 18px #2aa8d836,
+    0 6px 9px #0003;
+  text-shadow: 0 1px 0 #d6f6ff;
+}
+#mop:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+dialog .revive-note {
+  margin: 0.3em 0 0.7em;
+  font-size: 0.82em;
+  opacity: 0.8;
+}
+dialog .big.revive {
+  background: linear-gradient(#9dffd2, #35e29a 46%, #14b877);
+  border-color: #8ff5c8;
+  box-shadow:
+    inset 0 2px 1px #d8ffee,
+    inset 0 -2px #0c9962,
+    0 5px #0a6a45,
+    0 6px 18px #19c98a36,
+    0 6px 9px #0003;
+  text-shadow: 0 1px 0 #cfffe9;
+}

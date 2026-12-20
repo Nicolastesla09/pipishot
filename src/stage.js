@@ -7,6 +7,7 @@ import { drawBumpers, obstruction } from './bumpers.js'
 import { drawRope } from './circus.js'
 import { floorWater, aim, stream } from './water.js'
 import { toiletSprite } from './toilets.js'
+import { drawDog } from './dogart.js'
 
 const canvas = document.querySelector('#scene')
 const atlas = document.querySelector('#rooms')
@@ -204,7 +205,7 @@ function drawActor(m, g, t) {
   body.clearRect(-200, -240, 248, 240)
   runner(bodyBrush, p, t)
   const stand = standY(g.level)
-  const x = X(originOf(g.level, g.time).x),
+  const x = X(originOf(g.level, g.time).x + (p.runX || 0)),
     foot = Y(stand),
     factor = u / 100
   const img = [body.canvas, x - factor * 200, foot - factor * 240, factor * 248, factor * 240, foot]
@@ -229,7 +230,7 @@ function drawSpeech(b, m, g, p) {
   if (alpha <= 0.02) return
   const { X, Y, u, w } = m
   const factor = u / 100
-  const anchorX = X(originOf(g.level, g.time).x) + p.head[0] * factor
+  const anchorX = X(originOf(g.level, g.time).x + (p.runX || 0)) + p.head[0] * factor
   const anchorY = Y(standY(g.level)) + (p.head[1] - 42) * factor
   const fontSize = Math.round(clamp(u * 0.135, 11, 14))
   c.save()
@@ -294,6 +295,28 @@ function drawBowl(m, t, tx, lift, toiletId) {
   b.oval(highlightX, rimY + 2 * k, 0.106 * sx, 1.2 * k, '#e3ffffcf')
   b.oval(waterX + 0.25 * sx, rimY, 0.06 * sx, 1.6 * k, '#fff9')
 }
+// Cleaning phase: soapy foam and sparkles settle on the bowl a little more after every pass.
+function mopSparkle(m, g, tx, lift, t) {
+  const { X, Y, u } = m
+  const clean = g.mop.done / 3
+  const cx = X(tx),
+    cy = Y(lift + RIM * 0.6)
+  for (let i = 0; i < 9; i++) {
+    const k = (t * 0.7 + i * 0.37) % 1
+    const bx = cx + Math.sin(i * 12.9 + 3) * u * 0.55,
+      by = cy - k * u * 0.5 + Math.cos(i * 7.1) * u * 0.18
+    const alpha = (g.mop.cleaning ? 0.7 : 0.3) * (1 - k)
+    b.oval(bx, by, u * 0.05, u * 0.05, 'rgba(215,247,255,' + alpha.toFixed(2) + ')', 0, 'rgba(255,255,255,' + (alpha * 0.9).toFixed(2) + ')', 1)
+  }
+  if (clean > 0) {
+    for (let i = 0; i < 3 * g.mop.done; i++) {
+      const sx = cx + Math.sin(i * 5.3) * u * 0.6,
+        sy = cy + Math.cos(i * 2.9) * u * 0.35
+      const tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 2)
+      b.stroke(`M${sx - u * 0.05 * tw} ${sy} H${sx + u * 0.05 * tw} M${sx} ${sy - u * 0.05 * tw} V${sy + u * 0.05 * tw}`, 'rgba(255,255,255,0.9)', 1.6)
+    }
+  }
+}
 export function draw(g) {
   if (!baseX) return
   if (lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather)
@@ -326,12 +349,15 @@ export function draw(g) {
   floorWater(b, m, g)
   if (level.rope) drawRope(b, m, g, t)
   drawBumpers(b, m, level, g, t)
-  if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true)
-  if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false)
+  if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
+  if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false, level.room)
   drawBowl(m, t, tx, lift, g.toilet)
+  if (g.mop) mopSparkle(m, g, tx, lift, t)
+  drawDog(b, m, g, t)
   const p = drawActor(m, g, t)
   foregroundWeather(b, m, t, level)
-  if ((!g.firing || g.supportActive) && !g.ended && g.spent < TANK) aim(b, m, g, forecast, t)
+  if ((!g.firing || g.supportActive) && !g.ended && g.spent < TANK && !g.mop && !g.dogBlocked && !g.timeUp)
+    aim(b, m, g, forecast, t)
   stream(b, m, g)
   drawSpeech(b, m, g, p)
 }

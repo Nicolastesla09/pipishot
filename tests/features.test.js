@@ -1,0 +1,461 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game, MAX_SHIFTS, MAX_LEAKS, MOP_PASSES, MIN_BURST } from '../src/game.js'
+import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, RIM } from '../src/physics.js'
+import { bodyCollider, pose } from '../src/rig.js'
+import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
+import { results } from '../src/dialogs.js'
+import { levelAt } from '../src/levels.js'
+import { hasDog, dogPosition, dogBlocks, DOG_TIME_LIMIT, drunkOf, DOG_SHARE } from '../src/dog.js'
+import { CHATTER, CHATTER_CATEGORIES, pickChatter } from '../src/character.js'
+import { materialOfRoom } from '../src/bumpers.js'
+import { UI } from '../src/i18n.js'
+
+const advance = (g, n) => {
+  for (let i = 0; i < n; i++) g.step()
+}
+const lostGame = (data) => {
+  const g = new Game(3, false, 'smart', { bottles: data.run.bottles, supports: data.run.supports })
+  g.ended = true
+  return g
+}
+
+test('revive: needs 3 drinks, costs 3, keeps streak and score, once per run, saved immediately', () => {
+  const data = career({})
+  Object.assign(data.run, { round: 3, score: 900, streak: 4, bottles: 4 })
+  const g = lostGame(data)
+  assert.equal(canRevive(data, g), true)
+  const res = reviveRun(data, g)
+  assert.deepEqual(res, { ok: true, index: 3 })
+  assert.equal(data.run.bottles, 4 - REVIVE_COST)
+  assert.equal(data.run.streak, 4)
+  assert.equal(data.run.score, 900)
+  assert.equal(data.run.round, 3)
+  assert.equal(data.run.revived, true)
+  assert.equal(data.run.retried, true, 'the replay counts as a retried attempt for SR')
+  // Persisted flag: a reload cannot refund the drinks or grant a second revive
+  const reloaded = career(JSON.parse(JSON.stringify(data)))
+  assert.equal(reloaded.run.revived, true)
+  assert.equal(reloaded.run.bottles, 1)
+  data.run.bottles = 5
+  assert.equal(canRevive(data, g), false, 'only one revive per run')
+  assert.deepEqual(reviveRun(data, g), { ok: false })
+  assert.equal(data.run.bottles, 5)
+  // New run restores it
+  resetRun(data)
+  assert.equal(data.run.revived, false)
+})
+
+test('revive is refused with under 3 drinks, on a win, or while the stage is still running', () => {
+  const data = career({})
+  data.run.bottles = 2
+  assert.equal(canRevive(data, lostGame(data)), false)
+  data.run.bottles = 3
+  const live = new Game(3, false)
+  assert.equal(canRevive(data, live), false)
+  const won = lostGame(data)
+  won.hits = 150
+  assert.equal(canRevive(data, won), false)
+  assert.equal(career({ run: { revived: 'yes' } }).run.revived, false, 'old or invalid saves read as not revived')
+  assert.equal(career({}).run.revived, false)
+})
+
+test('the Run Over dialog offers Revive only when it is allowed (en + es)', () => {
+  const data = career({})
+  data.run.bottles = 3
+  const g = lostGame(data)
+  g.score = undefined
+  assert.match(results(g, data, 'en'), /data-action="revive"[^>]*>.*Revive \(−3 drinks\)/)
+  assert.match(results(g, data, 'es'), /Revivir \(−3 bebidas\)/)
+  data.run.bottles = 2
+  assert.doesNotMatch(results(g, data, 'en'), /data-action="revive"/)
+  data.run.bottles = 5
+  data.run.revived = true
+  assert.doesNotMatch(results(g, data, 'en'), /data-action="revive"/)
+  assert.match(results(g, data, 'en'), /data-action="newrun"/)
+})
+
+test('cleaning phase: Scrub three times, each pass takes ~1.1 s, then the stage restarts fresh', () => {
+  const g = new Game(3, false, 'smart', { mop: true })
+  assert.ok(g.mop && g.wetSpots.length > 0)
+  const spots = g.wetSpots.length
+  // Cannot shoot while mopping
+  g.tap(true)
+  advance(g, 30)
+  assert.equal(g.spent, 0)
+  for (let pass = 1; pass <= MOP_PASSES; pass++) {
+    assert.equal(g.mopPress(), true)
+    assert.equal(g.mopPress(), false, 'a pass in progress cannot be restarted')
+    let frames = 0
+    while (g.mop.cleaning && frames < 400) {
+      g.step()
+      frames++
+    }
+    assert.ok(Math.abs(frames * STEP - 1.1) < 0.05, `pass ${pass} took ${frames * STEP}s`)
+    assert.equal(g.mop.done, pass)
+    assert.ok(g.wetSpots.length <= Math.ceil((spots * (MOP_PASSES - pass)) / MOP_PASSES))
+  }
+  assert.equal(g.mopPress(), false)
+  assert.equal(g.mop.complete, false)
+  advance(g, 80)
+  assert.equal(g.mop.complete, true)
+  g.endMop()
+  assert.equal(g.mop, null)
+  assert.equal(g.time, 0)
+  assert.equal(g.wetSpots.length, 0)
+  g.tap(true)
+  advance(g, 20)
+  assert.ok(g.spent > 0, 'play resumes')
+})
+
+test('mopping pose: sad face, runs to the bowl and back, legs swing', () => {
+  const g = new Game(3, true, 'smart', { mop: true })
+  assert.equal(pose(g, 0).mood, 'sad')
+  assert.equal(pose(g, 0).runX, 0)
+  g.mopPress()
+  advance(g, 66) // half way through the pass
+  const p = pose(g, g.time)
+  assert.ok(p.runX > 3, 'half-way he is far along the floor: ' + p.runX)
+  assert.ok(p.mop && p.mop.progress > 0.4)
+  advance(g, 66)
+  assert.ok(pose(g, g.time).runX < 0.01, "back at the start")
+})
+
+test('anti-probe: the bowl/wind jump at most twice per stage, on bursts 3 and 6 only', () => {
+  const g = new Game(5, false)
+  g.angle = 12
+  const jumps = []
+  let lastX = 0,
+    lastW = 0
+  for (let burst = 1; burst <= 10; burst++) {
+    g.tap(true)
+    advance(g, MIN_BURST * 3)
+    g.tap(false)
+    advance(g, MIN_BURST * 3)
+    const moved = g.level.xShift !== lastX || g.level.windShift !== lastW
+    if (moved) jumps.push(burst)
+    lastX = g.level.xShift
+    lastW = g.level.windShift
+    if (g.spent >= TANK) break
+  }
+  assert.ok(jumps.length <= MAX_SHIFTS)
+  assert.ok(jumps.every((b) => b === 3 || b === 6), 'jumps at bursts ' + jumps)
+  assert.ok(g.shifts <= MAX_SHIFTS)
+  // The jump itself is gentler than before
+  const h = new Game(0, false)
+  h.bursts = 2
+  h.level.xShift = 0
+  h.level.windShift = 0
+  for (let i = 0; i < 40; i++) {
+    const f = new Game(0, false)
+    f.bursts = 3
+    f.triggerAntiProbe()
+    assert.ok(Math.abs(f.level.xShift) <= 0.4 + 1e-9 && Math.abs(f.level.windShift) <= 2 + 1e-9)
+  }
+})
+
+test('rim splash-back: some drops on the inner lip fall in, by chance, capped at 8% of the tank', () => {
+  const lipDrop = (g) => ({
+    x: targetX(g.level, g.time) - 0.45 * (g.level.scale || 1),
+    y: RIM + 0.03,
+    vx: 0.5,
+    vy: -4,
+    id: 3,
+    age: 0.7,
+  })
+  const hit = { type: 'rim', nx: 0, ny: 1, t: 0 }
+  const yes = new Game(9, false, 'classic', { rand: () => 0 })
+  yes.splash(lipDrop(yes), hit)
+  assert.equal(yes.hits, 1)
+  assert.equal(yes.leaks, 1)
+  const no = new Game(9, false, 'classic', { rand: () => 0.999 })
+  no.splash(lipDrop(no), hit)
+  assert.equal(no.hits, 0)
+  // Far from the lip, on the lid or at the base: never
+  const far = new Game(9, false, 'classic', { rand: () => 0 })
+  far.splash({ ...lipDrop(far), x: targetX(far.level, 0) + 0.9 }, hit)
+  assert.equal(far.hits, 0)
+  // Cap
+  const capped = new Game(9, false, 'classic', { rand: () => 0 })
+  for (let i = 0; i < MAX_LEAKS + 10; i++) capped.splash(lipDrop(capped), hit)
+  assert.equal(capped.hits, MAX_LEAKS)
+  assert.ok(MAX_LEAKS / TANK <= 0.08)
+  // With real randomness the rate sits between "never" and "always"
+  let wins = 0
+  for (let i = 0; i < 400; i++) {
+    const g = new Game(9, false, 'classic')
+    g.splash(lipDrop(g), hit)
+    wins += g.hits
+  }
+  assert.ok(wins > 40 && wins < 300, 'leak rate ' + wins / 400)
+})
+
+test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s clock ends the stage', () => {
+  for (const seed of [0, 1, 7, 99, 20240607]) {
+    let dogs = 0
+    for (let i = 0; i < 300; i++) {
+      const l = levelAt(i, seed)
+      if (i < 14) assert.equal(l.dog, undefined, 'no dog before stage 15')
+      if (l.dog) {
+        dogs++
+        assert.equal(l.timeLimit, DOG_TIME_LIMIT)
+        assert.equal(DOG_TIME_LIMIT, 15)
+        assert.ok(!levelAt(i - 1, seed).dog, 'never two dog stages in a row')
+      } else assert.equal(l.timeLimit, undefined)
+    }
+    assert.ok(dogs >= 15 && dogs <= 90, `seed ${seed}: ${dogs} dog stages in 300`)
+  }
+  assert.deepEqual(levelAt(40, 5), levelAt(40, 5), 'deterministic per seed')
+  // Schedule: indoors at first, comes and goes, and is outside well under half of the 15 s
+  const dog = { seed: 4242 }
+  assert.equal(dogBlocks(dog, 0), false)
+  let blocked = 0,
+    flips = 0,
+    prev = false
+  for (let t = 0; t < 15; t += 0.01) {
+    const b = dogBlocks(dog, t)
+    if (b) blocked += 0.01
+    if (b !== prev) flips++
+    prev = b
+  }
+  assert.ok(blocked > 1.5 && blocked < 6.5, 'dog blocks ' + blocked.toFixed(1) + ' s of 15')
+  assert.ok(flips >= 4, 'it runs out and in several times')
+  for (const p of [0, 3, 7, 11]) assert.ok(dogPosition(dog, p) >= 0 && dogPosition(dog, p) <= 1)
+  assert.equal(dogPosition(null, 3), 0)
+
+  // Find a dog stage and check the gameplay rules
+  let index = 14
+  while (!hasDog(index, 0)) index++
+  const g = new Game(index, false, null, { seed: 0 })
+  assert.ok(g.level.dog)
+  assert.equal(g.timeLeft, 15)
+  // find a moment when the dog is out and press: nothing is fired
+  while (!g.dogBlocked) g.step()
+  g.tap(true)
+  advance(g, 30)
+  assert.equal(g.spent, 0, 'cannot pee while the dog is out')
+  assert.equal(g.firing, false)
+  // once it is back indoors firing works, and the dog interrupts a held stream
+  while (g.dogBlocked) g.step()
+  g.tap(true)
+  advance(g, 6)
+  assert.ok(g.spent > 0)
+  while (!g.dogBlocked) g.step()
+  g.step()
+  assert.equal(g.firing, false, 'a running stream is cut when the dog appears')
+  // clock: at 15 s without reaching the goal the stage is lost
+  const timed = new Game(index, false, null, { seed: 0 })
+  advance(timed, 120 * 16)
+  assert.equal(timed.timeUp, true)
+  assert.ok(timed.ended && timed.rating === 0, 'timed out')
+  assert.ok(timed.endQuote.length > 0)
+  assert.equal(timed.spent, 0, 'idle player never fired')
+})
+
+test('guard-dog stages can be cleared inside 15 seconds by a patient player', () => {
+  const found = []
+  for (const seed of [0, 1, 2, 3]) {
+    for (let i = 14; i < 160 && found.length < 6; i++) if (hasDog(i, seed)) found.push([i, seed])
+  }
+  assert.ok(found.length >= 4)
+  for (const [index, seed] of found) {
+    const g = new Game(index, false, null, { seed })
+    g.aspect = 1
+    const l = g.level
+    const player = bodyCollider(g)
+    const angles = l.weather === 'lowgrav' ? [16, 24, 32, 40, 48, 56, 64] : [30, 36, 42, 48, 54, 60, 66, 72]
+    const aim = () => {
+      let bestErr = 0.22,
+        best = null
+      for (const angle of angles)
+        for (let power = 40; power <= 100; power += 2) {
+          const f = predict(l, g.time, angle, power, g.stamina, player)
+          if (f.type !== 'water') continue
+          const err = Math.abs(f.path.at(-1).x - targetX(l, g.time + f.age))
+          if (err < bestErr) {
+            bestErr = err
+            best = { angle, power }
+          }
+        }
+      return best
+    }
+    for (let frame = 0; frame < 120 * 20 && !g.ended; frame++) {
+      if (g.spent < TANK && frame % 12 === 0) {
+        const shot = aim()
+        if (!shot) g.tap(false)
+        else {
+          g.angle = shot.angle
+          g.power = shot.power
+          if (!g.firing) g.tap(true)
+        }
+      }
+      g.step()
+    }
+    assert.ok(g.ended)
+    assert.ok(g.rating >= 1, `dog stage ${index + 1} (seed ${seed}) lost: ${g.accuracy}% / ${g.level.goals[0]}% at ${g.time.toFixed(1)}s`)
+    assert.ok(g.time <= 15.3, `cleared after ${g.time.toFixed(1)}s`)
+  }
+})
+
+test('drunk stickman: from stage 7, 0.3..1, sways the stream and the preview identically', () => {
+  let drunk = 0,
+    total = 0
+  for (const seed of [0, 3, 11, 77]) {
+    for (let i = 0; i < 200; i++) {
+      const l = levelAt(i, seed)
+      if (i < 6) assert.equal(l.drunk, undefined, 'sober before stage 7')
+      if (i >= 6) {
+        total++
+        if (l.drunk) {
+          drunk++
+          assert.ok(l.drunk >= 0.3 && l.drunk <= 1)
+        }
+      }
+    }
+  }
+  assert.ok(drunk / total > 0.25 && drunk / total < 0.45, 'about a third of stages: ' + drunk / total)
+  assert.ok(drunkOf(7, 1) === drunkOf(7, 1))
+  const sober = { weather: 'calm' }
+  const light = { weather: 'calm', drunk: 0.3 },
+    heavy = { weather: 'calm', drunk: 1 }
+  assert.equal(drunkSway(sober, 3), 0)
+  let maxL = 0,
+    maxH = 0
+  for (let t = 0; t < 30; t += 0.05) {
+    maxL = Math.max(maxL, Math.abs(drunkSway(light, t)))
+    maxH = Math.max(maxH, Math.abs(drunkSway(heavy, t)))
+  }
+  assert.ok(maxH > 2 * maxL && maxH <= 2.41, `light ${maxL.toFixed(2)} heavy ${maxH.toFixed(2)}`)
+  assert.notEqual(effectiveShot(48, 68, 100, heavy, 1.3).angle, effectiveShot(48, 68, 100, sober, 1.3).angle)
+  // Visual: heavier drunk = bigger body reel, mood is "drunk" when idle
+  const g = new Game(7, true)
+  g.level.drunk = 1
+  assert.equal(pose(g, 1).mood, 'drunk')
+  assert.equal(pose(g, 1).drunk, 1)
+  const h = new Game(7, true)
+  h.level.drunk = 0
+  assert.equal(pose(h, 1).drunk, 0)
+  // Preview and live stream share one function, so the launch angle of a drop is the swayed angle
+  const live = new Game(7, false)
+  live.level.drunk = 0.8
+  advance(live, 77)
+  live.angle = 50
+  live.power = 70
+  const deg = (d) => Math.atan2(d.vy, d.vx) * (180 / Math.PI)
+  const drunkDrop = launch(50, 70, 100, 0.35, live.level, live.time, 1, 1)
+  const soberDrop = launch(50, 70, 100, 0.35, { ...live.level, drunk: 0 }, live.time, 1, 1)
+  assert.ok(Math.abs(deg(drunkDrop) - deg(soberDrop) - drunkSway(live.level, live.time)) < 1e-9)
+  assert.notEqual(drunkSway(live.level, live.time), 0)
+  // and the live game emits exactly that drop
+  live.tap(true)
+  const d = live.drops[0]
+  assert.ok(Math.abs(deg(d) - deg(drunkDrop)) < 1e-9)
+})
+test('a guard-dog stage is never also a drunk stage', () => {
+  for (const seed of [0, 1, 2, 3, 4, 5]) {
+    for (let i = 0; i < 300; i++) {
+      const l = levelAt(i, seed)
+      assert.ok(!(l.dog && l.drunk), `stage ${i} seed ${seed}`)
+    }
+  }
+})
+
+test('drunk stickman can still clear the stage with a patient aim', () => {
+  const g = new Game(8, false, null, { seed: 0 })
+  g.level.drunk = 1
+  g.aspect = 1
+  const l = g.level
+  const player = bodyCollider(g)
+  const aim = () => {
+    let bestErr = 0.22,
+      best = null
+    for (const angle of [30, 36, 42, 48, 54, 60, 66, 72])
+      for (let power = 40; power <= 100; power += 2) {
+        const f = predict(l, g.time, angle, power, g.stamina, player)
+        if (f.type !== 'water') continue
+        const err = Math.abs(f.path.at(-1).x - targetX(l, g.time + f.age))
+        if (err < bestErr) {
+          bestErr = err
+          best = { angle, power }
+        }
+      }
+    return best
+  }
+  for (let frame = 0; frame < 120 * 110 && !g.ended; frame++) {
+    if (g.spent < TANK && frame % 12 === 0) {
+      const shot = g.stamina >= 88 ? aim() : null
+      if (!shot) g.tap(false)
+      else {
+        g.angle = shot.angle
+        g.power = shot.power
+        if (!g.firing) g.tap(true)
+      }
+    }
+    g.step()
+  }
+  assert.ok(g.ended && g.rating >= 1, `drunk stage lost with ${g.accuracy}%`)
+})
+
+test('chatter: every category exists in EN and ES with several lines; self-hits get a telling-off', () => {
+  for (const lang of ['en', 'es']) {
+    assert.deepEqual(Object.keys(CHATTER[lang]).sort(), [...CHATTER_CATEGORIES].sort())
+    for (const cat of CHATTER_CATEGORIES) {
+      assert.ok(CHATTER[lang][cat].length >= 2, `${lang}.${cat}`)
+      assert.ok(pickChatter(cat, lang).length > 0)
+    }
+    for (const cat of ['selfHead', 'selfBody', 'selfLeg', 'hard', 'drunk', 'dog']) assert.ok(CHATTER[lang][cat].length >= 4)
+  }
+  // never the same line twice in a row
+  for (let i = 0; i < 60; i++) {
+    const a = pickChatter('selfLeg', 'en')
+    assert.notEqual(pickChatter('selfLeg', 'en'), a)
+  }
+  for (const [zone, cat] of [
+    ['head', 'selfHead'],
+    ['body', 'selfBody'],
+    ['leg', 'selfLeg'],
+  ]) {
+    const g = new Game(0, false, null, { lang: 'en' })
+    g.splash({ x: 2.7, y: 1, vx: 0, vy: -2, id: 1, age: 0.3 }, { type: 'self', zone, nx: 0, ny: 1 })
+    assert.ok(CHATTER.en[cat].includes(g.speech.text), `${zone}: ${g.speech.text}`)
+    assert.equal(g.selfHits, 1)
+  }
+  // Rate-limited: a second self hit right away stays quiet; a win quote is never replaced by chatter
+  const g = new Game(0, false)
+  g.splash({ x: 2.7, y: 1, vx: 0, vy: -2, id: 1, age: 0.3 }, { type: 'self', zone: 'leg', nx: 0, ny: 1 })
+  const first = g.speech.text
+  g.splash({ x: 2.7, y: 1, vx: 0, vy: -2, id: 2, age: 0.3 }, { type: 'self', zone: 'leg', nx: 0, ny: 1 })
+  assert.equal(g.speech.text, first)
+  g.endSpeech('win')
+  const quote = g.speech.text
+  g.say('hurry', { priority: 4 })
+  assert.equal(g.speech.text, quote)
+  // Intro line on a hard stage / a drunk stage / a dog stage
+  const hard = new Game(30, false, null, { seed: 0 })
+  hard.level.drunk = 0.9
+  advance(hard, 100)
+  assert.ok(CHATTER.en.drunkHeavy.includes(hard.speech.text), hard.speech.text)
+})
+
+test('every room has a surface material; the campaign hosts each room exactly twice', () => {
+  const kinds = new Set()
+  for (let room = 0; room < 20; room++) kinds.add(materialOfRoom(room))
+  for (const k of ['tile', 'metal', 'ice', 'wood', 'neon', 'circus'])
+    assert.ok(kinds.has(k), 'material ' + k + ' is used')
+  assert.equal(materialOfRoom(13), 'metal', 'spaceship lab')
+  assert.equal(materialOfRoom(14), 'ice', 'ice cave')
+  assert.equal(materialOfRoom(16), 'wood', 'ship deck')
+  const counts = new Array(20).fill(0)
+  for (let i = 0; i < 40; i++) counts[levelAt(i).room]++
+  assert.deepEqual(counts, new Array(20).fill(2))
+})
+
+test('new UI strings exist in EN and ES', () => {
+  for (const key of [
+    'reviveBtn', 'reviveNote', 'revivedNote', 'mopBtn', 'mopBusy', 'mopHint', 'mopReady', 'clockLabel', 'dogNote',
+    'dogWait', 'timeUpNote', 'drunk_light', 'drunk_medium', 'drunk_heavy', 'drunkNote',
+  ]) {
+    assert.ok(UI.en[key] && UI.es[key], key)
+  }
+  assert.equal(DOG_SHARE > 0.1 && DOG_SHARE < 0.3, true)
+})

@@ -149,7 +149,141 @@ export const SPEECH = {
   },
 }
 
+// In-stage chatter (British / Australian / American slang). Each category has its own pool; the game
+// rate-limits them (see Game.say) so the stickman is chatty but never spams.
+const CHATTER = {
+  en: {
+    hard: [
+      'Oi, this map looks dodgy, mate. We might be toast!',
+      'Crikey! This one looks proper hard, cobber.',
+      "Well, that's a right pickle. Stay frosty, champ!",
+      'Uh-oh. This is the bit where it all goes pear-shaped.',
+      'Buckle up, buttercup. This one bites.',
+    ],
+    drunk: [
+      'Hic! Whoa, the floor is moving, mate...',
+      'I only had the one... hic... or twelve.',
+      'Steady, steady... why are there two toilets?',
+      "Righto, I'm absolutely trolleyed. Aim for me, will ya?",
+      'The room is doing cartwheels, cobber!',
+    ],
+    drunkHeavy: [
+      "I'm completely legless, mate! Hic!",
+      'Everything is spinning like a washing machine!',
+      "Who's the sheila with three heads? Oh, that's me.",
+    ],
+    dog: [
+      "Blimey, there's a dog on guard! Wait till he's gone.",
+      'Oi, good boy... please do not bite my bits!',
+      'Fifteen seconds and an angry pup. Brilliant.',
+      'Woof woof, yeah yeah, I heard ya, ya furry bouncer!',
+    ],
+    dogBlock: [
+      "Not with him watching, mate!",
+      'He is staring right at me! Awkward!',
+      "Bark off, ya mutt! I'm busy here!",
+      'Hold it, hold it... the dog is back!',
+    ],
+    hurry: ['Hurry up, ya numpty! Clock is ticking!', 'Five seconds left! Pee faster, mate!', 'Tick tock, tick tock, move it!'],
+    lowWater: ['Running on fumes here, mate!', 'Tank is nearly dry... cheers, bladder.', 'Strewth, I am almost out of juice!'],
+    leak: ['Ha! A lucky trickle, that counts!', 'Off the rim and in! Pure luck, mate!', 'Cheeky bounce! I will take it!', 'Splash-back saves the day!'],
+    mop: [
+      'Sigh... who is cleaning this mess? Oh, me.',
+      'This is what happens when you miss, champ...',
+      'Scrub, scrub, scrub. Never again, I swear.',
+      'Why me? Why always me?!',
+    ],
+    selfHead: [
+      "Oi! Not on me head, ya drongo!",
+      'Bloody hell, mate! I am not the toilet!',
+      'Brilliant. Absolutely brilliant. Wet hair. Cheers.',
+      "Strewth! Aim at the dunny, not at me noggin!",
+    ],
+    selfBody: [
+      'Oi, ya muppet! That is MY shirt!',
+      'Seriously? Right on the jumper? Cheers, genius!',
+      'Wet shirt, wet pride. Well done, mate.',
+      "I'm not the target, ya galah!",
+    ],
+    selfLeg: [
+      'Me boots, ya flamin galah! They were new!',
+      'Bloody hell, ya got me shoes! Muppet!',
+      'Oi, pointing at the floor, are we? Me foot is there!',
+      'Warm socks. Wonderful. Thanks a bunch, mate.',
+    ],
+    revive: ['Back from the dead, with a mop!', 'Second chance, mate. Do not waste it!'],
+  },
+  es: {
+    hard: [
+      '¡Ojo, este mapa pinta feo, colega!',
+      'Madre mía, este está difícil de verdad.',
+      'Esto se pone peliagudo. ¡Concentración!',
+      'Uy... aquí es donde todo se tuerce.',
+      'Abróchate el cinturón, campeón.',
+    ],
+    drunk: [
+      '¡Hip! Uy, el suelo se mueve, tío...',
+      'Solo me tomé una... hip... o doce.',
+      '¿Por qué hay dos váteres?',
+      'Estoy como una cuba, apunta tú por mí.',
+      '¡La sala da volteretas!',
+    ],
+    drunkHeavy: ['¡Estoy para el arrastre, hip!', '¡Todo gira como una lavadora!', '¿Quién es ese con tres cabezas? ¡Ah, soy yo!'],
+    dog: [
+      '¡Hay un perro de guardia! Espera a que se vaya.',
+      'Buen chico... no me muerdas, por favor.',
+      'Quince segundos y un perro enfadado. Genial.',
+      '¡Sí, sí, ya te oí, portero peludo!',
+    ],
+    dogBlock: ['¡Con él mirando no puedo!', '¡Me está mirando fijamente! Qué corte.', '¡Largo, chucho! ¡Estoy ocupado!', 'Aguanta... ¡el perro volvió!'],
+    hurry: ['¡Date prisa, merluzo! ¡Corre el reloj!', '¡Cinco segundos! ¡Más rápido!', 'Tic tac, tic tac, ¡muévete!'],
+    lowWater: ['Voy con el depósito en reserva.', 'Casi sin agua... gracias, vejiga.', '¡Estoy a punto de quedarme sin chorro!'],
+    leak: ['¡Ja! Un chorrito con suerte, ¡cuenta!', '¡Rebotó en el borde y entró!', '¡Rebote descarado! Lo acepto.', '¡Las salpicaduras me salvan!'],
+    mop: [
+      'Suspiro... ¿quién limpia este desastre? Yo.',
+      'Esto pasa cuando fallas, campeón...',
+      'Fregar, fregar, fregar. Nunca más.',
+      '¿Por qué siempre yo?',
+    ],
+    selfHead: [
+      '¡Oye! ¡En la cabeza no, merluzo!',
+      '¡Madre mía! ¡Yo no soy el váter!',
+      'Genial. Pelo mojado. Gracias, crack.',
+      '¡Apunta a la taza, no a mi coco!',
+    ],
+    selfBody: [
+      '¡Oye, zopenco! ¡Esa es MI camiseta!',
+      '¿En serio? ¿Justo en el jersey? ¡Gracias, genio!',
+      'Camiseta mojada, orgullo mojado.',
+      '¡Yo no soy el objetivo, pedazo de alcornoque!',
+    ],
+    selfLeg: [
+      '¡Mis zapatillas, melón! ¡Eran nuevas!',
+      '¡Qué bruto, me mojaste los zapatos!',
+      'Calcetines calentitos. Maravilloso, gracias.',
+      '¿Apuntando al suelo? ¡Mi pie está ahí!',
+    ],
+    revive: ['¡Vuelvo de entre los muertos... con fregona!', 'Segunda oportunidad. ¡No la desperdicies!'],
+  },
+}
+
 const lastPicked = new Map()
+
+// A random in-stage line of `category` that is never the one picked last time.
+export function pickChatter(category, lang = 'en', rand = Math.random) {
+  const code = normalizeLang(lang)
+  const dict = CHATTER[code] || CHATTER.en
+  const pool = dict[category] || CHATTER.en[category]
+  if (!pool?.length) return ''
+  const key = 'chat:' + code + ':' + category
+  const prev = lastPicked.get(key)
+  let idx = Math.floor(rand() * pool.length) % pool.length
+  if (pool.length > 1 && idx === prev) idx = (idx + 1 + Math.floor(rand() * (pool.length - 1))) % pool.length
+  lastPicked.set(key, idx)
+  return pool[idx]
+}
+export const CHATTER_CATEGORIES = Object.keys(CHATTER.en)
+export { CHATTER }
 
 export function pickMood(won, rand = Math.random) {
   const pool = won ? WIN_MOODS : LOSE_MOODS

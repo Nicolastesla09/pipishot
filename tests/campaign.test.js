@@ -42,9 +42,8 @@ test('stages cover every room, climate and obstacle kind, with at least five tig
     for (const k of kindsOf(l)) kinds.set(k, (kinds.get(k) || 0) + 1)
   }
   assert.equal(rooms.size, 20)
-  // Forty stages over twenty rooms: the circus hosts three tightropes, so Autumn Maple Dusk appears once.
-  for (const [room, n] of rooms) assert.ok(n >= 2 || room === 2, `room ${room} appears ${n} times`)
-  assert.equal(rooms.get(10), 3)
+  // Forty stages over twenty rooms: every room hosts exactly two stages.
+  for (const [room, n] of rooms) assert.equal(n, 2, `room ${room} appears ${n} times`)
   assert.equal(weathers.size, WEATHER_KINDS.length)
   assert.equal(WEATHER_KINDS.length, 11)
   for (const [w, n] of weathers) assert.ok(n >= 2, `${w} appears ${n} times`)
@@ -52,8 +51,8 @@ test('stages cover every room, climate and obstacle kind, with at least five tig
     assert.ok((kinds.get(kind) || 0) >= 2, `${kind} appears ${kinds.get(kind) || 0} times`)
   const ropes = levels.filter((l) => l.rope)
   assert.ok(ropes.length >= 5)
-  assert.ok(ropes.filter((l) => l.room === 10).length >= 3, 'most tightropes are in the Circus Big Top')
-  assert.ok(ropes.some((l) => l.room !== 10), 'and at least one is elsewhere')
+  assert.ok(ropes.filter((l) => l.room === 10).length >= 2, 'the Circus Big Top still hosts two tightropes')
+  assert.ok(ropes.some((l) => l.room === 2), 'and a wooden-post wire hangs in Autumn Maple Dusk')
   assert.ok(ropes.some((l) => l.room === 11), 'a rooftop wire')
 })
 

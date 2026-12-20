@@ -1,8 +1,9 @@
-import { G, TANK, launch, fly, STEP, stars, weatherOf, clamp } from './physics.js'
+import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX } from './physics.js'
 import { bodyCollider, stepPose } from './rig.js'
 import { spill, stepLiquid } from './liquid.js'
 import { levelAt } from './levels.js'
-import { pickMood, pickSpeech } from './character.js'
+import { pickMood, pickSpeech, pickChatter } from './character.js'
+import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { defaultToilet, toiletMaterial } from './toilets.js'
 import { normalizeLang, roomName } from './i18n.js'
 import { characterLevel, characterDrink, MAX_ITEMS, START_ITEMS } from './ranking.js'
@@ -14,6 +15,10 @@ export const BUFF_DURATION = 5.5
 export const BOTTLES = START_ITEMS
 export const SUPPORTS = START_ITEMS
 export const MIN_BURST = 10
+export const MAX_SHIFTS = 2 // the bowl/wind may jump at most twice per stage (3rd and 6th burst)
+export const MAX_LEAKS = 16 // rim splash-back can add at most 8% of the tank
+export const MOP_PASSES = 3
+export const MOP_PASS_TIME = 1.1 // seconds per cleaning pass
 export { MAX_ITEMS }
 
 export class Game {
@@ -74,6 +79,93 @@ export class Game {
     this.fx = []
     this.cooldown = 0
     this.feedback = () => {}
+    this.rand = typeof opts.rand === 'function' ? opts.rand : Math.random
+    this.shifts = 0
+    this.leaks = 0
+    this.lastSay = -99
+    this.said = {}
+    this.dogOut = false
+    this.mop = null
+    if (opts.mop) this.startMop()
+  }
+  get dogBlocked() {
+    return !!this.level.dog && dogBlocks(this.level.dog, this.time)
+  }
+  get timeLeft() {
+    return this.level.timeLimit ? Math.max(0, this.level.timeLimit - this.time) : null
+  }
+  get timeUp() {
+    return !!this.level.timeLimit && !this.cleared && !this.mop && this.time >= this.level.timeLimit
+  }
+  get drunkLevel() {
+    return this.level.drunk || 0
+  }
+  get drunkText() {
+    return this.drunkLevel ? drunkLabel(this.drunkLevel) : ''
+  }
+  // Short in-stage remark (never over a more important line, rate limited). Returns whether it spoke.
+  say(category, { priority = 2, duration = 2.8, cool = 3.4 } = {}) {
+    if (this.ended || this.cleared || this.endQuote) return false
+    if (this.time - this.lastSay < cool && priority < 4) return false
+    if (this.speech.text && this.time < this.speech.until && this.speech.priority > priority) return false
+    const text = pickChatter(category, this.lang)
+    if (!text) return false
+    this.speech = { text, until: this.time + duration, priority, started: this.time }
+    this.lastSay = this.time
+    return true
+  }
+  // ---- Cleaning phase after a revive: three passes with the mop, then the stage restarts ----------
+  startMop() {
+    this.mop = { done: 0, cleaning: false, t: 0, complete: false, hold: 0, spots: 0 }
+    const spots = []
+    for (let i = 0; i < 6; i++)
+      spots.push({
+        x: this.level.x - 2.4 + i * 0.55 + ((i * 37) % 7) * 0.03,
+        volume: 2 + (i % 3),
+        last: -9,
+        radius: 0.16 + (i % 3) * 0.05,
+      })
+    this.wetSpots = spots
+    this.mop.spots = spots.length
+    this.say('mop', { priority: 4, duration: 3.4 })
+  }
+  mopPress() {
+    const m = this.mop
+    if (!m || m.cleaning || m.done >= MOP_PASSES || m.complete) return false
+    m.cleaning = true
+    m.t = 0
+    this.feedback('mop')
+    return true
+  }
+  // Progress 0..1 of the pass in progress (0 when idle).
+  get mopProgress() {
+    return this.mop?.cleaning ? clamp(this.mop.t / MOP_PASS_TIME, 0, 1) : 0
+  }
+  endMop() {
+    this.mop = null
+    this.wetSpots = []
+    this.beads = []
+    this.time = 0
+    this.began = undefined
+    this.speech = { text: '', until: 0, priority: 0, started: 0 }
+    this.lastSay = -99
+    this.say('revive', { priority: 4, duration: 2.6 })
+  }
+  stepMop() {
+    const m = this.mop
+    if (m.cleaning) {
+      m.t += STEP
+      if (m.t >= MOP_PASS_TIME) {
+        m.cleaning = false
+        m.done++
+        const keep = Math.ceil((m.spots * (MOP_PASSES - m.done)) / MOP_PASSES)
+        this.wetSpots.length = Math.min(this.wetSpots.length, keep)
+        this.feedback('wipe')
+      }
+    } else if (m.done >= MOP_PASSES && !m.complete) {
+      m.hold += STEP
+      if (m.hold > 0.45) m.complete = true
+    }
   }
   get rating() {
     return stars(this.hits, this.level.goals)
@@ -148,13 +240,16 @@ export class Game {
     return true
   }
   triggerAntiProbe() {
+    // Probing the aim with many short bursts is punished, but sparingly: the crosswind and the bowl
+    // jump only on the 3rd and 6th burst (at most MAX_SHIFTS per stage), and by a smaller amount.
+    if (this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
+    this.shifts++
     this.probed = true
-    // Shift crosswind and nudge bowl position deterministically-yet-unpredictably.
     const wDir = Math.random() < 0.5 ? -1 : 1
-    const wDelta = 1.4 + Math.random() * 1.4
+    const wDelta = 1.0 + Math.random() * 1.0
     this.level.windShift = clamp((this.level.windShift || 0) + wDir * wDelta, -3.2, 3.2)
     const xDir = Math.random() < 0.5 ? -1 : 1
-    const xDelta = 0.28 + Math.random() * 0.27
+    const xDelta = 0.2 + Math.random() * 0.2
     let nextXShift = clamp((this.level.xShift || 0) + xDir * xDelta, -0.85, 0.65)
     // Never shift the bowl into a mid-room wall barrier.
     if (this.level.wall) {
@@ -164,7 +259,7 @@ export class Game {
     this.level.xShift = nextXShift
   }
   emit() {
-    if (this.spent >= TANK || this.cooldown > 0) return
+    if (this.spent >= TANK || this.cooldown > 0 || this.mop || this.timeUp || this.dogBlocked) return
     const spread = Math.sin(this.spent * 0.246) * 0.65 + Math.cos(this.spent * 0.48) * 0.35
     this.drops.push({
       ...launch(
@@ -196,10 +291,18 @@ export class Game {
     }
   }
   tap(on) {
-    if (this.cleared || this.ended) {
+    if (this.cleared || this.ended || this.mop) {
       this.firing = false
       this.releasing = false
       this.burstLock = 0
+      return
+    }
+    if (on && (this.dogBlocked || this.timeUp)) {
+      // The guard dog is out (or the clock ran out): the stickman cannot pee.
+      this.firing = false
+      this.releasing = false
+      this.burstLock = 0
+      if (this.dogBlocked) this.dogDeny()
       return
     }
     const wasFiring = this.firing
@@ -226,6 +329,24 @@ export class Game {
         this.releasing = false
       }
     }
+  }
+  dogDeny() {
+    if (this.time - (this.lastDeny ?? -9) < 0.9) return
+    this.lastDeny = this.time
+    this.flashEmote('shocked', 1.1)
+    this.feedback('deny')
+    this.say('dogBlock', { priority: 3, duration: 2.2, cool: 2.4 })
+  }
+  // Splash-back: a drop that lands on the inner lip of the rim sometimes falls into the bowl. The
+  // chance is a sum of a base rate, how close it is to the inner lip and how steeply it fell.
+  rimLeak(d, hit) {
+    if (this.leaks >= MAX_LEAKS || hit.type !== 'rim') return false
+    const rel = (d.x - targetX(this.level, this.time)) / (this.level.scale || 1)
+    if (rel < -0.58 || rel > -0.36 || d.y < RIM - 0.14) return false
+    const inner = clamp((rel + 0.565) / 0.2, 0, 1) // 0 outer wall .. 1 inner lip
+    const steep = clamp(-d.vy / Math.max(1, Math.hypot(d.vx, d.vy)), 0, 1)
+    const chance = 0.1 + 0.25 * inner + 0.1 * steep
+    return this.rand() < chance
   }
   ricochet(d, hit) {
     this.bankHits++
@@ -271,6 +392,12 @@ export class Game {
     }
   }
   splash(d, hit) {
+    if (hit.type === 'rim' && this.rimLeak(d, hit)) {
+      hit = { ...hit, type: 'water', leaked: true }
+      this.leaks++
+      this.flashEmote('wink', 1)
+      this.say('leak', { priority: 2, cool: 6 })
+    }
     const wet = hit.type === 'water'
     const isToiletSolid = hit.type === 'rim' || hit.type === 'lid' || hit.type === 'base'
     const mat = isToiletSolid ? toiletMaterial(this.toilet) : null
@@ -308,6 +435,11 @@ export class Game {
       } else this.reaction = Math.max(this.reaction, 0.83)
       this.zone = hit.zone
       this.selfHits++
+      this.say(hit.zone === 'head' ? 'selfHead' : hit.zone === 'leg' ? 'selfLeg' : 'selfBody', {
+        priority: 3,
+        duration: 3,
+        cool: 2.2,
+      })
     } else if (!wet) {
       const why =
         hit.type === 'wall' ? 'wall' : hit.type === 'lid' || hit.type === 'out' ? 'far' : 'short'
@@ -351,11 +483,52 @@ export class Game {
       })
     }
   }
+  // Dog, clock and chatter, once per step while the stage is live.
+  stepEvents() {
+    if (this.cleared) return
+    const dog = this.level.dog
+    if (dog) {
+      const out = dogPosition(dog, this.time) > 0.5
+      if (out && !this.dogOut) this.feedback('bark')
+      this.dogOut = out
+      if (this.dogBlocked && this.firing) {
+        // The dog interrupts a stream in progress: the player has to press again once it leaves.
+        this.firing = false
+        this.releasing = false
+        this.burstLock = 0
+        this.dogDeny()
+      }
+    }
+    if (this.timeUp && this.firing) {
+      this.firing = false
+      this.releasing = false
+      this.burstLock = 0
+    }
+    const lvl = this.level
+    if (!this.said.intro && this.time > 0.6) {
+      this.said.intro = true
+      const hard =
+        this.index >= 8 &&
+        ((lvl.bumpers?.length || 0) >= 2 || lvl.rope || Math.abs(lvl.wind || 0) >= 4 || (lvl.wall && lvl.bumpers))
+      const cat = lvl.drunk >= 0.67 ? 'drunkHeavy' : lvl.drunk ? 'drunk' : lvl.dog ? 'dog' : hard ? 'hard' : ''
+      if (cat) this.say(cat, { priority: 3, duration: 3.6 })
+    }
+    if (lvl.timeLimit && !this.said.hurry && this.timeLeft < 5 && this.time > 0) {
+      this.said.hurry = true
+      this.say('hurry', { priority: 4, duration: 2.4 })
+    }
+    if (!this.said.low && this.spent >= 150 && this.accuracy < lvl.goals[0] * 0.7) {
+      this.said.low = true
+      this.say('lowWater', { priority: 2 })
+    }
+  }
   step() {
     if (this.ended) return
     this.reaction = Math.max(0, this.reaction - STEP)
     this.drinkAnim = Math.max(0, this.drinkAnim - STEP)
     stepPose(this, STEP)
+    if (this.mop) this.stepMop()
+    else this.stepEvents()
     if (this.cooldown > 0) this.cooldown--
     if (this.firing) this.emit()
     stepLiquid(this)
@@ -384,7 +557,7 @@ export class Game {
       if ((!this.drops.length && this.settle > 0.72) || this.settle > 1.25) {
         this.ended = true
       }
-    } else if (this.spent === TANK && !this.drops.length) {
+    } else if ((this.spent === TANK || this.timeUp) && !this.drops.length) {
       if (!this.endMood) {
         this.endMood = pickMood(false)
         this.endSpeech('lose')

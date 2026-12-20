@@ -122,6 +122,15 @@ export function originOf(level, time = 0) {
   return { x: ORIGIN.x + r.dx, y: ORIGIN.y + standY(level) }
 }
 
+// Drunk stickman (level.drunk 0.3..1): the aim reels slowly, up to about +-2.4 degrees when hammered.
+// Pure function of (level, time), so predict() and the live stream wobble together.
+export function drunkSway(level, time = 0) {
+  const d = level?.drunk || 0
+  if (!d) return 0
+  const ph = level.phase || 0
+  return d * (1.7 * Math.sin(time * 1.35 + ph) + 0.7 * Math.sin(time * 2.9 + 1.3 + ph))
+}
+
 export function effectiveShot(
   angle,
   power,
@@ -138,7 +147,7 @@ export function effectiveShot(
       swayScale
     : 0
   const rope = level?.rope ? ropeBalance(level, time).angle : 0
-  const effAngle = angle + sway + rope + spread * (w.spread || 1) * 0.53
+  const effAngle = angle + sway + rope + drunkSway(level, time) + spread * (w.spread || 1) * 0.53
   const speed =
     (3.34 + power * 0.079) *
     (0.61 + 0.0039 * stamina + 0.006 * spread * (w.spread || 1)) *

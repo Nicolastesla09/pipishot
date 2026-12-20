@@ -11,7 +11,7 @@ const POLE_ABOVE = 0.95
 
 const owners = { left: {}, right: {}, deck: {} }
 
-function poleArt(h, u, withGuy, guyDx, sx) {
+function poleArt(h, u, withGuy, guyDx, sx, wood = false) {
   const pw = Math.max(8, u * 0.155)
   const H = h * u
   const base = u * 0.1
@@ -60,11 +60,18 @@ function poleArt(h, u, withGuy, guyDx, sx) {
       c.beginPath()
       c.rect(-pw / 2, -H, pw, H - base)
       c.clip()
-      c.fillStyle = '#f2ece0'
+      c.fillStyle = wood ? linear(-pw / 2, 0, pw / 2, 0, '#c8935a', '#9a6a3a', '#7a4f28') : '#f2ece0'
       c.fillRect(-pw / 2, -H, pw, H)
       const period = u * 0.3
+      if (wood) {
+        // Timber post: vertical grain and dark iron bands instead of circus stripes.
+        c.fillStyle = 'rgba(50,26,8,0.28)'
+        for (let i = 0; i < 9; i++) c.fillRect(-pw / 2 + rnd() * pw, -H, 1, H)
+        c.fillStyle = '#2d2f33'
+        for (let y = -H + period * 0.6; y < -base; y += period * 1.5) c.fillRect(-pw / 2, y, pw, Math.max(2, u * 0.025))
+      }
       c.fillStyle = '#d02a2e'
-      for (let y = -H - period; y < 0; y += period) {
+      for (let y = wood ? 0 : -H - period; y < 0; y += period) {
         c.beginPath()
         c.moveTo(-pw / 2, y)
         c.lineTo(pw / 2, y - pw * 0.55)
@@ -175,9 +182,10 @@ export function drawRope(b, m, g, t) {
   const dpr = c.getTransform().a
   const stand = standY(level)
   const top = stand + POLE_ABOVE
-  const key = `${stand.toFixed(2)}`
-  stamp(c, owners.left, key + 'L', 0, X(POLE_L), Y(0), dpr, sx, sy, (ssx, ssy) => poleArt(top, ssy, true, 1.15, ssx))
-  stamp(c, owners.right, key + 'R', 0, X(POLE_R), Y(0), dpr, sx, sy, (ssx, ssy) => poleArt(top, ssy, false, 0, ssx))
+  const wood = level.room !== 10
+  const key = `${stand.toFixed(2)}${wood ? 'w' : 'c'}`
+  stamp(c, owners.left, key + 'L', 0, X(POLE_L), Y(0), dpr, sx, sy, (ssx, ssy) => poleArt(top, ssy, true, 1.15, ssx, wood))
+  stamp(c, owners.right, key + 'R', 0, X(POLE_R), Y(0), dpr, sx, sy, (ssx, ssy) => poleArt(top, ssy, false, 0, ssx, wood))
   stamp(c, owners.deck, key + 'D', 0, X(POLE_L), Y(stand) - sy * 0.0, dpr, sx, sy, (ssx, ssy) => deckArt(PLATFORM_END - POLE_L, ssy, ssx))
   // Live wire. The wire is lowest exactly under the stickman and anchored a few cm higher on the poles.
   const o = originOf(level, g.time)
