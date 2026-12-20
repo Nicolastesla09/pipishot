@@ -25,7 +25,7 @@ function bounce(d) {
   }
 }
 
-export function spill(g, d, hit) {
+export function spill(g, d, hit, mat = null) {
   const seed = 0.5 + Math.sin(34.52 * d.id + 0.8) * 0.5
   const bead = { x: d.x, y: d.y, vx: d.vx, vy: d.vy, seed, volume: 1, age: 0, state: 'air', trace: [] }
   if (hit.type === 'floor') bounce(bead)
@@ -34,6 +34,41 @@ export function spill(g, d, hit) {
     bead.vy = -0.12 + hit.ny * 0.28
   } else {
     const fixed = hit.type === 'wall'
+    const speed = Math.hypot(d.vx, d.vy)
+    const rest = mat?.restitution ?? 0.58
+    const scatter = mat?.scatter ?? 0.45
+    const absorb = mat?.absorb ?? 0.12
+    const bounceCount = mat?.bounceCount ?? 2
+    // Material-dependent random deflection beads for rim/lid/base impacts.
+    if (!fixed && speed > 1.2 && rest > 0.2 && g.beads.length < 180) {
+      const nx = hit.nx || 0
+      const ny = hit.ny || 1
+      const dot = d.vx * nx + d.vy * ny
+      const rx = d.vx - 2 * dot * nx
+      const ry = d.vy - 2 * dot * ny
+      const baseAngle = Math.atan2(ry, rx)
+      const count = Math.max(1, Math.min(bounceCount, Math.round((speed / 3.4) * (1 - absorb) * bounceCount)))
+      for (let i = 0; i < count; i++) {
+        const randA = (Math.random() - 0.5) * Math.PI * 0.9 * scatter
+        const randS = 0.45 + Math.random() * 0.65
+        const mag = Math.min(7.5, speed * rest * (0.28 + 0.34 * randS))
+        const ang = baseAngle + randA
+        g.beads.push({
+          x: d.x + nx * 0.03,
+          y: Math.max(0.03, d.y + ny * 0.03),
+          vx: Math.cos(ang) * mag,
+          vy: Math.abs(Math.sin(ang) * mag) * 0.65 + (0.35 + Math.random() * 0.9) * rest,
+          seed: Math.random(),
+          volume: 0.65 + Math.random() * 0.55,
+          age: 0,
+          state: 'air',
+          trace: [],
+        })
+      }
+      // Highly hydrophobic or portal surfaces scatter without leaving a slow glaze bead.
+      if (Math.random() > absorb + 0.45 && speed * rest > 3.2) return
+    }
+
     const dx =
       (d.x - (fixed ? g.level.wall[0] : targetX(g.level, g.time + STEP * hit.t))) /
       (fixed ? 1 : g.level.scale || 1)

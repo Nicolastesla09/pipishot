@@ -1,12 +1,12 @@
-import { pauseMenu, selectMenu, results, ranking, PAGE_SIZE } from './dialogs.js'
+import { pauseMenu, results, ranking } from './dialogs.js'
 import { Sounds } from './audio.js'
-import { career, recordWin, total, characterLevel } from './ranking.js'
-import { Game, BOOST } from './game.js'
+import { career, recordWin, total, characterLevel, resetRun } from './ranking.js'
+import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo } from './icons.js'
 import { draw, worldScale, setZoom, getZoom } from './stage.js'
-import { normalizeLang, t, weatherMeta } from './i18n.js'
+import { normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -93,10 +93,15 @@ function applyLangUI() {
     zFit.setAttribute('aria-pressed', z.mode === 'fit')
   }
   if (game) {
-    $('levelName').textContent = t(lang, 'stage') + ' ' + String(game.index + 1).padStart(2, '0')
-    $('select').setAttribute(
+    const score = data.run?.score || 0
+    const streak = data.run?.streak || 0
+    $('runScore').textContent = t(lang, 'runBadge', { score: formatNumber(score, lang) })
+    const stEl = $('runStreak')
+    stEl.hidden = streak < 1
+    stEl.textContent = t(lang, 'streakShort', { n: streak })
+    $('runBadge').setAttribute(
       'aria-label',
-      t(lang, 'selectAria', { n: game.index + 1, name: game.level.name }),
+      t(lang, 'selectAria', { score: formatNumber(score, lang), streak }),
     )
     $('angle').setAttribute('aria-valuetext', t(lang, 'angleUnit', { n: game.angle }))
     $('power').setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: game.power }))
@@ -157,12 +162,12 @@ const scene = $('scene')
 let drag,
   trigger,
   currentDialog,
-  page = 0,
   lastBottles = -1,
   lastSupports = -1,
   lastSupportActive = false,
   lastSpent = -1,
-  lastRating = -1
+  lastRating = -1,
+  lastProbed = false
 
 function soundButton() {
   $('sound').innerHTML = icon(audio.on ? 'sound' : 'mute')
@@ -179,11 +184,25 @@ function updateHUD() {
     lastSpent = game.spent
   }
   if (game.bottles !== lastBottles) {
-    const drink = $('drink')
-    for (const [i, bottle] of [...drink.children].entries())
+    const drinkEl = $('drink')
+    const dInfo = game.drinkInfo
+    const slots = Math.max(3, game.bottles)
+    if (drinkEl.children.length !== slots) {
+      drinkEl.innerHTML = Array.from({ length: slots }, () => '<i>' + icon('bottle') + '</i>').join('')
+    }
+    for (const [i, bottle] of [...drinkEl.children].entries()) {
       bottle.classList.toggle('empty', i >= game.bottles)
-    drink.setAttribute('aria-label', t(lang, 'drinkAria', { n: game.bottles, boost: BOOST }))
-    drink.title = t(lang, 'drinkTitle', { n: game.bottles, boost: BOOST })
+    }
+    drinkEl.style.setProperty('--drink-color', dInfo.color)
+    drinkEl.setAttribute(
+      'aria-label',
+      t(lang, 'drinkAria', { n: game.bottles, name: dInfo.name, effect: dInfo.effect }),
+    )
+    drinkEl.title = t(lang, 'drinkTitle', {
+      n: game.bottles,
+      name: dInfo.name,
+      effect: dInfo.effect,
+    })
     lastBottles = game.bottles
   }
   const supActive = game.supportActive
@@ -205,6 +224,11 @@ function updateHUD() {
     delete tipSpan.dataset.dirty
     tip.setAttribute('aria-label', t(lang, 'tipAria', { acc: game.accuracy, goal: game.level.goals[0] }))
     tip.classList.toggle('won', !!game.rating)
+  }
+  if (game.probed && !lastProbed) {
+    $('notice').textContent = t(lang, 'antiProbe')
+    game.noticeEnd = game.time + 2.2
+    lastProbed = true
   }
   if (game.time >= game.noticeEnd) {
     $('notice').textContent = ''
@@ -236,16 +260,15 @@ function triggerSupport() {
 
 function drink() {
   if (paused || game.ended || game.spent === TANK) return
-  const priorWater = Math.ceil((100 * (TANK - game.spent)) / TANK)
+  const dInfo = game.drinkInfo
   const used = game.drink()
   const notice = $('notice')
-  const gainWater = Math.ceil((100 * (TANK - game.spent)) / TANK) - priorWater
   notice.textContent = used
-    ? t(lang, 'drinkGain', { water: gainWater })
+    ? t(lang, 'drinkGain', { name: dInfo.name, effect: dInfo.effect })
     : game.bottles
       ? t(lang, 'drinkFull')
       : t(lang, 'drinkEmpty')
-  game.noticeEnd = game.time + 1.3
+  game.noticeEnd = game.time + 1.8
   if (used && game.motion) {
     $('tank').animate?.([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], {
       duration: 450,
@@ -261,8 +284,11 @@ function updateEnvHUD(force = false) {
   lastTelAt = now
   const weather = game.level.weather || 'calm'
   const wMeta = weatherMeta(weather, lang)
-  const wSpeed = windAt(game.level, game.time)
-  const hasWind = Math.abs(game.level.wind || 0) > 0 || Math.abs(game.level.gust || 0) > 0
+  const wSpeed = windAt(game.level, game.time, game.activeWindShield ?? 1)
+  const hasWind =
+    Math.abs(game.level.wind || 0) > 0 ||
+    Math.abs(game.level.gust || 0) > 0 ||
+    Math.abs(game.level.windShift || 0) > 0
   const showEnv = hasWind || weather !== 'calm'
   const windEl = $('wind')
   windEl.hidden = !showEnv
@@ -307,7 +333,6 @@ function updateEnvHUD(force = false) {
 }
 
 function start(index, keepToilet = false) {
-  if (index > data.best.length) return
   $('notice').textContent = ''
   stop()
   if (modal.open) modal.close()
@@ -323,6 +348,8 @@ function start(index, keepToilet = false) {
     seed: data.seed,
     lang,
     points: total(data),
+    bottles: data.run.bottles,
+    supports: data.run.supports,
   })
   game.feedback = (event) => audio.play(event)
   paused = false
@@ -330,11 +357,18 @@ function start(index, keepToilet = false) {
   currentDialog = null
   lastBottles = lastSupports = lastSpent = lastRating = -1
   lastSupportActive = false
+  lastProbed = false
   adjust(game.angle, game.power)
   applyLangUI()
   updateEnvHUD(true)
   updateHUD()
   draw(game)
+}
+
+function startNewRun() {
+  resetRun(data)
+  save()
+  start(0, false)
 }
 
 function stop() {
@@ -357,15 +391,13 @@ function show(mode) {
   drag = null
   stop()
   audio.ambientWeather('calm', 0)
-  if (mode === 'select' && currentDialog !== 'select') page = Math.floor(game.index / PAGE_SIZE)
   currentDialog = mode
   const screen = {
-    select: () => selectMenu(data, game, page, lang),
-    pause: () => pauseMenu(game, audio.haptics, lang),
+    pause: () => pauseMenu(game, audio.haptics, lang, data),
     ranking: () => ranking(data, canSave, lang),
     result: () => results(game, data, lang),
   }
-  $('panel').innerHTML = screen[mode]()
+  $('panel').innerHTML = (screen[mode] || screen.ranking)()
   modal.scrollTop = 0
   if (!modal.open) modal.showModal()
   $('panel').querySelector('.big').focus({ preventScroll: true })
@@ -403,26 +435,19 @@ function action(name) {
       show('pause')
       break
     case 'reset':
-      start(game.index, true)
-      break
-    case 'previous':
-    case 'more':
-      page += name === 'more' ? 1 : -1
-      show('select')
+    case 'newrun':
+      startNewRun()
       break
     case 'ranking':
     case 'pause':
-    case 'select':
       show(name)
       break
     case 'resume':
       resume()
       break
     case 'next':
-      start(game.index + 1, false)
+      start(data.run.round, false)
       break
-    default:
-      if (/^\d+$/.test(name)) start(+name, false)
   }
 }
 
@@ -461,7 +486,8 @@ $('support').onpointerdown = (e) => {
 $('support').onclick = (e) => {
   if (!e.detail && !e.pointerType) triggerSupport()
 }
-for (const id of ['ranking', 'sound', 'pause', 'select', 'reset']) $(id).onclick = () => action(id)
+for (const id of ['ranking', 'sound', 'pause', 'reset']) $(id).onclick = () => action(id)
+$('runBadge').onclick = () => action('ranking')
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()
   resume()
@@ -560,7 +586,13 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function finish() {
-  game.score = recordWin(data, game, lang)
+  if (game.rating) {
+    game.score = recordWin(data, game, lang)
+  } else {
+    // Run over: persist zeroed inventory until player starts a New Run.
+    data.run.bottles = game.bottles
+    data.run.supports = game.supports
+  }
   game.rankPoints = total(data)
   game.evolution = characterLevel(game.rankPoints, lang)
   save()
@@ -585,5 +617,5 @@ function frame(now) {
 }
 soundButton()
 applyLangUI()
-start(data.best.length)
+start(data.run.round || 0)
 requestAnimationFrame(frame)

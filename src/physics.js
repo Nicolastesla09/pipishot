@@ -13,7 +13,11 @@ export function bowlScale(aspect) {
   return clamp(0.68 * aspect + 0.32, 1, 1.58)
 }
 export function targetX(level, time) {
-  return level.x + (level.move || 0) * Math.sin(time * (level.rate || 0) + (level.phase || 0))
+  return (
+    level.x +
+    (level.xShift || 0) +
+    (level.move || 0) * Math.sin(time * (level.rate || 0) + (level.phase || 0))
+  )
 }
 export function stars(hits, goals) {
   return goals.filter((percent) => hits * 100 >= percent * TANK).length
@@ -39,8 +43,12 @@ export function weatherOf(level) {
   return WEATHER[level?.weather || 'calm'] || WEATHER.calm
 }
 
-export function windAt(level, time = 0) {
-  return (level?.wind || 0) + (level?.gust || 0) * Math.sin(time * (level?.gustRate || 1.7) + (level?.phase || 0))
+export function windAt(level, time = 0, windScale = 1) {
+  const base =
+    (level?.wind || 0) +
+    (level?.windShift || 0) +
+    (level?.gust || 0) * Math.sin(time * (level?.gustRate || 1.7) + (level?.phase || 0))
+  return base * windScale
 }
 
 export function effectiveShot(
@@ -51,6 +59,7 @@ export function effectiveShot(
   time = 0,
   spread = 0,
   swayScale = 1,
+  speedScaleBonus = 1,
 ) {
   const w = weatherOf(level)
   const sway = w.swayAmp
@@ -58,11 +67,24 @@ export function effectiveShot(
       swayScale
     : 0
   const effAngle = angle + sway + spread * 0.53
-  const speed = (3.34 + power * 0.079) * (0.61 + 0.0039 * stamina + 0.006 * spread) * w.speedScale
+  const speed =
+    (3.34 + power * 0.079) *
+    (0.61 + 0.0039 * stamina + 0.006 * spread) *
+    w.speedScale *
+    speedScaleBonus
   return { angle: effAngle, speed, sway }
 }
 
-export function launch(angle, power, stamina = 100, spread = 0, level = null, time = 0, swayScale = 1) {
+export function launch(
+  angle,
+  power,
+  stamina = 100,
+  spread = 0,
+  level = null,
+  time = 0,
+  swayScale = 1,
+  speedScaleBonus = 1,
+) {
   const { angle: effAngle, speed } = effectiveShot(
     angle,
     power,
@@ -71,6 +93,7 @@ export function launch(angle, power, stamina = 100, spread = 0, level = null, ti
     time,
     spread,
     swayScale,
+    speedScaleBonus,
   )
   const a = (effAngle * Math.PI) / 180
   return {
@@ -84,15 +107,15 @@ export function launch(angle, power, stamina = 100, spread = 0, level = null, ti
   }
 }
 
-export function acceleration(d, windOrLevel, time = 0, dragOverride) {
+export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale = 1) {
   let wind, drag, thermal
   if (typeof windOrLevel === 'number') {
-    wind = windOrLevel
+    wind = windOrLevel * windScale
     drag = dragOverride ?? 0.115
     thermal = 0
   } else {
     const w = weatherOf(windOrLevel)
-    wind = windAt(windOrLevel, time)
+    wind = windAt(windOrLevel, time, windScale)
     drag = dragOverride ?? w.drag
     thermal = w.thermal
   }
@@ -103,8 +126,8 @@ export function acceleration(d, windOrLevel, time = 0, dragOverride) {
 }
 
 // Midpoint velocity keeps the zero-drag case exact for a constant gravity field.
-export function integrate(d, windOrLevel, dt = STEP, drag, time = 0) {
-  const { ax, ay } = acceleration(d, windOrLevel, time, drag)
+export function integrate(d, windOrLevel, dt = STEP, drag, time = 0, windScale = 1) {
+  const { ax, ay } = acceleration(d, windOrLevel, time, drag, windScale)
   d.x += dt * (d.vx + (ax * dt) / 2)
   d.y += dt * (d.vy + (ay * dt) / 2)
   d.vx += dt * ax
@@ -171,9 +194,9 @@ function contact(x, y, dx, dy, scale, add) {
     add({ t, nx: sy / length, ny: (-sx * scale) / length, type: i >= 16 ? 'lid' : 'rim' })
   }
 }
-export function fly(d, level, time, player) {
+export function fly(d, level, time, player, windScale = 1) {
   const { x, y } = d
-  integrate(d, level, STEP, undefined, time)
+  integrate(d, level, STEP, undefined, time, windScale)
   const dx = d.x - x,
     dy = d.y - y
   let impact
@@ -244,11 +267,21 @@ export function fly(d, level, time, player) {
   if (d.x < -0.2 || d.x > WIDTH + 0.2 || d.age > 4.5) return { type: 'out' }
 }
 
-export function predict(level, time, angle, power, stamina, player, swayScale = 1) {
-  const d = launch(angle, power, stamina, 0, level, time, swayScale)
+export function predict(
+  level,
+  time,
+  angle,
+  power,
+  stamina,
+  player,
+  swayScale = 1,
+  speedScaleBonus = 1,
+  windScale = 1,
+) {
+  const d = launch(angle, power, stamina, 0, level, time, swayScale, speedScaleBonus)
   const path = [{ ...ORIGIN }]
   for (let i = 0; i < 540; i++) {
-    const hit = fly(d, level, time + STEP * i, player)
+    const hit = fly(d, level, time + STEP * i, player, windScale)
     if (hit?.bounced) {
       path.push({ x: d.x, y: d.y, bounced: true })
       continue
@@ -261,6 +294,10 @@ export function predict(level, time, angle, power, stamina, player, swayScale = 
 
 export function telemetry(game) {
   const live = game.drops.length > 0
+  const buffActive = game.time < (game.buffUntil || 0)
+  const swayScale = (game.evolution?.swayScale ?? 1) * (buffActive ? game.swayBuff || 1 : 1)
+  const speedScaleBonus = buffActive ? game.speedBuff || 1 : 1
+  const windScale = buffActive ? game.windShield || 1 : 1
   const d = live
     ? game.drops[0]
     : launch(
@@ -270,9 +307,10 @@ export function telemetry(game) {
         0,
         game.level,
         game.time,
-        game.evolution?.swayScale ?? 1,
+        swayScale,
+        speedScaleBonus,
       )
-  const { ax, ay } = acceleration(d, game.level, game.time)
+  const { ax, ay } = acceleration(d, game.level, game.time, undefined, windScale)
   return {
     live,
     vx: d.vx,
@@ -281,6 +319,6 @@ export function telemetry(game) {
     ax,
     ay,
     a: Math.hypot(ax, ay),
-    wind: windAt(game.level, game.time),
+    wind: windAt(game.level, game.time, windScale),
   }
 }

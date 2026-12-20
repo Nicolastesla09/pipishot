@@ -14,6 +14,77 @@ export const TOILETS = [
   { id: 'portal', name: 'Quantum Wormhole 3000' },
 ]
 
+// Surface material response for random splash deflection & particle bursts.
+export const TOILET_MATERIALS = {
+  stone: {
+    id: 'stone',
+    restitution: 0.24,
+    scatter: 0.62,
+    absorb: 0.45,
+    fxCount: 9,
+    bounceCount: 2,
+    fxColors: ['#9e9688', '#fff0a3', '#5f8f45'],
+  },
+  roman: {
+    id: 'roman',
+    restitution: 0.56,
+    scatter: 0.46,
+    absorb: 0.14,
+    fxCount: 12,
+    bounceCount: 3,
+    fxColors: ['#fff8d9', '#f5c633', '#ffffff'],
+  },
+  victorian: {
+    id: 'victorian',
+    restitution: 0.38,
+    scatter: 0.52,
+    absorb: 0.26,
+    fxCount: 11,
+    bounceCount: 2,
+    fxColors: ['#ffe699', '#c48952', '#fff8e0'],
+  },
+  classic: {
+    id: 'classic',
+    restitution: 0.64,
+    scatter: 0.44,
+    absorb: 0.1,
+    fxCount: 13,
+    bounceCount: 3,
+    fxColors: ['#ffffff', '#fff0a8', '#cceeff'],
+  },
+  smart: {
+    id: 'smart',
+    restitution: 0.78,
+    scatter: 0.34,
+    absorb: 0.04,
+    fxCount: 14,
+    bounceCount: 4,
+    fxColors: ['#63efff', '#ffffff', '#ffe57a'],
+  },
+  hover: {
+    id: 'hover',
+    restitution: 0.88,
+    scatter: 0.58,
+    absorb: 0.02,
+    fxCount: 16,
+    bounceCount: 4,
+    fxColors: ['#38f2ff', '#c9ffff', '#ffe266'],
+  },
+  portal: {
+    id: 'portal',
+    restitution: 0.94,
+    scatter: 0.95,
+    absorb: 0.0,
+    fxCount: 18,
+    bounceCount: 5,
+    fxColors: ['#b56bff', '#38f2ff', '#ff59e6'],
+  },
+}
+
+export function toiletMaterial(id) {
+  return TOILET_MATERIALS[id] || TOILET_MATERIALS.classic
+}
+
 export function defaultToilet(index) {
   return TOILETS[Math.abs(index) % TOILETS.length].id
 }

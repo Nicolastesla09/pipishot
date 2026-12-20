@@ -1,14 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Game, BOOST, WATER_BOOST, SUPPORTS } from '../src/game.js'
+import { Game, WATER_BOOST, SUPPORTS, MIN_BURST, MAX_ITEMS } from '../src/game.js'
 import { STEP, TANK, fly, targetX } from '../src/physics.js'
 import { pose } from '../src/rig.js'
-import { career, recordWin, total, rank, characterLevel, allEvolutions } from '../src/ranking.js'
-import { selectMenu, results, pauseMenu } from '../src/dialogs.js'
+import {
+  career,
+  recordWin,
+  resetRun,
+  total,
+  rank,
+  characterLevel,
+  characterDrink,
+  allEvolutions,
+} from '../src/ranking.js'
+import { results, pauseMenu, ranking } from '../src/dialogs.js'
 import { WIN_MOODS, LOSE_MOODS, SPEECH, pickSpeech } from '../src/character.js'
-import { TOILETS, pickRandomToilet, toiletName } from '../src/toilets.js'
+import { TOILETS, TOILET_MATERIALS, toiletMaterial, pickRandomToilet, toiletName } from '../src/toilets.js'
 import { levelAt } from '../src/levels.js'
-import { t, roomName } from '../src/i18n.js'
+import { t, roomName, materialName } from '../src/i18n.js'
 
 function advance(g, frames) {
   for (let i = 0; i < frames; i++) g.step()
@@ -90,9 +99,9 @@ test('a floor hit bounces, rolls horizontally, merges and stops, without scoring
   assert.equal(g.wetSpots[0].volume, 1)
   assert.equal(g.hits, 0)
 })
-test('ceramic runoff attaches to the moving rim and lid before detaching and pooling', () => {
+test('ceramic runoff attaches to the moving rim and lid and spawns material-deflected splashes', () => {
   for (const off of [-0.51, 0.58]) {
-    const g = new Game(3)
+    const g = new Game(3, true, 'classic')
     const d = {
       x: targetX(g.level, 0) + off,
       y: 2,
@@ -110,47 +119,67 @@ test('ceramic runoff attaches to the moving rim and lid before detaching and poo
       }
       g.time += STEP
     }
-    const bead = g.beads[0]
-    assert.equal(bead.state, 'slide')
-    advance(g, 4)
-    assert.ok(Math.abs(bead.x - targetX(g.level, g.time) - bead.dx) < 0.001)
-    advance(g, 29)
-    assert.ok(bead.y < d.y)
-    advance(g, 480)
+    const airBeads = g.beads.filter((b) => b.state === 'air')
+    assert.ok(airBeads.length >= 1, 'Expected random material-deflected splash beads')
+    const slideBead = g.beads.find((b) => b.state === 'slide')
+    if (slideBead) {
+      advance(g, 4)
+      assert.ok(Math.abs(slideBead.x - targetX(g.level, g.time) - slideBead.dx) < 0.001)
+      advance(g, 29)
+      assert.ok(slideBead.y < d.y)
+    }
+    advance(g, 520)
     assert.equal(g.beads.length, 0)
-    assert.equal(g.wetSpots[0].volume, 1)
+    assert.ok(g.wetSpots.length >= 1)
     assert.equal(g.hits, 0)
   }
 })
-test('losses, replays, upgrades and migrating a short career hide future stages (no /20)', () => {
+test('endless career persists non-refilling drinks/supports, bonus gifts, and resetRun()', () => {
   const saved = career({ best: [3, 2, 0, 0, 0] })
-  const g = new Game(2)
   assert.equal(saved.best.length, 2)
   assert.ok(saved.seed > 0)
+  assert.equal(saved.run.bottles, 3)
+  assert.equal(saved.run.supports, 3)
+  const g = new Game(2, false, 'smart', {
+    bottles: saved.run.bottles,
+    supports: saved.run.supports,
+  })
   assert.equal(recordWin(saved, g), undefined)
-  const selection = selectMenu(saved, g, 0)
-  assert.doesNotMatch(selection, /20|disabled|locked/)
-  assert.match(selection, /data-action="0"/)
-  assert.match(selection, /data-action="2"/)
-  assert.doesNotMatch(selection, /data-action="3"/)
-  const before = total(saved)
+  // Consume 1 bottle and 1 support and verify NO refill after winning
+  g.spent = 120
+  assert.equal(g.drink(), true)
+  assert.equal(g.useSupport(), true)
+  assert.equal(g.bottles, 2)
+  assert.equal(g.supports, 2)
   g.began = 0
   g.time = 8
   g.hits = 125
-  const score = recordWin(saved, g)
+  g.excellent = false
+  const score = recordWin(saved, g, 'en')
   assert.equal(score.gain, score.points)
-  assert.equal(total(saved), before + score.gain)
-  // Re-recording the exact same score at the same evolution tier grants 0 extra points
-  const sameTier = recordWin(saved, g)
-  assert.equal(sameTier.gain >= 0, true)
-  assert.equal(recordWin(saved, g).gain, 0)
-  g.hits = 191
-  g.score = recordWin(saved, g)
-  assert.ok(g.score.gain > 0 && g.score.gain < g.score.points)
-  assert.deepEqual(saved.best, [3, 2, 3])
-  assert.equal(rank(total(saved)).name, 'Silver')
-  assert.match(results(g, saved), /Next Stage/)
+  assert.equal(saved.run.bottles, 2)
+  assert.equal(saved.run.supports, 2)
+  assert.equal(score.gift, null)
+  assert.ok(score.runScore > 0 && score.streak === 1)
+  // Excellent shot awards random +1 bonus gift (drink or support, capped at MAX_ITEMS)
+  g.excellent = true
+  g.score = recordWin(saved, g, 'en', () => 0.1)
+  assert.ok(g.score.gift && g.score.gift.type === 'drink')
+  assert.equal(saved.run.bottles, 3)
+  const rankHtml = ranking(saved, true, 'en')
+  assert.doesNotMatch(rankHtml, /Stage \d+|Màn \d+/)
+  assert.match(rankHtml, /Best Score/)
+  const resWin = results(g, saved, 'en')
+  assert.match(resWin, /Next Challenge/)
+  assert.doesNotMatch(resWin, /Next Stage|Stage 0/)
   assert.deepEqual(career(JSON.parse(JSON.stringify(saved))), saved)
+  // Resetting run restores 3/3 and clears run score/streak
+  resetRun(saved)
+  assert.equal(saved.run.bottles, 3)
+  assert.equal(saved.run.supports, 3)
+  assert.equal(saved.run.score, 0)
+  assert.equal(saved.run.streak, 0)
+  assert.ok(MAX_ITEMS === 5)
 })
 
 test('EN/VI/ES translations and seeded stage shuffling keep rooms unique and difficulty monotonic', () => {
@@ -298,4 +327,51 @@ test('reaching target clears immediately, picks from 10 win/lose moods, and awar
   const saved = career({})
   const score = recordWin(saved, g, 'en')
   assert.ok(score && score.points > 0 && saved.best[0] >= 1)
+})
+
+test('all 7 toilet materials have distinct physics and 6 signature drinks grant character buffs', () => {
+  for (const tl of TOILETS) {
+    const mat = toiletMaterial(tl.id)
+    assert.ok(mat && mat.fxColors.length === 3)
+    assert.equal(mat.id, tl.id)
+    for (const lang of ['en', 'vi', 'es']) {
+      assert.ok(materialName(tl.id, lang).length > 0)
+    }
+  }
+  assert.ok(TOILET_MATERIALS.portal.restitution > TOILET_MATERIALS.stone.restitution)
+  assert.ok(TOILET_MATERIALS.smart.restitution > TOILET_MATERIALS.classic.restitution)
+
+  const pts = [0, 500, 2100, 5000, 18000, 50000]
+  const drinks = pts.map((p) => characterDrink(p, 'en'))
+  assert.equal(new Set(drinks.map((d) => d.vessel)).size, 6)
+  assert.ok(drinks[5].waterRefill > drinks[0].waterRefill)
+  assert.ok(drinks[5].scoreBuff > drinks[0].scoreBuff)
+  // Prehistoric drink activates apex power/steady/wind-shield/score buffs
+  const g = new Game(0, false, 'portal', { points: 50000 })
+  g.spent = 120
+  assert.equal(g.drink(), true)
+  assert.equal(g.buffActive, true)
+  assert.equal(g.scoreBuff, 1.25)
+  assert.ok(g.activeWindShield < 1 && g.activeSpeedBuff > 1)
+})
+
+test('anti-probe enforces minimum burst lock and shifts wind/bowl on repeated bursts', () => {
+  const g = new Game(0, false)
+  g.angle = 12
+  g.tap(true)
+  // Releasing immediately after 1 drop keeps firing until MIN_BURST is committed
+  g.tap(false)
+  assert.equal(g.firing, true)
+  for (let i = 0; i < MIN_BURST * 3; i++) g.step()
+  assert.equal(g.firing, false)
+  assert.ok(g.spent >= MIN_BURST)
+  assert.equal(g.probed, false)
+  // Second burst triggers anti-probe wind and/or bowl shift
+  g.tap(true)
+  assert.equal(g.probed, true)
+  assert.ok(g.level.windShift !== 0 || g.level.xShift !== 0)
+  for (const lang of ['en', 'vi', 'es']) {
+    assert.ok(pickSpeech('probe', lang).length > 0)
+    assert.ok(pickSpeech('bonus', lang).length > 0)
+  }
 })

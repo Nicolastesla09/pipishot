@@ -1,7 +1,79 @@
 import { TANK } from './physics.js'
-import { RANK_NAMES, EVOLUTION_NAMES, normalizeLang } from './i18n.js'
+import { RANK_NAMES, EVOLUTION_NAMES, drinkMeta, normalizeLang } from './i18n.js'
 
 const tierFloors = [0, 500, 2100, 5000, 10000, 18000, 30000, 50000]
+
+export const MAX_ITEMS = 5
+export const START_ITEMS = 3
+
+export const DRINKS = {
+  rookie: {
+    id: 'rookie',
+    waterRefill: 70,
+    speedBuff: 1.0,
+    swayBuff: 1.0,
+    windShield: 1.0,
+    scoreBuff: 1.0,
+    color: '#29b6f6',
+    accent: '#9ee8ff',
+    vessel: 'bottle',
+  },
+  brawler: {
+    id: 'brawler',
+    waterRefill: 76,
+    speedBuff: 1.06,
+    swayBuff: 0.92,
+    windShield: 1.0,
+    scoreBuff: 1.0,
+    color: '#22c985',
+    accent: '#a3ffe0',
+    vessel: 'sports',
+  },
+  ninja: {
+    id: 'ninja',
+    waterRefill: 70,
+    speedBuff: 1.0,
+    swayBuff: 0.25,
+    windShield: 0.85,
+    scoreBuff: 1.0,
+    color: '#7c4dff',
+    accent: '#78f6ff',
+    vessel: 'gourd',
+  },
+  paladin: {
+    id: 'paladin',
+    waterRefill: 84,
+    speedBuff: 1.04,
+    swayBuff: 0.8,
+    windShield: 0.45,
+    scoreBuff: 1.05,
+    color: '#f5b822',
+    accent: '#fff5b0',
+    vessel: 'chalice',
+  },
+  warlord: {
+    id: 'warlord',
+    waterRefill: 80,
+    speedBuff: 1.1,
+    swayBuff: 0.65,
+    windShield: 0.6,
+    scoreBuff: 1.15,
+    color: '#4e5fff',
+    accent: '#ffe875',
+    vessel: 'can',
+  },
+  prehistoric: {
+    id: 'prehistoric',
+    waterRefill: 100,
+    speedBuff: 1.12,
+    swayBuff: 0.4,
+    windShield: 0.5,
+    scoreBuff: 1.25,
+    color: '#d99638',
+    accent: '#fff2cc',
+    vessel: 'horn',
+  },
+}
 
 export const EVOLUTIONS = [
   { level: 1, min: 0, id: 'rookie', bulk: 0.86, swayScale: 1.0, staminaRegen: 1.0, scoreBonus: 1.0 },
@@ -24,9 +96,19 @@ export function characterLevel(points, lang = 'en') {
   }
 }
 
+export function characterDrink(points, lang = 'en') {
+  const evo = characterLevel(points, lang)
+  const spec = DRINKS[evo.id] || DRINKS.rookie
+  return { ...spec, ...drinkMeta(evo.id, lang) }
+}
+
 export function allEvolutions(lang = 'en') {
   const names = EVOLUTION_NAMES[normalizeLang(lang)]
-  return EVOLUTIONS.map((e) => ({ ...e, name: names[e.id] }))
+  return EVOLUTIONS.map((e) => ({
+    ...e,
+    name: names[e.id],
+    drink: { ...(DRINKS[e.id] || DRINKS.rookie), ...drinkMeta(e.id, lang) },
+  }))
 }
 
 export function rank(points, lang = 'en') {
@@ -39,8 +121,18 @@ export function rank(points, lang = 'en') {
   return { points, name, progress, next }
 }
 
+function defaultRun() {
+  return { round: 0, score: 0, streak: 0, bottles: START_ITEMS, supports: START_ITEMS }
+}
+
+export function resetRun(data) {
+  data.run = defaultRun()
+  data.seed = Math.floor(Math.random() * 0x7fffffff) || 1
+  return data.run
+}
+
 // Original saves include zeroes for locked stages. Retain earned stars,
-// credit prior wins, and never use the old array length as the new unlock.
+// credit prior wins, and keep endless run inventory persistent.
 export function career(stored) {
   const best = [],
     records = []
@@ -59,21 +151,52 @@ export function career(stored) {
       Number.isFinite(run.time) &&
       run.time > 0
     ) {
-      records.push({ points: run.points, hits: run.hits, time: run.time })
-    } else records.push({ points: 450 + value * 100, hits: null, time: null })
+      records.push({ points: run.points, hits: run.hits, time: run.time, room: run.room ?? null })
+    } else records.push({ points: 450 + value * 100, hits: null, time: null, room: null })
   }
   const seed =
     Number.isSafeInteger(stored?.seed) && stored.seed > 0
       ? stored.seed
       : Math.floor(Math.random() * 0x7fffffff) || 1
-  return { best, records, seed }
+  const rawRun = stored?.run
+  const run =
+    rawRun && typeof rawRun === 'object'
+      ? {
+          round: Math.max(0, Number.isInteger(rawRun.round) ? rawRun.round : 0),
+          score: Math.max(0, Number.isSafeInteger(rawRun.score) ? rawRun.score : 0),
+          streak: Math.max(0, Number.isInteger(rawRun.streak) ? rawRun.streak : 0),
+          bottles: Math.min(
+            MAX_ITEMS,
+            Math.max(0, Number.isInteger(rawRun.bottles) ? rawRun.bottles : START_ITEMS),
+          ),
+          supports: Math.min(
+            MAX_ITEMS,
+            Math.max(0, Number.isInteger(rawRun.supports) ? rawRun.supports : START_ITEMS),
+          ),
+        }
+      : defaultRun()
+  const bestScore = Math.max(
+    Number.isSafeInteger(stored?.bestScore) ? stored.bestScore : 0,
+    run.score,
+    records.reduce((m, r) => Math.max(m, r.points), 0),
+  )
+  const bestStreak = Math.max(
+    Number.isInteger(stored?.bestStreak) ? stored.bestStreak : 0,
+    run.streak,
+  )
+  return { best, records, seed, run, bestScore, bestStreak }
 }
+
 export const total = (data) => data.records.reduce((n, r) => n + r.points, 0)
-export function recordWin(data, g, lang = 'en') {
+
+export function recordWin(data, g, lang = 'en', rand = Math.random) {
   if (!g.rating) return
+  if (!data.run) data.run = defaultRun()
   const before = total(data)
   const time = Math.round((g.time - g.began) * 10) / 10
   const beforeEvo = characterLevel(before, lang)
+  const streakBonus = Math.min(300, (data.run.streak || 0) * 35)
+  const bankBonus = Math.min(250, (g.bankHits || 0) * 45)
   const rawPoints =
     2.5 * g.hits +
     150 * g.rating +
@@ -81,12 +204,49 @@ export function recordWin(data, g, lang = 'en') {
     25 * g.bottles +
     1.5 * Math.max(0, TANK - g.spent) +
     140 +
+    streakBonus +
+    bankBonus +
     110 * Math.log2(g.index + 1)
-  const points = Math.round(rawPoints * beforeEvo.scoreBonus)
+  const mult = beforeEvo.scoreBonus * (g.scoreBuff || 1)
+  const points = Math.round(rawPoints * mult)
   const old = data.records[g.index]?.points || 0
   const gain = Math.max(0, points - old)
-  if (gain > 0) data.records[g.index] = { points, hits: Math.min(TANK, g.hits), time }
+  if (gain > 0) {
+    data.records[g.index] = {
+      points,
+      hits: Math.min(TANK, g.hits),
+      time,
+      room: g.level?.room ?? null,
+    }
+  }
   data.best[g.index] = Math.max(data.best[g.index] || 0, g.rating)
+
+  // Persistent endless run inventory — NO automatic refill between challenges!
+  let bottles = Math.max(0, Math.min(MAX_ITEMS, g.bottles))
+  let supports = Math.max(0, Math.min(MAX_ITEMS, g.supports))
+  let gift = null
+  const canDrink = bottles < MAX_ITEMS
+  const canSupport = supports < MAX_ITEMS
+  if (g.excellent && (canDrink || canSupport)) {
+    const giveDrink = canDrink && (!canSupport || rand() < 0.5)
+    if (giveDrink) {
+      bottles++
+      const nextDrink = characterDrink(before + gain, lang)
+      gift = { type: 'drink', name: nextDrink.name, color: nextDrink.color }
+    } else {
+      supports++
+      gift = { type: 'support', name: 'Aim Support', color: '#28e6b8' }
+    }
+  }
+
+  data.run.round = g.index + 1
+  data.run.score = (data.run.score || 0) + points
+  data.run.streak = (data.run.streak || 0) + 1
+  data.run.bottles = bottles
+  data.run.supports = supports
+  data.bestScore = Math.max(data.bestScore || 0, data.run.score)
+  data.bestStreak = Math.max(data.bestStreak || 0, data.run.streak)
+
   const updated = rank(before + gain, lang)
   const evolution = characterLevel(before + gain, lang)
   return {
@@ -97,5 +257,12 @@ export function recordWin(data, g, lang = 'en') {
     up: updated.name !== rank(before, lang).name,
     evolution,
     evolved: evolution.level > beforeEvo.level,
+    runScore: data.run.score,
+    streak: data.run.streak,
+    bestScore: data.bestScore,
+    bestStreak: data.bestStreak,
+    bottles,
+    supports,
+    gift,
   }
 }

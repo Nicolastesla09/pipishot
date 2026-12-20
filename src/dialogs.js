@@ -1,12 +1,9 @@
-import { levelAt } from './levels.js'
 import { TANK } from './physics.js'
-import { BOOST } from './game.js'
 import { icon, starsRow } from './icons.js'
-import { rank, total, characterLevel, allEvolutions } from './ranking.js'
+import { rank, total, characterLevel, allEvolutions, characterDrink } from './ranking.js'
 import { toiletName } from './toilets.js'
-import { LANGS, t, weatherMeta, formatNumber } from './i18n.js'
+import { LANGS, t, weatherMeta, formatNumber, roomName, materialName } from './i18n.js'
 
-const twoDigits = (n) => String(n).padStart(2, '0')
 const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
 const closeBtn = (lang) =>
@@ -17,18 +14,17 @@ const closeBtn = (lang) =>
   '</button>'
 const title = (str) => '<h2 id="dialog-title">' + str + '</h2>'
 const backBtn = (lang) => button('resume', t(lang, 'back'), 'big')
-const auxBtns = (lang) =>
-  '<div class="secondary">' +
-  button('reset', t(lang, 'retry')) +
-  button('select', t(lang, 'selectStage')) +
-  '</div>'
 
-export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en') {
+export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
+  const drink = game.drinkInfo || characterDrink(game.rankPoints || 0, lang)
+  const mat = materialName(game.toilet, lang)
   const bankNote = game.level.bumpers?.length
     ? '<p class="env-note">' + t(lang, 'bankNote') + '</p>'
     : ''
+  const runScore = data?.run?.score || 0
+  const streak = data?.run?.streak || 0
   const envInfo =
     '<div class="env-meta">' +
     '<span class="weather-tag evo-badge">' +
@@ -38,6 +34,17 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en') {
     ' · ' +
     game.evolution.name +
     '</strong></span>' +
+    '<span class="weather-tag" style="border-color:' +
+    drink.color +
+    '88">' +
+    t(lang, 'drinkBuff') +
+    ': <strong style="color:' +
+    drink.accent +
+    '">' +
+    drink.name +
+    '</strong> · ' +
+    drink.effect +
+    '</span>' +
     '<span class="weather-tag">' +
     icon(wMeta.icon) +
     wMeta.label +
@@ -49,28 +56,35 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en') {
     ': <strong>' +
     toiletName(game.toilet, lang) +
     '</strong></span>' +
+    '<span class="weather-tag">' +
+    t(lang, 'materialLabel') +
+    ': <strong>' +
+    mat +
+    '</strong></span>' +
     '</div>'
   const langRow =
     '<div class="lang-row" role="group" aria-label="' +
     t(lang, 'language') +
     '">' +
     LANGS.map((code) =>
-      button(
-        'lang:' + code,
-        code.toUpperCase(),
-        code === lang ? 'lang-active' : '',
-      ),
+      button('lang:' + code, code.toUpperCase(), code === lang ? 'lang-active' : ''),
     ).join('') +
     '</div>'
   return (
     closeBtn(lang) +
     title(t(lang, 'pause')) +
     '<p><strong>' +
-    t(lang, 'stage') +
-    ' ' +
-    twoDigits(game.index + 1) +
+    t(lang, 'endlessMode') +
     ' · ' +
     game.level.name +
+    '</strong><br>' +
+    t(lang, 'score') +
+    ': <strong>' +
+    formatNumber(runScore, lang) +
+    '</strong> · ' +
+    t(lang, 'streak') +
+    ': <strong>×' +
+    streak +
     '</strong></p>' +
     envInfo +
     bankNote +
@@ -78,7 +92,10 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en') {
     t(lang, 'pauseControls') +
     '</p>' +
     '<p>' +
-    t(lang, 'pauseGoals', { boost: BOOST, goals, acc: game.accuracy }) +
+    t(lang, 'pauseGoals', { goals, acc: game.accuracy }) +
+    '</p>' +
+    '<p class="env-note">' +
+    t(lang, 'itemsCarryNote') +
     '</p>' +
     langRow +
     '<div class="secondary">' +
@@ -89,48 +106,10 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en') {
     ) +
     '</div>' +
     button('resume', t(lang, 'resume'), 'big') +
-    auxBtns(lang)
-  )
-}
-
-export const PAGE_SIZE = 10
-export function selectMenu(data, game, page, lang = game.lang || 'en') {
-  const { best } = data
-  const start = page * PAGE_SIZE
-  const unlockedCount = best.length + 1
-  let grid = ''
-  for (let i = start; i < Math.min(start + PAGE_SIZE, unlockedCount); i++) {
-    const current = i === game.index ? 'aria-current="true"' : ''
-    const name = levelAt(i, data.seed || game.seed || 0, lang).name
-    grid +=
-      '<button class="stepped" data-action="' +
-      i +
-      '" aria-label="' +
-      t(lang, 'stageAria', { n: i + 1, name, stars: best[i] || 0 }) +
-      '" ' +
-      current +
-      '>' +
-      twoDigits(i + 1) +
-      '<span class="stars">' +
-      starsRow(best[i] || 0) +
-      '</span></button>'
-  }
-  const nav =
-    (page > 0 ? button('previous', t(lang, 'prev')) : '') +
-    (start + PAGE_SIZE < unlockedCount ? button('more', t(lang, 'nextPage')) : '')
-  return (
-    closeBtn(lang) +
-    title(t(lang, 'selectStage')) +
-    '<div class="picker">' +
-    grid +
-    '</div>' +
-    (nav ? '<div class="secondary">' + nav + '</div>' : '') +
-    '<p>' +
-    t(lang, 'playing', { stage: t(lang, 'stage'), n: game.index + 1, name: game.level.name }) +
-    '<br>' +
-    t(lang, 'starsEarned', { n: best.reduce((a, b) => a + b, 0) }) +
-    '</p>' +
-    backBtn(lang)
+    '<div class="secondary">' +
+    button('ranking', t(lang, 'ranking')) +
+    button('newrun', t(lang, 'newRun')) +
+    '</div>'
   )
 }
 
@@ -150,7 +129,13 @@ export function ranking(data, canSave, lang = 'en') {
         '</strong> · ' +
         e.name +
         tag +
-        '</span><small>' +
+        '<br><small class="evo-drink" style="color:' +
+        e.drink.accent +
+        '">' +
+        e.drink.name +
+        ' · ' +
+        e.drink.effect +
+        '</small></span><small>' +
         formatNumber(e.min, lang) +
         '</small></li>'
       )
@@ -163,11 +148,12 @@ export function ranking(data, canSave, lang = 'en') {
   const rows = top
     .map((run, place) => {
       const percent = run.hits ? Math.floor((run.hits * 100) / TANK) + '%' : t(lang, 'legacy')
+      const where = run.room !== null && run.room !== undefined ? roomName(run.room, lang) : '—'
       return (
         '<tr><td>' +
         (place + 1) +
         '</td><td>' +
-        twoDigits(run.i + 1) +
+        where +
         '</td><td>' +
         percent +
         '</td><td>' +
@@ -185,6 +171,15 @@ export function ranking(data, canSave, lang = 'en') {
     ' · ' +
     t(lang, 'points', { n: formatNumber(r.points, lang) }) +
     '</div>' +
+    '<div class="stats run-summary"><span>' +
+    t(lang, 'bestScore') +
+    '<strong>' +
+    formatNumber(data.bestScore || 0, lang) +
+    '</strong></span><span>' +
+    t(lang, 'streak') +
+    '<strong>×' +
+    (data.bestStreak || 0) +
+    '</strong></span></div>' +
     '<div class="rank-bar"><div style="width:' +
     100 * r.progress +
     '%"></div></div>' +
@@ -234,24 +229,35 @@ function advice(g, lang) {
 export function results(game, data, lang = game.lang || 'en') {
   const won = game.rating > 0,
     score = game.score
-  const summary = t(lang, 'sum' + game.rating)
+  const summary = won ? t(lang, 'sum' + game.rating) : t(lang, 'runOver')
   const quote = game.endQuote ? '<p class="quote">“' + game.endQuote + '”</p>' : ''
   const bankStat = game.bankHits
     ? '<p class="bank-note">' + t(lang, 'bankStat', { n: game.bankHits }) + '</p>'
     : ''
   const evoBanner =
-    won && score.evolved
+    won && score?.evolved
       ? '<p class="evo-banner">' +
         t(lang, 'charEvolved', { n: score.evolution.level, name: score.evolution.name }) +
         '</p>'
       : ''
+  const giftBanner =
+    won && score?.gift
+      ? '<p class="gift-banner">' +
+        (score.gift.type === 'drink'
+          ? t(lang, 'bonusDrink', { name: score.gift.name })
+          : t(lang, 'bonusSupport')) +
+        '</p>'
+      : ''
   const text = won
     ? evoBanner +
+      giftBanner +
       '<p><strong>' +
-      (score.gain ? t(lang, 'rankGain', { n: formatNumber(score.gain, lang) }) : t(lang, 'keptRecord')) +
+      t(lang, 'roundPts', { n: formatNumber(score.points, lang) }) +
       '</strong> · ' +
       t(lang, 'seconds', { n: formatNumber(score.time, lang) }) +
-      '</p>' +
+      '<br><small>' +
+      t(lang, 'carryItems', { drinks: score.bottles, supports: score.supports }) +
+      '</small></p>' +
       bankStat +
       button(
         'ranking',
@@ -266,6 +272,33 @@ export function results(game, data, lang = game.lang || 'en') {
       t(lang, 'needGoal', { goal: game.level.goals[0], advice: advice(game, lang) }) +
       '</p>' +
       bankStat
+  const statsHtml = won
+    ? '<div class="stats"><span>' +
+      t(lang, 'totalRunPts') +
+      '<strong>' +
+      formatNumber(score.runScore, lang) +
+      '</strong></span><span>' +
+      t(lang, 'streak') +
+      '<strong>×' +
+      score.streak +
+      '</strong></span><span>' +
+      t(lang, 'colHit') +
+      '<strong>' +
+      game.accuracy +
+      '%</strong></span></div>'
+    : '<div class="stats"><span>' +
+      t(lang, 'score') +
+      '<strong>' +
+      formatNumber(data.run?.score || 0, lang) +
+      '</strong></span><span>' +
+      t(lang, 'bestScore') +
+      '<strong>' +
+      formatNumber(data.bestScore || 0, lang) +
+      '</strong></span><span>' +
+      t(lang, 'streak') +
+      '<strong>×' +
+      (data.run?.streak || 0) +
+      '</strong></span></div>'
   return (
     title(summary) +
     quote +
@@ -274,26 +307,16 @@ export function results(game, data, lang = game.lang || 'en') {
     '">' +
     starsRow(game.rating) +
     '</div>' +
-    '<div class="stats"><span>' +
-    t(lang, 'stage') +
-    '<strong>' +
-    twoDigits(game.index + 1) +
-    '</strong></span><span>' +
-    t(lang, 'colHit') +
-    '<strong>' +
-    game.accuracy +
-    '%</strong></span>' +
-    '<span>' +
-    t(lang, 'statRecord') +
-    '<strong>' +
-    (data.best[game.index] || 0) +
-    ' / 3</strong></span></div>' +
+    statsHtml +
     text +
     (won
-      ? button('next', t(lang, 'nextStage'), 'big') + auxBtns(lang)
-      : button('reset', t(lang, 'retry'), 'big') +
+      ? button('next', t(lang, 'nextChallenge'), 'big') +
         '<div class="secondary">' +
-        button('select', t(lang, 'selectStage')) +
+        button('ranking', t(lang, 'ranking')) +
+        button('newrun', t(lang, 'newRun')) +
+        '</div>'
+      : button('newrun', t(lang, 'newRun'), 'big') +
+        '<div class="secondary">' +
         button('ranking', t(lang, 'ranking')) +
         '</div>')
   )

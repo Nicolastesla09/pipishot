@@ -254,7 +254,9 @@ export function draw(g) {
     g.power,
     g.stamina,
     bodyCollider(g),
-    g.evolution?.swayScale ?? 1,
+    g.activeSwayScale ?? g.evolution?.swayScale ?? 1,
+    g.activeSpeedBuff ?? 1,
+    g.activeWindShield ?? 1,
   )
   const m = metrics(g)
   lastGame = g

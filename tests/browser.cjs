@@ -39,7 +39,7 @@ async function layout(browser) {
     const issues = await p.evaluate(() => {
       const ids = [
         '#logo',
-        '#select',
+        '#runBadge',
         '#ranking',
         '#tip',
         '#drink',
@@ -95,7 +95,7 @@ async function win(p) {
   await capture(p, 'shoot')
   await p.locator('dialog').waitFor()
   await p.keyboard.up('Space')
-  assert.match(await p.locator('dialog').innerText(), /NEXT STAGE/i)
+  assert.match(await p.locator('dialog').innerText(), /NEXT CHALLENGE/i)
 }
 async function desktop(browser) {
   const p = await load(browser, { viewport: { width: 1280, height: 760 } })
@@ -132,19 +132,12 @@ async function desktop(browser) {
   assert.equal(await p.locator('tbody tr').count(), 1)
   await p.keyboard.press('Escape')
   assert.ok(await p.locator('.rank-link').isVisible())
-  await click('Next Stage')
-  assert.match(await p.innerText('#levelName'), /02/)
+  await click('Next Challenge')
   await p.reload()
   assert.equal(await p.locator('#sound').getAttribute('aria-pressed'), 'false')
-  assert.match(await p.innerText('#levelName'), /02/)
   await p.locator('#ranking').click()
   assert.equal(await p.locator('tbody tr').count(), 1)
   await p.keyboard.press('Escape')
-  await p.locator('#select').click()
-  await capture(p, 'picker')
-  assert.equal(await p.locator('.picker button').count(), 2)
-  assert.equal(await p.locator('.picker button:enabled').count(), 2)
-  await p.locator('.picker button').nth(1).click()
   await p.locator('#power').press('Home')
   assert.equal(await p.inputValue('#power'), '10')
   const btn = await p.locator('#fire').boundingBox()
@@ -153,8 +146,8 @@ async function desktop(browser) {
   await dialog.waitFor()
   await p.mouse.up()
   await capture(p, 'loss')
-  assert.match(await dialog.innerText(), /\d+%/)
-  await dialog.getByText('Retry', { exact: true }).click()
+  assert.match(await dialog.innerText(), /RUN OVER/i)
+  await dialog.getByText('New Run (3/3)', { exact: true }).click()
   assert.equal(await remaining(), 100)
   assert.equal(await p.inputValue('#power'), '68')
   console.log('Desktop aim, key hold, pause, win, unlock, saved audio, mouse hold, loss and replay OK')

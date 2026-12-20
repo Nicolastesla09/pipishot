@@ -202,6 +202,20 @@ export const SPEECH = {
       'I aimed with my heart, not my brain.',
       'Okay, pretend nobody saw that.',
     ],
+    probe: [
+      'No micro-tapping! Wind just shifted!',
+      'Stop probing! The bowl moved!',
+      'Commit to the shot, coward!',
+      'Nice try scouting — gusts updated!',
+      'Anti-probe active! Read the physics!',
+    ],
+    bonus: [
+      'Bonus gift earned! What a shot!',
+      'Elite shot! Extra gear unlocked!',
+      'Reward dropped! Keep the streak!',
+      'Masterclass! Take this freebie!',
+      'Lucky bonus! Onward to glory!',
+    ],
   },
   vi: {
     start_calm: [
@@ -379,6 +393,20 @@ export const SPEECH = {
       'Tao bắn bằng con tim chứ không bằng não.',
       'Ok, coi như chưa ai thấy gì nhé.',
     ],
+    probe: [
+      'Cấm đái dò! Gió vừa đổi hướng rồi!',
+      'Đừng bắn nhử nữa! Bồn vừa dịch chuyển!',
+      'Bắn dứt khoát đi đừng dò góc!',
+      'Chống dò góc đã kích hoạt!',
+      'Đổi gió rồi nhé, tính lại đi!',
+    ],
+    bonus: [
+      'Cú bắn đỉnh! Nhận quà thưởng ngẫu nhiên!',
+      'Xuất sắc quá! Tặng thêm đồ nghề!',
+      'Đẳng cấp! Giữ vững chuỗi thắng nhé!',
+      'Món quà bất ngờ từ thần bida!',
+      'Quá mượt! Đã cộng phần thưởng!',
+    ],
   },
   es: {
     start_calm: [
@@ -555,6 +583,20 @@ export const SPEECH = {
       '¡La ciencia me traicionó hoy!',
       'Apunté con el corazón, no con el cerebro.',
       'Fingimos que nadie vio eso, ¿vale?',
+    ],
+    probe: [
+      '¡Sin sondear! ¡El viento cambió!',
+      '¡Deja de probar! ¡Se movió la taza!',
+      '¡Dispara de verdad, no sondes!',
+      '¡Sistema antisondeo activado!',
+      '¡Viento nuevo! Recalcula ahora.',
+    ],
+    bonus: [
+      '¡Regalo extra por ese tirazo!',
+      '¡Tiro maestro! Equipo desbloqueado!',
+      '¡Premio ganado! ¡Sigue la racha!',
+      '¡Obra de arte! Toma tu recompensa!',
+      '¡Bonus sorpresa! ¡A por más!',
     ],
   },
 }

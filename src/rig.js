@@ -90,6 +90,7 @@ export function pose(g, t) {
     shiver,
     drinking,
     evolution: g.evolution || { level: 1, id: 'rookie', bulk: 0.86 },
+    drinkInfo: g.drinkInfo || null,
     nod:
       flinch * (zone === 'head' ? -0.27 : 0.3) -
       aim * 0.1 +
