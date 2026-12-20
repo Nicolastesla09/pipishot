@@ -610,7 +610,7 @@ export function drawBumpers(b, m, level, g) {
   for (let i = 0; i < list.length; i++) {
     const bm = list[i]
     if (OBSTACLE_KINDS[bm.kind]) {
-      drawObstacle(b, m, bm, i, g)
+      drawObstacle(b, m, bm, i, g, materialOfRoom(level.room))
       continue
     }
     const art = KIND[bm.kind] || cushionArt

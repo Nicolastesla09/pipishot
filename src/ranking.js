@@ -1,4 +1,5 @@
 import { TANK } from './physics.js'
+import { cleanName, newPid, validPid } from './world.js'
 import { EVOLUTION_NAMES, drinkMeta, normalizeLang, t } from './i18n.js'
 
 
@@ -237,7 +238,9 @@ export function career(stored) {
   const sr = srFields(stored)
   // The in-flight attempt snapshot only makes sense while the stage is flagged active.
   const attempt = run.active ? validAttempt(stored?.attempt) : null
-  return { best, records, seed, run, bestScore, bestStreak, ...sr, attempt }
+  const name = cleanName(stored?.name)
+  const pid = validPid(stored?.pid) ? stored.pid : newPid()
+  return { best, records, seed, run, bestScore, bestStreak, name, pid, ...sr, attempt }
 }
 
 export const total = (data) => data.records.reduce((n, r) => n + r.points, 0)

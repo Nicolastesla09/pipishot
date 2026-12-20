@@ -3,6 +3,7 @@
 // bitmap can be mirrored into the floor as a soft reflection; all sizes derive from the wall height S
 // and a unit u (= min(S, 0.55 w)) so the same art reads in landscape and in tall portrait framing.
 import { brushes, prng } from './paint.js'
+import { ROOM_DETAIL } from './roomdetail.js'
 
 const TAU = Math.PI * 2
 const al = (col, a) => col + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')
@@ -1740,6 +1741,8 @@ export function drawNewRoom(c, w, h, S, F, room) {
   oc.setTransform(k, 0, 0, k, 0, 0)
   const ob = brushes(oc)
   spec.wall(ob, w, S, u, rnd)
+  // Separate stream so the base art keeps its exact layout; the set dressing adds on top.
+  ROOM_DETAIL[room - 10]?.(ob, w, S, u, prng(room * 104729 + 77))
   c.drawImage(off, 0, 0, w, S)
   const b = brushes(c)
   const mid = () => {

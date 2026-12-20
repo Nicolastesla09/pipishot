@@ -1,4 +1,5 @@
 import { pauseMenu, results, ranking, srText } from './dialogs.js'
+import { cleanName, fetchRank, submitScore } from './world.js'
 import { Sounds } from './audio.js'
 import {
   career,
@@ -547,6 +548,22 @@ function shoot(source) {
   audio.flow(game.activePower)
 }
 
+// World board state: undefined = loading, null = offline, object = last answer from the server.
+let world
+let worldSeq = 0
+function refreshWorld(submit) {
+  const seq = ++worldSeq
+  const job = submit && data.name && data.bestScore > 0
+    ? submitScore({ pid: data.pid, name: data.name, score: data.bestScore, streak: data.bestStreak })
+    : data.name
+      ? fetchRank(data.pid)
+      : Promise.resolve(undefined)
+  return job.then((res) => {
+    if (seq !== worldSeq) return
+    world = res
+    if (currentDialog === 'ranking' && document.activeElement?.id !== 'nameInput') show('ranking', true)
+  })
+}
 function show(mode, keep = false) {
   // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
   if (!keep) disarmNewRun()
@@ -559,7 +576,7 @@ function show(mode, keep = false) {
   currentDialog = mode
   const screen = {
     pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on, newRunArmed),
-    ranking: () => ranking(data, canSave, lang),
+    ranking: () => ranking(data, canSave, lang, world),
     result: () => results(game, data, lang),
   }
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
@@ -613,6 +630,10 @@ function action(name) {
       else startNewRun()
       break
     case 'ranking':
+      if (data.name) world = undefined
+      show(name)
+      refreshWorld(true)
+      break
     case 'pause':
       show(name)
       break
@@ -672,6 +693,20 @@ $('srBadge').onclick = () => action('ranking')
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()
   resume()
+})
+modal.addEventListener('submit', (e) => {
+  if (e.target.id !== 'nameForm') return
+  e.preventDefault()
+  const name = cleanName($('nameInput').value)
+  if (name.length < 2) {
+    $('nameInput').focus()
+    return
+  }
+  data.name = name
+  save()
+  world = undefined
+  show('ranking', true)
+  refreshWorld(true)
 })
 modal.onclick = (e) => {
   if (e.target === modal) resume()
@@ -805,6 +840,7 @@ function finish() {
   game.rankPoints = total(data)
   game.evolution = characterLevel(game.rankPoints, lang)
   save()
+  if (game.rating && data.name) refreshWorld(true)
   audio.play(game.rating ? 'win' : 'lose')
   show('result')
 }

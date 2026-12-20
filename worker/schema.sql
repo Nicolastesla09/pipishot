@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS players (
+  pid TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL DEFAULT 0,
+  streak INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS players_score ON players (score DESC);

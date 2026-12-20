@@ -970,6 +970,56 @@ dialog .stars svg {
   font-size: 24px;
   font-weight: 900;
 }
+.world {
+  margin: 14px 0;
+  text-align: left;
+}
+.world h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.name-form label {
+  display: block;
+  font-size: 13px;
+  color: var(--quiet);
+  margin-bottom: 4px;
+}
+.name-form div {
+  display: flex;
+  gap: 8px;
+}
+.name-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 700;
+  border-radius: 12px;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+}
+.name-form button {
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 900;
+}
+.world-rank {
+  margin: 12px 0 4px;
+}
+.world-rank small {
+  display: block;
+  font-size: 13px;
+}
+.world-top {
+  width: 100%;
+}
+.world-top tr.me {
+  font-weight: 900;
+}
 .secondary {
   display: flex;
   gap: 12px;

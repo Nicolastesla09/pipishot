@@ -78,3 +78,16 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 - Bathroom backgrounds (`art/bath.webp`, `art/portrait.webp`, `art/rooms.webp`) are bundled directly into `dist/index.html`.
 - `art/porcelain.png` was rendered from Blender 4.3 (`tools/porcelain.py`). Rebuild with `blender -b -t 2 -P tools/porcelain.py` followed by `npm run build`.
 - Embedded `Be Vietnam Pro` webfonts (via Fontsource) support English and Spanish (latin subset); the font license is appended to the HTML build comment.
+
+
+## World leaderboard (Cloudflare Pages + D1)
+
+The game works offline; the world rank needs a tiny API in the same Pages project (`functions/api/[[path]].js`, logic in `worker/index.js`). One-time setup for https://pipishot.pages.dev:
+
+1. `npx wrangler login`
+2. `npx wrangler d1 create pipishot` and copy `wrangler.example.jsonc` to `wrangler.jsonc` and paste the `database_id`.
+3. `npx wrangler d1 execute pipishot --remote --file worker/schema.sql`
+4. `npm run build` then `npx wrangler pages deploy dist --project-name pipishot` (the `functions/` folder is picked up automatically).
+   If the project is connected to Git instead, set build command `npm run build`, output `dist`, and bind D1 as `DB` in Pages > Settings > Bindings.
+
+Players name their stickman in the trophy (Ranking) dialog; rank is by best score of a single run. Scores are sent by the client, so this is a casual board: inputs are validated and rate-limited but not tamper-proof. To host the game elsewhere, build with `PIPI_API=https://pipishot.pages.dev npm run build`.

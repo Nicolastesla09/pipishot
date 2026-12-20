@@ -17,6 +17,8 @@ const result = await build({
   write: false,
   format: 'iife',
   target: ['es2020'],
+  // Optional absolute API base (e.g. https://pipishot.you.workers.dev); empty = same origin.
+  define: { __PIPI_API__: JSON.stringify(process.env.PIPI_API || '') },
 })
 const html = read('src/index.html')
   .replace('ROOMS_DATA', url('art/rooms.webp', 'image/webp'))

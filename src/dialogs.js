@@ -311,7 +311,39 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
   )
 }
 
-export function ranking(data, canSave, lang = 'en') {
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+// world: undefined = loading, null = offline, else { rank, total, top: [{name, score}] }
+function worldSection(data, world, lang) {
+  let body
+  if (!data.name) body = '<p>' + t(lang, 'worldNeedName') + '</p>'
+  else if (world === undefined) body = '<p>' + t(lang, 'worldLoading') + '</p>'
+  else if (world === null) body = '<p>' + t(lang, 'worldOffline') + '</p>'
+  else if (!world.rank) body = '<p>' + t(lang, 'worldNoScore') + '</p>'
+  else {
+    const rows = (world.top || [])
+      .slice(0, 5)
+      .map(
+        (r, i) =>
+          '<tr' + (r.me ? ' class="me"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(r.name) +
+          (r.me ? ' (' + t(lang, 'worldYou') + ')' : '') + '</td><td>' + formatNumber(r.score, lang) + '</td></tr>',
+      )
+      .join('')
+    body =
+      '<div class="stats world-rank"><span>' + t(lang, 'worldRank') + '<strong>#' + formatNumber(world.rank, lang) +
+      '</strong><small>' + t(lang, 'worldOf', { n: formatNumber(world.total, lang) }) + '</small></span></div>' +
+      (rows ? '<table class="world-top"><tbody>' + rows + '</tbody></table>' : '')
+  }
+  return (
+    '<section class="world"><h3>' + icon('trophy') + t(lang, 'worldTitle') + '</h3>' +
+    '<form class="name-form" id="nameForm"><label for="nameInput">' + t(lang, 'worldName') + '</label>' +
+    '<div><input id="nameInput" type="text" maxlength="16" minlength="2" autocomplete="nickname" enterkeyhint="done" placeholder="' +
+    t(lang, 'worldNameHint') + '" value="' + esc(data.name || '') + '"><button type="submit" class="stepped">' +
+    t(lang, 'worldSave') + '</button></div></form>' + body + '</section>'
+  )
+}
+
+export function ranking(data, canSave, lang = 'en', world) {
   const pts = total(data)
   const evo = characterLevel(pts, lang)
   // Bar toward the next character evolution (the only points-based ladder; metal names are SR tiers).
@@ -386,6 +418,7 @@ export function ranking(data, canSave, lang = 'en') {
   return (
     closeBtn(lang) +
     title(t(lang, 'ranking')) +
+    worldSection(data, world, lang) +
     skillSection(data, lang) +
     '<div class="stats run-summary"><span>' +
     t(lang, 'bestScore') +

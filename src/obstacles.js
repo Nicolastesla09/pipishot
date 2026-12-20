@@ -6,6 +6,140 @@
 import { pendulumPose, fanAngle, sliderOffset, PENDULUM_BOB, FAN_HUB, SLIDER_THICK } from './physics.js'
 import { contact, prng, stamp } from './paint.js'
 
+const PAL_STEEL = {
+  rod: ['#3e4a4d', '#e3ebea', '#8a9798', '#364143'],
+  steel: ['#7e8b8d', '#eef3f2', '#aab6b6', '#f7faf9', '#8a9798'],
+  shade: ['#d6e1e3', '#8fa3a8', '#4d6066', '#222d32'],
+  rim: ['#6e4f13', '#f5d27a', '#c7962b', '#fbe7a4', '#6a4a10'],
+  rimLine: '#3b2907',
+  bulb: ['#ffffff', '#ffeaa3', '#f1b73a'],
+  bulbLine: '#a97a1c',
+  motor: ['#9aa7a8', '#4c595c', '#1b2326'],
+  cap: ['#ffffff', '#b9c4c6', '#4f5c5f'],
+  blade: ['#f2f7f7', '#c3cfd1', '#7b898c', '#3b4649'],
+  tip: '#e8b51c',
+  disc: 'rgba(205,225,230,0.13)',
+  panel: ['#f4fcfc', '#cfe8ea', '#9cc4cb', '#7fb0ba'],
+  panelLine: '#1f4a55',
+  rail: ['#f4f8f8', '#a5b2b3', '#58676a'],
+}
+// Every room material re-skins the three moving obstacles: lamp shade, fan paddles, sliding panel.
+const PALS = {
+  tile: PAL_STEEL,
+  metal: PAL_STEEL,
+  wood: {
+    ...PAL_STEEL,
+    rod: ['#4a2f16', '#c99358', '#8a5b2e', '#3a2210'],
+    steel: ['#6a4a26', '#e0b277', '#a8733c', '#ecc088', '#6a4a26'],
+    shade: ['#e0b074', '#b47d46', '#7a4f27', '#3a2210'],
+    rimLine: '#2a1a0a',
+    blade: ['#e6bd83', '#c4915a', '#94693a', '#5c3c1c'],
+    tip: '#3a2210',
+    disc: 'rgba(210,170,110,0.14)',
+    panel: ['#e0b074', '#c4915a', '#a8733c', '#7a4f27'],
+    panelLine: '#2a1a0a',
+    rail: ['#c99358', '#8a5b2e', '#563819'],
+  },
+  ice: {
+    ...PAL_STEEL,
+    rod: ['#4f98c2', '#f4fdff', '#a9dcf0', '#3a80b0'],
+    steel: ['#74b8dc', '#ffffff', '#bfe8f7', '#ffffff', '#74b8dc'],
+    shade: ['#f2fcff', '#bfe8f7', '#7fc0e6', '#3a80b0'],
+    rim: ['#3a80b0', '#e8f8ff', '#a9dcf0', '#ffffff', '#3a80b0'],
+    rimLine: '#1f5a80',
+    bulb: ['#ffffff', '#d6f6ff', '#7fd0f2'],
+    bulbLine: '#3a80b0',
+    motor: ['#d7f1fb', '#7fc0e6', '#2c6a94'],
+    cap: ['#ffffff', '#cdeefa', '#6fb4d8'],
+    blade: ['#ffffff', '#cdeefa', '#8cd0ee', '#4f98c2'],
+    tip: '#2c6a94',
+    disc: 'rgba(200,240,255,0.2)',
+    panel: ['#ffffff', '#d7f1fb', '#a6d8ee', '#74b8dc'],
+    panelLine: '#2c6a94',
+    rail: ['#ffffff', '#a9dcf0', '#5693b6'],
+  },
+  sandstone: {
+    ...PAL_STEEL,
+    rod: ['#745a2c', '#e2c690', '#a98042', '#4a3818'],
+    steel: ['#8a6a38', '#efd9aa', '#bd9a60', '#f4e1b8', '#8a6a38'],
+    shade: ['#ecd3a0', '#cfae74', '#a68248', '#6a5128'],
+    rim: ['#6a4a10', '#d8a84a', '#98692c', '#e8c070', '#6a4a10'],
+    blade: ['#f0dcae', '#d6b57c', '#ad8a50', '#745a2c'],
+    tip: '#7a3a1c',
+    disc: 'rgba(230,200,140,0.15)',
+    panel: ['#ecd3a0', '#cfae74', '#b8955a', '#8a6a38'],
+    panelLine: '#4a3818',
+    rail: ['#dcbc84', '#a98042', '#6e5424'],
+  },
+  basalt: {
+    ...PAL_STEEL,
+    rod: ['#201e24', '#8a868e', '#46434a', '#120f12'],
+    steel: ['#403d46', '#8a868e', '#605c66', '#9a909c', '#403d46'],
+    shade: ['#8a868e', '#605c66', '#3a373f', '#161216'],
+    rim: ['#5a2614', '#ff8a3a', '#c4501a', '#ffb070', '#5a2614'],
+    rimLine: '#1a0a04',
+    bulb: ['#fff1c8', '#ff9a4a', '#d4440e'],
+    bulbLine: '#7a2a0c',
+    motor: ['#605c66', '#3a373f', '#120f12'],
+    cap: ['#8a868e', '#4a474f', '#201e24'],
+    blade: ['#6e6a70', '#4a474f', '#2e2c33', '#161216'],
+    tip: '#ff6a1a',
+    disc: 'rgba(120,110,120,0.16)',
+    panel: ['#6e6a70', '#4a474f', '#2e2c33', '#1a161a'],
+    panelLine: '#0c0a0d',
+    rail: ['#7c7880', '#46434a', '#201e24'],
+  },
+  mossy: {
+    ...PAL_STEEL,
+    rod: ['#3c4630', '#b9c6a6', '#6c7a5c', '#223a1a'],
+    steel: ['#566448', '#c6d0b4', '#8a9a76', '#cbd8b8', '#566448'],
+    shade: ['#b8c2a6', '#8c9a7a', '#5f6c4e', '#2c3622'],
+    rim: ['#2e5026', '#7fb85a', '#46703a', '#a8d884', '#2e5026'],
+    rimLine: '#16280f',
+    blade: ['#aab59a', '#7e8c6e', '#566448', '#2c3622'],
+    tip: '#4f9a46',
+    disc: 'rgba(150,190,120,0.15)',
+    panel: ['#b8c2a6', '#8c9a7a', '#6c7a5c', '#4a5a3c'],
+    panelLine: '#2c3622',
+    rail: ['#aab59a', '#6c7a5c', '#3c4630'],
+  },
+  neon: {
+    ...PAL_STEEL,
+    rod: ['#13152c', '#6068a0', '#2c3158', '#080a1a'],
+    steel: ['#2c3260', '#8ea0ff', '#444b82', '#b0bcff', '#2c3260'],
+    shade: ['#6068a0', '#343a6a', '#1f2344', '#0a0c1e'],
+    rim: ['#7a1a8a', '#ff9af6', '#ff3df0', '#ffd0fb', '#7a1a8a'],
+    rimLine: '#35f0ff',
+    bulb: ['#ffffff', '#ffb0f8', '#ff3df0'],
+    bulbLine: '#ff3df0',
+    motor: ['#444b82', '#252a52', '#080a1a'],
+    cap: ['#8ea0ff', '#343a6a', '#0a0c20'],
+    blade: ['#4a5088', '#343a6a', '#222648', '#0c0e24'],
+    tip: '#35f0ff',
+    disc: 'rgba(80,220,255,0.12)',
+    panel: ['#8ef2ff', '#4ab8e0', '#343a6a', '#222648'],
+    panelLine: '#35f0ff',
+    rail: ['#6068a0', '#343a6a', '#13152c'],
+  },
+  circus: {
+    ...PAL_STEEL,
+    rod: ['#7a1c20', '#fff6e6', '#d1313a', '#5a0e12'],
+    steel: ['#a8841e', '#fff0b0', '#e0b42e', '#ffe48a', '#a8841e'],
+    shade: ['#ff8a8e', '#ee5e5e', '#d1313a', '#741018'],
+    rim: ['#a8841e', '#ffe48a', '#e0b42e', '#fff0b0', '#a8841e'],
+    rimLine: '#5a4208',
+    motor: ['#ff8a8e', '#d1313a', '#5a0e12'],
+    cap: ['#fff6e6', '#f1dfc0', '#d1313a'],
+    blade: ['#ffffff', '#fff6e6', '#ee5e5e', '#9a1c24'],
+    tip: '#2a52be',
+    disc: 'rgba(255,200,200,0.14)',
+    panel: ['#fff6e6', '#f1dfc0', '#ee9a9a', '#d1313a'],
+    panelLine: '#5a0e12',
+    rail: ['#fff6e6', '#d1313a', '#741018'],
+  },
+}
+let P = PAL_STEEL
+
 const parts = new WeakMap()
 function partsOf(bm) {
   let p = parts.get(bm)
@@ -24,7 +158,6 @@ function framed(c, owner, sig, px, py, e1x, e1y, e2x, e2y, ru, sx, sy, dpr, buil
   c.restore()
 }
 
-const STEEL = ['#7e8b8d', '#eef3f2', '#aab6b6', '#f7faf9', '#8a9798']
 
 // ---------------------------------------------------------------- pendulum
 function mountArt(reach, ru) {
@@ -36,9 +169,9 @@ function mountArt(reach, ru) {
     h: reach + ru * 0.08,
     draw(b) {
       const { c, linear, box, oval, radial } = b
-      c.fillStyle = linear(-rw, 0, rw, 0, '#43504f', '#dfe7e6', '#8c9999', '#3c4849')
+      c.fillStyle = linear(-rw, 0, rw, 0, ...P.rod)
       c.fillRect(-rw / 2, -reach, rw, reach)
-      box(-ru * 0.13, -ru * 0.07, ru * 0.26, ru * 0.05, 2, linear(-ru * 0.13, 0, ru * 0.13, 0, ...STEEL), '#2b3638', 1)
+      box(-ru * 0.13, -ru * 0.07, ru * 0.26, ru * 0.05, 2, linear(-ru * 0.13, 0, ru * 0.13, 0, ...P.steel), '#2b3638', 1)
       box(-ru * 0.065, -ru * 0.025, ru * 0.13, ru * 0.045, 2, linear(-ru * 0.065, 0, ru * 0.065, 0, '#5d6a6b', '#cbd5d4', '#566264'), '#232d2f', 1)
       oval(0, ru * 0.02, ru * 0.034, ru * 0.034, radial(-ru * 0.01, ru * 0.01, 0, 0, ru * 0.02, ru * 0.04, '#fff', '#8d9a9a', '#364143'), 0, '#1d2527', 1)
     },
@@ -80,7 +213,7 @@ function lampArt(bm, ru) {
       shade.lineTo(q0, top)
       shade.quadraticCurveTo(W * 0.44, top + H * 0.34, W / 2, L)
       shade.closePath()
-      c.fillStyle = linear(-W / 2, 0, W / 2, 0, [0, '#d6e1e3'], [0.16, '#8fa3a8'], [0.5, '#4d6066'], [1, '#222d32'])
+      c.fillStyle = linear(-W / 2, 0, W / 2, 0, [0, P.shade[0]], [0.16, P.shade[1]], [0.5, P.shade[2]], [1, P.shade[3]])
       c.fill(shade)
       c.strokeStyle = '#0a1012'
       c.lineWidth = 1.5
@@ -102,14 +235,14 @@ function lampArt(bm, ru) {
         c.stroke()
       }
       // Brass rim ring.
-      box(-W / 2 - 2, L - ru * 0.022, W + 4, ru * 0.044, ru * 0.02, linear(-W / 2, 0, W / 2, 0, '#6e4f13', '#f5d27a', '#c7962b', '#fbe7a4', '#6a4a10'), '#3b2907', 1)
+      box(-W / 2 - 2, L - ru * 0.022, W + 4, ru * 0.044, ru * 0.02, linear(-W / 2, 0, W / 2, 0, ...P.rim), P.rimLine, 1)
       // Exposed bulb with a warm halo.
       c.save()
       c.translate(0, L + ru * 0.055)
       c.scale(W * 0.52, ru * 0.3)
       oval(0, 0, 1, 1, radial(0, 0, 0, 0, 0, 1, 'rgba(255,236,170,0.55)', 'rgba(255,214,120,0.18)', 'rgba(255,200,90,0)'))
       c.restore()
-      oval(0, L + ru * 0.05, ru * 0.062, ru * 0.052, radial(-ru * 0.012, L + ru * 0.04, 0, 0, L + ru * 0.05, ru * 0.07, '#ffffff', '#ffeaa3', '#f1b73a'), 0, '#a97a1c', 1)
+      oval(0, L + ru * 0.05, ru * 0.062, ru * 0.052, radial(-ru * 0.012, L + ru * 0.04, 0, 0, L + ru * 0.05, ru * 0.07, ...P.bulb), 0, P.bulbLine, 1)
     },
   }
 }
@@ -136,11 +269,11 @@ function fanBackArt(bm, ru, reach) {
     draw(b) {
       const { c, linear, box, oval, radial } = b
       // Down-rod from the ceiling.
-      c.fillStyle = linear(-rw, 0, rw, 0, '#3e4a4d', '#dfe7e6', '#8a9798', '#364143')
+      c.fillStyle = linear(-rw, 0, rw, 0, ...P.rod)
       c.fillRect(-rw / 2, -reach, rw, reach)
-      box(-ru * 0.06, -ru * 0.3, ru * 0.12, ru * 0.045, 2, linear(-ru * 0.06, 0, ru * 0.06, 0, ...STEEL), '#2b3638', 1)
+      box(-ru * 0.06, -ru * 0.3, ru * 0.12, ru * 0.045, 2, linear(-ru * 0.06, 0, ru * 0.06, 0, ...P.steel), '#2b3638', 1)
       // Motor housing.
-      oval(0, 0, R, R, radial(-R * 0.3, -R * 0.3, 0, 0, 0, R, '#9aa7a8', '#4c595c', '#1b2326'), 0, '#0c1214', 1.4)
+      oval(0, 0, R, R, radial(-R * 0.3, -R * 0.3, 0, 0, 0, R, ...P.motor), 0, '#0c1214', 1.4)
       oval(0, 0, R * 0.8, R * 0.8, null, 0, 'rgba(255,255,255,0.18)', 1)
     },
   }
@@ -154,7 +287,7 @@ function fanCapArt(ru) {
     h: R * 2 + 4,
     draw(b) {
       const { c, oval, radial } = b
-      oval(0, 0, R, R, radial(-R * 0.35, -R * 0.4, 0, 0, 0, R, '#ffffff', '#b9c4c6', '#4f5c5f'), 0, '#1a2123', 1.2)
+      oval(0, 0, R, R, radial(-R * 0.35, -R * 0.4, 0, 0, 0, R, ...P.cap), 0, '#1a2123', 1.2)
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2 + Math.PI / 4
         oval(Math.cos(a) * R * 0.58, Math.sin(a) * R * 0.58, R * 0.1, R * 0.1, '#3b4649')
@@ -190,7 +323,7 @@ function bladeArt(bm, ru) {
       path.quadraticCurveTo(r - 0.5, w1 * 0.85, r - hw * 0.5, w1)
       path.bezierCurveTo(r * 0.72, w1 * 0.95, r * 0.4, w0 * 0.92, r0, w0)
       path.closePath()
-      c.fillStyle = linear(0, -w0, 0, w0, '#f2f7f7', '#c3cfd1', '#7b898c', '#3b4649')
+      c.fillStyle = linear(0, -w0, 0, w0, ...P.blade)
       c.fill(path)
       c.strokeStyle = '#121a1c'
       c.lineWidth = 1.5
@@ -218,7 +351,7 @@ function bladeArt(bm, ru) {
         c.stroke()
       }
       // Hazard stripes at the tip.
-      c.fillStyle = '#e8b51c'
+      c.fillStyle = P.tip
       c.fillRect(r - hw * 1.9, -hw, hw * 0.6, hw * 2)
       c.fillRect(r - hw * 0.95, -hw, hw * 0.45, hw * 2)
       c.restore()
@@ -247,7 +380,7 @@ function drawFan(c, m, bm, g, dpr, ru) {
   c.scale(sx, sy)
   c.beginPath()
   c.arc(0, 0, bm.r, 0, Math.PI * 2)
-  c.fillStyle = 'rgba(205,225,230,0.13)'
+  c.fillStyle = P.disc
   c.fill()
   c.lineWidth = 0.06
   c.strokeStyle = 'rgba(235,245,248,0.28)'
@@ -275,7 +408,7 @@ function panelArt(bm, ru, Lw) {
     draw(b) {
       const { c, linear, box, oval } = b
       const rnd = prng(Math.round(L * 7))
-      box(0, -T / 2, L, T, T * 0.1, linear(0, -T / 2, 0, T / 2, '#f4fcfc', '#cfe8ea', '#9cc4cb', '#7fb0ba'), '#1f4a55', 1.2)
+      box(0, -T / 2, L, T, T * 0.1, linear(0, -T / 2, 0, T / 2, ...P.panel), P.panelLine, 1.2)
       c.save()
       c.beginPath()
       c.rect(0, -T / 2, L, T)
@@ -302,7 +435,7 @@ function panelArt(bm, ru, Lw) {
       // Aluminium frame caps on both ends.
       const f = Math.max(5, ru * 0.075)
       for (const x0 of [0, L - f]) {
-        box(x0, -T * 0.56, f, T * 1.12, 2, linear(x0, 0, x0 + f, 0, ...STEEL), '#26323a', 1)
+        box(x0, -T * 0.56, f, T * 1.12, 2, linear(x0, 0, x0 + f, 0, ...P.steel), '#26323a', 1)
         for (const y of [-T * 0.3, T * 0.3]) oval(x0 + f / 2, y, f * 0.13, f * 0.13, '#2b3639')
       }
       // Recessed pull handle.
@@ -322,12 +455,12 @@ function railArt(Lw, ru) {
     h: T * 2.2,
     draw(b) {
       const { c, linear, box } = b
-      box(0, -T / 2, L, T, T * 0.3, linear(0, -T / 2, 0, T / 2, '#f4f8f8', '#a5b2b3', '#58676a'), '#1a2326', 1)
+      box(0, -T / 2, L, T, T * 0.3, linear(0, -T / 2, 0, T / 2, ...P.rail), '#1a2326', 1)
       c.fillStyle = 'rgba(8,16,18,0.7)'
       c.fillRect(3, -T * 0.13, L - 6, T * 0.26)
       c.fillStyle = 'rgba(255,255,255,0.6)'
       c.fillRect(3, -T / 2 + 1, L - 6, 1.2)
-      for (const x of [0, L]) box(x - 3.5, -T * 0.95, 7, T * 1.9, 2, linear(x - 3.5, 0, x + 3.5, 0, ...STEEL), '#1a2326', 1)
+      for (const x of [0, L]) box(x - 3.5, -T * 0.95, 7, T * 1.9, 2, linear(x - 3.5, 0, x + 3.5, 0, ...P.steel), '#1a2326', 1)
     },
   }
 }
@@ -340,7 +473,7 @@ function hangerArt(reach, ru) {
     h: reach,
     draw(b) {
       const { c, linear } = b
-      c.fillStyle = linear(-rw, 0, rw, 0, '#3e4a4d', '#e3ebea', '#8a9798', '#364143')
+      c.fillStyle = linear(-rw, 0, rw, 0, ...P.rod)
       c.fillRect(-rw / 2, -reach, rw, reach)
     },
   }
@@ -509,7 +642,8 @@ function hitRing(c, m, g, i) {
 
 export const OBSTACLE_KINDS = { pendulum: 1, fan: 1, slider: 1, pad: 1 }
 
-export function drawObstacle(b, m, bm, i, g) {
+export function drawObstacle(b, m, bm, i, g, material = 'tile') {
+  P = PALS[material] || PAL_STEEL
   const { c } = b
   const dpr = c.getTransform().a
   const ru = m.sy
