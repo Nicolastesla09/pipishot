@@ -63,6 +63,7 @@ import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT } from './dog.js'
 
 // Levels are a deterministic function of (stage index, career seed), including on retry.
 export const TOTAL_LEVELS = 40
+export const FULL_CAMPAIGN_ORDER = 2
 export const ROOM_COUNT = ROOM_NAMES.en.length
 
 export const LOCATIONS = ROOM_NAMES.en
@@ -367,16 +368,28 @@ export function shuffleOrder(seed) {
 }
 
 const orderCache = new Map()
-function getOrder(seed) {
-  if (!orderCache.has(seed)) {
+function getOrder(seed, orderVersion) {
+  const key = `${orderVersion}:${seed}`
+  if (!orderCache.has(key)) {
     if (orderCache.size > 32) orderCache.clear()
-    orderCache.set(seed, shuffleOrder(seed))
+    orderCache.set(key, orderVersion === FULL_CAMPAIGN_ORDER ? shuffleCampaign(seed) : shuffleOrder(seed))
   }
-  return orderCache.get(seed)
+  return orderCache.get(key)
+}
+
+function shuffleCampaign(seed) {
+  const rng = makeRng(seed ^ 0x531bd34f)
+  const slots = Array.from({ length: TOTAL_LEVELS }, (_, slot) => slot)
+  for (let i = slots.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[slots[i], slots[j]] = [slots[j], slots[i]]
+  }
+  return slots
 }
 // Which curated stage (0-39) the career `seed` serves at stage `index`. Seed 0 is the plain order.
-export function campaignSlot(index, seed = 0) {
-  return !seed || index === 0 ? index : getOrder(seed)[index]
+export function campaignSlot(index, seed = 0, orderVersion = 1) {
+  if (orderVersion === 1 && !seed) return index
+  return getOrder(seed, orderVersion)[index]
 }
 
 function cloneLevel(def, lang = 'en') {
@@ -524,19 +537,20 @@ function makeEndless(index, seed, prev) {
   return def
 }
 
-function rawLevel(index, seed = 0) {
+function rawLevel(index, seed = 0, orderVersion = 1) {
   const goals = randomGoals(index, seed)
   if (index < CAMPAIGN.length) {
-    const picked = CAMPAIGN[campaignSlot(index, seed)]
+    const picked = CAMPAIGN[campaignSlot(index, seed, orderVersion)]
     return { ...picked, goals, guide: guideFor(index) }
   }
   return endlessChain(seed, index)
 }
 
-// Run-time modifiers layered on any stage (campaign or endless): a guard dog with a 15 s clock
-// (from stage 15) and a drunk stickman (from stage 7). Both are seeded, so a retry meets the same stage.
-export function levelAt(index, seed = 0, lang = 'en') {
-  const level = cloneLevel(rawLevel(index, seed), lang)
+// The full permutation and the challenges are both seeded. Legacy campaigns and endless keep
+// their original scheduling rules.
+export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
+  const level = cloneLevel(rawLevel(index, seed, orderVersion), lang)
+  const fullCampaign = index < TOTAL_LEVELS && orderVersion === FULL_CAMPAIGN_ORDER
   if (index < TOTAL_LEVELS) {
     const variant = OFFICE_ROOMS.indexOf(level.room)
     if (variant !== -1) {
@@ -545,12 +559,12 @@ export function levelAt(index, seed = 0, lang = 'en') {
       return level
     }
   }
-  if (index < TOTAL_LEVELS ? campaignDogs(seed).has(index) : hasDog(index, seed)) {
+  if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : hasDog(index, seed)) {
     level.dog = dogOf(index, seed)
     level.timeLimit = DOG_TIME_LIMIT
   }
   // A guard-dog stage already has the clock against you: it never stacks with a drunk stickman.
-  const drunk = level.dog ? 0 : drunkOf(index, seed)
+  const drunk = level.dog ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
   if (drunk) level.drunk = drunk
   return level
 }
@@ -635,19 +649,21 @@ export function demoLevel(name, lang = 'en') {
 }
 
 const dogOrders = new Map()
-function campaignDogs(seed) {
-  if (dogOrders.has(seed)) return dogOrders.get(seed)
+function campaignDogs(seed, orderVersion) {
+  const key = `${orderVersion}:${seed}`
+  if (dogOrders.has(key)) return dogOrders.get(key)
   if (dogOrders.size > 32) dogOrders.clear()
+  const fullCampaign = orderVersion === FULL_CAMPAIGN_ORDER
   const eligible = []
-  for (let index = 14; index < TOTAL_LEVELS; index++) {
-    if (!OFFICE_ROOMS.includes(CAMPAIGN[campaignSlot(index, seed)].room)) eligible.push(index)
+  for (let index = fullCampaign ? 0 : 14; index < TOTAL_LEVELS; index++) {
+    if (!OFFICE_ROOMS.includes(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)) eligible.push(index)
   }
-  const dogs = new Set(eligible.filter((index) => hasDog(index, seed)))
+  const dogs = new Set(eligible.filter((index) => hasDog(index, seed, fullCampaign ? 0 : undefined)))
   if (!dogs.size) {
     // Reserve a dog before the last slot so the endless boundary stays unchanged.
-    const pool = eligible.filter((index) => index < TOTAL_LEVELS - 1)
+    const pool = fullCampaign ? eligible : eligible.filter((index) => index < TOTAL_LEVELS - 1)
     dogs.add(pool[Math.floor(makeRng(seed ^ 0x362972af)() * pool.length)])
   }
-  dogOrders.set(seed, dogs)
+  dogOrders.set(key, dogs)
   return dogs
 }

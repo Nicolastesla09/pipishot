@@ -226,3 +226,24 @@ test('endless stages use the original room pool and climate, mix static and movi
   for (const k of ['ceiling', 'backwall', 'cushion', 'wall', 'lift', 'move', 'pendulum', 'fan', 'slider', 'pad', 'rope']) assert.ok(kinds.has(k), k)
   assert.ok(ropes > 10)
 })
+
+test('full campaign puts all 40 rooms in the opening slot across seeds', () => {
+  const firstRooms = new Set()
+  const challenges = new Set()
+  for (let seed = 0; seed < 1024; seed++) {
+    const levels = Array.from({ length: 40 }, (_, i) => levelAt(i, seed, 'en', 2))
+    assert.equal(new Set(levels.map(l => l.room)).size, 40)
+    assert.equal(levels.filter(l => l.boss && l.timeLimit === 15).length, 3)
+    assert.ok(levels.some(l => l.dog && l.timeLimit === 15))
+    assert.ok(levels.every(l => !((l.dog || l.boss) && l.drunk) && !(l.dog && l.boss)))
+    const first = levels[0]
+    assert.deepEqual(first, levelAt(0, seed, 'en', 2))
+    firstRooms.add(first.room)
+    if (first.dog) challenges.add('dog')
+    if (first.boss) challenges.add('boss')
+    if (first.drunk) challenges.add('drunk')
+    assert.deepEqual(levelAt(40, seed, 'en', 2), levelAt(40, seed), 'endless order stays compatible')
+  }
+  assert.equal(firstRooms.size, 40)
+  assert.deepEqual(challenges, new Set(['dog', 'boss', 'drunk']))
+})

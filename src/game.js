@@ -30,7 +30,7 @@ export class Game {
     this.rankPoints = opts.points || 0
     this.evolution = characterLevel(this.rankPoints, this.lang)
     this.drinkInfo = characterDrink(this.rankPoints, this.lang)
-    this.level = { ...levelAt(index, this.seed, this.lang), windShift: 0, xShift: 0 }
+    this.level = { ...levelAt(index, this.seed, this.lang, opts.orderVersion), windShift: 0, xShift: 0 }
     this.toilet = toilet || defaultToilet(index)
     this.aspect = 1
     this.zone = ''

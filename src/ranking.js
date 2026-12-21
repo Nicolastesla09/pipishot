@@ -1,3 +1,4 @@
+import { FULL_CAMPAIGN_ORDER, TOTAL_LEVELS } from './levels.js'
 import { TANK } from './physics.js'
 import { cleanName, newPid, validPid } from './world.js'
 import { EVOLUTION_NAMES, drinkMeta, normalizeLang, t } from './i18n.js'
@@ -114,6 +115,7 @@ export function allEvolutions(lang = 'en') {
 function defaultRun() {
   return {
     round: 0,
+    orderVersion: FULL_CAMPAIGN_ORDER,
     score: 0,
     streak: 0,
     bottles: START_ITEMS,
@@ -167,12 +169,14 @@ export function retryRun(data, game) {
 
 // A stage that was started (water fired or an aim support used) is flagged active in the save, so
 // closing or reloading the page mid-stage cannot be used as a free retry that keeps the streak.
-// Called once on load: the first reload counts as the stage's retry, a reload after a retry forfeits the run.
+// The active attempt is settled separately in skill rating. A shuffled campaign keeps its
+// current room on every reload, including after the regular retry has been spent.
 export function reloadPenalty(data) {
   const run = data.run
   if (!run?.active) return null
   run.active = false
-  if (!run.retried) {
+  const keepCampaign = run.orderVersion === FULL_CAMPAIGN_ORDER && run.round < TOTAL_LEVELS
+  if (!run.retried || keepCampaign) {
     run.streak = 0
     run.retried = true
     return 'retry'
@@ -212,6 +216,7 @@ export function career(stored) {
   const run =
     rawRun && typeof rawRun === 'object'
       ? {
+          orderVersion: rawRun.orderVersion === FULL_CAMPAIGN_ORDER ? FULL_CAMPAIGN_ORDER : 1,
           round: Math.max(0, Number.isInteger(rawRun.round) ? rawRun.round : 0),
           score: Math.max(0, Number.isSafeInteger(rawRun.score) ? rawRun.score : 0),
           streak: Math.max(0, Number.isInteger(rawRun.streak) ? rawRun.streak : 0),

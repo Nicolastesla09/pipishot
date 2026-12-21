@@ -5,7 +5,7 @@ import { pose, bodyCollider } from './rig.js'
 import { paintRoom, sunlight, foregroundWeather, contact, weatherTint } from './room.js'
 import { drawBumpers, obstruction } from './bumpers.js'
 import { drawRope } from './circus.js'
-import { floorWater, aim, stream } from './water.js'
+import { floorWater, aim, drawOutlet, stream } from './water.js'
 import { toiletSprite } from './toilets.js'
 import { drawBoss } from './bossart.js'
 import { drawDog } from './dogart.js'
@@ -49,6 +49,7 @@ let w,
   reserve = 0,
   qualityCap = 2,
   sizedAt = 0
+let safeTop = 0
 let lastGame
 export function getZoom() {
   return { mode: zoomMode, factor: userZoom, percent: Math.round(userZoom * 100) }
@@ -84,6 +85,7 @@ function resize(repaint = false) {
   const nextGround = Math.round(meterTop - clamp(nextH * 0.017, 4, 20))
   roomAbove = nextGround - bannerBottom - 12
   reserve = envHud ? Math.max(0, envHud.getBoundingClientRect().bottom - bannerBottom) : 0
+  safeTop = bannerBottom + reserve + 4
   const sized = nextDpr !== dpr || nextW !== w || nextH !== h
   const regrounded = nextGround !== ground
   dpr = nextDpr
@@ -141,7 +143,7 @@ function metrics(g) {
   }
   // Tightrope: the raised stickman (head about 1.9 m above the wire) must stay in frame.
   if (g.level.rope) stagePeak = Math.max(stagePeak, standY(g.level) + 2.1)
-  const hudReserve = envHud && w * 0.8 < h && w < 741 ? reserve : 0
+  const hudReserve = reserve + (g.level.rope ? 18 : 0)
   const fitScale = clamp((roomAbove - hudReserve) / (baseY * (stagePeak + 0.12)), 0.46, 1)
   const targetZoom = fitScale * userZoom
   zoom = lastGame === g && g.motion ? zoom + (targetZoom - zoom) * 0.22 : targetZoom
@@ -242,9 +244,15 @@ function drawSpeech(b, m, g, p) {
   const tw = c.measureText(text).width
   const bw = Math.min(w - 20, tw + padX * 2)
   const bh = fontSize + padY * 2
-  const bx = clamp(anchorX - bw * 0.25, 10, w - bw - 10)
-  const by = Math.max(12, anchorY - bh - 12)
+  const above = anchorY - bh - 12
+  const beside = m.h <= 560 && m.w > m.h && g.level.rope &&
+    above < safeTop && w - anchorX > bw + 66
+  const bx = beside ? anchorX + 54 : clamp(anchorX - bw * 0.25, 10, w - bw - 10)
+  const by = Math.max(safeTop, above)
   const tailX = clamp(anchorX, bx + 14, bx + bw - 14)
+  const tail = beside
+    ? [[bx + 1, by + 8], [bx - 9, by + 13], [bx + 1, by + 18]]
+    : [[tailX - 6, by + bh - 1], [tailX + 2, by + bh + 9], [tailX + 8, by + bh - 1]]
 
   // Drop shadow & comic speech bubble
   c.shadowColor = '#04121966'
@@ -255,18 +263,18 @@ function drawSpeech(b, m, g, p) {
   c.shadowOffsetY = 0
   // Comic tail
   c.beginPath()
-  c.moveTo(tailX - 6, by + bh - 1)
-  c.lineTo(tailX + 2, by + bh + 9)
-  c.lineTo(tailX + 8, by + bh - 1)
+  c.moveTo(...tail[0])
+  c.lineTo(...tail[1])
+  c.lineTo(...tail[2])
   c.closePath()
   c.fillStyle = '#fffffff2'
   c.fill()
   c.strokeStyle = '#10242c'
   c.lineWidth = 2
   c.beginPath()
-  c.moveTo(tailX - 6, by + bh - 1)
-  c.lineTo(tailX + 2, by + bh + 9)
-  c.lineTo(tailX + 8, by + bh - 1)
+  c.moveTo(...tail[0])
+  c.lineTo(...tail[1])
+  c.lineTo(...tail[2])
   c.stroke()
   // Text
   c.fillStyle = '#10242c'
@@ -358,8 +366,10 @@ export function draw(g) {
   drawBoss(b, m, g)
   const p = drawActor(m, g, t)
   foregroundWeather(b, m, t, level)
-  if ((!g.firing || g.supportActive) && !g.ended && g.spent < TANK && !g.mop && !g.shotBlock)
-    aim(b, m, g, forecast, t)
+  if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
+    if (p.shotAngle !== null) drawOutlet(c, m, g, p.shotAngle)
+    if (!g.firing || g.supportActive) aim(b, m, g, forecast, t, p.shotAngle)
+  }
   stream(b, m, g)
   drawSpeech(b, m, g, p)
 }

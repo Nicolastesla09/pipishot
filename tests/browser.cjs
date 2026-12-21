@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const { chromium } = require('playwright')
 const url = process.env.GAME_URL || 'http://127.0.0.1:3000/'
-const out = 'output/playwright/'
+const out = process.env.SCREENSHOT_DIR || 'output/playwright/'
 fs.mkdirSync(out, { recursive: true })
 const errors = []
 const capture = (page, name) => page.screenshot({ path: out + name + '.png' })
@@ -14,9 +14,19 @@ async function load(browser, opts = {}, offline = false) {
     if (e.type() === 'error') errors.push(e.text())
   })
   if (offline) {
+    // The offline win fixture needs a known first room without persistent storage.
+    await p.evaluate(() => { Math.random = () => 145.5 / 0x7fffffff })
     await p.context().setOffline(true)
     await p.setContent(fs.readFileSync('./dist/index.html', 'utf8'))
-  } else await p.goto(url)
+  } else {
+    await p.route('**/api/**', route => route.fulfill({ json: { rank: null, top: [] } }))
+    await p.addInitScript(() => {
+      if (!localStorage.getItem('pipi-duck-1')) {
+        localStorage.setItem('pipi-duck-1', JSON.stringify({ seed: 145, run: { orderVersion: 2 } }))
+      }
+    })
+    await p.goto(url)
+  }
   await p.evaluate(() => document.fonts.ready)
   return p
 }
@@ -52,16 +62,26 @@ async function layout(browser) {
         '#lang',
         '#zoom',
         '#fire',
+        '#clock',
+        '#wind',
+        '#drunkTag',
+        '#notice',
+        '#wcSign',
         '#angle',
         '#power',
       ]
-      const rects = ids.map((id) => document.querySelector(id).getBoundingClientRect())
-      return ids.filter((id, i) => {
+      const visible = ids.filter((id) => {
+        const el = document.querySelector(id)
+        return el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'
+      })
+      const rects = visible.map((id) => document.querySelector(id).getBoundingClientRect())
+      return visible.filter((id, i) => {
         const r = rects[i]
         if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return true
         return rects.some(
           (b, j) =>
-            i !== j && r.top < b.bottom && r.bottom > b.top && r.right > b.left && r.left < b.right,
+            i !== j && !document.querySelector(id).contains(document.querySelector(visible[j])) &&
+            !document.querySelector(visible[j]).contains(document.querySelector(id)) && r.top < b.bottom && r.bottom > b.top && r.right > b.left && r.left < b.right,
         )
       })
     })
@@ -141,6 +161,16 @@ async function desktop(browser) {
   await p.getByRole('button', { name: 'Tap again to confirm' }).click()
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await remaining(), 100)
+  const reset = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+  assert.equal(reset.run.orderVersion, 2)
+  assert.notEqual(reset.seed, 145)
+  // Use a reproducible opening for the fixed-angle win assertions below.
+  await setSave(p, {
+    ...reset,
+    seed: 145,
+    attempt: null,
+    run: { ...reset.run, active: false, retried: false },
+  })
   await win(p)
   await capture(p, 'win')
   await dialog.getByRole('button', { name: 'Ranking' }).click()
@@ -303,7 +333,7 @@ async function savedLevels(browser) {
 }
 async function reviveAndTimer(browser) {
   const page = await load(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-  await setSave(page, { seed: 660, sound: false })
+  await setSave(page, { seed: 145, sound: false, run: { orderVersion: 2 } })
   await page.locator('#power').press('Home')
   await page.keyboard.down('Space')
   await page.locator('[data-action=revive]').waitFor()
@@ -329,9 +359,8 @@ async function reviveAndTimer(browser) {
   await mop.tap()
   await page.locator('#fire').waitFor()
   assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
-  const { levelAt } = await import('../src/levels.js')
-  const boss = Array.from({length: 40}, (_, i) => i).find(i => levelAt(i, 660).boss)
-  await setSave(page, { seed: 660, sound: false, run: { round: boss } })
+  // This seed opens with a boss under the new shuffle rules.
+  await setSave(page, { seed: 4, sound: false, run: { orderVersion: 2 } })
   const clock = page.locator('#clock')
   await clock.waitFor()
   await page.locator('#pause').tap()
@@ -345,12 +374,170 @@ async function reviveAndTimer(browser) {
   await page.close()
   console.log('Touch scrub, reload, held key, pause and boss timeout OK')
 }
+async function shuffledSway(browser) {
+  for (const mobile of [false, true]) {
+    const page = await load(browser, {
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 760 },
+      isMobile: mobile,
+      hasTouch: mobile,
+    })
+    await page.addInitScript(() => {
+      // Observe the actual rendered outline without adding a public game hook.
+      const ctx = CanvasRenderingContext2D.prototype
+      const move = ctx.moveTo
+      const line = ctx.lineTo
+      const stroke = ctx.stroke
+      const paths = new WeakMap()
+      window.swayAngles = []
+      ctx.moveTo = function(x, y) {
+        if (this.canvas.id === 'scene') paths.set(this, [x, y])
+        return move.call(this, x, y)
+      }
+      ctx.lineTo = function(x, y) {
+        const path = paths.get(this)
+        if (path) path.splice(2, 2, x, y)
+        return line.call(this, x, y)
+      }
+      ctx.stroke = function(...args) {
+        const path = paths.get(this)
+        if (this.strokeStyle === '#fff3bb' && path?.length === 4) {
+          window.swayAngles.push(Math.atan2(path[1] - path[3], path[2] - path[0]))
+        }
+        return stroke.apply(this, args)
+      }
+    })
+    await setSave(page, { seed: 23, sound: false, run: { orderVersion: 2 } })
+    await page.locator('#drunkTag').waitFor()
+    await page.waitForFunction(() => Math.max(...window.swayAngles) - Math.min(...window.swayAngles) > 0.08)
+    assert.equal(await page.locator('#angle').inputValue(), '48')
+    assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
+    await capture(page, mobile ? 'shuffled-sway-touch' : 'shuffled-sway-desktop')
+    if (mobile) {
+      const box = await page.locator('#fire').boundingBox()
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      })
+      await page.waitForFunction(() => +document.querySelector('#tank').getAttribute('aria-valuenow') < 100)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } else {
+      await page.keyboard.down('Space')
+      await page.waitForFunction(() => +document.querySelector('#tank').getAttribute('aria-valuenow') < 100)
+      await page.keyboard.up('Space')
+    }
+    await page.reload()
+    await page.locator('#drunkTag').waitFor()
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+    assert.equal(saved.seed, 23)
+    assert.equal(saved.run.round, 0)
+    assert.equal(saved.run.orderVersion, 2)
+    await page.close()
+  }
+  console.log('Opening drunk room sways before launch and survives reload on desktop and touch')
+}
+async function compactHUD(browser) {
+  for (const [width, height, seed, lang] of [
+    [320, 568, 4, 'es'], [390, 844, 4, 'en'], [568, 320, 21, 'es'],
+    [844, 390, 4, 'es'], [1440, 900, 4, 'en'],
+    [320, 568, 145, 'en'], [390, 844, 23, 'es'],
+  ]) {
+    const mobile = width < 1000
+    const page = await load(browser, {
+      viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
+    })
+    await setSave(page, { seed, sound: false, lang, run: { orderVersion: 2 } })
+    const label = width + 'x' + height + '-' + seed + '-' + lang
+    const clock = page.locator('#clock')
+    const sign = page.locator('#wcSign')
+    const fire = page.locator('#fire')
+    const tank = page.locator('#tank')
+    const remaining = async () => Number(await tank.getAttribute('aria-valuenow'))
+    const timed = seed === 4 || seed === 21
+    assert.equal(await page.locator('#physics').isVisible(), false)
+    assert.equal(await sign.isVisible(), timed)
+    if (mobile) {
+      assert.equal(await page.locator('#zoom').isVisible(), false)
+      for (const id of ['pause', 'drink', 'support', 'fire', 'angle', 'power']) {
+        const size = await page.locator('#' + id).boundingBox()
+        assert.ok(size.height >= 44 && size.width >= 44, label + ' ' + id + ' touch target')
+      }
+    }
+    assert.ok(await fire.evaluate(el => [...el.children].every(child => {
+      const inside = child.getBoundingClientRect()
+      const button = el.getBoundingClientRect()
+      return inside.left >= button.left && inside.right <= button.right
+    })), label + ' Fire label fits')
+    await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded')
+    await page.waitForTimeout(1000)
+    await capture(page, label + (timed ? '-clear' : ''))
+    const footprint = await page.evaluate(() => ({
+      hudBottom: Math.round(Math.max(document.querySelector('header').getBoundingClientRect().bottom,
+        document.querySelector('#env-hud').getBoundingClientRect().bottom)),
+      deckHeight: Math.round(document.querySelector('.deck').getBoundingClientRect().height),
+    }))
+    console.log(label, footprint)
+    if (height > width && mobile) {
+      assert.ok(footprint.hudBottom <= 120)
+      assert.ok(footprint.deckHeight <= (width === 320 ? 210 : 230))
+    }
+    if (timed) {
+      const readyFire = await fire.boundingBox()
+      await page.locator('#wcSign[data-state=wait]').waitFor()
+      assert.deepEqual(await fire.boundingBox(), readyFire, 'Fire stays in place when the room locks')
+      assert.equal(await clock.evaluate(el => getComputedStyle(el).animationName), 'none')
+      assert.equal(await fire.innerText(), lang === 'es' ? 'ESPERA' : 'WAIT')
+      assert.equal(await fire.getAttribute('aria-disabled'), 'true')
+      await capture(page, label + '-wait')
+      let release
+      if (seed === 21) {
+        const touch = await page.context().newCDPSession(page)
+        const b = await fire.boundingBox()
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }],
+        })
+        release = () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      } else {
+        await page.keyboard.down('Space')
+        release = () => page.keyboard.up('Space')
+      }
+      await page.locator('#wcSign[data-state=clear]').waitFor()
+      assert.match(await fire.innerText(), /RELEASE|SUELTA/)
+      assert.equal(await remaining(), 100)
+      await capture(page, label + '-release')
+      await release()
+      await page.waitForFunction(() => !document.querySelector('#fire').hasAttribute('aria-disabled'))
+      await page.keyboard.down('Space')
+      await page.waitForFunction(() => +document.querySelector('#tank').getAttribute('aria-valuenow') < 100)
+      await page.keyboard.up('Space')
+    }
+    if (width === 320 && seed === 4) {
+      await page.locator('#pause').tap()
+      const paused = await clock.innerText()
+      await page.locator('[data-action="physics"]').tap()
+      assert.equal(await page.locator('[data-action="physics"]').getAttribute('aria-checked'), 'true')
+      assert.equal(await page.locator('#physics small').count(), 2)
+      await page.locator('[data-action="zoom:in"]').tap()
+      assert.equal(await page.locator('[data-action="zoom:fit"]').innerText(), '115%')
+      await page.locator('[data-action="zoom:fit"]').tap()
+      await page.locator('[data-action="lang:en"]').tap()
+      assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+      assert.equal(await clock.innerText(), paused)
+      await page.locator('[data-action="resume"]').first().tap()
+      assert.equal(await page.locator('#physics small').first().isVisible(), true)
+      await capture(page, label + '-physics')
+      await page.locator('#runBadge').tap()
+      await page.locator('dialog[data-mode=ranking]').waitFor()
+    }
+    await page.close()
+  }
+  console.log('Compact HUD screenshots, touch targets, pause settings, and timed shot locks OK')
+}
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer }
+    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, shuffledSway, compactHUD }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

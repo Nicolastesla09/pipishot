@@ -71,18 +71,18 @@ function roll(index, seed) {
   s = Math.imul(s ^ (s >>> 13), 3266489917)
   return ((s ^ (s >>> 16)) >>> 0) / 4294967296
 }
-export function hasDog(index, seed = 0) {
-  if (index < DOG_FROM_INDEX) return false
+export function hasDog(index, seed = 0, from = DOG_FROM_INDEX) {
+  if (index < from) return false
   if (roll(index, seed) >= DOG_SHARE) return false
-  return !(index > DOG_FROM_INDEX && roll(index - 1, seed) < DOG_SHARE)
+  return !(index > from && roll(index - 1, seed) < DOG_SHARE)
 }
 export const dogOf = (index, seed = 0) => ({ seed: Math.floor(roll(index, seed + 7) * 0x7fffffff) + 1 })
 
 // Drunk stickman: from stage 7 (0-based 6), about a third of stages. 0.3 (tipsy) .. 1 (hammered).
 export const DRUNK_FROM_INDEX = 6
 export const DRUNK_SHARE = 0.35
-export function drunkOf(index, seed = 0) {
-  if (index < DRUNK_FROM_INDEX) return 0
+export function drunkOf(index, seed = 0, from = DRUNK_FROM_INDEX) {
+  if (index < from) return 0
   if (roll(index, seed + 31) >= DRUNK_SHARE) return 0
   return Math.round((0.3 + 0.7 * roll(index, seed + 63)) * 100) / 100
 }

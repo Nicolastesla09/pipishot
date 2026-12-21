@@ -1,4 +1,4 @@
-import { ORIGIN, clamp, windAt, targetX, originOf, standY, ropeBalance } from './physics.js'
+import { effectiveShot, ORIGIN, clamp, windAt, targetX, originOf, standY, ropeBalance } from './physics.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -107,6 +107,7 @@ export function pose(g, t) {
   else if (weather === 'fog') mood = 'peering'
   else if (weather === 'wind' || weather === 'storm') mood = 'bracing'
   return {
+    shotAngle: g.level.drunk ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
     hip,
     shoulders,
     head,

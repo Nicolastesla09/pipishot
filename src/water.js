@@ -1,7 +1,28 @@
-import { RIM, clamp, targetX, originOf } from './physics.js'
+import { RIM, clamp, effectiveShot, targetX, originOf } from './physics.js'
+
+// A short direction marker drawn from the same release point as the liquid.
+export function drawOutlet(c, m, game, angle) {
+  const a = angle * Math.PI / 180
+  const o = originOf(game.level, game.time)
+  const x = m.X(o.x)
+  const y = m.Y(o.y)
+  const endX = m.X(o.x + 0.56 * Math.cos(a))
+  const endY = m.Y(o.y + 0.56 * Math.sin(a))
+  c.save()
+  c.beginPath()
+  c.moveTo(x, y)
+  c.lineTo(endX, endY)
+  c.lineWidth = 5
+  c.strokeStyle = '#282525'
+  c.stroke()
+  c.lineWidth = 2.4
+  c.strokeStyle = '#fff3bb'
+  c.stroke()
+  c.restore()
+}
 
 // Sample guide dots at equal screen distances so the portrait projection stays legible.
-export function aim(b, m, game, forecast, t) {
+export function aim(b, m, game, forecast, t, shotAngle) {
   const { c, oval, stroke, linear, radial } = b
   const { X, Y, u } = m
   const { path } = forecast
@@ -12,7 +33,9 @@ export function aim(b, m, game, forecast, t) {
   // There may be too little free space between the glove and the torso
   // even for one guide dot. Keep the selected direction visible there.
   if (forecast.type === 'self' && forecast.age < 0.13) {
-    const angle = (game.angle * Math.PI) / 180
+    const angle = ((shotAngle ?? effectiveShot(
+      game.angle, game.power, game.stamina, game.level, game.time, 0, game.activeSwayScale,
+    ).angle) * Math.PI) / 180
     c.save()
     const o = originOf(game.level, game.time)
     c.translate(X(o.x), Y(o.y))
