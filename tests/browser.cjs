@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const { chromium } = require('playwright')
 const url = process.env.GAME_URL || 'http://127.0.0.1:3000/'
@@ -6,12 +7,16 @@ const out = process.env.SCREENSHOT_DIR || 'output/playwright/'
 fs.mkdirSync(out, { recursive: true })
 const errors = []
 const capture = (page, name) => page.screenshot({ path: out + name + '.png' })
-async function load(browser, opts = {}, offline = false) {
+async function load(browser, opts = {}, offline = false, mockedErrors = []) {
   const p = await browser.newPage(opts)
   p.setDefaultTimeout(12000)
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('console', (e) => {
-    if (e.type() === 'error') errors.push(e.text())
+    if (e.type() !== 'error') return
+    const expected = mockedErrors.some(([endpoint, status]) =>
+      e.location().url.includes('/api/' + endpoint) &&
+      e.text().startsWith('Failed to load resource: the server responded with a status of ' + status + ' '))
+    if (!expected) errors.push(e.text())
   })
   if (offline) {
     // The offline win fixture needs a known first room without persistent storage.
@@ -19,7 +24,7 @@ async function load(browser, opts = {}, offline = false) {
     await p.context().setOffline(true)
     await p.setContent(fs.readFileSync('./dist/index.html', 'utf8'))
   } else {
-    await p.route('**/api/**', route => route.fulfill({ json: { rank: null, top: [] } }))
+    await p.route('**/api/**', route => route.fulfill({ json: { rank: 0, total: 0, myScore: 0, top: [] } }))
     await p.addInitScript(() => {
       if (!localStorage.getItem('pipi-duck-1')) {
         localStorage.setItem('pipi-duck-1', JSON.stringify({ seed: 145, run: { orderVersion: 2 } }))
@@ -453,7 +458,9 @@ async function compactHUD(browser) {
     const tank = page.locator('#tank')
     const remaining = async () => Number(await tank.getAttribute('aria-valuenow'))
     const timed = seed === 4 || seed === 21
-    assert.equal(await page.locator('#physics').isVisible(), false)
+    assert.equal(await page.locator('#physics').isVisible(), true)
+    assert.match(await page.locator('#physics').innerText(), /m\/s.*m\/s²/s)
+    assert.equal(await page.locator('#physics small').count(), 0)
     assert.equal(await sign.isVisible(), timed)
     if (mobile) {
       assert.equal(await page.locator('#zoom').isVisible(), false)
@@ -513,9 +520,7 @@ async function compactHUD(browser) {
     if (width === 320 && seed === 4) {
       await page.locator('#pause').tap()
       const paused = await clock.innerText()
-      await page.locator('[data-action="physics"]').tap()
-      assert.equal(await page.locator('[data-action="physics"]').getAttribute('aria-checked'), 'true')
-      assert.equal(await page.locator('#physics small').count(), 2)
+      assert.equal(await page.locator('[data-action="physics"]').count(), 0)
       await page.locator('[data-action="zoom:in"]').tap()
       assert.equal(await page.locator('[data-action="zoom:fit"]').innerText(), '115%')
       await page.locator('[data-action="zoom:fit"]').tap()
@@ -523,7 +528,7 @@ async function compactHUD(browser) {
       assert.equal(await page.locator('html').getAttribute('lang'), 'en')
       assert.equal(await clock.innerText(), paused)
       await page.locator('[data-action="resume"]').first().tap()
-      assert.equal(await page.locator('#physics small').first().isVisible(), true)
+      assert.equal(await page.locator('#physics').isVisible(), true)
       await capture(page, label + '-physics')
       await page.locator('#runBadge').tap()
       await page.locator('dialog[data-mode=ranking]').waitFor()
@@ -532,12 +537,125 @@ async function compactHUD(browser) {
   }
   console.log('Compact HUD screenshots, touch targets, pause settings, and timed shot locks OK')
 }
+async function runnerLook(browser) {
+  let expected
+  for (const mobile of [false, true]) {
+    const p = await load(browser, { viewport: mobile ? { width: 390, height: 844 } :
+      { width: 1440, height: 900 }, hasTouch: mobile, isMobile: mobile, reducedMotion: 'reduce' })
+    await p.addInitScript(() => {
+      const draw = CanvasRenderingContext2D.prototype.drawImage
+      CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
+        if (this.canvas.id === 'scene' && source.width === 620 && source.height === 600) window.runnerLayer = source
+        return draw.call(this, source, ...args)
+      }
+    })
+    for (const points of [0, 1823, 2400]) {
+      await setSave(p, { seed: 145, sound: false, run: { orderVersion: 2 },
+        best: points ? [3] : [], records: points ? [{ points, hits: 100, time: 4 }] : [] })
+      await p.waitForFunction(() => window.runnerLayer)
+      const digest = createHash('sha256').update(await p.evaluate(() => window.runnerLayer.toDataURL())).digest('hex')
+      expected ||= digest
+      if (points < 2100) assert.equal(digest, expected)
+      else assert.notEqual(digest, expected)
+      await capture(p, 'runner-' + (mobile ? 'mobile' : 'desktop') + '-' + points)
+    }
+    await p.close()
+  }
+  console.log('Canvas runner pixels match for 0/1823 points on mobile and desktop; Ninja differs')
+}
+
+async function globalRank(browser) {
+  const page = await load(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+    false, [['rank', 503], ['score', 429]])
+  const pid = '1'.repeat(32)
+  let offline = false, rateLimited = false, savedScore = 0, savedName = '', posts = 0, projected = 6
+  await page.route('**/api/**', async route => {
+    const req = route.request()
+    if (offline) return route.fulfill({ status: 503, json: {} })
+    if (req.method() === 'POST') {
+      posts++
+      if (rateLimited) return route.fulfill({ status: 429, json: {} })
+      const { pid: sentId, name, score } = req.postDataJSON()
+      assert.equal(sentId, pid)
+      savedScore = Math.max(savedScore, score)
+      savedName = name
+    }
+    const estimate = new URL(req.url()).searchParams.get('candidate')
+    return route.fulfill({ json: { rank: savedScore ? 6 : 0, total: savedScore ? 6 : 5,
+      myScore: savedScore, myName: savedName, projectedRank: estimate ? projected : null,
+      top: [900, 900, 800, 700, 600].map((score, i) => ({ score, name: 'Guest ' + i, rank: [1, 1, 3, 4, 5][i] })),
+    } })
+  })
+  const fixture = { pid, seed: 145, sound: false,
+    run: { orderVersion: 2, score: 500, bottles: 0 } }
+  await setSave(page, fixture)
+  await page.locator('#runBadge').tap()
+  await page.locator('.world-top tr').first().waitFor()
+  assert.equal(await page.locator('.world-top tr').count(), 5)
+  assert.match(await page.locator('.world').innerText(), /no posted rank/)
+  await page.locator('#nameInput').fill('Pipí')
+  await page.locator('#nameInput').press('Enter')
+  assert.equal(posts, 0)
+  async function lose() {
+    await page.locator('#angle').press('Home')
+    await page.keyboard.down('Space')
+    await page.locator('dialog').waitFor({ timeout: 22000 })
+    await page.keyboard.up('Space')
+  }
+  await page.keyboard.press('Escape')
+  await lose()
+  await page.locator('dialog[data-mode=publish]').waitFor()
+  assert.equal(posts, 0)
+  await page.keyboard.press('Escape')
+  await page.locator('dialog[data-mode=result]').waitFor()
+  assert.equal(posts, 0)
+  await page.getByRole('button', { name: 'Ranking', exact: true }).tap()
+  await page.locator('[data-action=offer-score]').tap()
+  await page.locator('[data-action=confirm-score]').tap()
+  await page.locator('.world-rank').waitFor()
+  assert.match(await page.locator('.world-rank').innerText(), /#6/)
+  assert.equal(posts, 1)
+  assert.equal(savedScore, 500)
+  await capture(page, 'global-rank-confirmed')
+  offline = true
+  await page.reload()
+  await page.locator('#runBadge').tap()
+  await page.getByText(/ranking unavailable/).waitFor()
+  assert.match(await page.locator('.world').innerText(), /Last confirmed/)
+  assert.equal(posts, 1)
+  offline = false
+  await setSave(page, { ...fixture, name: 'Pipí', run: { ...fixture.run, score: 550 } })
+  const estimate = page.waitForResponse(r => r.url().includes('candidate=550'))
+  await lose()
+  await page.locator('dialog[data-mode=result]').waitFor()
+  await estimate
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pipi-duck-1')).boardCache?.board.myScore === 500)
+  assert.equal(await page.locator('dialog').getAttribute('data-mode'), 'result')
+  assert.equal(posts, 1)
+  projected = 5
+  rateLimited = true
+  await setSave(page, { ...fixture, name: 'Pipí', run: { ...fixture.run, score: 600 } })
+  await lose()
+  await page.locator('dialog[data-mode=publish]').waitFor()
+  assert.match(await page.locator('dialog').innerText(), /Estimated rank #5/)
+  assert.equal(posts, 1)
+  await page.locator('[data-action=confirm-score]').tap()
+  await page.getByText(/Too many requests/).waitFor()
+  await page.locator('[data-action=cancel-score]').tap()
+  await page.getByRole('button', { name: 'Ranking', exact: true }).tap()
+  await page.locator('.world-rank').waitFor()
+  assert.equal(posts, 2, '429 is not retried on cancel or reopen')
+  assert.equal(savedScore, 500)
+  await page.close()
+  console.log('Global guest, nickname, consent, one confirmed POST, offline reopen, ties and 429 OK')
+}
+
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, shuffledSway, compactHUD }
+    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, shuffledSway, compactHUD, runnerLook, globalRank }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

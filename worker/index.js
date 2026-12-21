@@ -1,3 +1,6 @@
+import { cleanName } from '../src/nickname.js'
+export { cleanName }
+
 // Pipi Shot world leaderboard: Cloudflare Worker + D1. Static game files are served by the
 // `assets` binding (dist/); only /api/* reaches this code.
 // Scores are reported by the client, so this is a casual leaderboard: values are validated and
@@ -12,14 +15,6 @@ const json = (body, status = 200) =>
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
   })
 
-export const cleanName = (s) =>
-  String(s ?? '')
-    .normalize('NFKC')
-    .replace(/[\u0000-\u001f\u007f<>&"'`\\]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 16)
-
 export function parseScore(b) {
   if (!b || typeof b !== 'object') return null
   const name = cleanName(b.name)
@@ -30,17 +25,29 @@ export function parseScore(b) {
   return { pid: b.pid, name, score, streak }
 }
 
-async function board(db, pid) {
-  const me = /^[0-9a-f]{32}$/.test(pid || '') ? await db.prepare('SELECT name, score FROM players WHERE pid = ?').bind(pid).first() : null
-  const [{ results: top }, count, ahead] = await Promise.all([
-    db.prepare('SELECT pid, name, score FROM players WHERE score > 0 ORDER BY score DESC, updated_at ASC LIMIT 5').all(),
+async function board(db, pid, candidate) {
+  const me = /^[0-9a-f]{32}$/.test(pid || '')
+    ? await db.prepare('SELECT name, score FROM players WHERE pid = ?').bind(pid).first()
+    : null
+  const myScore = me?.score || 0
+  const aheadOf = (score) => db.prepare('SELECT COUNT(*) AS n FROM players WHERE score > ?').bind(score).first()
+  const [{ results: top }, count, ahead, projected] = await Promise.all([
+    db.prepare('SELECT pid, name, score FROM players WHERE score > 0 ORDER BY score DESC, pid ASC LIMIT 5').all(),
     db.prepare('SELECT COUNT(*) AS n FROM players WHERE score > 0').first(),
-    me && me.score > 0 ? db.prepare('SELECT COUNT(*) AS n FROM players WHERE score > ?').bind(me.score).first() : null,
+    myScore > 0 ? aheadOf(myScore) : null,
+    candidate > myScore ? aheadOf(candidate) : null,
   ])
+  let rank = 0
   return {
     rank: ahead ? ahead.n + 1 : 0,
     total: count.n,
-    top: top.map((r) => ({ name: r.name, score: r.score, me: r.pid === pid })),
+    myScore,
+    myName: me?.name || '',
+    projectedRank: projected ? projected.n + 1 : null,
+    top: top.map((row, i) => {
+      if (i === 0 || row.score !== top[i - 1].score) rank = i + 1
+      return { name: row.name, score: row.score, rank, me: row.pid === pid }
+    }),
   }
 }
 
@@ -58,20 +65,27 @@ export default {
         },
       })
     try {
-      if (url.pathname === '/api/rank' && req.method === 'GET') return json(await board(env.DB, url.searchParams.get('pid')))
+      const read = url.pathname === '/api/rank' && req.method === 'GET'
+      const write = url.pathname === '/api/score' && req.method === 'POST'
+      if ((read || write) && !env?.DB) return json({ error: 'unavailable' }, 503)
+      if (read) {
+        const candidate = Number(url.searchParams.get('candidate'))
+        return json(await board(env.DB, url.searchParams.get('pid'),
+          Number.isSafeInteger(candidate) && candidate > 0 && candidate <= MAX_SCORE ? candidate : 0))
+      }
       if (url.pathname === '/api/score' && req.method === 'POST') {
         if (Number(req.headers.get('content-length') || 0) > 1024) return json({ error: 'too large' }, 413)
         const p = parseScore(await req.json().catch(() => null))
         if (!p) return json({ error: 'invalid' }, 400)
         const now = Date.now()
-        const old = await env.DB.prepare('SELECT name, score, updated_at FROM players WHERE pid = ?').bind(p.pid).first()
-        if (old && old.name === p.name && now - old.updated_at < MIN_GAP_MS) return json({ error: 'slow down' }, 429)
-        // Keep the best score ever seen; renames always apply.
-        await env.DB.prepare(
+        // Apply the write interval atomically, including nickname updates.
+        const result = await env.DB.prepare(
           `INSERT INTO players (pid, name, score, streak, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
            ON CONFLICT(pid) DO UPDATE SET name = ?2, updated_at = ?5,
-             score = MAX(score, ?3), streak = MAX(streak, ?4)`,
-        ).bind(p.pid, p.name, p.score, p.streak, now).run()
+             score = MAX(score, ?3), streak = MAX(streak, ?4)
+           WHERE players.updated_at <= ?6`,
+        ).bind(p.pid, p.name, p.score, p.streak, now, now - MIN_GAP_MS).run()
+        if (result.meta?.changes === 0) return json({ error: 'slow down' }, 429)
         return json(await board(env.DB, p.pid))
       }
       return json({ error: 'not found' }, 404)

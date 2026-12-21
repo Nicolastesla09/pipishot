@@ -1,6 +1,11 @@
 import test from 'node:test'
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import { onRequest } from '../functions/api/[[path]].js'
+import { runnerAppearance } from '../src/runner.js'
+import { characterLevel } from '../src/ranking.js'
 import assert from 'node:assert/strict'
-import { cleanName, newPid, validPid } from '../src/world.js'
+import { cleanName, newPid, validPid, shouldOfferScore } from '../src/world.js'
 import { career } from '../src/ranking.js'
 import worker, { parseScore } from '../worker/index.js'
 
@@ -31,45 +36,65 @@ test('worker validates score payloads', () => {
   assert.equal(parseScore({ pid, name: 'Nico', score: 1e9, streak: 2 }), null)
 })
 
-// Tiny in-memory stand-in for the two D1 queries the worker uses.
-function fakeDb() {
-  const rows = new Map()
-  return {
-    prepare(sql) {
-      let args = []
-      const q = {
-        bind: (...a) => ((args = a), q),
-        first: async () => {
-          if (sql.includes('COUNT(*) AS n FROM players WHERE score > 0')) return { n: [...rows.values()].filter((r) => r.score > 0).length }
-          if (sql.includes('COUNT(*) AS n FROM players WHERE score > ?')) return { n: [...rows.values()].filter((r) => r.score > args[0]).length }
-          return rows.get(args[0]) ?? null
-        },
-        all: async () => ({ results: [...rows.entries()].map(([pid, r]) => ({ pid, ...r })).sort((a, b) => b.score - a.score).slice(0, 5) }),
-        run: async () => {
-          const [pid, name, score, streak, at] = args
-          const o = rows.get(pid)
-          rows.set(pid, { name, score: Math.max(o?.score ?? 0, score), streak, updated_at: at })
-        },
-      }
-      return q
-    },
+test('Pages Function uses real SQL for ties, projection, guest reads and monotonic scores', async () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec(readFileSync(new URL('../worker/schema.sql', import.meta.url), 'utf8'))
+  const env = { DB: { prepare(sql) {
+    const stmt = db.prepare(sql)
+    let args = []
+    const query = {
+      bind(...values) { args = values; return query },
+      first() { return stmt.get(...args) },
+      all() { return { results: stmt.all(...args) } },
+      run() { return { meta: stmt.run(...args) } },
+    }
+    return query
+  } } }
+  const request = (path, body) => onRequest({
+    request: new Request('https://local.test/api/' + path,
+      body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+    env,
+  })
+  const ids = [1, 2, 3, 4, 5, 6].map(i => String(i).repeat(32))
+  for (const [i, score] of [900, 900, 800, 500, 400, 350].entries()) {
+    const res = await request('score', { pid: ids[i], name: 'Test ' + i, score, streak: 3 })
+    assert.equal(res.status, 200)
   }
-}
+  const guest = await (await request('rank')).json()
+  assert.equal(guest.total, 6)
+  assert.deepEqual(guest.top.map(row => row.rank), [1, 1, 3, 4, 5])
+  assert.ok(guest.top.every(row => !('pid' in row) && !row.me))
+  const mine = async score => (await request('rank?pid=' + ids[5] + '&candidate=' + score)).json()
+  const same = await mine(399)
+  assert.equal(same.rank, 6)
+  assert.equal(same.myScore, 350)
+  assert.equal(same.projectedRank, 6)
+  assert.equal(shouldOfferScore(same, 399), false)
+  assert.equal(shouldOfferScore(await mine(400), 400), true)
+  assert.equal(shouldOfferScore(await mine(350), 350), false)
+  assert.equal(shouldOfferScore(await mine(349), 349), false)
+  assert.equal(shouldOfferScore(await (await request('rank?candidate=1')).json(), 1), true)
+  assert.equal((await mine(1000)).myScore, 350, 'projection is read-only')
+  assert.equal((await request('score', { pid: ids[5], name: 'Renamed', score: 1, streak: 0 })).status, 429)
+  db.exec('UPDATE players SET updated_at = 0')
+  assert.equal((await request('score', { pid: ids[5], name: 'Renamed', score: 1, streak: 0 })).status, 200)
+  assert.equal((await mine(0)).myScore, 350)
+  assert.equal((await mine(0)).myName, 'Renamed')
+  const missing = await worker.fetch(new Request('https://local.test/api/rank'), {})
+  assert.equal(missing.status, 503)
+  db.close()
+})
 
-test('worker ranks players and never lowers a best score', async () => {
-  const env = { DB: fakeDb() }
-  const post = (b) => worker.fetch(new Request('https://x/api/score', { method: 'POST', body: JSON.stringify(b) }), env)
-  const a = newPid(), b = newPid()
-  assert.equal((await post({ pid: a, name: 'Alpha', score: 500, streak: 3 })).status, 200)
-  const res = await (await post({ pid: b, name: 'Bravo', score: 900, streak: 5 })).json()
-  assert.equal(res.rank, 1)
-  assert.equal(res.total, 2)
-  const back = await (await worker.fetch(new Request('https://x/api/rank?pid=' + a), env)).json()
-  assert.equal(back.rank, 2)
-  assert.equal(back.top[0].name, 'Bravo')
-  assert.equal(back.top.find((r) => r.me).name, 'Alpha')
-  assert.equal((await post({ pid: a, name: 'Alpha2', score: 10, streak: 0 })).status, 200)
-  assert.equal((await (await worker.fetch(new Request('https://x/api/rank?pid=' + a), env)).json()).rank, 2)
-  assert.equal((await post({ pid: 'nope', name: 'Zed', score: 1, streak: 0 })).status, 400)
-  assert.equal((await worker.fetch(new Request('https://x/other'), env)).status, 404)
+test('Rookie and Brawler share only the visual appearance and higher tiers retain theirs', () => {
+  const rookie = characterLevel(0)
+  const brawler = characterLevel(1823)
+  assert.equal(rookie.id, 'rookie')
+  assert.equal(brawler.id, 'brawler')
+  assert.notEqual(rookie.swayScale, brawler.swayScale)
+  assert.deepEqual(runnerAppearance(rookie), runnerAppearance(brawler))
+  assert.deepEqual(runnerAppearance(rookie), { id: 'brawler', bulk: 1 })
+  for (const points of [2400, 10000, 100000]) {
+    const tier = characterLevel(points)
+    assert.equal(runnerAppearance(tier), tier)
+  }
 })

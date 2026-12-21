@@ -305,7 +305,6 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     langSwitch +
     toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
     toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
-    toggle('physics', t(lang, 'physics'), !!view.physics) +
     zoomControls +
     '</section></div><div class="menu-col">' +
     info +
@@ -321,43 +320,69 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     t(lang, 'itemsCarryNote') +
     '</p></details>' +
     button('ranking', icon('trophy') + t(lang, 'ranking'), 'menu-rank') +
+    button('edit-name', data?.name
+      ? t(lang, 'worldEdit', { name: esc(data.name) }) : t(lang, 'worldName'), 'menu-rank') +
     '</div>'
   )
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
-// world: undefined = loading, null = offline, else { rank, total, top: [{name, score}] }
-function worldSection(data, world, lang) {
-  let body
-  if (!data.name) body = '<p>' + t(lang, 'worldNeedName') + '</p>'
-  else if (world === undefined) body = '<p>' + t(lang, 'worldLoading') + '</p>'
-  else if (world === null) body = '<p>' + t(lang, 'worldOffline') + '</p>'
-  else if (!world.rank) body = '<p>' + t(lang, 'worldNoScore') + '</p>'
-  else {
-    const rows = (world.top || [])
-      .slice(0, 5)
-      .map(
-        (r, i) =>
-          '<tr' + (r.me ? ' class="me"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(r.name) +
-          (r.me ? ' (' + t(lang, 'worldYou') + ')' : '') + '</td><td>' + formatNumber(r.score, lang) + '</td></tr>',
-      )
-      .join('')
-    body =
-      '<div class="stats world-rank"><span>' + t(lang, 'worldRank') + '<strong>#' + formatNumber(world.rank, lang) +
-      '</strong><small>' + t(lang, 'worldOf', { n: formatNumber(world.total, lang) }) + '</small></span></div>' +
-      (rows ? '<table class="world-top"><tbody>' + rows + '</tbody></table>' : '')
-  }
+function worldSection(data, world, lang, view) {
+  const board = world && !world.error ? world : view.cache?.board
+  const msg = world === undefined ? 'worldLoading'
+    : world?.error === 429 ? 'worldSlow' : !world || world.error ? 'worldOffline' : ''
+  const cached = board && board === view.cache?.board
+  const status = (msg ? '<p role="status">' + t(lang, msg) + '</p>' : '') +
+    (cached ? '<p>' + t(lang, 'worldCached', {
+      date: new Date(view.cache.at).toLocaleString(lang),
+    }) + '</p>' : '')
+  const mine = board?.rank > 0
+    ? '<div class="stats world-rank">' +
+      cell(t(lang, 'worldRank'), '#' + formatNumber(board.rank, lang) + ' ' +
+        t(lang, 'worldOf', { n: formatNumber(board.total, lang) })) +
+      (Number.isSafeInteger(board.myScore) ? cell(t(lang, 'worldPosted'), formatNumber(board.myScore, lang)) : '') +
+      '</div>'
+    : board ? '<p>' + t(lang, 'worldUnranked') + '</p>' : ''
+  let legacyRank = 0
+  const rows = (board?.top || []).slice(0, 5).map((row, i, top) => {
+    if (i === 0 || row.score !== top[i - 1].score) legacyRank = i + 1
+    return '<tr' + (row.me ? ' class="me"' : '') + '><td>' + formatNumber(row.rank || legacyRank, lang) +
+      '</td><td>' + esc(row.name) + (row.me ? ' (' + t(lang, 'worldYou') + ')' : '') +
+      '</td><td>' + formatNumber(row.score, lang) + '</td></tr>'
+  }).join('')
+  const top = rows
+    ? '<table class="world-top"><caption>' + t(lang, 'worldTop') + '</caption><tbody>' + rows + '</tbody></table>'
+    : board ? '<p>' + t(lang, 'worldEmpty') + '</p>' : ''
   return (
     '<section class="world"><h3>' + icon('trophy') + t(lang, 'worldTitle') + '</h3>' +
     '<form class="name-form" id="nameForm"><label for="nameInput">' + t(lang, 'worldName') + '</label>' +
-    '<div><input id="nameInput" type="text" maxlength="16" minlength="2" autocomplete="nickname" enterkeyhint="done" placeholder="' +
-    t(lang, 'worldNameHint') + '" value="' + esc(data.name || '') + '"><button type="submit" class="stepped">' +
-    t(lang, 'worldSave') + '</button></div></form>' + body + '</section>'
+    '<div><input id="nameInput" type="text" maxlength="16" minlength="2" autocomplete="nickname" enterkeyhint="done" aria-describedby="nameHelp" value="' +
+    esc(data.name || '') + '"><button type="submit" class="stepped">' + t(lang, 'worldSave') +
+    '</button></div><p id="nameHelp">' + t(lang, 'worldNameHelp') +
+    (view.nameError ? ' <span role="alert">' + t(lang, 'worldNameHint') + '</span>' : '') +
+    '</p></form>' + status + mine + top +
+    '<div class="secondary">' + button('refresh-rank', t(lang, 'worldRefresh')) +
+    (view.candidate && !view.busy ? button('offer-score', t(lang, 'worldOffer')) : '') +
+    '</div></section>'
   )
 }
 
-export function ranking(data, canSave, lang = 'en', world) {
+export function publishDialog(proposal, busy, lang) {
+  const { score, name, estimate, error } = proposal || {}
+  const feedback = error === undefined ? '' : '<p role="status">' +
+    t(lang, error === 429 ? 'worldSlow' : 'worldUnconfirmed') + '</p>'
+  return title(t(lang, 'worldConsent')) +
+    '<p>' + t(lang, 'worldPostHelp', { score: formatNumber(score || 0, lang),
+      name: esc(name || t(lang, 'worldNoName')) }) + '</p>' +
+    (estimate ? '<p>' + t(lang, 'worldEstimate', { rank: formatNumber(estimate, lang) }) + '</p>' : '') +
+    feedback + (busy ? '<p role="status">' + t(lang, 'worldSending') + '</p>' : '') +
+    button('cancel-score', t(lang, 'worldSkip'), 'big') +
+    (busy ? '' : name ? button('confirm-score', t(lang, 'worldConfirm'))
+      : button('edit-name', t(lang, 'worldName')))
+}
+
+export function ranking(data, canSave, lang = 'en', world, view = {}) {
   const pts = total(data)
   const evo = characterLevel(pts, lang)
   // Bar toward the next character evolution (the only points-based ladder; metal names are SR tiers).
@@ -432,7 +457,7 @@ export function ranking(data, canSave, lang = 'en', world) {
   return (
     closeBtn(lang) +
     title(t(lang, 'ranking')) +
-    worldSection(data, world, lang) +
+    worldSection(data, world, lang, view) +
     skillSection(data, lang) +
     '<div class="stats run-summary"><span>' +
     t(lang, 'bestScore') +

@@ -1,5 +1,5 @@
-import { pauseMenu, results, ranking, srText } from './dialogs.js'
-import { cleanName, fetchRank, submitScore } from './world.js'
+import { pauseMenu, results, ranking, publishDialog, srText } from './dialogs.js'
+import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
 import { Sounds } from './audio.js'
 import {
   career,
@@ -7,6 +7,7 @@ import {
   total,
   characterLevel,
   resetRun,
+  canRevive,
   retryRun,
   reloadPenalty,
   srTier,
@@ -41,7 +42,10 @@ try {
 const data = career(stored)
 let canSave = stored !== undefined
 // A saved choice always wins; first visit follows the browser's preferred languages.
-let physicsOn = stored?.physics === true
+let boardCache = stored?.pid === data.pid && Number.isFinite(stored.boardCache?.at)
+  && Array.isArray(stored.boardCache?.board?.top) ? stored.boardCache : null
+let completed = Number.isSafeInteger(stored?.completed?.score) && stored.completed.score > 0
+  ? stored.completed : null
 let lang = stored?.lang ? normalizeLang(stored.lang) : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
 // Per-stage bookkeeping for skill rating: aim supports at stage start and whether it is a retry.
@@ -56,7 +60,7 @@ function save() {
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ ...data, sound: audio.on, haptics: audio.haptics, lang, physics: physicsOn }),
+      JSON.stringify({ ...data, sound: audio.on, haptics: audio.haptics, lang, boardCache, completed }),
     )
     canSave = true
   } catch {
@@ -433,30 +437,10 @@ function updateEnvHUD(force = false) {
       lastWindText = label
     }
   }
-  const phys = $('physics')
-  phys.hidden = !physicsOn
-  if (physicsOn) {
-    const tel = telemetry(game)
-    const fmt = (n) => (n >= 0 ? '+' : '') + n.toFixed(1)
-    const vLbl = tel.live ? 'v' : 'v₀'
-    phys.innerHTML =
-      '<span class="tel-v"><b>' +
-      vLbl +
-      '</b> ' +
-      tel.v.toFixed(1) +
-      ' m/s <small>(' +
-      fmt(tel.vx) +
-      ', ' +
-      fmt(tel.vy) +
-      ')</small></span>' +
-      '<span class="tel-a"><b>a</b> ' +
-      tel.a.toFixed(1) +
-      ' m/s² <small>(' +
-      fmt(tel.ax) +
-      ', ' +
-      fmt(tel.ay) +
-      ')</small></span>'
-  }
+  const tel = telemetry(game)
+  $('speedLabel').textContent = tel.live ? 'v' : 'v₀'
+  $('speedValue').textContent = tel.v.toFixed(1) + ' m/s'
+  $('accelValue').textContent = tel.a.toFixed(1) + ' m/s²'
   audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
 }
 
@@ -553,6 +537,7 @@ function startNewRun() {
   disarmNewRun()
   // Abandoning a stage in progress through New Run settles that attempt as a loss too.
   settleAbandoned(data)
+  rememberCompletedRun()
   resetRun(data)
   save()
   start(0, false)
@@ -577,26 +562,127 @@ function shoot(source) {
   }
 }
 
-// World board state: undefined = loading, null = offline, object = last answer from the server.
 let world
 let worldSeq = 0
-function refreshWorld(submit) {
+let publishing = false
+let proposal
+let publishOrigin
+let nameError = false
+
+function rememberCompletedRun() {
+  const { score, streak } = data.run
+  if (score > (completed?.score || 0)) {
+    completed = { score, streak }
+    save()
+  }
+}
+
+function acceptBoard(board) {
+  if (!board || board.error) return
+  const { projectedRank, ...confirmed } = board
+  boardCache = { at: Date.now(), board: confirmed }
+  save()
+}
+
+function rankView() {
+  return { cache: boardCache, nameError, candidate: manualCandidate(), busy: publishing }
+}
+
+function manualCandidate() {
+  if (!data.name) return null
+  const score = Math.max(completed?.score || 0, data.bestScore)
+  const board = world && !world.error ? world : boardCache?.board
+  if (score > (board?.myScore || 0)) {
+    return { score, streak: completed?.score === score ? completed.streak : data.bestStreak }
+  }
+  if (board?.myScore > 0 && data.name !== board.myName) {
+    return { score: board.myScore, streak: 0 }
+  }
+  return null
+}
+
+async function refreshWorld(candidate) {
   const seq = ++worldSeq
-  const job = submit && data.name && data.bestScore > 0
-    ? submitScore({ pid: data.pid, name: data.name, score: data.bestScore, streak: data.bestStreak })
-    : data.name
-      ? fetchRank(data.pid)
-      : Promise.resolve(undefined)
-  return job.then((res) => {
-    if (seq !== worldSeq) return
-    world = res
-    if (currentDialog === 'ranking' && document.activeElement?.id !== 'nameInput') show('ranking', true)
-  })
+  const board = await fetchRank(data.pid, candidate)
+  if (seq !== worldSeq) return
+  world = board
+  acceptBoard(board)
+  if (currentDialog === 'ranking') show('ranking', true)
+  return board
+}
+
+function offerScore(candidate, origin) {
+  if (publishing || !candidate) return
+  proposal = { ...candidate, name: data.name }
+  publishOrigin = origin
+  show('publish')
+}
+
+function closeOffer() {
+  proposal = null
+  if (publishOrigin === 'newrun') startNewRun()
+  else show(publishOrigin || 'result')
+}
+
+async function confirmPublish() {
+  if (currentDialog !== 'publish' || publishing || !proposal?.name) return
+  const candidate = proposal
+  publishing = true
+  show('publish', true)
+  const board = await submitScore({ pid: data.pid, ...candidate })
+  publishing = false
+  if (board && !board.error) {
+    ++worldSeq
+    world = board
+    acceptBoard(board)
+    if (proposal === candidate && currentDialog === 'publish') {
+      proposal = null
+      if (publishOrigin === 'newrun') startNewRun()
+      show('ranking')
+    }
+    await refreshWorld()
+  } else if (proposal === candidate && currentDialog === 'publish') {
+    proposal.error = board?.error || 0
+    show('publish', true)
+  } else if (currentDialog === 'ranking') {
+    show('ranking', true)
+  }
+}
+
+async function offerFinishedRun(gameAtFinish) {
+  const { score, streak } = data.run
+  if (score <= 0) return
+  const board = await refreshWorld(score)
+  if (game === gameAtFinish && currentDialog === 'result' && shouldOfferScore(board, score)) {
+    offerScore({ score, streak, estimate: board.projectedRank }, 'result')
+  }
+}
+let checkingNewRun = false
+async function endOrRestart() {
+  if (checkingNewRun) return
+  const oldGame = game
+  const { score, streak } = data.run
+  if (currentDialog === 'result' && canRevive(data, game) && score > 0) {
+    checkingNewRun = true
+    rememberCompletedRun()
+    const board = await refreshWorld(score)
+    checkingNewRun = false
+    if (game !== oldGame || currentDialog !== 'result') return
+    if (shouldOfferScore(board, score)) {
+      offerScore({ score, streak, estimate: board.projectedRank }, 'newrun')
+      return
+    }
+  }
+  startNewRun()
 }
 function show(mode, keep = false) {
   // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
   if (!keep) disarmNewRun()
   const scroll = keep ? modal.scrollTop : 0
+  const oldName = keep && mode === 'ranking' ? $('nameInput') : null
+  const draft = oldName?.value
+  const editingName = !!oldName && document.activeElement === oldName
+  const selection = editingName ? [oldName.selectionStart, oldName.selectionEnd] : null
   const focused = keep ? document.activeElement?.closest?.('#panel [data-action]')?.dataset.action : null
   paused = true
   drag = null
@@ -605,20 +691,29 @@ function show(mode, keep = false) {
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on, newRunArmed, { zoom: getZoom(), physics: physicsOn }),
-    ranking: () => ranking(data, canSave, lang, world),
+    pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on, newRunArmed, { zoom: getZoom() }),
+    ranking: () => ranking(data, canSave, lang, world, rankView()),
     result: () => results(game, data, lang),
+    publish: () => publishDialog(proposal, publishing, lang),
   }
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
   modal.dataset.mode = mode
   if (!modal.open) modal.showModal()
   const again = focused && [...$('panel').querySelectorAll('[data-action]')].find((el) => el.dataset.action === focused)
-  if (again) again.focus({ preventScroll: true })
+  if (oldName) $('nameInput').value = draft
+  if (selection) {
+    $('nameInput').focus({ preventScroll: true })
+    $('nameInput').setSelectionRange(...selection)
+  } else if (again) again.focus({ preventScroll: true })
   else $('panel').querySelector('.big').focus({ preventScroll: true })
   modal.scrollTop = scroll
 }
 
 function resume() {
+  if (currentDialog === 'publish') {
+    closeOffer()
+    return
+  }
   if (game.ended) {
     if (currentDialog !== 'result') show('result')
     return
@@ -651,12 +746,6 @@ function action(name) {
       updateEnvHUD(true)
       if (currentDialog === 'pause') show('pause', true)
       break
-    case 'physics':
-      physicsOn = !physicsOn
-      save()
-      updateEnvHUD(true)
-      show('pause', true)
-      break
     case 'haptics':
       audio.toggleHaptics()
       save()
@@ -668,12 +757,28 @@ function action(name) {
       break
     case 'newrun':
       if (currentDialog === 'pause') confirmNewRun()
-      else startNewRun()
+      else endOrRestart()
       break
     case 'ranking':
-      if (data.name) world = undefined
-      show(name)
-      refreshWorld(true)
+    case 'edit-name':
+      proposal = null
+      nameError = false
+      world = undefined
+      show('ranking')
+      if (name === 'edit-name') $('nameInput').focus()
+      refreshWorld()
+      break
+    case 'refresh-rank':
+      refreshWorld()
+      break
+    case 'offer-score':
+      offerScore(manualCandidate(), 'ranking')
+      break
+    case 'confirm-score':
+      confirmPublish()
+      break
+    case 'cancel-score':
+      closeOffer()
       break
     case 'pause':
       show(name)
@@ -740,14 +845,16 @@ modal.addEventListener('submit', (e) => {
   e.preventDefault()
   const name = cleanName($('nameInput').value)
   if (name.length < 2) {
+    nameError = true
+    show('ranking', true)
     $('nameInput').focus()
     return
   }
   data.name = name
+  nameError = false
+  $('nameInput').value = name
   save()
-  world = undefined
   show('ranking', true)
-  refreshWorld(true)
 })
 modal.onclick = (e) => {
   if (e.target === modal) resume()
@@ -883,9 +990,14 @@ function finish() {
   game.rankPoints = total(data)
   game.evolution = characterLevel(game.rankPoints, lang)
   save()
-  if (game.rating && data.name) refreshWorld(true)
   audio.play(game.rating ? 'win' : 'lose')
   show('result')
+  if (!game.rating && !canRevive(data, game) && !data.run.worldOffered) {
+    data.run.worldOffered = true
+    rememberCompletedRun()
+    save()
+    offerFinishedRun(game)
+  }
 }
 // Frame-time governor: if the device cannot hold ~45 fps, step the canvas pixel density
 // down (2 -> 1.5 -> 1.25 -> 1). It never steps back up, which avoids oscillation.
