@@ -196,7 +196,7 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     assert.ok(roomName(0, lang).length > 0)
     assert.ok(toiletName('portal', lang).length > 0)
     assert.ok(pickSpeech('win', lang).length > 0)
-    assert.ok(characterLevel(2100, lang).name.length > 0)
+    assert.ok(characterLevel(20000, lang).name.length > 0)
     const pauseHtml = pauseMenu(g, true, lang)
     assert.doesNotMatch(pauseHtml, /\/ 20/)
     assert.match(pauseHtml, /lang:en/)
@@ -261,7 +261,7 @@ test('random win/lose moods, English speech, and non-repeating random toilets', 
 })
 
 test('6-tier rank evolution peaks at Prehistoric Apex and boosts aim stability + score bonus', () => {
-  const pts = [0, 500, 2100, 5000, 18000, 50000]
+  const pts = [0, 8000, 20000, 40000, 70000, 120000]
   const tiers = pts.map((p) => characterLevel(p, 'en'))
   assert.deepEqual(
     tiers.map((e) => e.id),
@@ -345,13 +345,13 @@ test('all 7 toilet materials have distinct physics and 6 signature drinks grant 
   assert.ok(TOILET_MATERIALS.portal.restitution > TOILET_MATERIALS.stone.restitution)
   assert.ok(TOILET_MATERIALS.smart.restitution > TOILET_MATERIALS.classic.restitution)
 
-  const pts = [0, 500, 2100, 5000, 18000, 50000]
+  const pts = [0, 8000, 20000, 40000, 70000, 120000]
   const drinks = pts.map((p) => characterDrink(p, 'en'))
   assert.equal(new Set(drinks.map((d) => d.vessel)).size, 6)
   assert.ok(drinks[5].waterRefill > drinks[0].waterRefill)
   assert.ok(drinks[5].scoreBuff > drinks[0].scoreBuff)
   // Prehistoric drink activates apex power/steady/wind-shield/score buffs
-  const g = new Game(0, false, 'portal', { points: 50000 })
+  const g = new Game(0, false, 'portal', { points: 120000 })
   g.spent = 120
   assert.equal(g.drink(), true)
   assert.equal(g.buffActive, true)
@@ -617,7 +617,7 @@ test('typed bottles retain character effects, respect the tank cap and record th
   assert.equal(g.bottles, 0)
   g.spent = 12
   assert.equal(g.drink(), false)
-  const ninja = new Game(0, false, null, { points: 2100, bottleTypes: ['zen'] })
+  const ninja = new Game(0, false, null, { points: 20000, bottleTypes: ['zen'] })
   ninja.spent = 120
   assert.equal(ninja.drink(), true)
   assert.equal(ninja.activeSwayScale, 0.8 * 0.25 * 0.55)

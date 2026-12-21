@@ -604,19 +604,19 @@ async function runnerLook(browser) {
         return draw.call(this, source, ...args)
       }
     })
-    for (const points of [0, 1823, 2400]) {
+    for (const points of [0, 9500, 22000]) {
       await setSave(p, { seed: 145, sound: false, run: { orderVersion: 2 },
         best: points ? [3] : [], records: points ? [{ points, hits: 100, time: 4 }] : [] })
       await p.waitForFunction(() => window.runnerLayer)
       const digest = createHash('sha256').update(await p.evaluate(() => window.runnerLayer.toDataURL())).digest('hex')
       expected ||= digest
-      if (points < 2100) assert.equal(digest, expected)
+      if (points < 20000) assert.equal(digest, expected)
       else assert.notEqual(digest, expected)
       await capture(p, 'runner-' + (mobile ? 'mobile' : 'desktop') + '-' + points)
     }
     await p.close()
   }
-  console.log('Canvas runner pixels match for 0/1823 points on mobile and desktop; Ninja differs')
+  console.log('Canvas runner pixels match for 0/9500 points on mobile and desktop; Ninja differs')
 }
 
 async function bottleRewardsAndPauseRank(browser) {

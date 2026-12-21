@@ -87,13 +87,13 @@ test('Pages Function uses real SQL for ties, projection, guest reads and monoton
 
 test('Rookie and Brawler share only the visual appearance and higher tiers retain theirs', () => {
   const rookie = characterLevel(0)
-  const brawler = characterLevel(1823)
+  const brawler = characterLevel(9500)
   assert.equal(rookie.id, 'rookie')
   assert.equal(brawler.id, 'brawler')
   assert.notEqual(rookie.swayScale, brawler.swayScale)
   assert.deepEqual(runnerAppearance(rookie), runnerAppearance(brawler))
   assert.deepEqual(runnerAppearance(rookie), { id: 'brawler', bulk: 1 })
-  for (const points of [2400, 10000, 100000]) {
+  for (const points of [20000, 45000, 130000]) {
     const tier = characterLevel(points)
     assert.equal(runnerAppearance(tier), tier)
   }

@@ -111,11 +111,11 @@ export function bottleDrink(points, type, lang = 'en') {
 
 export const EVOLUTIONS = [
   { level: 1, min: 0, id: 'rookie', bulk: 0.86, swayScale: 1.0, staminaRegen: 1.0, scoreBonus: 1.0 },
-  { level: 2, min: 500, id: 'brawler', bulk: 1.0, swayScale: 0.9, staminaRegen: 1.06, scoreBonus: 1.05 },
-  { level: 3, min: 2100, id: 'ninja', bulk: 1.08, swayScale: 0.8, staminaRegen: 1.12, scoreBonus: 1.1 },
-  { level: 4, min: 5000, id: 'paladin', bulk: 1.18, swayScale: 0.72, staminaRegen: 1.18, scoreBonus: 1.15 },
-  { level: 5, min: 18000, id: 'warlord', bulk: 1.28, swayScale: 0.64, staminaRegen: 1.24, scoreBonus: 1.2 },
-  { level: 6, min: 50000, id: 'prehistoric', bulk: 1.42, swayScale: 0.55, staminaRegen: 1.32, scoreBonus: 1.25 },
+  { level: 2, min: 8000, id: 'brawler', bulk: 1.0, swayScale: 0.9, staminaRegen: 1.06, scoreBonus: 1.05 },
+  { level: 3, min: 20000, id: 'ninja', bulk: 1.08, swayScale: 0.8, staminaRegen: 1.12, scoreBonus: 1.1 },
+  { level: 4, min: 40000, id: 'paladin', bulk: 1.18, swayScale: 0.72, staminaRegen: 1.18, scoreBonus: 1.15 },
+  { level: 5, min: 70000, id: 'warlord', bulk: 1.28, swayScale: 0.64, staminaRegen: 1.24, scoreBonus: 1.2 },
+  { level: 6, min: 120000, id: 'prehistoric', bulk: 1.42, swayScale: 0.55, staminaRegen: 1.32, scoreBonus: 1.25 },
 ]
 
 export function characterLevel(points, lang = 'en') {
