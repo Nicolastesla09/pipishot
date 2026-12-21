@@ -31,6 +31,7 @@ export class Game {
     this.evolution = characterLevel(this.rankPoints, this.lang)
     this.level = { ...levelAt(index, this.seed, this.lang, opts.orderVersion), windShift: 0, xShift: 0 }
     this.toilet = toilet || defaultToilet(index)
+    this.level.toilet = this.toilet
     this.aspect = 1
     this.zone = ''
     this.reaction = this.selfHits = 0
@@ -363,13 +364,18 @@ export class Game {
     this.feedback('deny')
     if (!this.timeUp) this.say(this.level.boss ? 'bossBlock' : 'dogBlock', { priority: 3, duration: 2.2, cool: 2.4 })
   }
-  // Splash-back: a drop that lands on the inner lip of the rim sometimes falls into the bowl. The
-  // chance is a sum of a base rate, how close it is to the inner lip and how steeply it fell.
+  // Splash-back: drops landing on either inner lip (front or back) of the rim realistically split:
+  // some deflect inward into the bowl, others mist outward. Total inward leaks stay capped at 8%.
   rimLeak(d, hit) {
     if (this.leaks >= MAX_LEAKS || hit.type !== 'rim') return false
     const rel = (d.x - targetX(this.level, this.time + (hit.t || 0) * STEP)) / (this.level.scale || 1)
-    if (rel < -0.55 || rel > -0.40 || d.y < RIM + (this.level.lift || 0) - 0.03 || d.vy >= 0 || hit.ny < 0.35) return false
-    const inner = clamp((rel + 0.565) / 0.2, 0, 1) // 0 outer wall .. 1 inner lip
+    if (d.y < RIM + (this.level.lift || 0) - 0.03 || d.vy >= 0 || hit.ny < 0.35) return false
+    const onFront = rel >= -0.55 && rel <= -0.4
+    const onBack = rel >= 0.38 && rel <= 0.54
+    if (!onFront && !onBack) return false
+    const inner = onFront
+      ? clamp((rel + 0.565) / 0.2, 0, 1) // 0 outer wall .. 1 front inner lip
+      : clamp((0.55 - rel) / 0.17, 0, 1) // 0 outer edge .. 1 back inner lip
     const steep = clamp(-d.vy / Math.max(1, Math.hypot(d.vx, d.vy)), 0, 1)
     const chance = 0.03 + 0.08 * inner + 0.04 * steep
     return this.rand() < chance
@@ -491,25 +497,72 @@ export class Game {
     const count = mat ? Math.min(8, Math.max(3, Math.round(mat.fxCount * 0.45))) : 3
     const scatter = mat ? mat.scatter : 0.45
     const rest = mat ? mat.restitution : 0.4
-    // Tangential momentum survives contact; material properties drive bounce spread.
+    // Realistic split splash on curved inner rim lip: some droplets deflect inward to the bowl, fine mist escapes out.
+    if (wet && hit.leaked) {
+      const tx = targetX(this.level, this.time + (hit.t || 0) * STEP)
+      const inDir = d.x <= tx ? 1 : -1
+      for (let i = 0; i < 4; i++) {
+        this.fx.push({
+          x: d.x,
+          y: d.y + 0.015,
+          vx: inDir * (0.55 + Math.random() * 0.95),
+          vy: 0.75 + Math.random() * 1.15,
+          color: i < 2 ? '#ffd95e' : '#9eeeff',
+          life: 0.22 + Math.random() * 0.16,
+          surface: d.y - 0.06,
+          size: 1.0 + Math.random() * 0.9,
+        })
+      }
+      for (let i = 0; i < 2; i++) {
+        this.fx.push({
+          x: d.x,
+          y: d.y + 0.01,
+          vx: -inDir * (0.45 + Math.random() * 0.85),
+          vy: 0.65 + Math.random() * 0.9,
+          color: '#ffe899',
+          life: 0.18 + Math.random() * 0.14,
+          surface: 0,
+          size: 0.75 + Math.random() * 0.6,
+        })
+      }
+    } else if (hit.type === 'rim' && hit.ny > 0.35) {
+      const tx = targetX(this.level, this.time + (hit.t || 0) * STEP)
+      const rel = (d.x - tx) / (this.level.scale || 1)
+      if (Math.abs(rel) <= 0.58) {
+        const inDir = rel <= 0 ? 1 : -1
+        for (let i = 0; i < 2; i++) {
+          this.fx.push({
+            x: d.x,
+            y: d.y + 0.015,
+            vx: inDir * (0.45 + Math.random() * 0.75),
+            vy: 0.55 + Math.random() * 0.85,
+            color: '#ffe57a',
+            life: 0.2 + Math.random() * 0.14,
+            surface: d.y - 0.08,
+            size: 0.8 + Math.random() * 0.6,
+          })
+        }
+      }
+    }
+    // Tangential momentum survives contact; material properties drive realistic bounce spread.
     const dot = d.vx * hit.nx + d.vy * hit.ny
     for (let i = 0; i < count; i++) {
-      const impulse = dot * (0.12 + rest * 0.45 + Math.random() * 0.28)
-      const spreadX = (Math.random() - 0.5) * (2.6 + scatter * Math.max(1.5, speed * 0.65))
-      const vx = (d.vx - dot * hit.nx) * (0.18 + rest * 0.25) - impulse * hit.nx + spreadX
+      const impulse = dot * (0.1 + rest * 0.34 + Math.random() * 0.2)
+      const spreadX = (Math.random() - 0.5) * (1.8 + scatter * Math.max(1.1, speed * 0.48))
+      const vx = (d.vx - dot * hit.nx) * (0.16 + rest * 0.22) - impulse * hit.nx + spreadX
       const vy =
-        (d.vy - dot * hit.ny) * (0.16 + rest * 0.22) -
+        (d.vy - dot * hit.ny) * (0.12 + rest * 0.18) -
         impulse * hit.ny +
-        Math.random() * (1.1 + rest * 1.4)
+        Math.random() * (0.85 + rest * 0.95)
       this.fx.push({
         x: d.x,
         y: d.y,
         vx,
         vy,
         color: colors[i % colors.length],
-        life: 0.18 + Math.random() * (0.24 + rest * 0.16),
+        life: 0.18 + Math.random() * (0.22 + rest * 0.14),
         surface: hit.ny ? d.y : 0,
-        size: Math.random() * 1.6 + 0.6,
+        size: Math.random() * 1.4 + 0.6,
       })
     }
   }

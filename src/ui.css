@@ -418,6 +418,25 @@ h1 {
   width: 1.15em;
   height: 1.15em;
 }
+#wind.wind-mild {
+  border-color: #6ce8ff77;
+  color: #dffaff;
+}
+#wind.wind-strong {
+  border-color: #ffd95eaa;
+  color: #fff3c4;
+}
+#wind.wind-strong i {
+  color: var(--gold);
+}
+#wind.wind-gale {
+  border-color: #ff8c69cc;
+  color: #ffe2d6;
+  background: linear-gradient(135deg, #3c2220f2, #181a24f2);
+}
+#wind.wind-gale i {
+  color: #ff916e;
+}
 
 .quote {
   font-style: italic;

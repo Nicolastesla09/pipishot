@@ -21,7 +21,8 @@ import {
   setBottles,
 } from './ranking.js'
 import { Game } from './game.js'
-import { pickRandomToilet, defaultToilet } from './toilets.js'
+import { pickRandomToilet, defaultToilet, toiletForRoom } from './toilets.js'
+import { levelAt } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
@@ -446,18 +447,24 @@ function updateEnvHUD(force = false) {
   const windEl = $('wind')
   windEl.hidden = !showEnv
   if (showEnv) {
-    const dir = wSpeed >= 0 ? '→' : '←'
+    const absW = Math.abs(wSpeed)
+    const unit = wSpeed >= 0 ? '→' : '←'
+    const arrows = absW >= 4 ? unit.repeat(3) : absW >= 2 ? unit.repeat(2) : absW >= 0.4 ? unit : ''
+    windEl.classList.toggle('wind-mild', hasWind && absW >= 0.4 && absW < 2)
+    windEl.classList.toggle('wind-strong', hasWind && absW >= 2 && absW < 4)
+    windEl.classList.toggle('wind-gale', hasWind && absW >= 4)
     const label = hasWind
       ? (weather !== 'calm' && weather !== 'wind' ? wMeta.label + ' ' : '') +
-        dir +
-        ' ' +
-        Math.abs(wSpeed).toFixed(1) +
+        (arrows ? arrows + ' ' : '') +
+        absW.toFixed(1) +
         ' m/s'
       : wMeta.label
     if (force || label !== lastWindText) {
       windEl.innerHTML = '<i>' + icon(wMeta.icon) + '</i>' + label
       lastWindText = label
     }
+  } else {
+    windEl.classList.remove('wind-mild', 'wind-strong', 'wind-gale')
   }
   audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
 }
@@ -469,12 +476,11 @@ function start(index, keepToilet = false, mop = false, startPaused = false) {
   stop()
   if (modal.open) modal.close()
   document.activeElement?.blur()
+  const nextRoom = levelAt(index, data.seed, lang, data.run.orderVersion).room
   const toilet =
     mop?.toilet || (keepToilet && lastToilet
       ? lastToilet
-      : lastToilet === null
-        ? defaultToilet(index)
-        : pickRandomToilet(lastToilet))
+      : toiletForRoom(nextRoom, lastToilet))
   lastToilet = toilet
   game = new Game(index, !matchMedia('(prefers-reduced-motion: reduce)').matches, toilet, {
     seed: data.seed,

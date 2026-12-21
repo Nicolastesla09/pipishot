@@ -125,7 +125,7 @@ export function pose(g, t) {
       shiver * 0.8 -
       drinking * 0.24,
     blink: g.motion && (t % 4.13 > 3.97 || (t % 9.2 > 4.17 && t % 9.2 < 4.25)),
-    wind: windAt(g.level, t) * 0.055 + recoil * 0.65,
+    wind: clamp(windAt(g.level, t) * 0.16, -1.1, 1.1) + recoil * 0.55,
     rope: !!g.level.rope,
     balance,
     firing: g.firing,

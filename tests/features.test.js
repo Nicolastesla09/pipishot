@@ -591,3 +591,54 @@ test('legacy and fully shuffled runs retain their stage across retry, scrub and 
   assert.equal(reloadPenalty(cleaning), null)
   assert.deepEqual(stage(cleaning).level, g.level)
 })
+
+test('tankless and low toilets do not shatter drops in mid-air above their rear', async () => {
+  const { ceramicFor, STEP } = await import('../src/physics.js')
+  const { TOILETS, TOILET_MATERIALS, toiletForRoom } = await import('../src/toilets.js')
+  const { TOILET_NAMES, MATERIAL_NAMES } = await import('../src/i18n.js')
+
+  for (const tl of TOILETS) {
+    assert.ok(TOILET_NAMES.en[tl.id] && TOILET_NAMES.es[tl.id], tl.id + ' name')
+    assert.ok(MATERIAL_NAMES.en[tl.id] && MATERIAL_NAMES.es[tl.id], tl.id + ' material name')
+    assert.equal(TOILET_MATERIALS[tl.id].fxColors.length, 3, tl.id + ' fx colors')
+    assert.ok(ceramicFor(tl.id).pts.length >= 8, tl.id + ' collider')
+  }
+  for (let room = 0; room < 40; room++) {
+    const id = toiletForRoom(room, null)
+    assert.ok(TOILETS.some((t) => t.id === id), `room ${room} -> ${id}`)
+  }
+
+  // A drop flying straight across y = 1.45 m behind the bowl (x = 9.3 + 0.65 = 9.95)
+  // must clear tankless/low toilets (hover, smart, squat) without shattering,
+  // while hitting classic's tall cistern.
+  const hitAt145 = (toilet) => {
+    const level = { x: 9.3, scale: 1, lift: 0, weather: 'calm', toilet }
+    const d = { x: 9.65, y: 1.45, vx: 6, vy: 0, age: 0 }
+    for (let i = 0; i < 30; i++) {
+      const hit = fly(d, level, i * STEP)
+      if (hit) return hit.type
+    }
+    return null
+  }
+  assert.equal(hitAt145('hover'), null)
+  assert.equal(hitAt145('smart'), null)
+  assert.equal(hitAt145('squat'), null)
+  assert.equal(hitAt145('classic'), 'lid')
+})
+
+test('back inner-lip rim splash-back deflects inward while respecting MAX_LEAKS', () => {
+  const g = new Game(9, false, 'classic', { rand: () => 0 })
+  const backLipDrop = {
+    x: targetX(g.level, g.time) + 0.45 * (g.level.scale || 1),
+    y: RIM + 0.03,
+    vx: -0.5,
+    vy: -4,
+    id: 4,
+    age: 0.7,
+  }
+  const hit = { type: 'rim', nx: 0, ny: 1, t: 0 }
+  g.splash(backLipDrop, hit)
+  assert.equal(g.hits, 1)
+  assert.equal(g.leaks, 1)
+  assert.ok(MAX_LEAKS <= 16)
+})

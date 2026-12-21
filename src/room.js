@@ -356,21 +356,62 @@ export function sunlight(b, m, t, room, level) {
     b.c.restore()
   }
 
-  // Visible wind ribbons whenever wind is noticeable
-  if (Math.abs(wind) >= 1.8) {
-    const count = Math.min(10, Math.max(4, Math.round(Math.abs(wind) * 1.2)))
+  // Visible wind ribbons & directional chevrons whenever ANY wind is active (|wind| >= 0.4 m/s)
+  const absWind = Math.abs(wind)
+  if (absWind >= 0.4) {
+    const count = Math.min(16, Math.max(6, Math.round(5 + absWind * 1.9)))
+    const col =
+      weather === 'sandstorm'
+        ? '#ffd988'
+        : absWind >= 4
+          ? '#ff9d7a'
+          : absWind >= 2
+            ? '#ffe378'
+            : '#8cecff'
     b.c.save()
-    b.c.strokeStyle = weather === 'sandstorm' ? '#ffe09948' : '#e6fbff3f'
-    b.c.lineWidth = 1.8
+    b.c.lineCap = 'round'
+    b.c.lineJoin = 'round'
+    b.c.strokeStyle = col
     for (let i = 0; i < count; i++) {
-      const speed = 0.28 + Math.abs(wind) * 0.055
-      const p = ((t * speed + i * 0.37) % 1.35) - 0.18
+      const speed = 0.22 + absWind * 0.068
+      const p = ((t * speed + i * 0.37) % 1.3) - 0.15
       const x = dir > 0 ? p * w : (1 - p) * w
-      const y = ground * (0.18 + ((i * 0.19) % 0.62))
-      const len = 36 + Math.abs(wind) * 9
+      const y = ground * (0.14 + ((i * 0.173) % 0.68))
+      const len = 32 + absWind * 13
+      const endX = x + dir * len
+      const wave = 4.5 * Math.sin(t * 3.4 + i)
+      const alpha = Math.min(0.62, 0.22 + absWind * 0.07) * (i % 3 === 0 ? 1 : 0.65)
+      b.c.globalAlpha = alpha
+      b.c.lineWidth = i % 3 === 0 ? 2.4 : 1.5
       b.c.beginPath()
       b.c.moveTo(x, y)
-      b.c.quadraticCurveTo(x + dir * len * 0.5, y - 5 * Math.sin(t * 3 + i), x + dir * len, y)
+      b.c.quadraticCurveTo(x + dir * len * 0.5, y - wave, endX, y)
+      b.c.stroke()
+      // Directional arrowhead chevron at leading tip
+      const head = i % 3 === 0 ? 6.5 : 4.5
+      b.c.beginPath()
+      b.c.moveTo(endX - dir * head, y - head * 0.65)
+      b.c.lineTo(endX, y)
+      b.c.lineTo(endX - dir * head, y + head * 0.65)
+      b.c.stroke()
+    }
+    // Sleek on-canvas aerodynamic wind-direction chevron bar (no flags!) in upper mid-sky
+    const nChev = absWind >= 4 ? 4 : absWind >= 2 ? 3 : absWind >= 1 ? 2 : 1
+    const cy = Math.max(76, ground * 0.13)
+    const cx = w * 0.5
+    const spacing = 13
+    const startX = cx - ((nChev - 1) * spacing) / 2
+    b.c.globalAlpha = 0.72
+    b.c.lineWidth = 2.6
+    for (let k = 0; k < nChev; k++) {
+      const idx = dir > 0 ? k : nChev - 1 - k
+      const pulse = 0.4 + 0.6 * Math.pow(Math.max(0, Math.sin(t * (3.5 + absWind * 0.5) - idx * 0.75)), 2)
+      const px = startX + k * spacing
+      b.c.globalAlpha = 0.28 + pulse * 0.62
+      b.c.beginPath()
+      b.c.moveTo(px - dir * 5.5, cy - 6.5)
+      b.c.lineTo(px + dir * 3.5, cy)
+      b.c.lineTo(px - dir * 5.5, cy + 6.5)
       b.c.stroke()
     }
     b.c.restore()

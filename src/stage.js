@@ -10,6 +10,7 @@ import { floorWater, aim, drawOutlet, stream } from './water.js'
 import { toiletSprite } from './toilets.js'
 import { drawBoss } from './bossart.js'
 import { drawDog } from './dogart.js'
+import { drawPests } from './pests.js'
 
 const canvas = document.querySelector('#scene')
 const atlas = document.querySelector('#rooms')
@@ -440,6 +441,7 @@ export function draw(g) {
   drawBoss(b, m, g)
   drawActor(m, g, t, p, actorTime)
   mopSparkle(b, m, p, t)
+  drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (p.shotAngle !== null) drawOutlet(c, m, g, p.shotAngle)

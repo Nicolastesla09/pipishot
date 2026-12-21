@@ -246,7 +246,7 @@ test('random win/lose moods, English speech, and non-repeating random toilets', 
   // Toilet rotation spans Past -> Present -> Future and never repeats previous id
   assert.deepEqual(
     TOILETS.map((t) => t.id),
-    ['stone', 'roman', 'victorian', 'classic', 'smart', 'hover', 'portal'],
+    ['stone', 'roman', 'medieval', 'outhouse', 'squat', 'victorian', 'classic', 'gold', 'smart', 'hover', 'portal'],
   )
   for (const lang of ['en', 'es']) {
     assert.ok(TOILETS.every((t) => toiletName(t.id, lang).length > 0))
@@ -448,7 +448,7 @@ test('retryRun: once per stage, drops the streak, keeps score, no refunds, ident
     bottles: saved.run.bottles,
     supports: saved.run.supports,
   })
-  assert.deepEqual(again.level, { ...before, windShift: 0, xShift: 0 })
+  assert.deepEqual(again.level, { ...before, windShift: 0, xShift: 0, toilet: g.toilet })
   assert.equal(again.toilet, g.toilet)
   assert.equal(again.spent, 0)
   assert.equal(again.bottles, 2)

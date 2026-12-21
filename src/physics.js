@@ -237,7 +237,8 @@ function box(x, y, dx, dy, left, right, top, type) {
 
 // Outer porcelain in metres relative to the water centre. The sides slope
 // inward below the rim, leaving free space under the front of the bowl.
-const ceramic = [
+// Opening sits strictly at [-HALF, RIM] .. [HALF, RIM] for every toilet.
+const CERAMIC_CLASSIC = [
   [-HALF, RIM],
   [-HALF, RIM + 0.034],
   [-0.54, RIM + 0.025],
@@ -265,7 +266,190 @@ const ceramic = [
   [HALF, 1.116],
   [HALF, RIM],
 ]
-function contact(x, y, dx, dy, scale, add) {
+
+// Per-toilet accurate silhouettes calibrated to the 640x640 renders (opening (260,342), base y=590).
+const BOWL_FRONT = [
+  [-HALF, RIM],
+  [-HALF, RIM + 0.03],
+  [-0.548, RIM + 0.02],
+  [-0.565, 0.72],
+  [-0.51, 0.58],
+  [-0.36, 0.46],
+]
+const CERAMIC_PROFILES = {
+  classic: { pts: CERAMIC_CLASSIC, lidFrom: 16, maxAboveRim: 1.02 },
+  gold: { pts: CERAMIC_CLASSIC, lidFrom: 16, maxAboveRim: 1.02 },
+  hover: {
+    // Floating pod: open space beneath & low angled stabilizer fin only (no invisible rear tank!).
+    pts: [
+      ...BOWL_FRONT,
+      [-0.17, 0.38],
+      [0.54, 0.41],
+      [0.76, 0.67],
+      [1.05, 1.12],
+      [0.94, 1.2],
+      [0.52, 0.83],
+      [HALF, RIM],
+    ],
+    lidFrom: 9,
+    maxAboveRim: 0.42,
+  },
+  smart: {
+    // Tankless Japanese smart bidet: smooth low monoblock rear.
+    pts: [
+      ...BOWL_FRONT,
+      [-0.16, 0.18],
+      [-0.12, 0],
+      [0.74, 0],
+      [0.83, 0.35],
+      [0.84, 0.72],
+      [0.79, 0.94],
+      [0.64, 1.05],
+      [HALF, 0.88],
+      [HALF, RIM],
+    ],
+    lidFrom: 10,
+    maxAboveRim: 0.28,
+  },
+  squat: {
+    // Traditional Asian ceramic basin: stepped platform + low curved splash hood.
+    pts: [
+      [-HALF, RIM],
+      [-HALF, RIM + 0.025],
+      [-0.55, RIM + 0.02],
+      [-0.6, 0.74],
+      [-0.6, 0.0],
+      [0.82, 0.0],
+      [0.82, 0.74],
+      [0.76, 0.94],
+      [0.62, 1.03],
+      [HALF, 0.87],
+      [HALF, RIM],
+    ],
+    lidFrom: 7,
+    maxAboveRim: 0.26,
+  },
+  outhouse: {
+    // Rustic timber privy box with low backrest.
+    pts: [
+      [-HALF, RIM],
+      [-HALF, RIM + 0.025],
+      [-0.56, RIM + 0.02],
+      [-0.58, 0.72],
+      [-0.56, 0],
+      [0.84, 0],
+      [0.88, 0.86],
+      [0.92, 1.18],
+      [0.76, 1.18],
+      [0.68, 0.9],
+      [HALF, RIM],
+    ],
+    lidFrom: 7,
+    maxAboveRim: 0.4,
+  },
+  medieval: {
+    // Castle stone garderobe bench with carved back corbel.
+    pts: [
+      [-HALF, RIM],
+      [-HALF, RIM + 0.025],
+      [-0.56, RIM + 0.02],
+      [-0.56, 0.7],
+      [-0.48, 0],
+      [0.9, 0],
+      [0.95, 0.86],
+      [0.95, 1.32],
+      [0.76, 1.32],
+      [0.68, 0.9],
+      [HALF, RIM],
+    ],
+    lidFrom: 7,
+    maxAboveRim: 0.54,
+  },
+  victorian: {
+    // Raised mahogany lid + high cistern.
+    pts: [
+      ...BOWL_FRONT,
+      [-0.22, 0.4],
+      [-0.18, 0],
+      [0.52, 0],
+      [0.62, 0.46],
+      [0.76, 0.6],
+      [0.84, 1.44],
+      [1.1, 1.44],
+      [1.1, 1.85],
+      [0.49, 1.85],
+      [0.49, 1.48],
+      [0.55, 1.25],
+      [0.5, 1.56],
+      [0.4, 1.52],
+      [HALF, RIM],
+    ],
+    lidFrom: 12,
+    maxAboveRim: 1.05,
+  },
+  roman: {
+    // Sculpted marble bench + arched rear backdrop.
+    pts: [
+      [-HALF, RIM],
+      [-HALF, RIM + 0.025],
+      [-0.55, RIM + 0.02],
+      [-0.57, 0.58],
+      [-0.4, 0.56],
+      [-0.4, 0],
+      [0.98, 0],
+      [1.05, 0.62],
+      [1.05, 1.5],
+      [0.82, 1.77],
+      [0.56, 1.72],
+      [0.52, 1.46],
+      [0.52, 0.83],
+      [HALF, RIM],
+    ],
+    lidFrom: 8,
+    maxAboveRim: 0.98,
+  },
+  stone: {
+    // Prehistoric boulder basin + standing monolith.
+    pts: [
+      ...BOWL_FRONT,
+      [-0.28, 0.34],
+      [-0.33, 0],
+      [1.0, 0],
+      [1.05, 1.54],
+      [0.86, 1.77],
+      [0.58, 1.72],
+      [0.46, 1.45],
+      [0.5, 0.85],
+      [HALF, RIM],
+    ],
+    lidFrom: 9,
+    maxAboveRim: 0.98,
+  },
+  portal: {
+    // Floating containment bowl + rear gyro-ring.
+    pts: [
+      ...BOWL_FRONT,
+      [-0.26, 0.45],
+      [0.36, 0.45],
+      [0.56, 0.78],
+      [0.92, 1.06],
+      [0.96, 1.38],
+      [0.72, 1.59],
+      [0.44, 1.45],
+      [0.42, 1.08],
+      [HALF, RIM],
+    ],
+    lidFrom: 9,
+    maxAboveRim: 0.8,
+  },
+}
+
+export function ceramicFor(toiletId) {
+  return CERAMIC_PROFILES[toiletId] || CERAMIC_PROFILES.classic
+}
+
+function contact(x, y, dx, dy, scale, add, profile = CERAMIC_PROFILES.classic) {
+  const ceramic = profile.pts
   for (let i = 1; i < ceramic.length; i++) {
     const [x1, y1] = ceramic[i - 1],
       [x2, y2] = ceramic[i]
@@ -278,7 +462,7 @@ function contact(x, y, dx, dy, scale, add) {
     const u = ((x1 - x) * dy - (y1 - y) * dx) / cross
     if (t < 0 || t > 1 || u < 0 || u > 1) continue
     const length = Math.hypot(sx * scale, sy)
-    add({ t, nx: sy / length, ny: (-sx * scale) / length, type: i >= 16 ? 'lid' : 'rim' })
+    add({ t, nx: sy / length, ny: (-sx * scale) / length, type: i >= profile.lidFrom ? 'lid' : 'rim' })
   }
 }
 // ---------------------------------------------------------------------------------------------
@@ -556,12 +740,13 @@ export function fly(d, level, time, player, windScale = 1) {
   const rel = (x - tx) / scale
   const mx = (dx - (targetX(level, time + STEP) - tx)) / scale
   const h = RIM + (level.lift || 0)
+  const profile = ceramicFor(level.toilet)
   if (rel > -0.95 && rel < 1.3) {
     if (dy < 0 && y >= h && d.y <= h) {
       const t = (h - y) / dy
       if (Math.abs(rel + mx * t) < HALF) add({ t, nx: 0, ny: 1, type: 'water' })
     }
-    if (Math.min(d.y, y) <= h + 1.01) contact(rel, y - (level.lift || 0), mx, dy, scale, add)
+    if (Math.min(d.y, y) <= h + profile.maxAboveRim) contact(rel, y - (level.lift || 0), mx, dy, scale, add, profile)
     if (level.lift) add(box(rel, y, mx, dy, -0.73, 1.05, level.lift, 'base'))
   }
   if (player && x < ORIGIN.x + 0.5 && y < 2.3 + standY(level) && x > 0.1) add(player(x, y, dx, dy))

@@ -7,8 +7,12 @@ import { TOILET_NAMES, normalizeLang } from './i18n.js'
 export const TOILETS = [
   { id: 'stone', name: 'Prehistoric Stone' },
   { id: 'roman', name: 'Roman Marble Bench' },
+  { id: 'medieval', name: 'Medieval Castle Garderobe' },
+  { id: 'outhouse', name: 'Rustic Timber Outhouse' },
+  { id: 'squat', name: 'Asian Ceramic Basin' },
   { id: 'victorian', name: 'Victorian Pull-Chain' },
   { id: 'classic', name: 'Modern Porcelain' },
+  { id: 'gold', name: '24K Golden Throne' },
   { id: 'smart', name: 'Tankless Smart Bidet' },
   { id: 'hover', name: 'Anti-Grav Hover Pod 2150' },
   { id: 'portal', name: 'Quantum Wormhole 3000' },
@@ -70,6 +74,42 @@ export const TOILET_MATERIALS = {
     bounceCount: 4,
     fxColors: ['#38f2ff', '#c9ffff', '#ffe266'],
   },
+  medieval: {
+    id: 'medieval',
+    restitution: 0.3,
+    scatter: 0.55,
+    absorb: 0.36,
+    fxCount: 10,
+    bounceCount: 2,
+    fxColors: ['#b8b2a6', '#7e7668', '#ffe8a3'],
+  },
+  outhouse: {
+    id: 'outhouse',
+    restitution: 0.34,
+    scatter: 0.5,
+    absorb: 0.32,
+    fxCount: 10,
+    bounceCount: 2,
+    fxColors: ['#c48a52', '#8c5a2b', '#ffe699'],
+  },
+  squat: {
+    id: 'squat',
+    restitution: 0.68,
+    scatter: 0.4,
+    absorb: 0.08,
+    fxCount: 13,
+    bounceCount: 3,
+    fxColors: ['#ffffff', '#94d6ff', '#fff0a8'],
+  },
+  gold: {
+    id: 'gold',
+    restitution: 0.72,
+    scatter: 0.42,
+    absorb: 0.06,
+    fxCount: 14,
+    bounceCount: 3,
+    fxColors: ['#ffe873', '#ffbf2b', '#fffbe0'],
+  },
   portal: {
     id: 'portal',
     restitution: 0.94,
@@ -92,6 +132,57 @@ export function defaultToilet(index) {
 export function pickRandomToilet(prevId, rand = Math.random) {
   const pool = TOILETS.filter((t) => t.id !== prevId)
   return pool[Math.floor(rand() * pool.length) % pool.length].id
+}
+
+// Era- and culture-appropriate toilet pools for every room (0..39).
+const ROOM_TOILET_POOLS = {
+  0: ['outhouse', 'squat', 'classic'],
+  1: ['smart', 'squat', 'classic'],
+  2: ['outhouse', 'victorian', 'squat'],
+  3: ['smart', 'gold', 'classic'],
+  4: ['stone', 'roman', 'medieval'],
+  5: ['outhouse', 'medieval', 'classic'],
+  6: ['smart', 'classic', 'gold'],
+  7: ['stone', 'roman', 'squat'],
+  8: ['classic', 'smart', 'hover'],
+  9: ['classic', 'victorian', 'gold'],
+  10: ['outhouse', 'victorian', 'gold'],
+  11: ['smart', 'gold', 'classic'],
+  12: ['classic', 'squat', 'smart'],
+  13: ['hover', 'portal', 'smart'],
+  14: ['stone', 'medieval', 'smart'],
+  15: ['stone', 'roman', 'outhouse'],
+  16: ['outhouse', 'victorian', 'medieval'],
+  17: ['smart', 'hover', 'portal'],
+  18: ['classic', 'squat', 'victorian'],
+  19: ['hover', 'portal', 'smart'],
+  20: ['classic', 'smart', 'squat'],
+  21: ['smart', 'gold', 'hover'],
+  22: ['stone', 'roman', 'medieval'],
+  23: ['roman', 'squat', 'smart'],
+  24: ['outhouse', 'classic', 'smart'],
+  25: ['classic', 'smart', 'squat'],
+  26: ['classic', 'smart', 'squat'],
+  27: ['outhouse', 'victorian', 'classic'],
+  28: ['classic', 'hover', 'smart'],
+  29: ['outhouse', 'squat', 'classic'],
+  30: ['classic', 'smart', 'hover'],
+  31: ['classic', 'outhouse', 'victorian'],
+  32: ['stone', 'roman', 'outhouse'],
+  33: ['victorian', 'gold', 'medieval'],
+  34: ['hover', 'portal', 'smart'],
+  35: ['classic', 'squat', 'smart'],
+  36: ['hover', 'portal', 'smart'],
+  37: ['outhouse', 'squat', 'gold'],
+  38: ['classic', 'victorian', 'smart'],
+  39: ['smart', 'hover', 'classic'],
+}
+
+export function toiletForRoom(room, prevId, rand = Math.random) {
+  const base = ROOM_TOILET_POOLS[room] || TOILETS.map((t) => t.id)
+  const pool = base.filter((id) => id !== prevId)
+  const choices = pool.length ? pool : base
+  return choices[Math.floor(rand() * choices.length) % choices.length]
 }
 
 export function toiletName(id, lang = 'en') {
@@ -689,10 +780,268 @@ function drawPortal(c) {
   }
 }
 
+function drawMedieval(c) {
+  // MEDIEVAL CASTLE GARDEROBE: Carved stone bench, iron-strapped timber seat, recessed wall niche.
+  // Rear stone castle corbel block
+  c.beginPath()
+  c.roundRect(416, 188, 138, 400, [14, 14, 4, 4])
+  c.fillStyle = grad(c, 416, 188, 554, 588, ['#8f8a80', '#69645b', '#47433c', '#2e2b26'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#211e1a'
+  c.stroke()
+  // Stone masonry courses
+  c.strokeStyle = '#2f2b25aa'
+  c.lineWidth = 2.6
+  for (let y = 240; y < 580; y += 52) {
+    c.beginPath()
+    c.moveTo(418, y)
+    c.lineTo(552, y)
+    c.stroke()
+  }
+  // Carved timber garderobe bench box
+  c.beginPath()
+  c.roundRect(112, 366, 396, 224, [10, 10, 4, 4])
+  c.fillStyle = grad(c, 112, 366, 508, 590, ['#9c8f7d', '#756b5d', '#4d463d'])
+  c.fill()
+  c.lineWidth = 5.5
+  c.strokeStyle = '#211e1a'
+  c.stroke()
+  // Stone arch corbel cut
+  c.beginPath()
+  c.arc(260, 590, 96, Math.PI, 0)
+  c.fillStyle = '#26221e'
+  c.fill()
+  c.strokeStyle = '#4a453c'
+  c.lineWidth = 4
+  c.stroke()
+  // Iron bracket straps with studs
+  for (const bx of [154, 424]) {
+    c.fillStyle = '#333840'
+    c.fillRect(bx, 376, 18, 128)
+    for (const sy of [394, 434, 474]) {
+      c.beginPath()
+      c.arc(bx + 9, sy, 3.5, 0, Math.PI * 2)
+      c.fillStyle = '#c4a86e'
+      c.fill()
+    }
+  }
+  // Heavy dark oak bench rim
+  c.beginPath()
+  c.ellipse(260, 342, 170, 33, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 90, 314, 430, 370, ['#875a36', '#5e3c22', '#382110'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#211408'
+  c.stroke()
+  // Dark water pit opening
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#113640', '#246c7d', '#7cccd8'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#211408'
+  c.stroke()
+}
+
+function drawOuthouse(c) {
+  // RUSTIC TIMBER OUTHOUSE BENCH: Warm weathered cedar boards, iron nails, crescent backrest.
+  // Low plank backrest with carved crescent moon
+  c.beginPath()
+  c.roundRect(434, 228, 108, 362, [10, 10, 2, 2])
+  c.fillStyle = grad(c, 434, 228, 542, 590, ['#b57b45', '#87562c', '#573419'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#2e1a0b'
+  c.stroke()
+  // Crescent cutout hint
+  c.save()
+  c.fillStyle = '#2e1a0b'
+  c.beginPath()
+  c.arc(492, 278, 22, 0.4, Math.PI * 1.65, false)
+  c.arc(500, 274, 17, Math.PI * 1.55, 0.55, true)
+  c.closePath()
+  c.fill()
+  c.restore()
+  // Wooden privy box base
+  c.beginPath()
+  c.roundRect(88, 346, 412, 244, [12, 12, 4, 4])
+  c.fillStyle = grad(c, 88, 346, 500, 590, ['#c98f55', '#966335', '#613c1d'])
+  c.fill()
+  c.lineWidth = 5.5
+  c.strokeStyle = '#2e1a0b'
+  c.stroke()
+  // Vertical plank grooves
+  c.strokeStyle = '#3d220e88'
+  c.lineWidth = 3
+  for (let x = 148; x < 480; x += 62) {
+    c.beginPath()
+    c.moveTo(x, 354)
+    c.lineTo(x, 586)
+    c.stroke()
+  }
+  // Wooden plank lid rim
+  c.beginPath()
+  c.ellipse(260, 342, 170, 33, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 90, 314, 430, 370, ['#dfa566', '#a86e39', '#6e431f'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#2e1a0b'
+  c.stroke()
+  // Rustic water opening
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#114a60', '#2b95b5', '#9ee6f5'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#2e1a0b'
+  c.stroke()
+}
+
+function drawSquat(c) {
+  // ASIAN CERAMIC BASIN (Washiki style): Tiled step platform, cobalt-trimmed porcelain rim, curved front hood, chrome flush pipe.
+  // Stepped glazed tile plinth base
+  c.beginPath()
+  c.roundRect(76, 366, 438, 224, [14, 14, 4, 4])
+  c.fillStyle = grad(c, 76, 366, 514, 590, ['#eef5f8', '#cbdce4', '#9cb4c2'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#2c485c'
+  c.stroke()
+  // Subtle tile grid lines
+  c.strokeStyle = '#688ca055'
+  c.lineWidth = 2
+  for (let y = 420; y < 580; y += 56) {
+    c.beginPath()
+    c.moveTo(80, y)
+    c.lineTo(510, y)
+    c.stroke()
+  }
+  for (let x = 156; x < 480; x += 80) {
+    c.beginPath()
+    c.moveTo(x, 370)
+    c.lineTo(x, 586)
+    c.stroke()
+  }
+  // Curved porcelain splash hood at rear
+  c.beginPath()
+  c.moveTo(392, 344)
+  c.quadraticCurveTo(418, 272, 466, 278)
+  c.quadraticCurveTo(506, 286, 502, 368)
+  c.lineTo(392, 368)
+  c.closePath()
+  c.fillStyle = grad(c, 392, 274, 504, 368, ['#ffffff', '#dcebf2', '#9ab8c7'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#2c485c'
+  c.stroke()
+  // Chrome flush valve stem
+  c.fillStyle = grad(c, 456, 232, 476, 282, '#5c6e78', '#f0f7fa', '#7f94a0')
+  c.fillRect(458, 236, 16, 46)
+  // Cobalt-trimmed oval ceramic rim
+  c.beginPath()
+  c.ellipse(260, 342, 168, 32, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 92, 314, 428, 370, ['#ffffff', '#d6ecf7', '#2f6da8'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#1f446b'
+  c.stroke()
+  // Clean water basin
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#0b5e85', '#2bb5e0', '#b0f4ff'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#1f446b'
+  c.stroke()
+}
+
+function drawGold(c) {
+  // 24K ROYAL GOLDEN THRONE: Brushed gold cistern, crimson velvet crest, gleaming sculpted bowl.
+  // Tall golden cistern tank
+  c.beginPath()
+  c.roundRect(410, 48, 178, 322, [22, 22, 12, 12])
+  c.fillStyle = grad(c, 410, 48, 588, 370, ['#fff6b0', '#f7c838', '#c2830e', '#754b04'])
+  c.fill()
+  c.lineWidth = 5.5
+  c.strokeStyle = '#472c02'
+  c.stroke()
+  // Crimson velvet inlay & crown cap
+  c.fillStyle = '#9e1928'
+  c.beginPath()
+  c.roundRect(434, 86, 130, 118, 12)
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#ffd95e'
+  c.stroke()
+  // Ruby-tipped flush handle
+  c.fillStyle = '#f7c838'
+  c.fillRect(390, 96, 30, 12)
+  c.beginPath()
+  c.arc(388, 102, 10, 0, Math.PI * 2)
+  c.fillStyle = '#e81e3f'
+  c.fill()
+  c.strokeStyle = '#472c02'
+  c.lineWidth = 2.5
+  c.stroke()
+  // Ornate golden pedestal
+  c.beginPath()
+  c.moveTo(192, 444)
+  c.quadraticCurveTo(186, 526, 208, 588)
+  c.lineTo(498, 588)
+  c.quadraticCurveTo(516, 480, 496, 356)
+  c.lineTo(240, 356)
+  c.closePath()
+  c.fillStyle = grad(c, 188, 356, 514, 588, ['#fff3a8', '#e6b229', '#a66d08', '#5e3c03'])
+  c.fill()
+  c.lineWidth = 5.5
+  c.strokeStyle = '#472c02'
+  c.stroke()
+  // Sculpted golden bowl
+  c.beginPath()
+  c.moveTo(86, 342)
+  c.quadraticCurveTo(96, 434, 174, 466)
+  c.lineTo(448, 456)
+  c.lineTo(466, 342)
+  c.closePath()
+  c.fillStyle = grad(c, 86, 342, 466, 466, ['#fff9cc', '#f2bf2c', '#b3750b', '#664104'])
+  c.fill()
+  c.lineWidth = 5.5
+  c.strokeStyle = '#472c02'
+  c.stroke()
+  // Raised gleaming golden lid
+  c.beginPath()
+  c.ellipse(394, 224, 30, 122, -0.14, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 364, 102, 424, 346, ['#fff5b0', '#e8b322', '#8a5906'])
+  c.fill()
+  c.lineWidth = 4.5
+  c.strokeStyle = '#472c02'
+  c.stroke()
+  // Rim & sparkling royal blue basin
+  c.beginPath()
+  c.ellipse(260, 342, 168, 32, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 92, 314, 428, 370, ['#fffce0', '#f5c22e', '#8c5c05'])
+  c.fill()
+  c.lineWidth = 5
+  c.strokeStyle = '#472c02'
+  c.stroke()
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#0b5880', '#24b5e6', '#b8f7ff'])
+  c.fill()
+  c.lineWidth = 3.5
+  c.strokeStyle = '#ffd95e'
+  c.stroke()
+}
+
 const RENDERERS = {
   stone: drawStone,
   roman: drawRoman,
+  medieval: drawMedieval,
+  outhouse: drawOuthouse,
+  squat: drawSquat,
   victorian: drawVictorian,
+  gold: drawGold,
   smart: drawSmart,
   hover: drawHover,
   portal: drawPortal,

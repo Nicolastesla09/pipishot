@@ -73,6 +73,11 @@ function scenery(c, kind, colors, variant) {
         rect(x + 14, 55, 2, 2, d)
       }
       rect(47, 0, 52, 8, d)
+      // Overhead fluorescent tube & subtle enclosed WC wall vent
+      rect(34, 2, 26, 3, '#eef8fa')
+      rect(35, 5, 24, 2, '#d8f0f555')
+      rect(8, 72, 10, 8, '#26343d')
+      for (let vy = 73.5; vy < 79.5; vy += 2) rect(9, vy, 8, 0.8, '#10181f')
       break
     }
     case 'bridge':
@@ -95,6 +100,23 @@ function scenery(c, kind, colors, variant) {
       }
       for (let x = 4; x < 97; x += 15) oval(x, 75 + x % 12, 14, 7, '#d9eee831')
       rect(0, 90, 100, 10, d)
+      // Subtle enclosed tiled WC grout lines + exhaust grille
+      c.strokeStyle = 'rgba(20, 48, 48, 0.16)'
+      c.lineWidth = 0.35
+      for (let gx = 0; gx <= 100; gx += 10) {
+        c.beginPath()
+        c.moveTo(gx, 0)
+        c.lineTo(gx, 90)
+        c.stroke()
+      }
+      for (let gy = 10; gy < 90; gy += 12) {
+        c.beginPath()
+        c.moveTo(0, gy)
+        c.lineTo(100, gy)
+        c.stroke()
+      }
+      rect(4, 14, 9, 11, '#263c3c')
+      for (let vy = 16; vy < 24; vy += 2.2) rect(5, vy, 7, 0.9, '#122020')
       break
     case 'cable':
       shape(b, [0, 88], [29, 20], [53, 73], [72, 32], [100, 77], [100, 100], [0, 100])
@@ -177,6 +199,10 @@ function scenery(c, kind, colors, variant) {
         rect(x + 1, 15, 20, 69, a)
         for (let y = 25; y < 81; y += 14) rect(x + 3, y, 16, 5, d)
       }
+      // Dim enclosed fluorescent ceiling tube & wall exhaust fan grate
+      rect(32, 2, 36, 2.8, '#e3f4ff')
+      rect(88, 12, 9, 11, '#2a3c4c')
+      for (let vy = 14; vy < 22; vy += 2.2) rect(89, vy, 7, 0.9, '#13202c')
       break
     case 'lab':
       for (const [x, y] of [[19, 31], [47, 51], [80, 35]]) {
@@ -195,6 +221,9 @@ function scenery(c, kind, colors, variant) {
         }
         oval(x, 48, 7, 12, d)
       }
+      // Enclosed industrial vent grate
+      rect(44, 14, 12, 12, '#22282c')
+      for (let vy = 16; vy < 25; vy += 2.2) rect(45, vy, 10, 0.9, '#0f1417')
       break
     case 'polar':
       rect(0, 53, 100, 47, a)

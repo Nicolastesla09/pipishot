@@ -49,24 +49,24 @@ export function spill(g, d, hit, mat = null) {
       const baseAngle = Math.atan2(ry, rx)
       const count = Math.max(1, Math.min(bounceCount, Math.round((speed / 3.4) * (1 - absorb) * bounceCount)))
       for (let i = 0; i < count; i++) {
-        const randA = (Math.random() - 0.5) * Math.PI * 0.9 * scatter
-        const randS = 0.45 + Math.random() * 0.65
-        const mag = Math.min(7.5, speed * rest * (0.28 + 0.34 * randS))
+        const randA = (Math.random() - 0.5) * Math.PI * 0.78 * scatter
+        const randS = 0.35 + Math.random() * 0.5
+        const mag = Math.min(4.6, speed * rest * (0.22 + 0.26 * randS))
         const ang = baseAngle + randA
         g.beads.push({
-          x: d.x + nx * 0.03,
-          y: Math.max(0.03, d.y + ny * 0.03),
+          x: d.x + nx * 0.025,
+          y: Math.max(0.03, d.y + ny * 0.025),
           vx: Math.cos(ang) * mag,
-          vy: Math.abs(Math.sin(ang) * mag) * 0.65 + (0.35 + Math.random() * 0.9) * rest,
+          vy: Math.abs(Math.sin(ang) * mag) * 0.42 + (0.22 + Math.random() * 0.55) * rest,
           seed: Math.random(),
-          volume: 0.65 + Math.random() * 0.55,
+          volume: 0.55 + Math.random() * 0.5,
           age: 0,
           state: 'air',
           trace: [],
         })
       }
       // Highly hydrophobic or portal surfaces scatter without leaving a slow glaze bead.
-      if (Math.random() > absorb + 0.45 && speed * rest > 3.2) return
+      if (Math.random() > absorb + 0.55 && speed * rest > 3.6) return
     }
 
     const dx =
