@@ -1,3 +1,4 @@
+import { accountSession, authRequired, authRoute, privateJson, sameOriginJson } from './auth.js'
 import { cleanName } from '../src/nickname.js'
 export { cleanName }
 
@@ -15,25 +16,31 @@ const json = (body, status = 200) =>
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
   })
 
-export function parseScore(b) {
+function scoreValues(b) {
   if (!b || typeof b !== 'object') return null
-  const name = cleanName(b.name)
-  if (!/^[0-9a-f]{32}$/.test(b.pid) || name.length < 2) return null
   const { score, streak } = b
   if (!Number.isSafeInteger(score) || score < 0 || score > MAX_SCORE) return null
   if (!Number.isSafeInteger(streak) || streak < 0 || streak > MAX_STREAK) return null
-  return { pid: b.pid, name, score, streak }
+  return { score, streak }
 }
 
-async function board(db, pid, candidate) {
-  const me = /^[0-9a-f]{32}$/.test(pid || '')
-    ? await db.prepare('SELECT name, score FROM players WHERE pid = ?').bind(pid).first()
-    : null
+export function parseScore(b) {
+  const values = scoreValues(b)
+  const name = cleanName(b?.name)
+  if (!values || typeof b.pid !== 'string' || !/^[0-9a-f]{32}$/.test(b.pid) || name.length < 2) return null
+  return { pid: b.pid, name, ...values }
+}
+
+async function board(db, pid, candidate, accounts = false) {
+  const rows = accounts
+    ? '(SELECT pid, name, score FROM players UNION ALL SELECT a.id AS pid, a.name, s.score FROM account_scores s JOIN accounts a ON a.id = s.account_id)'
+    : 'players'
+  const me = pid ? await db.prepare('SELECT name, score FROM ' + rows + ' WHERE pid = ?').bind(pid).first() : null
   const myScore = me?.score || 0
-  const aheadOf = (score) => db.prepare('SELECT COUNT(*) AS n FROM players WHERE score > ?').bind(score).first()
+  const aheadOf = (score) => db.prepare('SELECT COUNT(*) AS n FROM ' + rows + ' WHERE score > ?').bind(score).first()
   const [{ results: top }, count, ahead, projected] = await Promise.all([
-    db.prepare('SELECT pid, name, score FROM players WHERE score > 0 ORDER BY score DESC, pid ASC LIMIT 5').all(),
-    db.prepare('SELECT COUNT(*) AS n FROM players WHERE score > 0').first(),
+    db.prepare('SELECT pid, name, score FROM ' + rows + ' WHERE score > 0 ORDER BY score DESC, pid ASC LIMIT 5').all(),
+    db.prepare('SELECT COUNT(*) AS n FROM ' + rows + ' WHERE score > 0').first(),
     myScore > 0 ? aheadOf(myScore) : null,
     candidate > myScore ? aheadOf(candidate) : null,
   ])
@@ -55,7 +62,8 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url)
     if (!url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 })
-    if (req.method === 'OPTIONS')
+    const enabled = authRequired(env || {})
+    if (req.method === 'OPTIONS' && !enabled)
       return new Response(null, {
         status: 204,
         headers: {
@@ -65,13 +73,40 @@ export default {
         },
       })
     try {
+      if (url.pathname.startsWith('/api/auth/')) {
+        return await authRoute(req, env || {}, url.pathname.slice('/api/auth/'.length))
+      }
       const read = url.pathname === '/api/rank' && req.method === 'GET'
       const write = url.pathname === '/api/score' && req.method === 'POST'
       if ((read || write) && !env?.DB) return json({ error: 'unavailable' }, 503)
+      const candidate = Number(url.searchParams.get('candidate'))
+      const projection = Number.isSafeInteger(candidate) && candidate > 0 && candidate <= MAX_SCORE ? candidate : 0
+      if (enabled && (read || write)) {
+        const account = await accountSession(req, env.DB)
+        const expected = req.headers.get('x-pipi-account')
+        if ((expected && expected !== account?.id) || (write && (!account?.name || expected !== account.id))) {
+          return privateJson({ error: 'session' }, 401)
+        }
+        if (read) return privateJson(await board(env.DB, expected && account?.id, projection, true))
+        if (!sameOriginJson(req, env)) return privateJson({ error: 'origin' }, 403)
+        const raw = await req.text()
+        if (raw.length > 1024) return privateJson({ error: 'too large' }, 413)
+        const values = scoreValues(JSON.parse(raw))
+        if (!values || !values.score) return privateJson({ error: 'invalid' }, 400)
+        const now = Date.now()
+        const result = await env.DB.prepare(`
+          INSERT INTO account_scores (account_id, score, streak, updated_at)
+          SELECT account_id, ?1, ?2, ?3 FROM sessions WHERE digest = ?4 AND expires_at > ?3
+          ON CONFLICT(account_id) DO UPDATE SET updated_at = ?3,
+            score = MAX(score, ?1), streak = MAX(streak, ?2)
+          WHERE account_scores.updated_at <= ?5
+        `).bind(values.score, values.streak, now, account.digest, now - MIN_GAP_MS).run()
+        if (!result.meta?.changes) return privateJson({ error: 'slow down' }, 429)
+        return privateJson(await board(env.DB, account.id, 0, true))
+      }
       if (read) {
-        const candidate = Number(url.searchParams.get('candidate'))
-        return json(await board(env.DB, url.searchParams.get('pid'),
-          Number.isSafeInteger(candidate) && candidate > 0 && candidate <= MAX_SCORE ? candidate : 0))
+        const pid = url.searchParams.get('pid')
+        return json(await board(env.DB, /^[0-9a-f]{32}$/.test(pid || '') ? pid : null, projection))
       }
       if (url.pathname === '/api/score' && req.method === 'POST') {
         if (Number(req.headers.get('content-length') || 0) > 1024) return json({ error: 'too large' }, 413)
@@ -89,8 +124,9 @@ export default {
         return json(await board(env.DB, p.pid))
       }
       return json({ error: 'not found' }, 404)
-    } catch {
-      return json({ error: 'server' }, 500)
+    } catch (error) {
+      const respond = enabled ? privateJson : json
+      return error instanceof SyntaxError ? respond({ error: 'invalid' }, 400) : respond({ error: 'server' }, 500)
     }
   },
 }

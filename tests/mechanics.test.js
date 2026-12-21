@@ -163,14 +163,17 @@ test('endless career persists non-refilling drinks/supports, bonus gifts, and re
   assert.equal(score.gift, null)
   assert.ok(score.runScore > 0 && score.streak === 1)
   // Excellent shot awards random +1 bonus gift (drink or support, capped at MAX_ITEMS)
-  g.excellent = true
-  g.score = recordWin(saved, g, 'en', () => 0.1)
-  assert.ok(g.score.gift && g.score.gift.type === 'drink')
+  const excellent = new Game(saved.run.round, false, 'smart', {
+    bottles: saved.run.bottles, supports: saved.run.supports,
+  })
+  Object.assign(excellent, { excellent: true, began: 0, time: 3, hits: 180 })
+  excellent.score = recordWin(saved, excellent, 'en', () => 0.1)
+  assert.deepEqual(excellent.score.gift, { type: 'drink', bottle: 'classic' })
   assert.equal(saved.run.bottles, 3)
   const rankHtml = ranking(saved, true, 'en')
   assert.doesNotMatch(rankHtml, /Stage \d+|Màn \d+/)
   assert.match(rankHtml, /Best Score/)
-  const resWin = results(g, saved, 'en')
+  const resWin = results(excellent, saved, 'en')
   assert.match(resWin, /Next Challenge/)
   assert.doesNotMatch(resWin, /Next Stage|Stage 0/)
   assert.deepEqual(career(JSON.parse(JSON.stringify(saved))), saved)
@@ -552,6 +555,7 @@ test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses
     score: 0,
     streak: 0,
     bottles: 3,
+    bottleTypes: Array(3).fill('classic'),
     supports: 3,
     retried: false,
     active: false,
@@ -569,4 +573,53 @@ test('reload notices exist in every language', () => {
   }
   assert.equal(UI.vi, undefined)
   assert.equal(UI.en.reloadLostNote, 'Run lost: reloaded after retry')
+})
+
+test('weighted bottle rewards are applied at most once and survive a legacy save round trip', () => {
+  for (const [roll, type] of [[0, 'classic'], [0.4, 'xl'], [0.7, 'zen']]) {
+    const data = career({ run: { bottles: 2, supports: 4 } })
+    assert.deepEqual(data.run.bottleTypes, ['classic', 'classic'])
+    const game = new Game(0, false, null, data.run)
+    Object.assign(game, { hits: 180, began: 0, time: 3, excellent: true })
+    const rolls = [0.1, roll]
+    const win = recordWin(data, game, 'en', () => rolls.shift())
+    assert.deepEqual(win.gift, { type: 'drink', bottle: type })
+    assert.deepEqual(data.run.bottleTypes, [type, 'classic', 'classic'])
+    assert.equal(recordWin(data, game, 'en', () => assert.fail('rerolled a recorded win')), undefined)
+    assert.deepEqual(career(JSON.parse(JSON.stringify(data))).run.bottleTypes, data.run.bottleTypes)
+  }
+  const full = career({ run: { bottles: 5, supports: 4 } })
+  const game = new Game(0, false, null, full.run)
+  Object.assign(game, { hits: 180, began: 0, time: 3, excellent: true })
+  assert.equal(recordWin(full, game, 'en', () => assert.fail('rolled a full bottle inventory')).gift.type, 'support')
+  assert.equal(full.run.bottles, 5)
+})
+
+test('typed bottles retain character effects, respect the tank cap and record the consumed type', () => {
+  const g = new Game(0, false, null, { bottleTypes: ['xl', 'zen', 'classic'] })
+  assert.equal(g.drink(), false)
+  g.spent = TANK
+  assert.equal(g.drink(), false)
+  g.spent = 120
+  assert.equal(g.drink(), true)
+  assert.equal(g.spent, 34)
+  assert.equal(g.lastDrink.name, 'XL')
+  assert.equal(g.drinkInfo.name, 'Zen')
+  g.spent = 100
+  assert.equal(g.drink(), true)
+  assert.equal(g.spent, 42)
+  assert.equal(g.activeSwayScale, 0.55)
+  g.time += 6
+  assert.equal(g.activeSwayScale, 1)
+  g.spent = 12
+  assert.equal(g.drink(), true)
+  assert.equal(g.spent, 0)
+  assert.equal(g.bottles, 0)
+  g.spent = 12
+  assert.equal(g.drink(), false)
+  const ninja = new Game(0, false, null, { points: 2100, bottleTypes: ['zen'] })
+  ninja.spent = 120
+  assert.equal(ninja.drink(), true)
+  assert.equal(ninja.activeSwayScale, 0.8 * 0.25 * 0.55)
+  assert.equal(ninja.scoreBuff, 1)
 })

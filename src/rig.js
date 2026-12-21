@@ -114,7 +114,7 @@ export function pose(g, t) {
     shiver,
     drinking,
     evolution: g.evolution || { level: 1, id: 'rookie', bulk: 0.86 },
-    drinkInfo: g.drinkInfo || null,
+    drinkInfo: g.lastDrink || null,
     drunk,
     nod:
       loll +

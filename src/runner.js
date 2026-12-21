@@ -963,29 +963,29 @@ export function runner(b, pose, t) {
     if (d.vessel === 'sports') {
       // Electrolyte squeeze sports bottle (emerald/lime)
       b.box(-8, -28, 16, 26, 5, '#e8fff5', '#0b4a32', 1.4)
-      b.box(-6.5, -18, 13, 14, 2.5, linear(-6, -18, 6, -4, '#4ff2ae', '#0e9e64'))
+      b.box(-6.5, -18, 13, 14, 2.5, linear(-6, -18, 6, -4, d.accent, d.color))
       b.box(-4.5, -32, 9, 5, 1.5, '#0b5e3c', '#07301f', 1.2)
       b.box(-1.8, -36, 3.6, 4.5, 1, '#a3ffe0', '#07301f', 1)
     } else if (d.vessel === 'gourd') {
       // Jade matcha shinobi bamboo gourd
-      oval(0, -10, 9.5, 9.5, radial(-2, -13, 0, 0, -10, 10, '#a880ff', '#5a22d4', '#1d0b45'), 0, '#120729', 1.4)
-      oval(0, -22, 6, 6.2, radial(-1, -24, 0, 0, -22, 6.5, '#b694ff', '#6a2eeb', '#240f54'), 0, '#120729', 1.3)
+      oval(0, -10, 9.5, 9.5, radial(-2, -13, 0, 0, -10, 10, '#a880ff', d.color, '#1d0b45'), 0, '#120729', 1.4)
+      oval(0, -22, 6, 6.2, radial(-1, -24, 0, 0, -22, 6.5, '#b694ff', d.color, '#240f54'), 0, '#120729', 1.3)
       b.box(-6, -17, 12, 3, 1, '#4ef3ff', '#0a3340', 1)
     } else if (d.vessel === 'chalice') {
       // Royal golden goblet chalice
       b.box(-3, -12, 6, 10, 1.5, linear(-3, 0, 3, 0, '#fff2ad', '#c99010', '#5e4004'), '#3d2802', 1.2)
       b.box(-8, -4, 16, 4, 2, '#d9a41a', '#3d2802', 1.2)
-      fill('M-9 -28 L9 -28 L7 -12 Q0 -8 -7 -12 Z', linear(-9, -28, 9, -12, '#fff7bf', '#f5b822', '#8c6007'), '#3d2802', 1.4)
+      fill('M-9 -28 L9 -28 L7 -12 Q0 -8 -7 -12 Z', linear(-9, -28, 9, -12, d.accent, d.color, '#8c6007'), '#3d2802', 1.4)
       stroke('M-6 -24 H6', '#ffffffcc', 1.8)
     } else if (d.vessel === 'can') {
       // Thunder plasma energy volt can
-      b.box(-7.5, -28, 15, 26, 3, linear(-7.5, 0, 7.5, 0, '#5a6bff', '#1e267a', '#0c0f38'), '#ffe875', 1.5)
+      b.box(-7.5, -28, 15, 26, 3, linear(-7.5, 0, 7.5, 0, d.color, '#1e267a', '#0c0f38'), '#ffe875', 1.5)
       fill('M-1 -23 L3 -23 L0 -15 L4 -15 L-3 -6 L-1 -13 L-4 -13 Z', '#ffe859', '#0e1138', 0.8)
     } else if (d.vessel === 'horn') {
       // Curved primal mammoth bone drinking horn
       fill(
         'M-6 -4 Q-16 -18 -2 -32 L10 -24 Q0 -14 4 -2 Z',
-        linear(-14, -32, 10, -2, '#fff8e0', '#d9a043', '#6b4312'),
+        linear(-14, -32, 10, -2, d.accent, d.color, '#6b4312'),
         '#382108',
         1.5,
       )
@@ -993,8 +993,8 @@ export function runner(b, pose, t) {
     } else {
       // Classic mineral water bottle
       b.box(-7, -26, 14, 24, 4, '#d6f7ff', '#0b4a6e', 1.4)
-      b.box(-5.5, -16, 11, 13, 2.5, linear(-6, -16, 6, -3, '#54d9ff', '#0c8fe8'))
-      b.box(-4, -31, 8, 6, 1.5, '#0995ff', '#073c63', 1.2)
+      b.box(-5.5, -16, 11, 13, 2.5, linear(-6, -16, 6, -3, d.accent, d.color))
+      b.box(-4, -31, 8, 6, 1.5, d.color, '#073c63', 1.2)
       stroke('M-2.5 -10 H2.5 M0 -12.5 V-7.5', '#ffffffdd', 1.4)
     }
     // Gulp droplets entering mouth tinted to drink color

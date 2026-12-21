@@ -1,3 +1,12 @@
+function bottleShape(mark) {
+  return '<g transform="rotate(11,12,12)">' +
+    '<path d="M9 3h6v3q2.9 1.5 2.9 4v10q0 2-2 2H8.1q-2 0-2-2V10q0-2.5 2.9-4z" fill="#cbf7ff" stroke="#dffffe" stroke-width=".8"/>' +
+    '<path d="M7 10q2 1 5 0t5 0v10q0 1-1.4 1H8.4Q7 21 7 20z" fill="currentColor" stroke="none"/>' +
+    '<path d="M8 10v9" stroke="#fff8" stroke-width="1.2"/>' +
+    '<rect x="8.4" y=".6" width="7.2" height="3.5" rx=".8" stroke="#fff8" stroke-width=".5" fill="currentColor"/>' +
+    '<path d="' + mark + '" stroke="#10232d" stroke-width="1.4"/></g>'
+}
+
 const shapes = {
   target:
     '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
@@ -5,8 +14,9 @@ const shapes = {
     '<path d="M6 5H2v2q0 5 6 5 M18 5h4v2q0 5-6 5 M12 14v5 M7 21h10 M10 19h4"/><path d="M5 3h14l-1 6Q17 15 12 15T6 9Z" fill="currentColor" stroke-width="1.4"/><path d="m12 4.4 1.2 2.3 2.6.5-1.9 1.9.4 2.6L12 10.4l-2.3 1.3.4-2.6-1.9-1.9 2.6-.5Z" fill="#ae510b" stroke="none"/>',
   kidney:
     '<path d="M7 11q4-1 3.4 10m6.6-10q-4-1-3.4 10" stroke="#ffc1a0" stroke-width="1.5"/><g fill="#ff5d6e" stroke="#ff95a3" stroke-width=".8"><path d="M8 3c3 0 4 4 .9 6.1-1.9 1.3-1.4 2.9-.7 4.4C10 17.6 6.3 20 3 17 0 14 0 4 8 3Z"/><path d="M16 3c-3 0-4 4-.9 6.1 1.9 1.3 1.4 2.9.7 4.4C14 17.6 17.7 20 21 17 24 14 24 4 16 3Z"/></g><path d="M3.7 10q0-3.6 4-5M17 5q2.7 1.3 3.5 3.8" stroke="#ffdcce" stroke-width="1.5"/>',
-  bottle:
-    '<g transform="rotate(11,12,12)"><path d="M9 3h6v3q2.9 1.5 2.9 4v10q0 2-2 2H8.1q-2 0-2-2V10q0-2.5 2.9-4z" fill="#cbf7ff" stroke="#dffffe" stroke-width=".8"/><path d="M7 10q2 1 5 0t5 0v10q0 1-1.4 1H8.4Q7 21 7 20z" fill="#119dfc" stroke="none"/><path d="M8 10v9" stroke="#80eaff" stroke-width="1.4"/><rect x="8.4" y=".6" width="7.2" height="3.5" rx=".8" stroke="#88dcff" stroke-width=".5" fill="#09aaff"/><path d="M12 12v6m-3-3h6" stroke="white" stroke-width="1.7"/></g>',
+  bottle: bottleShape('M12 12v6m-3-3h6'),
+  bottleXL: bottleShape('M10 13v3m-1.5-1.5h3m3 1.5v3m-1.5-1.5h3'),
+  bottleZen: bottleShape('M12 12a3 3 0 1 0 0 6a3 3 0 1 0 0-6m0 2.2v1.6'),
   sound:
     '<path d="M11 4 6 8H3v8h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.7 5.1a9.4 9.4 0 0 1 0 13.8"/>',
   mute: '<path d="M11 4 6 8H3v8h3l5 4z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/>',
@@ -36,7 +46,6 @@ const shapes = {
   storm: '<path d="M6 13a4.5 4.5 0 1 1 1.5-8.7A5.5 5.5 0 0 1 18 6.5a3.6 3.6 0 0 1-.5 6.5"/><path d="m12.5 10-3.5 5.2h3.4L11 21l5-6.4h-3.6l1.6-4.6Z" fill="currentColor" stroke-width="1"/>',
   lowgrav: '<circle cx="12" cy="12" r="3.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)"/><path d="M12 3v3M12 18v3" stroke-width="1.8"/>',
   humid: '<path d="M12 2.5c-2 3.7-6.5 8-6.5 12a6.5 6.5 0 0 0 13 0c0-4-4.5-8.3-6.5-12Z"/><path d="M9 15q0 3 3 3.6" stroke-width="1.8"/>',
-  physics: '<path d="M4 20V4m0 16h16M4 16l6-6 4 3 6-7"/>',
   vibrate: '<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 8v8M21 8v8"/>',
   support:
     '<circle cx="12" cy="12" r="8"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>',

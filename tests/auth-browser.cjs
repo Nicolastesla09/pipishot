@@ -1,0 +1,155 @@
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+
+async function exercise(browser, touch) {
+  const page = await browser.newPage(touch
+    ? { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true, locale: 'es-ES' }
+    : { viewport: { width: 1280, height: 800 } })
+  page.setDefaultTimeout(10000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const action = locator => touch ? locator.tap() : locator.click()
+  const id = 'fixture-a'
+  let current = null
+  let scorePosted = 0
+  let rankReads = 0
+  let rejectCredential = true
+  let lastScore
+  let nickname = ''
+  const board = () => ({
+    rank: 7, total: 12, top: [], myScore: lastScore ?? 300, myName: current?.name, projectedRank: null,
+  })
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('pipi-duck-1')) localStorage.setItem('pipi-duck-1', JSON.stringify({
+      seed: 145, run: { orderVersion: 2 }, bestScore: 30000, name: 'Local legacy',
+      accountWorld: { id: 'fixture-a', completed: { score: 900, streak: 2 } },
+    }))
+  })
+  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.google={accounts:{id:{ initialize(options){this.options=options},' +
+      ' renderButton(target){const b=document.createElement("button");b.textContent="Google fixture";' +
+      'b.onclick=()=>this.options.callback({credential:"synthetic"});target.append(b)},disableAutoSelect(){} }}}',
+  }))
+  await page.route('**/api/**', async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const body = request.postDataJSON()
+    let json
+    let status = 200
+    switch (path) {
+      case '/api/auth/session': json = { account: current }; break
+      case '/api/auth/challenge': json = { clientId: 'synthetic', nonce: 'synthetic' }; break
+      case '/api/auth/google':
+        if (rejectCredential) {
+          status = 401
+          json = { error: 'credential' }
+          rejectCredential = false
+        } else {
+          current = { id, name: nickname, expiresAt: Date.now() + 30 * 86400000 }
+          json = { account: current }
+        }
+        break
+      case '/api/auth/name':
+        assert.equal(body.accountId, current.id)
+        nickname = body.name
+        current = { ...current, name: nickname }
+        json = { account: current }
+        break
+      case '/api/rank':
+        ++rankReads
+        assert.equal(request.headers()['x-pipi-account'], current.id)
+        assert.equal(new URL(request.url()).searchParams.has('pid'), false)
+        json = board()
+        break
+      case '/api/score':
+        ++scorePosted
+        assert.equal(request.headers()['x-pipi-account'], current.id)
+        assert.deepEqual(body, { score: 900, streak: 2 })
+        lastScore = body.score
+        json = board()
+        break
+      case '/api/auth/delete':
+      case '/api/auth/logout':
+        assert.equal(body.accountId, current.id)
+        current = null
+        json = { ok: true }
+        break
+      default: throw new Error('Unexpected API ' + path)
+    }
+    await route.fulfill({ status, json })
+  })
+
+  await page.goto(process.env.GAME_URL || 'http://127.0.0.1:3104/')
+  if (!touch) await page.keyboard.press('Escape')
+  const gate = page.locator('#accountGate')
+  await gate.locator('#googleButton button').waitFor()
+  await action(gate.locator('#googleButton button'))
+  await gate.locator('#authError').filter({ hasText: /Try again|Inténtalo/ }).waitFor()
+  await action(gate.locator('[data-auth="retry"]'))
+  await action(gate.locator('#googleButton button'))
+  await gate.locator('#firstNickname').waitFor()
+  await page.reload()
+  await gate.locator('#firstNickname').fill('Arcade')
+  await action(gate.locator('button[type="submit"]'))
+  await gate.waitFor({ state: 'hidden' })
+  assert.equal(scorePosted, 0)
+  // Start showing position from the same local API used by Settings.
+  await action(page.locator('#pause'))
+  await page.locator('#pauseWorldRank').filter({ hasText: '#7' }).waitFor()
+  assert.match(await page.locator('.pause-profile').innerText(), /Arcade/)
+  assert.ok(rankReads > 0)
+  assert.equal(scorePosted, 0)
+  await action(page.locator('#panel [data-action="edit-name"]'))
+  await page.locator('#nameInput').fill('Pipí')
+  await action(page.locator('#nameForm button[type="submit"]'))
+  await page.locator('.world-profile').filter({ hasText: 'Pipí' }).waitFor()
+  assert.equal(scorePosted, 0)
+  // A completed result belongs to the session that played it. Fixture seeds it only after login.
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('pipi-duck-1'))
+    saved.accountWorld.completed = { score: 900, streak: 2 }
+    localStorage.setItem('pipi-duck-1', JSON.stringify(saved))
+  })
+  await page.reload()
+  await action(page.locator('#runBadge'))
+  await action(page.locator('[data-action="offer-score"]'))
+  await action(page.locator('[data-action="cancel-score"]'))
+  assert.equal(scorePosted, 0)
+  await action(page.locator('[data-action="offer-score"]'))
+  await action(page.locator('[data-action="confirm-score"]'))
+  await page.locator('.world-profile').waitFor()
+  assert.equal(scorePosted, 1)
+  await page.reload()
+  await action(page.locator('#pause'))
+  await action(page.locator('[data-action="sign-out"]'))
+  await gate.locator('#googleButton button').waitFor()
+  assert.equal(current, null)
+  await action(gate.locator('#googleButton button'))
+  await gate.waitFor({ state: 'hidden' })
+  await action(page.locator('[data-action="delete-account"]'))
+  await action(gate.locator('[data-auth="cancel"]'))
+  assert.ok(current)
+  await action(page.locator('[data-action="delete-account"]'))
+  await action(gate.locator('[data-auth="verify"]'))
+  await action(gate.locator('#googleButton button'))
+  await gate.locator('#authTitle').filter({ hasText: /Sign in|Inicia sesión/ }).waitFor()
+  assert.equal(current, null)
+  assert.equal(scorePosted, 1)
+  assert.deepEqual(errors, [])
+  console.log('PASS account browser flow ' + (touch ? '320×568 touch ES' : '1280×800 desktop EN'))
+  await page.close()
+}
+
+;(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
+    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  })
+  try {
+    await exercise(browser, false)
+    await exercise(browser, true)
+  } finally {
+    await browser.close()
+  }
+})().catch(error => { console.error(error); process.exitCode = 1 })

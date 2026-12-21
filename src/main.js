@@ -1,4 +1,6 @@
-import { pauseMenu, results, ranking, publishDialog, srText } from './dialogs.js'
+import { TOTAL_LEVELS } from './levels.js'
+import { AUTH_REQUIRED, disableGoogleAutoSelect, googleButton, logout, session, setNickname } from './auth.js'
+import { pauseMenu, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
 import { Sounds } from './audio.js'
 import {
@@ -15,10 +17,12 @@ import {
   settleAbandoned,
   attemptSnapshot,
   reviveRun,
+  BOTTLE_TYPES,
+  setBottles,
 } from './ranking.js'
 import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
-import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
+import { TANK, clamp, STEP, windAt } from './physics.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
 import { LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
@@ -46,6 +50,12 @@ let boardCache = stored?.pid === data.pid && Number.isFinite(stored.boardCache?.
   && Array.isArray(stored.boardCache?.board?.top) ? stored.boardCache : null
 let completed = Number.isSafeInteger(stored?.completed?.score) && stored.completed.score > 0
   ? stored.completed : null
+let account = null
+let runOwner = typeof stored?.runOwner === 'string' ? stored.runOwner : null
+let accountWorld = stored?.accountWorld || null
+const rankCache = () => AUTH_REQUIRED ? accountWorld?.cache : boardCache
+const displayData = () => AUTH_REQUIRED ? { ...data, name: account?.name || '' } : data
+const eligibleRun = () => !AUTH_REQUIRED || (!!account && runOwner === account.id)
 let lang = stored?.lang ? normalizeLang(stored.lang) : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
 // Per-stage bookkeeping for skill rating: aim supports at stage start and whether it is a retry.
@@ -53,14 +63,14 @@ let stage = { supports0: 0, retried: false }
 let attemptDirty = false,
   lastAttemptSave = 0
 let lastToilet = null
-let lastTelAt = 0
+let lastWindAt = 0
 let lastWindText = ''
 
 function save() {
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ ...data, sound: audio.on, haptics: audio.haptics, lang, boardCache, completed }),
+      JSON.stringify({ ...data, sound: audio.on, haptics: audio.haptics, lang, boardCache, completed, runOwner, accountWorld }),
     )
     canSave = true
   } catch {
@@ -113,7 +123,6 @@ function applyLangUI() {
   $('tank').title = t(lang, 'waterLeft')
   $('tank').setAttribute('aria-label', t(lang, 'waterLeft'))
   $('tip').title = t(lang, 'tipTitle')
-  $('physics').title = t(lang, 'physicsTitle')
   $('ranking').title = t(lang, 'ranking')
   $('ranking').setAttribute('aria-label', t(lang, 'ranking'))
   $('sound').title = t(lang, 'sound') + ' (M)'
@@ -214,7 +223,7 @@ function adjust(angle, power) {
   p.setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: p.value }))
 }
 
-const modal = document.querySelector('dialog')
+const modal = $('panel').parentElement
 const fire = $('fire')
 const scene = $('scene')
 let drag,
@@ -245,22 +254,23 @@ function updateHUD() {
     const drinkEl = $('drink')
     const dInfo = game.drinkInfo
     const slots = Math.max(3, game.bottles)
-    if (drinkEl.children.length !== slots) {
-      drinkEl.innerHTML = Array.from({ length: slots }, () => '<i>' + icon('bottle') + '</i>').join('')
-    }
-    for (const [i, bottle] of [...drinkEl.children].entries()) {
-      bottle.classList.toggle('empty', i >= game.bottles)
-    }
-    drinkEl.style.setProperty('--drink-color', dInfo.color)
-    drinkEl.setAttribute(
-      'aria-label',
-      t(lang, 'drinkAria', { n: game.bottles, name: dInfo.name, effect: dInfo.effect }),
-    )
-    drinkEl.title = t(lang, 'drinkTitle', {
-      n: game.bottles,
-      name: dInfo.name,
-      effect: dInfo.effect,
-    })
+    drinkEl.innerHTML = '<span class="bottle-slots" aria-hidden="true">' +
+      Array.from({ length: slots }, (_, i) => {
+        const type = game.bottleTypes[i]
+        const { color, icon: glyph } = BOTTLE_TYPES[type || 'classic']
+        return '<i class="' + (type ? i === 0 ? 'next' : '' : 'empty') +
+          '" style="--drink-color:' + color + '">' + icon(glyph) + '</i>'
+      }).join('') + '</span>' +
+      (dInfo ? '<small aria-hidden="true">' + t(lang, 'nextBottleShort', {
+        name: t(lang, { classic: 'bottleClassic', xl: 'bottleXL', zen: 'bottleZen' }[game.bottleTypes[0]]),
+        n: formatNumber(dInfo.waterRefill * 100 / TANK, lang),
+      }) + '</small>' : '')
+    drinkEl.style.setProperty('--drink-color', dInfo?.color || '#4fc3f7')
+    const label = dInfo ? t(lang, 'drinkAria', {
+      n: game.bottles, name: dInfo.name, effect: dInfo.effect,
+    }) : t(lang, 'drinkEmpty')
+    drinkEl.setAttribute('aria-label', label)
+    drinkEl.title = label
     lastBottles = game.bottles
   }
   const supActive = game.supportActive
@@ -391,8 +401,12 @@ function triggerSupport() {
 
 function drink() {
   if (paused || game.ended || game.spent === TANK) return
-  const dInfo = game.drinkInfo
   const used = game.drink()
+  if (used) {
+    setBottles(data.run, game.bottleTypes)
+    save()
+  }
+  const dInfo = game.lastDrink
   const notice = $('notice')
   notice.textContent = used
     ? t(lang, 'drinkGain', { name: dInfo.name, effect: dInfo.effect })
@@ -411,8 +425,8 @@ function drink() {
 
 function updateEnvHUD(force = false) {
   const now = performance.now()
-  if (!force && now - lastTelAt < 75) return
-  lastTelAt = now
+  if (!force && now - lastWindAt < 75) return
+  lastWindAt = now
   const weather = game.level.weather || 'calm'
   const wMeta = weatherMeta(weather, lang)
   const wSpeed = windAt(game.level, game.time, game.activeWindShield ?? 1)
@@ -437,10 +451,6 @@ function updateEnvHUD(force = false) {
       lastWindText = label
     }
   }
-  const tel = telemetry(game)
-  $('speedLabel').textContent = tel.live ? 'v' : 'v₀'
-  $('speedValue').textContent = tel.v.toFixed(1) + ' m/s'
-  $('accelValue').textContent = tel.a.toFixed(1) + ' m/s²'
   audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
 }
 
@@ -463,6 +473,7 @@ function start(index, keepToilet = false, mop = false) {
     lang,
     points: total(data),
     bottles: data.run.bottles,
+    bottleTypes: data.run.bottleTypes,
     supports: data.run.supports,
     mop,
   })
@@ -537,8 +548,9 @@ function startNewRun() {
   disarmNewRun()
   // Abandoning a stage in progress through New Run settles that attempt as a loss too.
   settleAbandoned(data)
-  rememberCompletedRun()
+  if (!AUTH_REQUIRED || (game.ended && !game.rating)) rememberCompletedRun()
   resetRun(data)
+  runOwner = account?.id || null
   save()
   start(0, false)
 }
@@ -572,8 +584,11 @@ let editingNickname = false
 
 function rememberCompletedRun() {
   const { score, streak } = data.run
-  if (score > (completed?.score || 0)) {
-    completed = { score, streak }
+  if (!eligibleRun()) return
+  const prior = AUTH_REQUIRED ? accountWorld?.completed : completed
+  if (score > (prior?.score || 0)) {
+    if (AUTH_REQUIRED) accountWorld.completed = { score, streak }
+    else completed = { score, streak }
     save()
   }
 }
@@ -581,18 +596,25 @@ function rememberCompletedRun() {
 function acceptBoard(board) {
   if (!board || board.error) return
   const { projectedRank, ...confirmed } = board
-  boardCache = { at: Date.now(), board: confirmed }
+  const cache = { at: Date.now(), board: confirmed }
+  if (AUTH_REQUIRED) accountWorld.cache = cache
+  else boardCache = cache
   save()
 }
 
 function rankView(deviceOpen) {
   return {
-    cache: boardCache, nameError, editingName: editingNickname, deviceOpen,
+    cache: rankCache(), nameError, editingName: editingNickname, deviceOpen,
     candidate: manualCandidate(), busy: publishing,
   }
 }
 
 function manualCandidate() {
+  if (AUTH_REQUIRED) {
+    const candidate = accountWorld?.completed
+    const board = world && !world.error ? world : rankCache()?.board
+    return account?.name && candidate?.score > (board?.myScore || 0) ? candidate : null
+  }
   if (!data.name) return null
   const score = Math.max(completed?.score || 0, data.bestScore)
   const board = world && !world.error ? world : boardCache?.board
@@ -607,17 +629,38 @@ function manualCandidate() {
 
 async function refreshWorld(candidate) {
   const seq = ++worldSeq
-  const board = await fetchRank(data.pid, candidate)
+  const board = await fetchRank(data.pid, candidate, account?.id)
   if (seq !== worldSeq) return
+  if (AUTH_REQUIRED && board?.error === 401) return checkSession()
   world = board
   acceptBoard(board)
   if (currentDialog === 'ranking') show('ranking', true)
   return board
 }
 
+let pauseRankRequest = 0
+let pauseBoard
+
+async function loadPauseRank() {
+  const request = ++pauseRankRequest
+  const worldAtOpen = worldSeq
+  const board = await fetchRank(data.pid, undefined, account?.id)
+  if (currentDialog !== 'pause' || request !== pauseRankRequest) return
+  if (AUTH_REQUIRED && board?.error === 401) return checkSession()
+  // A newer leaderboard request may have already confirmed fresher data.
+  pauseBoard = worldSeq === worldAtOpen ? board : world
+  if (worldSeq === worldAtOpen) acceptBoard(board)
+  const rank = $('pauseWorldRank')
+  if (rank) {
+    const scroll = modal.scrollTop
+    rank.innerHTML = pauseWorldRank(pauseBoard, rankCache(), lang)
+    modal.scrollTop = scroll
+  }
+}
+
 function offerScore(candidate, origin) {
   if (publishing || !candidate) return
-  proposal = { ...candidate, name: data.name }
+  proposal = { ...candidate, name: displayData().name }
   publishOrigin = origin
   show('publish')
 }
@@ -633,8 +676,11 @@ async function confirmPublish() {
   const candidate = proposal
   publishing = true
   show('publish', true)
-  const board = await submitScore({ pid: data.pid, ...candidate })
+  const accountId = account?.id
+  const board = await submitScore({ pid: data.pid, ...candidate }, accountId)
+  if (accountId !== account?.id) return
   publishing = false
+  if (AUTH_REQUIRED && board?.error === 401) return checkSession()
   if (board && !board.error) {
     ++worldSeq
     world = board
@@ -655,7 +701,7 @@ async function confirmPublish() {
 
 async function offerFinishedRun(gameAtFinish) {
   const { score, streak } = data.run
-  if (score <= 0) return
+  if (score <= 0 || !eligibleRun()) return
   const board = await refreshWorld(score)
   if (game === gameAtFinish && currentDialog === 'result' && shouldOfferScore(board, score)) {
     offerScore({ score, streak, estimate: board.projectedRank }, 'result')
@@ -666,10 +712,12 @@ async function endOrRestart() {
   if (checkingNewRun) return
   const oldGame = game
   const { score, streak } = data.run
-  if (currentDialog === 'result' && canRevive(data, game) && score > 0) {
+  if (currentDialog === 'result' && canRevive(data, game) && score > 0 && eligibleRun()) {
     checkingNewRun = true
     rememberCompletedRun()
+    const accountId = account?.id
     const board = await refreshWorld(score)
+    if (accountId !== account?.id) return
     checkingNewRun = false
     if (game !== oldGame || currentDialog !== 'result') return
     if (shouldOfferScore(board, score)) {
@@ -681,7 +729,10 @@ async function endOrRestart() {
 }
 function show(mode, keep = false) {
   // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
-  if (!keep) disarmNewRun()
+  if (!keep) {
+    disarmNewRun()
+    if (mode === 'pause') pauseBoard = undefined
+  }
   const scroll = keep ? modal.scrollTop : 0
   const deviceOpen = keep && !!modal.querySelector('.device-fold[open]')
   const oldName = keep && mode === 'ranking' ? $('nameInput') : null
@@ -696,8 +747,8 @@ function show(mode, keep = false) {
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on, newRunArmed, { zoom: getZoom() }),
-    ranking: () => ranking(data, canSave, lang, world, rankView(deviceOpen)),
+    pause: () => pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, { zoom: getZoom(), board: pauseBoard, cache: rankCache(), account: AUTH_REQUIRED ? { logout: authText('logout'), delete: authText('delete') } : null }),
+    ranking: () => ranking(displayData(), canSave, lang, world, rankView(deviceOpen)),
     result: () => results(game, data, lang),
     publish: () => publishDialog(proposal, publishing, lang),
   }
@@ -713,6 +764,7 @@ function show(mode, keep = false) {
   } else if (again) again.focus({ preventScroll: true })
   else $('panel').querySelector('.big').focus({ preventScroll: true })
   modal.scrollTop = scroll
+  if (mode === 'pause' && !keep) loadPauseRank()
 }
 
 function closeNameEditor() {
@@ -739,6 +791,7 @@ function resume() {
 }
 
 function action(name) {
+  if (AUTH_REQUIRED && (!account?.name || accountGate.open)) return
   audio.play('click')
   if (name.startsWith('lang:')) {
     setLanguage(name.slice(5))
@@ -801,6 +854,12 @@ function action(name) {
     case 'cancel-score':
       closeOffer()
       break
+    case 'sign-out':
+      if (account) signOut()
+      break
+    case 'delete-account':
+      if (account) showAccountGate('confirm-delete')
+      break
     case 'pause':
       show(name)
       break
@@ -862,7 +921,7 @@ modal.addEventListener('cancel', (e) => {
   if (currentDialog === 'ranking' && editingNickname) closeNameEditor()
   else resume()
 })
-modal.addEventListener('submit', (e) => {
+modal.addEventListener('submit', async (e) => {
   if (e.target.id !== 'nameForm') return
   e.preventDefault()
   const name = cleanName($('nameInput').value)
@@ -872,9 +931,32 @@ modal.addEventListener('submit', (e) => {
     $('nameInput').focus()
     return
   }
-  data.name = name
-  save()
-  closeNameEditor()
+  if (AUTH_REQUIRED) {
+    const form = e.target
+    const submit = form.querySelector('button[type="submit"]')
+    if (!account || submit.disabled) return
+    submit.disabled = true
+    const before = account
+    const result = await setNickname(before.id, name)
+    if (before.id !== account?.id) return
+    if (result.error === 401) return checkSession()
+    if (!result.account) {
+      if (form.isConnected) {
+        submit.disabled = false
+        form.querySelector('#nameHelp').textContent = authText('retryError')
+      }
+      return
+    }
+    account = result.account
+    if (currentDialog === 'ranking') {
+      closeNameEditor()
+      refreshWorld()
+    }
+  } else {
+    data.name = name
+    save()
+    closeNameEditor()
+  }
 })
 modal.onclick = (e) => {
   if (e.target === modal) resume()
@@ -966,6 +1048,7 @@ document.addEventListener('keyup', (e) => {
   if (trigger === e.code) stop()
 })
 function loseFocus() {
+  if (!game) return
   if (!paused && (game.firing || game.drops.length || game.level.move || game.level.timeLimit || game.mop)) show('pause')
   game.interruptStream()
   stop()
@@ -974,6 +1057,7 @@ function loseFocus() {
 window.addEventListener('blur', loseFocus)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) loseFocus()
+  else if (AUTH_REQUIRED && !accountGate.open) checkSession()
 })
 // Persist the latest accuracy of the running attempt when the page goes away.
 const flushAttempt = () => {
@@ -1004,7 +1088,7 @@ function finish() {
     game.score = recordWin(data, game, lang)
   } else {
     // Run over: persist zeroed inventory until player starts a New Run.
-    data.run.bottles = game.bottles
+    setBottles(data.run, game.bottleTypes)
     data.run.supports = game.supports
   }
   game.rankPoints = total(data)
@@ -1012,8 +1096,10 @@ function finish() {
   save()
   audio.play(game.rating ? 'win' : 'lose')
   show('result')
-  if (!game.rating && !canRevive(data, game) && !data.run.worldOffered) {
-    data.run.worldOffered = true
+  const finished = !game.rating && !canRevive(data, game)
+  const completedCampaign = AUTH_REQUIRED && game.rating && game.index === TOTAL_LEVELS - 1
+  if (completedCampaign || (finished && !data.run.worldOffered)) {
+    if (finished) data.run.worldOffered = true
     rememberCompletedRun()
     save()
     offerFinishedRun(game)
@@ -1063,7 +1149,7 @@ function syncActiveRun(now) {
     dirty = true
   } else if (run.bottles !== game.bottles || run.supports !== game.supports) dirty = true
   if (dirty) {
-    run.bottles = game.bottles
+    setBottles(run, game.bottleTypes)
     run.supports = game.supports
   }
   // Snapshot of the attempt (accuracy so far, supports used) so a reload can be settled as a loss.
@@ -1110,20 +1196,216 @@ function frame(now) {
   } else accumulator = 0
   requestAnimationFrame(frame)
 }
+const accountGate = AUTH_REQUIRED ? document.createElement('dialog') : null
+if (accountGate) {
+  accountGate.id = 'accountGate'
+  accountGate.setAttribute('aria-labelledby', 'authTitle')
+  document.body.append(accountGate)
+}
+const accountCopy = {
+  en: {
+    login: 'Sign in to Pipi Shot', name: 'Name your stickman', retry: 'Retry',
+    publicName: 'This nickname can appear on the world leaderboard.',
+    retryError: 'Could not complete the request. Try again.',
+    checking: 'Checking your session…', logout: 'Sign out', delete: 'Delete Pipi Shot account',
+    deleteHelp: 'This deletes your Pipi Shot profile, sessions and posted scores. Your Google account and this device’s game progress stay intact.',
+    verifyDelete: 'Verify with Google to delete', cancel: 'Cancel',
+  },
+  es: {
+    login: 'Inicia sesión en Pipi Shot', name: 'Ponle nombre a tu personaje', retry: 'Reintentar',
+    publicName: 'Este apodo puede aparecer en la clasificación mundial.',
+    retryError: 'No se pudo completar la solicitud. Inténtalo de nuevo.',
+    checking: 'Comprobando tu sesión…', logout: 'Cerrar sesión', delete: 'Eliminar cuenta de Pipi Shot',
+    deleteHelp: 'Se eliminarán tu perfil, tus sesiones y tus puntuaciones publicadas en Pipi Shot. Conservarás tu cuenta de Google y tu progreso en este dispositivo.',
+    verifyDelete: 'Verificar con Google para eliminar', cancel: 'Cancelar',
+  },
+}
+const authText = key => accountCopy[lang][key]
+let accountMode
+let accountTimer
+let sessionRequest = 0
+
+function showAccountGate(mode, error = false) {
+  accountMode = mode
+  paused = true
+  stop()
+  game?.interruptStream()
+  audio.ambientWeather('calm', 0)
+  const label = mode === 'checking' ? 'checking' : mode === 'name' ? 'name'
+    : mode.includes('delete') ? 'delete' : 'login'
+  const title = '<h2 id="authTitle">' + authText(label) + '</h2>'
+  const retry = '<button type="button" data-auth="retry">' + authText('retry') + '</button>'
+  const cancel = '<button type="button" data-auth="cancel">' + authText('cancel') + '</button>'
+  const google = '<div id="googleButton"></div>' + retry
+  const errorText = '<p id="authError" role="alert">' + (error ? authText('retryError') : '') + '</p>'
+  const content = {
+    checking: '',
+    unavailable: retry,
+    login: google,
+    name: '<form><label for="firstNickname">' + t(lang, 'worldName') + '</label> ' +
+      '<input id="firstNickname" required minlength="2" maxlength="16" autocomplete="nickname">' +
+      '<p>' + authText('publicName') + '</p>' +
+      '<button type="submit">' + t(lang, 'worldSave') + '</button></form>' +
+      '<button type="button" data-auth="logout">' + authText('logout') + '</button>',
+    'confirm-delete': '<p>' + authText('deleteHelp') + '</p><button type="button" data-auth="verify">' +
+      authText('verifyDelete') + '</button> ' + cancel,
+    'verify-delete': '<p>' + authText('deleteHelp') + '</p>' + google + ' ' + cancel,
+  }
+  accountGate.innerHTML = title + content[mode] + errorText +
+    (game ? '' : '<div class="secondary"><button data-auth="en">EN</button> <button data-auth="es">ES</button></div>')
+  if (!accountGate.open) accountGate.showModal()
+  if (mode === 'login' || mode === 'verify-delete') {
+    const purpose = mode === 'verify-delete' ? account?.id : undefined
+    googleButton($('googleButton'), lang, result => {
+      if (result.error !== undefined) {
+        $('authError').textContent = authText('retryError')
+      } else if (purpose) {
+        finishSignOut()
+      } else {
+        enterAccount(result.account)
+      }
+    }, purpose)
+  }
+}
+
+function enterAccount(next) {
+  ++sessionRequest
+  const changed = account?.id !== next?.id
+  if (changed) {
+    ++worldSeq
+    ++pauseRankRequest
+    world = pauseBoard = undefined
+    proposal = null
+    publishing = false
+    editingNickname = false
+    nameError = false
+    checkingNewRun = false
+  }
+  account = next
+  clearTimeout(accountTimer)
+  if (!account) {
+    accountWorld = null
+    save()
+    showAccountGate('login')
+    return
+  }
+  if (accountWorld?.id !== account.id) accountWorld = { id: account.id }
+  if (runOwner && runOwner !== account.id) runOwner = 'shared'
+  else if (!runOwner && !game && !data.run.round && !data.run.score && !data.run.active && !data.attempt) {
+    runOwner = account.id
+  }
+  save()
+  accountTimer = setTimeout(() => {
+    if (account.expiresAt <= Date.now()) showAccountGate('checking')
+    checkSession()
+  }, Math.max(0, Math.min(86400000, account.expiresAt - Date.now())))
+  if (!account.name) {
+    showAccountGate('name')
+    return
+  }
+  const blocked = accountGate.open
+  if (blocked) accountGate.close()
+  if (!game) bootGame()
+  else if (blocked || changed) show('pause')
+}
+
+async function checkSession() {
+  const seq = ++sessionRequest
+  if (!game && !accountGate.open) showAccountGate('checking')
+  const result = await session()
+  if (seq !== sessionRequest) return
+  if (result.error !== undefined) {
+    if (!account || account.expiresAt <= Date.now() || accountGate.open) showAccountGate('unavailable', true)
+    return
+  }
+  enterAccount(result.account)
+}
+
+function finishSignOut() {
+  disableGoogleAutoSelect()
+  enterAccount(null)
+}
+
+async function signOut() {
+  if (!account) return
+  const before = account
+  const result = await logout(before.id)
+  if (before.id !== account?.id) return
+  if (result.ok) finishSignOut()
+  else if (result.error === 401) checkSession()
+  else if (accountGate.open) $('authError').textContent = authText('retryError')
+  else {
+    show('pause', true)
+    const feedback = document.createElement('p')
+    feedback.setAttribute('role', 'alert')
+    feedback.textContent = authText('retryError')
+    $('panel').append(feedback)
+  }
+}
+
+accountGate?.addEventListener('cancel', e => e.preventDefault())
+accountGate?.addEventListener('click', e => {
+  const action = e.target.closest('[data-auth]')?.dataset.auth
+  if (action === 'cancel') {
+    accountGate.close()
+    show('pause', true)
+  }
+  if (action === 'verify') showAccountGate('verify-delete')
+  if (action === 'logout') signOut()
+  if (action === 'retry') {
+    if (accountMode === 'unavailable') checkSession()
+    else showAccountGate(accountMode)
+  }
+  if (action === 'en' || action === 'es') {
+    setLanguage(action)
+    showAccountGate(accountMode)
+  }
+})
+
+accountGate?.addEventListener('submit', async e => {
+  e.preventDefault()
+  const form = e.target
+  const input = $('firstNickname')
+  const name = cleanName(input.value)
+  if (name.length < 2) {
+    $('authError').textContent = t(lang, 'worldNameHint')
+    return
+  }
+  const button = form.querySelector('button')
+  if (button.disabled) return
+  button.disabled = true
+  const before = account
+  const result = await setNickname(before.id, name)
+  if (!form.isConnected || before.id !== account?.id) return
+  if (result.account) enterAccount(result.account)
+  else if (result.error === 401) checkSession()
+  else {
+    button.disabled = false
+    $('authError').textContent = authText('retryError')
+  }
+})
+
+function bootGame() {
+  // A page that was closed or reloaded in the middle of a stage pays for it (see reloadPenalty).
+  // The abandoned attempt is settled in SR first (from the accuracy it had reached), then the run
+  // penalty applies as before.
+  const abandonedOnLoad = settleAbandoned(data)
+  const reloaded = reloadPenalty(data)
+  if (reloaded || abandonedOnLoad || !stored?.seed || !stored?.run) save()
+  start(data.run.round || 0, false, data.run.cleaning)
+  if (reloaded) {
+    $('notice').textContent = t(lang, reloaded === 'retry' ? 'reloadRetryNote' : 'reloadLostNote')
+    game.noticeEnd = game.time + 4
+    if (abandonedOnLoad?.delta)
+      $('notice').textContent +=
+        ' · ' + t(lang, 'srAbandonNote', { n: (abandonedOnLoad.delta > 0 ? '+' : '\u2212') + Math.abs(abandonedOnLoad.delta) })
+  }
+  requestAnimationFrame(frame)
+}
+
 soundButton()
 applyLangUI()
-// A page that was closed or reloaded in the middle of a stage pays for it (see reloadPenalty).
-// The abandoned attempt is settled in SR first (from the accuracy it had reached), then the run
-// penalty applies as before.
-const abandonedOnLoad = settleAbandoned(data)
-const reloaded = reloadPenalty(data)
-if (reloaded || abandonedOnLoad || !stored?.seed || !stored?.run) save()
-start(data.run.round || 0, false, data.run.cleaning)
-if (reloaded) {
-  $('notice').textContent = t(lang, reloaded === 'retry' ? 'reloadRetryNote' : 'reloadLostNote')
-  game.noticeEnd = game.time + 4
-  if (abandonedOnLoad?.delta)
-    $('notice').textContent +=
-      ' · ' + t(lang, 'srAbandonNote', { n: (abandonedOnLoad.delta > 0 ? '+' : '\u2212') + Math.abs(abandonedOnLoad.delta) })
-}
-requestAnimationFrame(frame)
+if (AUTH_REQUIRED) {
+  paused = true
+  checkSession()
+} else bootGame()

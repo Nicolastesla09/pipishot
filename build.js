@@ -10,6 +10,9 @@ for (const weight of [500, 700, 900]) {
   const src = url(base + '/files/be-vietnam-pro-latin-' + weight + '-normal.woff2', 'font/woff2')
   fonts += '@font-face{font-family:"Be Vietnam Pro";font-weight:' + weight + ';src:url(' + src + ') format("woff2")}'
 }
+if (process.env.AUTH_REQUIRED === 'true' && process.env.PIPI_API) {
+  throw new Error('Account sign-in requires the same-origin Pages API')
+}
 const result = await build({
   entryPoints: ['src/main.js'],
   bundle: true,
@@ -18,7 +21,10 @@ const result = await build({
   format: 'iife',
   target: ['es2020'],
   // Optional absolute API base (e.g. https://pipishot.you.workers.dev); empty = same origin.
-  define: { __PIPI_API__: JSON.stringify(process.env.PIPI_API || '') },
+  define: {
+    __PIPI_API__: JSON.stringify(process.env.PIPI_API || ''),
+    __PIPI_AUTH__: JSON.stringify(process.env.AUTH_REQUIRED === 'true'),
+  },
 })
 const html = read('src/index.html')
   .replace('ROOMS_DATA', url('art/rooms.webp', 'image/webp'))

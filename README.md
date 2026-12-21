@@ -25,7 +25,7 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 
 - **Aim**: Drag vertically on the canvas for angle (`0°–180°`) and horizontally for power (`10%–100%`), or use the sliders / arrow keys. Only the initial arc is hinted; wind, drag, and weather curve the rest.
 - **Fire**: Hold the Fire button or `Space` to shoot, release to stop. Adjust angle and power mid-stream.
-- **Stamina & Bottles**: Yellow bar is remaining water (`200` units). Pink bar is kidney stamina—high pressure drains it faster and lowers launch range. Release to recover naturally, or press `B` / tap the bottles (3 per stage) to restore up to `35%` stamina.
+- **Water & Bottles**: The yellow bar tracks a 200-unit tank. Press B or tap the bottle row to use the highlighted bottle. Excellent clears can award Classic, XL, or Zen bottles, or aim support. XL adds more water and Zen trades some water for steadier aim in changing weather. A run starts with three bottles and carries up to five.
 - **Scoring**: Wait for the last drop to settle. Hit the 1-star goal percentage to advance. Pause (`Esc` / `P`) to view 2- and 3-star targets, active weather effects, toilet skin, vibration toggle, and language selector.
 - **Shortcuts**: `Esc` / `P` pause, `R` retry stage (once per stage, resets streak), `B` drink bottle, `M` toggle sound, `Space` fire.
 - **Language**: Use the **`EN | ES`** pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
@@ -100,3 +100,27 @@ Scores are reported by the client and the board is intended for casual play.
 Use the default build for same-origin Cloudflare Pages. If packaging the HTML in a native shell,
 build with `PIPI_API=https://pipishot.pages.dev npm run build` so the shell uses the same HTTPS API.
 This repository ships the web bundle and Pages Function. Native runtime testing belongs to the shell project.
+
+
+## Google Sign-In for web
+
+Account sign-in defaults to off. Enable it for an isolated Pages preview first.
+
+1. Create a Google Identity Services **Web application** OAuth client for Pipi Shot. Add the exact HTTPS preview origin to Authorized JavaScript origins. Add the production origin only for a separately approved rollout. The popup flow uses a public client ID and needs no client secret. See [Google setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) for FedCM and popup headers.
+2. Bind a dedicated preview D1 database as `DB`. For a fresh database, apply `worker/schema.sql` first. Then apply `worker/migrations/0001_accounts.sql`. Keep the existing `players` rows when upgrading.
+3. Set runtime variables `AUTH_REQUIRED=true`, `APP_ORIGIN=https://your-stable-preview-host` (no trailing slash), and `GOOGLE_CLIENT_ID`. Set `AUTH_REQUIRED=true` for the static build as well. Leave `PIPI_API` unset for same-origin cookies. Stable preview hosts need to match the request origin and the Google allowlist.
+
+For local D1, configure a local Wrangler file based on `wrangler.example.jsonc`, then run:
+
+```sh
+npx wrangler d1 execute pipishot --local --file worker/schema.sql
+npx wrangler d1 execute pipishot --local --file worker/migrations/0001_accounts.sql
+AUTH_REQUIRED=true npm run build
+npx wrangler pages dev dist --binding AUTH_REQUIRED=true --binding APP_ORIGIN=https://localhost:8788 --binding GOOGLE_CLIENT_ID=YOUR_WEB_CLIENT_ID --local-protocol=https
+```
+
+The browser fixture uses synthetic Google and API responses. Run `AUTH_REQUIRED=true npm run build`, `PORT=3104 npm start`, then `CHROME_BIN=/path/to/chromium node tests/auth-browser.cjs`. For normal gameplay regression tests, rebuild with `npm run build` to restore the default gate-off bundle. `npm test` includes signed synthetic tokens and SQLite fixtures.
+
+Account scores share the leaderboard with legacy rows. Legacy rows stay separate from account ownership. Only completed sessions of play associated with the current account can be offered for posting. An unfinished run from another account stays playable locally and needs a New Run to qualify for posting. Career, settings and inventory stay on the device. Authenticated score posting remains opt-in, and scores remain client-reported.
+
+For a rollback, switch off the runtime and build flags together and rebuild. This restores legacy score behavior and hides account score rows while the gate is off. Keep the additive tables. Verify the actual Google prompt, cookie behavior, account deletion and D1 migration in the isolated preview before enabling authentication for players.
