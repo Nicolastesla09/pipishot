@@ -1,7 +1,7 @@
 import { FULL_CAMPAIGN_ORDER, TOTAL_LEVELS } from './levels.js'
 import { TANK } from './physics.js'
 import { cleanName, newPid, validPid } from './world.js'
-import { EVOLUTION_NAMES, drinkMeta, normalizeLang, t } from './i18n.js'
+import { EVOLUTION_NAMES, drinkMeta, formatNumber, normalizeLang, t } from './i18n.js'
 
 
 export const MAX_ITEMS = 5
@@ -76,6 +76,39 @@ export const DRINKS = {
   },
 }
 
+export const BOTTLE_TYPES = {
+  classic: { color: '#29b6f6', accent: '#9ee8ff', icon: 'bottle', refill: 0 },
+  xl: { color: '#ff9d36', accent: '#ffdda6', icon: 'bottleXL', refill: 16 },
+  zen: { color: '#ae83ff', accent: '#decaff', icon: 'bottleZen', refill: -12 },
+}
+
+export function readBottles(types, count) {
+  const size = Math.max(0, Math.min(MAX_ITEMS, Number.isInteger(count)
+    ? count : Array.isArray(types) ? types.length : START_ITEMS))
+  return Array.from({ length: size }, (_, i) => {
+    const id = Array.isArray(types) ? types[i] : null
+    return typeof id === 'string' && Object.hasOwn(BOTTLE_TYPES, id) ? id : 'classic'
+  })
+}
+
+export function setBottles(run, types) {
+  run.bottleTypes = [...types]
+  run.bottles = types.length
+}
+
+export function bottleDrink(points, type, lang = 'en') {
+  const base = characterDrink(points, lang)
+  const variant = BOTTLE_TYPES[type]
+  const waterRefill = Math.min(110, base.waterRefill + variant.refill)
+  return {
+    ...base, ...variant, waterRefill,
+    name: type === 'classic' ? base.name : t(lang, type === 'xl' ? 'bottleXL' : 'bottleZen'),
+    effect: type === 'classic' ? base.effect : t(lang, type === 'xl' ? 'bottleXLEffect' : 'bottleZenEffect',
+      { n: formatNumber(waterRefill * 100 / TANK, lang) }),
+    swayBuff: base.swayBuff * (type === 'zen' ? 0.55 : 1),
+  }
+}
+
 export const EVOLUTIONS = [
   { level: 1, min: 0, id: 'rookie', bulk: 0.86, swayScale: 1.0, staminaRegen: 1.0, scoreBonus: 1.0 },
   { level: 2, min: 500, id: 'brawler', bulk: 1.0, swayScale: 0.9, staminaRegen: 1.06, scoreBonus: 1.05 },
@@ -119,6 +152,7 @@ function defaultRun() {
     score: 0,
     streak: 0,
     bottles: START_ITEMS,
+    bottleTypes: readBottles(),
     supports: START_ITEMS,
     retried: false,
     active: false,
@@ -137,7 +171,7 @@ export function canRevive(data, game) {
 // the single revive. The replayed stage counts as a retried attempt for skill rating.
 export function reviveRun(data, game) {
   if (!canRevive(data, game)) return { ok: false }
-  data.run.bottles -= REVIVE_COST
+  setBottles(data.run, readBottles(data.run.bottleTypes, data.run.bottles).slice(REVIVE_COST))
   data.run.revived = true
   data.run.cleaning = { round: game.index, done: 0, toilet: game.toilet }
   data.run.retried = true
@@ -162,7 +196,7 @@ export function retryRun(data, game) {
   data.run.streak = 0
   data.run.retried = true
   data.run.active = false
-  data.run.bottles = Math.max(0, Math.min(MAX_ITEMS, game.bottles))
+  setBottles(data.run, readBottles(game.bottleTypes, game.bottles))
   data.run.supports = Math.max(0, Math.min(MAX_ITEMS, game.supports))
   return { ok: true, index: game.index }
 }
@@ -220,10 +254,8 @@ export function career(stored) {
           round: Math.max(0, Number.isInteger(rawRun.round) ? rawRun.round : 0),
           score: Math.max(0, Number.isSafeInteger(rawRun.score) ? rawRun.score : 0),
           streak: Math.max(0, Number.isInteger(rawRun.streak) ? rawRun.streak : 0),
-          bottles: Math.min(
-            MAX_ITEMS,
-            Math.max(0, Number.isInteger(rawRun.bottles) ? rawRun.bottles : START_ITEMS),
-          ),
+          bottles: readBottles(rawRun.bottleTypes, rawRun.bottles).length,
+          bottleTypes: readBottles(rawRun.bottleTypes, rawRun.bottles),
           supports: Math.min(
             MAX_ITEMS,
             Math.max(0, Number.isInteger(rawRun.supports) ? rawRun.supports : START_ITEMS),
@@ -259,6 +291,7 @@ export const total = (data) => data.records.reduce((n, r) => n + r.points, 0)
 export function recordWin(data, g, lang = 'en', rand = Math.random) {
   if (!g.rating) return
   if (!data.run) data.run = defaultRun()
+  if (data.run.round > g.index) return
   const before = total(data)
   const time = Math.round((g.time - g.began) * 10) / 10
   const beforeEvo = characterLevel(before, lang)
@@ -289,17 +322,18 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
   data.best[g.index] = Math.max(data.best[g.index] || 0, g.rating)
 
   // Persistent endless run inventory — NO automatic refill between challenges!
-  let bottles = Math.max(0, Math.min(MAX_ITEMS, g.bottles))
+  const bottles = readBottles(g.bottleTypes, g.bottles)
   let supports = Math.max(0, Math.min(MAX_ITEMS, g.supports))
   let gift = null
-  const canDrink = bottles < MAX_ITEMS
+  const canDrink = bottles.length < MAX_ITEMS
   const canSupport = supports < MAX_ITEMS
   if (g.excellent && (canDrink || canSupport)) {
     const giveDrink = canDrink && (!canSupport || rand() < 0.5)
     if (giveDrink) {
-      bottles++
-      const nextDrink = characterDrink(before + gain, lang)
-      gift = { type: 'drink', name: nextDrink.name, color: nextDrink.color }
+      const roll = rand()
+      const bottle = roll < 0.4 ? 'classic' : roll < 0.7 ? 'xl' : 'zen'
+      bottles.unshift(bottle)
+      gift = { type: 'drink', bottle }
     } else {
       supports++
       gift = { type: 'support', name: 'Aim Support', color: '#28e6b8' }
@@ -311,7 +345,7 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
   data.run.active = false
   data.run.score = (data.run.score || 0) + points
   data.run.streak = (data.run.streak || 0) + 1
-  data.run.bottles = bottles
+  setBottles(data.run, bottles)
   data.run.supports = supports
   data.bestScore = Math.max(data.bestScore || 0, data.run.score)
   data.bestStreak = Math.max(data.bestStreak || 0, data.run.streak)
@@ -327,7 +361,7 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
     streak: data.run.streak,
     bestScore: data.bestScore,
     bestStreak: data.bestStreak,
-    bottles,
+    bottles: bottles.length,
     supports,
     gift,
   }

@@ -61,22 +61,16 @@
       </div>
     </section>
     <section class="deck" aria-label="Controls">
-      <div class="meter-stack">
-        <div id="physics" aria-live="off" title="Speed and acceleration">
-          <span class="tel-v"><b id="speedLabel">v₀</b> <span id="speedValue"></span></span>
-          <span class="tel-a"><b>a</b> <span id="accelValue"></span></span>
+      <div class="meters">
+        <div class="gauge" id="tank" role="meter" title="Water left" aria-label="Water left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <i data-icon="drop"></i><div class="liquid"><div></div></div><span>100%</span>
         </div>
-        <div class="meters">
-          <div class="gauge" id="tank" role="meter" title="Water left" aria-label="Water left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-            <i data-icon="drop"></i><div class="liquid"><div></div></div><span>100%</span>
-          </div>
-          <button id="drink" class="stepped" aria-keyshortcuts="B" aria-label="Drink water" title="Drink (B)">
-            <i data-icon="bottle"></i><i data-icon="bottle"></i><i data-icon="bottle"></i>
-          </button>
-          <button id="support" class="stepped" aria-keyshortcuts="H" aria-label="Aim support" title="Aim Support (H)">
-            <i data-icon="support"></i><span>3</span>
-          </button>
-        </div>
+        <button id="drink" class="stepped" aria-keyshortcuts="B" aria-label="Drink water" title="Drink (B)">
+          <i data-icon="bottle"></i><i data-icon="bottle"></i><i data-icon="bottle"></i>
+        </button>
+        <button id="support" class="stepped" aria-keyshortcuts="H" aria-label="Aim support" title="Aim Support (H)">
+          <i data-icon="support"></i><span>3</span>
+        </button>
       </div>
       <div class="controls">
         <div class="adjust angle">

@@ -401,7 +401,6 @@ h1 {
   z-index: 2;
 }
 #wind,
-#physics,
 .gauge {
   font-size: clamp(13px, 1.05vw, 17px);
   font-variant-numeric: tabular-nums;
@@ -409,15 +408,12 @@ h1 {
   gap: 0.55em;
   padding: 0.44em 0.9em;
 }
-#wind,
-#physics {
+#wind {
   background: var(--glass);
   border: var(--outline);
   box-shadow: var(--shadow);
   backdrop-filter: blur(14px);
   pointer-events: none;
-}
-#wind {
   white-space: nowrap;
 }
 #wind i {
@@ -425,27 +421,7 @@ h1 {
   width: 1.15em;
   height: 1.15em;
 }
-#physics {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25em 0.7em;
-  font-size: clamp(11px, 0.88vw, 14px);
-  line-height: 1.25;
-  padding: 0.36em 0.78em;
-  border-radius: 14px;
-  color: #e4f3f5;
-  max-width: min(360px, 44vw);
-}
-#physics b {
-  font-weight: 900;
-}
-#physics .tel-v b {
-  color: var(--ice);
-}
-#physics .tel-a b {
-  color: #ffab70;
-}
+
 .quote {
   font-style: italic;
   font-weight: 700;
@@ -1133,13 +1109,7 @@ td:last-child {
     font-size: 10px;
     padding: 0.26em 0.56em;
   }
-  #physics {
-    font-size: 9.5px;
-    padding: 0.24em 0.52em;
-    max-width: 48vw;
-    justify-content: flex-start;
-    gap: 1px 6px;
-  }
+
   .deck {
     bottom: max(15px, env(safe-area-inset-bottom));
   }
@@ -1235,9 +1205,7 @@ td:last-child {
   #wind {
     font-size: 10.5px;
   }
-  #physics {
-    font-size: 9.5px;
-  }
+
   .deck {
     bottom: max(9px, env(safe-area-inset-bottom));
   }
@@ -1301,11 +1269,7 @@ td:last-child {
     font-size: 10px;
     padding: 0.28em 0.62em;
   }
-  #physics {
-    font-size: 9.5px;
-    padding: 0.26em 0.56em;
-    max-width: none;
-  }
+
   .deck {
     bottom: max(7px, env(safe-area-inset-bottom));
   }
@@ -1463,7 +1427,6 @@ td:last-child {
   .gauge,
   #wind,
   .seg-pill,
-  #physics,
   .controls {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -1484,7 +1447,6 @@ td:last-child {
 output {
   font-variant-numeric: tabular-nums;
 }
-
 
 /* ---- Menu sheet (pause) ---- */
 dialog[data-mode='pause'] {
@@ -2575,9 +2537,7 @@ dialog .big.revive {
 #wcSign[hidden] {
   display: none;
 }
-#physics {
-  order: 1;
-}
+
 #fire.waiting {
   color: #f5e5c4;
   background: #243237;
@@ -2692,11 +2652,7 @@ dialog .big.revive {
     align-items: center;
     gap: 4px;
   }
-  #physics {
-    order: 2;
-    max-width: none;
-    font-size: 10px;
-  }
+
   #drunkTag {
     font-size: 11px;
     padding: 4px 7px;
@@ -2777,21 +2733,6 @@ dialog .big.revive {
   }
 }
 
-#physics {
-  flex-wrap: nowrap;
-  white-space: nowrap;
-  max-width: none;
-}
-#physics > span {
-  min-width: 5.6em;
-}
-
-@media (max-width: 740px) {
-  #physics {
-    gap: 0.5em;
-    padding-inline: 0.5em;
-  }
-}
 dialog[data-mode='publish'] .stepped {
   margin: 4px;
   padding-inline: 12px;
@@ -2801,19 +2742,6 @@ dialog[data-mode='publish'] .stepped {
   flex-wrap: wrap;
 }
 
-/* Keep changing readouts in the controls, outside the playable scene. */
-.meter-stack {
-  display: grid;
-  justify-items: end;
-  gap: 4px;
-}
-.meter-stack #physics {
-  order: 0;
-  font-variant-numeric: tabular-nums;
-}
-#physics > span {
-  min-inline-size: 7.5em;
-}
 @media (max-width: 740px), (max-height: 560px) and (orientation: landscape) {
   .corner-sub {
     position: static;
@@ -2838,9 +2766,7 @@ dialog[data-mode='publish'] .stepped {
   #zoom [data-zoom='fit'] {
     min-width: 54px;
   }
-  .meter-stack {
-    gap: 2px;
-  }
+
 }
 @media (max-width: 740px) and (orientation: portrait) {
   :root {
@@ -2869,7 +2795,7 @@ dialog[data-mode='publish'] .stepped {
   .deck {
     padding-bottom: 10px;
   }
-  .meter-stack .meters {
+  .meters {
     margin-bottom: 2px;
   }
 }
@@ -3009,3 +2935,59 @@ dialog[data-mode='ranking'] .big {
 .device-fold > summary {
   font-size: 13px;
 }
+
+#drink {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.bottle-slots {
+  display: flex;
+  align-items: center;
+}
+#drink .next {
+  border-radius: 5px;
+  outline: 1px solid var(--drink-color);
+  outline-offset: -1px;
+}
+#drink > small {
+  color: var(--white);
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+@media (max-width: 740px), (max-height: 560px) and (orientation: landscape) {
+  #drink i {
+    width: 17px;
+    height: 19px;
+  }
+}
+.pause-profile {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  text-align: left;
+  background: #0a2028;
+  border-radius: 10px;
+}
+.pause-profile dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.pause-profile small {
+  display: block;
+  color: var(--quiet);
+  font-size: 11px;
+  line-height: 1.25;
+}
+#pauseWorldRank {
+  min-height: 2.5em;
+}
+
+#accountGate { width: min(420px, calc(100% - 24px)); padding: 22px; }
+#accountGate #googleButton { min-height: 44px; margin-block: 12px; }
+#accountGate button { min-height: 44px; }
+#accountGate input { min-height: 44px; max-width: 100%; }

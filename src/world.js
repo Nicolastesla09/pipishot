@@ -31,7 +31,14 @@ async function call(path, init, timeout = 6000) {
 }
 
 // Upload the player's best score + name. Resolves to { rank, total, top } or null.
-export function submitScore({ pid, name, score, streak }) {
+export function submitScore({ pid, name, score, streak }, accountId) {
+  if (accountId) {
+    return call('/api/score', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-pipi-account': accountId },
+      body: JSON.stringify({ score, streak }),
+    })
+  }
   if (!validPid(pid) || !name) return Promise.resolve({ error: 400 })
   return call('/api/score', {
     method: 'POST',
@@ -40,12 +47,13 @@ export function submitScore({ pid, name, score, streak }) {
   })
 }
 
-export function fetchRank(pid, candidate) {
+export function fetchRank(pid, candidate, accountId) {
   const params = new URLSearchParams()
-  if (validPid(pid)) params.set('pid', pid)
+  if (!accountId && validPid(pid)) params.set('pid', pid)
   if (Number.isSafeInteger(candidate) && candidate > 0) params.set('candidate', candidate)
   const query = params.toString()
-  return call('/api/rank' + (query ? '?' + query : ''))
+  return call('/api/rank' + (query ? '?' + query : ''),
+    accountId ? { headers: { 'x-pipi-account': accountId } } : undefined)
 }
 
 export function shouldOfferScore(board, candidate) {

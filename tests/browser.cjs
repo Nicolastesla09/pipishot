@@ -58,7 +58,6 @@ async function layout(browser) {
         '#runBadge',
         '#ranking',
         '#tip',
-        '#physics',
         '#drink',
         '#sound',
         '#pause',
@@ -502,9 +501,8 @@ async function compactHUD(browser) {
     const tank = page.locator('#tank')
     const remaining = async () => Number(await tank.getAttribute('aria-valuenow'))
     const timed = seed === 4 || seed === 21
-    assert.equal(await page.locator('#physics').isVisible(), true)
-    assert.match(await page.locator('#physics').innerText(), /m\/s.*m\/s²/s)
-    assert.equal(await page.locator('#physics small').count(), 0)
+    assert.equal(await page.locator('#physics').count(), 0)
+    assert.equal(await page.locator('.meter-stack').count(), 0)
     assert.equal(await sign.isVisible(), timed)
     if (mobile) {
       for (const selector of ['#pause', '#drink', '#support', '#fire', '#angle', '#power',
@@ -520,9 +518,6 @@ async function compactHUD(browser) {
       return inside.left >= button.left && inside.right <= button.right
     })), label + ' Fire label fits')
     await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded')
-    const physics = await page.locator('#physics').boundingBox()
-    const water = await tank.boundingBox()
-    assert.ok(physics.y + physics.height <= water.y, label + ' telemetry above water')
     if (mobile) {
       const toggle = page.locator('#lang [data-lang=' + (lang === 'es' ? 'en' : 'es') + ']')
       await toggle.tap()
@@ -588,8 +583,8 @@ async function compactHUD(browser) {
       assert.equal(await page.locator('html').getAttribute('lang'), 'en')
       assert.equal(await clock.innerText(), paused)
       await page.locator('[data-action="resume"]').first().tap()
-      assert.equal(await page.locator('#physics').isVisible(), true)
-      await capture(page, label + '-physics')
+      assert.equal(await page.locator('#physics').count(), 0)
+      await capture(page, label + '-resumed')
       await page.locator('#runBadge').tap()
       await page.locator('dialog[data-mode=ranking]').waitFor()
     }
@@ -622,6 +617,98 @@ async function runnerLook(browser) {
     await p.close()
   }
   console.log('Canvas runner pixels match for 0/1823 points on mobile and desktop; Ninja differs')
+}
+
+async function bottleRewardsAndPauseRank(browser) {
+  for (const [width, height, lang] of [[320, 568, 'es'], [568, 320, 'en'], [1440, 900, 'en']]) {
+    const mobile = width <= 568
+    const page = await load(browser, {
+      viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
+    }, false, [['rank', 503]])
+    let releaseRank
+    let rank = 7
+    let offline = false
+    let reads = 0
+    const gate = new Promise(resolve => { releaseRank = resolve })
+    await page.route('**/api/**', async route => {
+      assert.equal(route.request().method(), 'GET', 'Pause and leaderboard only read')
+      if (++reads === 1) await gate
+      return route.fulfill(offline ? { status: 503, json: {} } : {
+        json: { rank, total: 12, myScore: rank ? 300 : 0, top: [] },
+      })
+    })
+    const types = ['xl', 'zen', 'classic', 'zen', 'classic']
+    await setSave(page, { seed: 145, name: 'Pipí', sound: false, lang,
+      run: { round: 0, orderVersion: 2, bottles: 5, bottleTypes: types } })
+    const button = page.locator('#drink')
+    assert.equal(await button.locator('i').count(), 5)
+    assert.equal(await button.locator('i.next').count(), 1)
+    const colors = await button.locator('i').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).color))
+    assert.equal(new Set(colors).size, 3)
+    const controls = await page.evaluate(() => ['tank','drink','support','fire'].map(id => {
+      const { left, right, top, bottom } = document.getElementById(id).getBoundingClientRect()
+      return { left, right, top, bottom }
+    }))
+    for (const box of controls) {
+      assert.ok(box.left >= 0 && box.right <= width && box.top >= 0 && box.bottom <= height)
+    }
+    assert.ok(controls[1].left >= controls[0].right && controls[2].left >= controls[1].right)
+    await capture(page, 'mixed-' + width + 'x' + height)
+    await page.locator('#pause').click()
+    const summary = page.locator('#pauseWorldRank')
+    const resume = page.locator('dialog .big')
+    await resume.evaluate(el => { el.dataset.rankFocus = 'kept'; el.focus({ preventScroll: true }) })
+    assert.match(await page.locator('.pause-profile').innerText(), /Pipí/)
+    await page.waitForFunction(() => document.querySelector('#pauseWorldRank')?.textContent.length > 0)
+    releaseRank()
+    await summary.getByText(/#7/).waitFor()
+    assert.equal(await resume.evaluate(el => document.activeElement === el && el.dataset.rankFocus === 'kept'), true)
+    await capture(page, 'pause-world-' + width + 'x' + height)
+    await resume.click()
+    offline = true
+    await page.locator('#pause').click()
+    await summary.getByText(/unavailable|no disponible/i).waitFor()
+    assert.match(await summary.innerText(), /#7/)
+    assert.match(await summary.innerText(), /Last confirmed|Última confirmación/)
+    await resume.click()
+    offline = false
+    rank = 0
+    await page.locator('#pause').click()
+    await summary.getByText(/no posted rank|no tienes un puesto/i).waitFor()
+    assert.doesNotMatch(await summary.innerText(), /#7/)
+    await resume.click()
+    await page.locator('#angle').press('Home')
+    await page.keyboard.down('Space')
+    await page.waitForFunction(() => Number(document.querySelector('#tank').getAttribute('aria-valuenow')) <= 55)
+    await page.keyboard.up('Space')
+    if (mobile) await button.tap()
+    else await page.keyboard.press('b')
+    assert.match(await button.innerText(), /Zen/)
+    await page.reload()
+    assert.match(await button.innerText(), /Zen/)
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).run.bottleTypes), types.slice(1))
+    await page.close()
+    console.log(width + 'x' + height + ' mixed bottles, consumption, Pause rank and offline cache OK')
+  }
+  const page = await load(browser, { viewport: { width: 1280, height: 760 } })
+  await setSave(page, { seed: 145, sound: false, run: {
+    round: 0, orderVersion: 2, bottles: 2, supports: 5,
+  } })
+  await page.evaluate(() => { Math.random = () => 0.5 })
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.down('Space')
+  await page.locator('dialog[data-mode=result]').waitFor()
+  await page.keyboard.up('Space')
+  await page.locator('.gift-banner').getByText(/XL/).waitFor()
+  await capture(page, 'xl-clear-reward')
+  const inventory = () => page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).run.bottleTypes)
+  assert.deepEqual(await inventory(), ['xl', 'classic', 'classic'])
+  await page.reload()
+  assert.match(await page.locator('#drink').innerText(), /XL/)
+  assert.deepEqual(await inventory(), ['xl', 'classic', 'classic'])
+  await page.close()
+  console.log('Excellent clear grants one XL and reload keeps the exact reward')
 }
 
 async function globalRank(browser) {
@@ -725,7 +812,7 @@ async function globalRank(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, globalRank }
+    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

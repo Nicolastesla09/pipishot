@@ -8,7 +8,7 @@ import { bossState } from './boss.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { defaultToilet, toiletMaterial } from './toilets.js'
 import { normalizeLang, roomName } from './i18n.js'
-import { characterLevel, characterDrink, MAX_ITEMS, START_ITEMS } from './ranking.js'
+import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
 
 export const BOOST = 35
 export const WATER_BOOST = 70
@@ -29,14 +29,13 @@ export class Game {
     this.lang = normalizeLang(opts.lang)
     this.rankPoints = opts.points || 0
     this.evolution = characterLevel(this.rankPoints, this.lang)
-    this.drinkInfo = characterDrink(this.rankPoints, this.lang)
     this.level = { ...levelAt(index, this.seed, this.lang, opts.orderVersion), windShift: 0, xShift: 0 }
     this.toilet = toilet || defaultToilet(index)
     this.aspect = 1
     this.zone = ''
     this.reaction = this.selfHits = 0
     this.stamina = 100
-    this.bottles = Number.isInteger(opts.bottles) ? clamp(opts.bottles, 0, MAX_ITEMS) : BOTTLES
+    this.bottleTypes = readBottles(opts.bottleTypes, opts.bottles)
     this.drinkAnim = 0
     this.buffUntil = 0
     this.speedBuff = 1
@@ -220,7 +219,6 @@ export class Game {
     this.lang = normalizeLang(lang)
     this.level.name = roomName(this.level.room, this.lang)
     this.evolution = characterLevel(this.rankPoints, this.lang)
-    this.drinkInfo = characterDrink(this.rankPoints, this.lang)
   }
   // The stickman only speaks at the end of a stage (the win/lose quote); everything else is
   // conveyed by emotes and expressions, never by text bubbles.
@@ -241,6 +239,12 @@ export class Game {
     this.feedback('support')
     return true
   }
+  get bottles() {
+    return this.bottleTypes.length
+  }
+  get drinkInfo() {
+    return this.bottles ? bottleDrink(this.rankPoints, this.bottleTypes[0], this.lang) : null
+  }
   drink() {
     if (
       this.mop || this.timeUp ||
@@ -253,7 +257,8 @@ export class Game {
       return false
     const d = this.drinkInfo
     this.spent = Math.max(0, this.spent - (d.waterRefill || WATER_BOOST))
-    this.bottles--
+    this.bottleTypes.shift()
+    this.lastDrink = d
     this.drinkAnim = DRINK_DURATION
     this.buffUntil = this.time + BUFF_DURATION
     this.speedBuff = d.speedBuff || 1

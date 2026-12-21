@@ -4,7 +4,7 @@ import {
   total,
   characterLevel,
   allEvolutions,
-  characterDrink,
+  bottleDrink,
   srTier,
   srLadder,
   SR_START,
@@ -216,7 +216,7 @@ function srResult(sr, lang) {
 export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, confirmNew = false, view = {}) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
-  const drink = game.drinkInfo || characterDrink(game.rankPoints || 0, lang)
+  const drink = game.drinkInfo
   const runScore = data?.run?.score || 0
   const streak = data?.run?.streak || 0
   const bankNote = game.level.bumpers?.length
@@ -248,7 +248,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     ) +
     cell(
       t(lang, 'drinkBuff'),
-      '<span style="color:' + drink.accent + '">' + drink.name + '</span><small>' + drink.effect + '</small>',
+      drink ? '<span style="color:' + drink.accent + '">' + drink.name + '</span><small>' + drink.effect + '</small>' : t(lang, 'drinkEmpty'),
       true,
     ) +
     '</dl>'
@@ -289,6 +289,14 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     title(t(lang, 'menu')) +
     closeBtn(lang) +
     '</div>' +
+    '<dl class="pause-profile">' +
+    cell(t(lang, 'worldName'), esc(data?.name || t(lang, 'worldNoName'))) +
+    cell(t(lang, 'worldRank'), '<div id="pauseWorldRank" role="status">' +
+      pauseWorldRank(view.board, view.cache, lang) + '</div>') +
+    '</dl>' +
+    (view.account ? '<div class="secondary">' +
+      button('edit-name', t(lang, 'worldEditName')) + button('sign-out', view.account.logout) +
+      button('delete-account', view.account.delete) + '</div>' : '') +
     button('resume', t(lang, 'resume'), 'big') +
     '<div class="menu-actions">' +
     (game.ended ? '' : retryBtn(lang, !!data?.run?.retried)) +
@@ -320,13 +328,29 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     t(lang, 'itemsCarryNote') +
     '</p></details>' +
     button('ranking', icon('trophy') + t(lang, 'ranking'), 'menu-rank') +
-    button('edit-name', data?.name
-      ? t(lang, 'worldEdit', { name: esc(data.name) }) : t(lang, 'worldName'), 'menu-rank') +
+    (view.account ? '' : button('edit-name', data?.name
+      ? t(lang, 'worldEdit', { name: esc(data.name) }) : t(lang, 'worldName'), 'menu-rank')) +
     '</div>'
   )
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+export function pauseWorldRank(world, cache, lang) {
+  const live = world && !world.error
+  const board = live ? world : cache?.board
+  const status = world === undefined ? t(lang, 'worldLoading')
+    : live ? '' : t(lang, 'pauseRankOffline')
+  const rank = board?.rank > 0
+    ? '#' + formatNumber(board.rank, lang) + ' ' + t(lang, 'worldOf', { n: formatNumber(board.total, lang) })
+    : board ? t(lang, 'worldUnranked') : ''
+  const date = board && cache
+    ? t(lang, live ? 'pauseRankSynced' : 'worldCached', { date: new Date(cache.at).toLocaleString(lang) })
+    : ''
+  return (rank ? '<strong>' + rank + '</strong>' : '') +
+    (status ? '<small>' + status + '</small>' : '') +
+    (date ? '<small>' + date + '</small>' : '')
+}
 
 function worldSection(data, world, lang, view) {
   const board = world && !world.error ? world : view.cache?.board
@@ -524,11 +548,14 @@ export function results(game, data, lang = game.lang || 'en') {
         t(lang, 'charEvolved', { n: score.evolution.level, name: score.evolution.name }) +
         '</p>'
       : ''
+  const giftDrink = score?.gift?.type === 'drink'
+    ? bottleDrink(game.rankPoints, score.gift.bottle, lang)
+    : null
   const giftBanner =
     won && score?.gift
       ? '<p class="gift-banner">' +
-        (score.gift.type === 'drink'
-          ? t(lang, 'bonusDrink', { name: score.gift.name })
+        (giftDrink
+          ? t(lang, 'bonusDrink', { name: giftDrink.name }) + ' · ' + giftDrink.effect
           : t(lang, 'bonusSupport')) +
         '</p>'
       : ''

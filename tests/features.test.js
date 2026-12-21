@@ -22,7 +22,8 @@ const lostGame = (data) => {
 
 test('revive: needs 3 drinks, costs 3, keeps streak and score, once per run, saved immediately', () => {
   const data = career({})
-  Object.assign(data.run, { round: 3, score: 900, streak: 4, bottles: 4 })
+  Object.assign(data.run, { round: 3, score: 900, streak: 4, bottles: 4,
+    bottleTypes: ['classic', 'xl', 'zen', 'xl'] })
   const g = lostGame(data)
   assert.equal(canRevive(data, g), true)
   const res = reviveRun(data, g)
@@ -37,6 +38,7 @@ test('revive: needs 3 drinks, costs 3, keeps streak and score, once per run, sav
   const reloaded = career(JSON.parse(JSON.stringify(data)))
   assert.equal(reloaded.run.revived, true)
   assert.equal(reloaded.run.bottles, 1)
+  assert.deepEqual(reloaded.run.bottleTypes, ['xl'])
   data.run.bottles = 5
   assert.equal(canRevive(data, g), false, 'only one revive per run')
   assert.deepEqual(reviveRun(data, g), { ok: false })
