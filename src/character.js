@@ -202,7 +202,13 @@ const CHATTER = {
       'Hold it, hold it... the dog is back!',
     ],
     hurry: ['Hurry up, ya numpty! Clock is ticking!', 'Five seconds left! Pee faster, mate!', 'Tick tock, tick tock, move it!'],
-    lowWater: ['Running on fumes here, mate!', 'Tank is nearly dry... cheers, bladder.', 'Strewth, I am almost out of juice!'],
+    lowWater: [
+      'Running on fumes here, mate!',
+      'Tank is nearly dry... cheers, bladder.',
+      'Strewth, I am almost out of juice!',
+      'Pressure is dropping! Almost empty — need a drink!',
+      'Barely a trickle left — losing range fast!',
+    ],
     leak: ['Ha! A lucky trickle, that counts!', 'Off the rim and in! Pure luck, mate!', 'Cheeky bounce! I will take it!', 'Splash-back saves the day!'],
     mop: [
       'Sigh... who is cleaning this mess? Oh, me.',
@@ -286,7 +292,13 @@ const CHATTER = {
     ],
     dogBlock: ['¡Con él mirando no puedo!', '¡Me está mirando fijamente! Qué corte.', '¡Largo, chucho! ¡Estoy ocupado!', 'Aguanta... ¡el perro volvió!'],
     hurry: ['¡Date prisa, merluzo! ¡Corre el reloj!', '¡Cinco segundos! ¡Más rápido!', 'Tic tac, tic tac, ¡muévete!'],
-    lowWater: ['Voy con el depósito en reserva.', 'Casi sin agua... gracias, vejiga.', '¡Estoy a punto de quedarme sin chorro!'],
+    lowWater: [
+      'Voy con el depósito en reserva.',
+      'Casi sin agua... gracias, vejiga.',
+      '¡Estoy a punto de quedarme sin chorro!',
+      '¡Cae la presión! Necesito beber agua.',
+      'Apenas queda un hilito... pierde alcance.',
+    ],
     leak: ['¡Ja! Un chorrito con suerte, ¡cuenta!', '¡Rebotó en el borde y entró!', '¡Rebote descarado! Lo acepto.', '¡Las salpicaduras me salvan!'],
     mop: [
       'Suspiro... ¿quién limpia este desastre? Yo.',

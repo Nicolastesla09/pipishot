@@ -1,4 +1,4 @@
-import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX } from './physics.js'
+import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX, bladderPressure } from './physics.js'
 import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopSpots, mopSweep } from './mop.js'
 import { bodyCollider, stepPose } from './rig.js'
 import { spill, stepLiquid } from './liquid.js'
@@ -36,7 +36,6 @@ export class Game {
     this.aspect = 1
     this.zone = ''
     this.reaction = this.selfHits = 0
-    this.stamina = 100
     this.bottleTypes = readBottles(opts.bottleTypes, opts.bottles)
     this.drinkAnim = 0
     this.buffUntil = 0
@@ -211,6 +210,9 @@ export class Game {
       if (m.hold >= MOP_RETURN_TIME) m.complete = true
     }
   }
+  get stamina() {
+    return bladderPressure(this.spent)
+  }
   get rating() {
     return stars(this.hits, this.level.goals)
   }
@@ -230,9 +232,10 @@ export class Game {
     return this.buffActive ? this.windShield : 1
   }
   get activePower() {
+    const pFactor = this.stamina >= 20 ? 0.61 + 0.0039 * this.stamina : 0.34 + 0.0174 * this.stamina
     return (
       this.power *
-      (0.61 + 0.0039 * this.stamina) *
+      pFactor *
       weatherOf(this.level).speedScale *
       this.activeSpeedBuff
     )
@@ -312,11 +315,12 @@ export class Game {
   emit() {
     if (this.spent >= TANK || this.cooldown > 0 || this.mop || this.shotBlock) return
     const spread = Math.sin(this.spent * 0.246) * 0.65 + Math.cos(this.spent * 0.48) * 0.35
+    const pressure = this.stamina
     this.drops.push({
       ...launch(
         this.angle,
         this.power,
-        100,
+        pressure,
         spread,
         this.level,
         this.time,
@@ -325,12 +329,14 @@ export class Game {
       ),
       id: this.spent,
       launchAngle: this.angle,
+      pressure,
     })
     if (this.spent === 0) this.began = this.time
     this.lastShot = this.time
     this.spent++
     if (this.burstLock > 0) this.burstLock--
-    this.cooldown = 2
+    const fill = (TANK - this.spent) / TANK
+    this.cooldown = fill >= 0.22 ? 2 : fill >= 0.09 ? 3 : 4 + (this.spent % 3 === 0 ? 3 : 0)
     if (this.spent >= TANK) {
       this.firing = false
       this.releasing = false

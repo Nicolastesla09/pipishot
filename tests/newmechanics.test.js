@@ -309,12 +309,14 @@ function liveVersusPredict(name, idle = 0.9) {
   const g = new Game(0, false)
   g.level = level
   g.aspect = 1
+  // Spread index with ~zero scatter so the preview (spread 0) matches live emit() at reduced bladder pressure.
+  g.spent = 117
   for (let i = 0; i < idle * 120; i++) g.step()
   let found = null
   const wantBank = !!level.bumpers && !level.weather?.match(/storm|rain|lowgrav/)
   for (const angle of [30, 36, 42, 48, 54, 60, 66, 72]) {
     for (const power of [46, 52, 58, 64, 70, 76, 82, 88]) {
-      const p = predict(level, g.time, angle, power, 100, bodyCollider(g))
+      const p = predict(level, g.time, angle, power, g.stamina, bodyCollider(g))
       if (p.type === 'self') continue
       if (wantBank ? p.bounces > 0 : p.type === 'water' || p.type === 'floor') {
         found = { angle, power, p }
@@ -324,8 +326,6 @@ function liveVersusPredict(name, idle = 0.9) {
     if (found) break
   }
   assert.ok(found, name + ': a shot that exercises the feature exists')
-  // Spread index with ~zero scatter so the preview (spread 0) is comparable.
-  g.spent = 117
   g.angle = found.angle
   g.power = found.power
   g.emit()

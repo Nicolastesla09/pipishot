@@ -657,6 +657,24 @@ button.muted {
   border-radius: 60px;
   forced-color-adjust: none;
 }
+#tank.low-pressure {
+  border-color: rgba(212, 138, 72, 0.55);
+}
+#tank.low-pressure .liquid div {
+  background-color: #c98642;
+  background-image: linear-gradient(180deg, #d99f5c, #b36e30);
+}
+#tank.sputter {
+  border-color: rgba(196, 102, 86, 0.65);
+  color: #e6b8b0;
+}
+#tank.sputter i {
+  color: #c97262;
+}
+#tank.sputter .liquid div {
+  background-color: #b55f52;
+  background-image: linear-gradient(180deg, #c77466, #8f473c);
+}
 #stamina i {
   width: 1.68em;
   height: 1.5em;

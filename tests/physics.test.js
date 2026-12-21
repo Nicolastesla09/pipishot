@@ -235,7 +235,8 @@ export function solve(index, seed = 0, orderVersion = 1) {
   }
   for (let frame = 0; frame < 120 * 110 && !g.ended; frame++) {
     if (g.spent < TANK && frame % 12 === 0) {
-      const shot = g.stamina >= 88 ? aim() : null
+      if (g.stamina < 60 && g.bottles > 0) g.drink()
+      const shot = aim()
       if (!shot) {
         g.tap(false)
       } else {

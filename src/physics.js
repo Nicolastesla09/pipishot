@@ -23,6 +23,17 @@ export function stars(hits, goals) {
   return goals.filter((percent) => hits * 100 >= percent * TANK).length
 }
 
+// Human bladder voiding biomechanics (detrusor elasticity & uroflowmetry vs remaining fill):
+// - Full elastic stretch (fill >= 60%): peak pressure 100..104 (strongest, farthest arc)
+// - Detrusor plateau (18% <= fill < 60%): steady gentle decline 100 -> 90
+// - Terminal collapse (fill < 18%): sharp pressure drop 90 -> 0 (droops, slows, sputters)
+export function bladderPressure(spent = 0, tank = TANK) {
+  const fill = clamp((tank - spent) / tank, 0, 1)
+  if (fill >= 0.6) return 100 + ((fill - 0.6) / 0.4) * 4
+  if (fill >= 0.18) return 90 + ((fill - 0.18) / 0.42) * 10
+  return 90 * Math.pow(fill / 0.18, 1.38)
+}
+
 // Per-climate physics. Optional fields (default in brackets): gravity [1] scales g, push [0] is an
 // extra downward acceleration (m/s^2), windMul [1] scales the steady wind, gustMul [1] scales
 // the level's gust and gustAdd [0] adds a built-in gust (m/s) that is independent of level.gust,
@@ -149,9 +160,10 @@ export function effectiveShot(
     : 0
   const rope = level?.rope ? ropeBalance(level, time).angle : 0
   const effAngle = angle + sway + rope + drunkSway(level, time) + spread * (w.spread || 1) * 0.53
+  const pFactor = stamina >= 20 ? 0.61 + 0.0039 * stamina : 0.34 + 0.0174 * stamina
   const speed =
     (3.34 + power * 0.079) *
-    (0.61 + 0.0039 * stamina + 0.006 * spread * (w.spread || 1)) *
+    (pFactor + 0.006 * spread * (w.spread || 1)) *
     w.speedScale *
     speedScaleBonus
   return { angle: effAngle, speed, sway }

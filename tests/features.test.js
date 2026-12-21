@@ -425,7 +425,7 @@ test('drunk stickman can still clear the stage with a patient aim', () => {
   }
   for (let frame = 0; frame < 120 * 110 && !g.ended; frame++) {
     if (g.spent < TANK && frame % 12 === 0) {
-      const shot = g.stamina >= 88 ? aim() : null
+      const shot = aim()
       if (!shot) g.tap(false)
       else {
         g.angle = shot.angle
@@ -689,6 +689,7 @@ test('flying pests scare the stickman (blocking stream), run on a 15s timer, and
     }
     for (let frame = 0; frame < 120 * 20 && !run.ended; frame++) {
       if (run.spent < TANK && frame % 12 === 0) {
+        if (run.stamina < 60 && run.bottles > 0) run.drink()
         const shot = aim()
         if (!shot) run.tap(false)
         else {

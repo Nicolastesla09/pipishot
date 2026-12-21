@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/game.js'
 import { pose } from '../src/rig.js'
-import { ORIGIN, TANK } from '../src/physics.js'
+import { ORIGIN, TANK, predict, targetX } from '../src/physics.js'
 
 function span(a, b, expected) {
   const d = Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -59,10 +59,26 @@ test('droplets leave floor marks only on misses, and splashes cannot score extra
     }
     if (!badAim) g.power = 71
     g.tap(true)
+    let water = TANK // total water available: the full tank plus whatever drinks refilled
     for (let i = 0; i < 3000 && !g.ended; i++) {
-      if (!badAim) {
-        if (g.stamina < 97) g.tap(false)
-        if (!g.firing && g.stamina === 100) g.tap(true)
+      if (!badAim && i % 6 === 0 && g.spent < TANK) {
+        if (g.stamina < 60 && g.bottles > 0) {
+          const before = g.spent
+          if (g.drink()) water += before - g.spent
+        }
+        let bestErr = Infinity
+        let bestPower = g.power
+        for (let p = 50; p <= 100; p++) {
+          const f = predict(g.level, g.time, g.angle, p, g.stamina)
+          if (f.type !== 'water') continue
+          const err = Math.abs(f.path.at(-1).x - targetX(g.level, g.time + f.age))
+          if (err < bestErr) {
+            bestErr = err
+            bestPower = p
+          }
+        }
+        g.power = bestPower
+        if (!g.firing) g.tap(true)
       }
       g.step()
     }
@@ -74,9 +90,12 @@ test('droplets leave floor marks only on misses, and splashes cannot score extra
         TANK,
       )
     } else {
-      assert.ok(g.hits <= TANK)
+      assert.ok(g.hits <= water)
       assert.ok(g.rating >= 1 && g.cleared)
-      assert.equal(g.wetSpots.length, 0)
+      // Floor marks come only from drops that actually missed (a drink can briefly shift the range), never from hits.
+      const missed = g.misses.short + g.misses.far + g.misses.wall
+      assert.equal(g.wetSpots.length > 0, missed > 0)
+      assert.ok(missed <= water * 0.05)
     }
   }
 })

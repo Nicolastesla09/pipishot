@@ -253,9 +253,13 @@ function updateHUD() {
   updateStageHUD()
   if (game.spent !== lastSpent) {
     const water = (100 * (TANK - game.spent)) / TANK
-    $('tank').querySelector('span').textContent = Math.ceil(water) + '%'
-    $('tank').setAttribute('aria-valuenow', Math.ceil(water))
-    $('tank').querySelector('.liquid div').style.width = water + '%'
+    const tankEl = $('tank')
+    const p = game.stamina
+    tankEl.querySelector('span').textContent = Math.ceil(water) + '%'
+    tankEl.setAttribute('aria-valuenow', Math.ceil(water))
+    tankEl.querySelector('.liquid div').style.width = water + '%'
+    tankEl.classList.toggle('low-pressure', p < 60 && p >= 28)
+    tankEl.classList.toggle('sputter', p < 28)
     if (game.spent >= TANK) stop()
     lastSpent = game.spent
   }

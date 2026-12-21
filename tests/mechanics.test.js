@@ -51,17 +51,35 @@ test('0–180° range: impact zone drives expression, recoil, cooldown and pose'
     }
   }
 })
-test('pressure stays full without stamina drain and drink is rejected when water is full', () => {
-  const full = new Game(0),
-    low = new Game(0)
-  full.power = 100
-  low.power = 10
-  for (const g of [full, low]) {
-    assert.equal(g.drink(), false)
-    g.tap(true)
-    advance(g, 160)
-    assert.equal(g.stamina, 100)
+test('biological bladder pressure: strong when full, drops as it empties, sputters near empty, rebounds on drink', () => {
+  const g = new Game(0)
+  assert.ok(g.stamina > 100, `full bladder should peak above 100, got ${g.stamina}`)
+  assert.equal(g.drink(), false)
+  const rangeOf = (spent) => {
+    g.spent = spent
+    const p = g.stamina
+    const pf = p >= 20 ? 0.61 + 0.0039 * p : 0.34 + 0.0174 * p
+    const speed = (3.34 + 68 * 0.079) * pf
+    const d = { x: 2.56, y: 0.78, vx: Math.cos(Math.PI / 4) * speed, vy: Math.sin(Math.PI / 4) * speed, age: 0 }
+    for (let i = 0; i < 600 && d.y > 0; i++) fly(d, { x: 30, wind: 0, weather: 'calm' }, i * STEP)
+    return { p, x: d.x }
   }
+  const full = rangeOf(0)
+  const mid = rangeOf(100)
+  const low = rangeOf(160)
+  const empty = rangeOf(192)
+  assert.ok(full.p > mid.p && mid.p > low.p && low.p > empty.p, `${full.p}/${mid.p}/${low.p}/${empty.p}`)
+  assert.ok(full.x - empty.x > 2.5, `full ${full.x.toFixed(2)}m vs empty ${empty.x.toFixed(2)}m`)
+  assert.ok(empty.p < 20, `terminal dribble pressure ${empty.p}`)
+  // Terminal flow sputters with slower irregular cooldown
+  g.spent = 192
+  g.cooldown = 0
+  g.emit()
+  assert.ok(g.cooldown >= 4, `expected sputtering cooldown >= 4, got ${g.cooldown}`)
+  // Drinking water restores bladder volume AND immediately rebounds pressure
+  const beforeDrink = g.stamina
+  assert.ok(g.drink())
+  assert.ok(g.stamina > beforeDrink + 30, `pressure should rebound on drink: ${beforeDrink} -> ${g.stamina}`)
 })
 test('three drinks replenish water and trigger drinking animation', () => {
   const g = new Game(0)
@@ -280,10 +298,13 @@ test('random win/lose moods, English speech, and non-repeating random toilets', 
   assert.ok(LOSE_MOODS.includes(loseGame.endMood))
   assert.ok(loseGame.endQuote.length > 0)
 
-  // Win scenario (default 48° / 68% hits cleanly at steady full pressure)
+  // Win scenario (default 48° / 68% starts strong; player drinks/compensates as bladder empties)
   const winGame = new Game(0, false)
   winGame.tap(true)
-  for (let i = 0; i < 1200 && !winGame.ended; i++) winGame.step()
+  for (let i = 0; i < 1200 && !winGame.ended; i++) {
+    if (winGame.spent === 100 && winGame.bottles > 0) winGame.drink()
+    winGame.step()
+  }
   assert.ok(winGame.ended && winGame.rating > 0)
   assert.ok(WIN_MOODS.includes(winGame.endMood))
   assert.ok(winGame.endQuote.length > 0)

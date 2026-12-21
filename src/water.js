@@ -248,13 +248,19 @@ export function stream(b, m, g) {
       ny = (-d.vx * sx) / length
     const x = X(d.x),
       y = Y(d.y)
+    const press = clamp((d.pressure ?? 100) / 100, 0, 1)
     const thinning = clamp((d.age - 0.24) * 1.1, 0, 1)
     const pulse = Math.sin(d.id * 1.79) * 0.39 + Math.sin(d.id * 0.775) * 0.21
-    const r = Math.max(0.93, u * 0.028 * Math.sqrt(8.4 / speed) * (1 + pulse * thinning))
+    const r = Math.max(
+      0.85,
+      u * 0.028 * (0.58 + 0.42 * press) * Math.sqrt(8.4 / speed) * (1 + pulse * thinning),
+    )
     const gleam = Math.sin(d.id * 2.48 + d.age * 2.9)
-    if (d.age > 0.8 && d.vy < -2.1 && pulse < -0.29) pour()
+    // Terminal voiding breaks into discrete sputtering droplets as bladder pressure drops.
+    if (press < 0.36 || (d.age > 0.8 && d.vy < -2.1 && pulse < -0.29)) pour()
     const last = ribbon.at(-1)
-    if (last && Math.hypot(x - last.x, y - last.y) > sy * 0.265) pour()
+    const maxGap = press < 0.5 ? sy * 0.17 : sy * 0.265
+    if (last && Math.hypot(x - last.x, y - last.y) > maxGap) pour()
     ribbon.push({ x, y, nx, ny, r, gleam })
     // Occasional fine spray breaks away as the stream accelerates downwards.
     if (g.motion && d.id % 3 === 0 && d.age > 0.27) {
