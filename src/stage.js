@@ -1,7 +1,8 @@
 import { TANK, WIDTH, RIM, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop } from './physics.js'
+import { MOP_RETURN_TIME, MOP_PASSES } from './mop.js'
 import { brushes, stops } from './paint.js'
 import { runner } from './runner.js'
-import { pose, bodyCollider } from './rig.js'
+import { pose, cleaningPose, bodyCollider } from './rig.js'
 import { paintRoom, sunlight, foregroundWeather, contact, weatherTint } from './room.js'
 import { drawBumpers, obstruction } from './bumpers.js'
 import { drawRope } from './circus.js'
@@ -32,10 +33,12 @@ function layer(w, h) {
 }
 const background = backdrop.getContext('2d')
 const body = layer(620, 600)
+const mopBody = layer(1000, 650)
 const projection = layer(160, 160)
 const softened = layer(160, 160)
 const tiny = layer(56, 56)
 const bodyBrush = brushes(body)
+const mopBodyBrush = brushes(mopBody)
 let w,
   h,
   dpr,
@@ -201,17 +204,19 @@ function floorLight(img, light, shade) {
   c.drawImage(s.canvas, 0, y - foot, width, height)
   c.restore()
 }
-function drawActor(m, g, t) {
+function drawActor(m, g, t, p, actorTime) {
   const { X, Y, u } = m
-  const p = pose(g, g.time)
-  body.setTransform(2.5, 0, 0, 2.5, 500, 600)
-  body.clearRect(-200, -240, 248, 240)
-  runner(bodyBrush, p, t)
-  const stand = standY(g.level)
-  const x = X(originOf(g.level, g.time).x + (p.runX || 0)),
-    foot = Y(stand),
-    factor = u / 100
-  const img = [body.canvas, x - factor * 200, foot - factor * 240, factor * 248, factor * 240, foot]
+  const layer = p.mop ? mopBody : body
+  const top = layer.canvas.height / 2.5
+  const width = layer.canvas.width / 2.5
+  layer.setTransform(2.5, 0, 0, 2.5, 500, layer.canvas.height)
+  layer.clearRect(-200, -top, width, top)
+  runner(p.mop ? mopBodyBrush : bodyBrush, p, t)
+  const stand = p.mop?.y ?? standY(g.level)
+  const x = X(p.mop?.x ?? originOf(g.level, actorTime).x)
+  const foot = Y(stand)
+  const factor = u / 100
+  const img = [layer.canvas, x - factor * 200, foot - factor * top, factor * width, factor * top, foot]
   if (stand) {
     // Far above the floor: no mirror image, only a faint soft shadow down on the tiles.
     contact(b, x - u * 0.1, Y(0), u * 0.8, u * 0.07, 0.2)
@@ -233,8 +238,8 @@ function drawSpeech(b, m, g, p) {
   if (alpha <= 0.02) return
   const { X, Y, u, w } = m
   const factor = u / 100
-  const anchorX = X(originOf(g.level, g.time).x + (p.runX || 0)) + p.head[0] * factor
-  const anchorY = Y(standY(g.level)) + (p.head[1] - 42) * factor
+  const anchorX = X(p.mop?.x ?? originOf(g.level, g.time).x) + p.head[0] * factor
+  const anchorY = Y(p.mop?.y ?? standY(g.level)) + (p.head[1] - 42) * factor
   const fontSize = Math.round(clamp(u * 0.135, 11, 14))
   c.save()
   c.globalAlpha = alpha
@@ -245,9 +250,10 @@ function drawSpeech(b, m, g, p) {
   const bw = Math.min(w - 20, tw + padX * 2)
   const bh = fontSize + padY * 2
   const above = anchorY - bh - 12
+  const sideX = Math.min(anchorX + 54, w - bw - 10)
   const beside = m.h <= 560 && m.w > m.h && g.level.rope &&
-    above < safeTop && w - anchorX > bw + 66
-  const bx = beside ? anchorX + 54 : clamp(anchorX - bw * 0.25, 10, w - bw - 10)
+    above < safeTop && sideX >= anchorX + 30
+  const bx = beside ? sideX : clamp(anchorX - bw * 0.25, 10, w - bw - 10)
   const by = Math.max(safeTop, above)
   const tailX = clamp(anchorX, bx + 14, bx + bw - 14)
   const tail = beside
@@ -304,26 +310,16 @@ function drawBowl(m, t, tx, lift, toiletId) {
   b.oval(highlightX, rimY + 2 * k, 0.106 * sx, 1.2 * k, '#e3ffffcf')
   b.oval(waterX + 0.25 * sx, rimY, 0.06 * sx, 1.6 * k, '#fff9')
 }
-// Cleaning phase: soapy foam and sparkles settle on the bowl a little more after every pass.
-function mopSparkle(m, g, tx, lift, t) {
+function mopSparkle(b, m, p, t) {
+  if (!p.mop?.contact) return
   const { X, Y, u } = m
-  const clean = g.mop.done / 3
-  const cx = X(tx),
-    cy = Y(lift + RIM * 0.6)
-  for (let i = 0; i < 9; i++) {
-    const k = (t * 0.7 + i * 0.37) % 1
-    const bx = cx + Math.sin(i * 12.9 + 3) * u * 0.55,
-      by = cy - k * u * 0.5 + Math.cos(i * 7.1) * u * 0.18
-    const alpha = (g.mop.cleaning ? 0.7 : 0.3) * (1 - k)
-    b.oval(bx, by, u * 0.05, u * 0.05, 'rgba(215,247,255,' + alpha.toFixed(2) + ')', 0, 'rgba(255,255,255,' + (alpha * 0.9).toFixed(2) + ')', 1)
-  }
-  if (clean > 0) {
-    for (let i = 0; i < 3 * g.mop.done; i++) {
-      const sx = cx + Math.sin(i * 5.3) * u * 0.6,
-        sy = cy + Math.cos(i * 2.9) * u * 0.35
-      const tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 2)
-      b.stroke(`M${sx - u * 0.05 * tw} ${sy} H${sx + u * 0.05 * tw} M${sx} ${sy - u * 0.05 * tw} V${sy + u * 0.05 * tw}`, 'rgba(255,255,255,0.9)', 1.6)
-    }
+  const x = X(p.mop.tipX)
+  for (let i = 0; i < 5; i++) {
+    const phase = (t * 2 + i * 0.23) % 1
+    const dx = Math.sin(i * 5) * u * 0.11
+    const y = Y(phase * 0.19)
+    b.oval(x + dx, y, u * 0.033, u * 0.033,
+      'rgba(221,250,255,' + (0.75 * (1 - phase)).toFixed(2) + ')', 0, '#ffffff77', 1)
   }
 }
 export function draw(g) {
@@ -356,20 +352,29 @@ export function draw(g) {
   c.lineCap = 'round'
   sunlight(b, m, t, level.room, level)
   floorWater(b, m, g)
-  if (level.rope) drawRope(b, m, g, t)
+  // On elevated rooms the final fade cuts back to the wire under cover.
+  const returning = g.mop?.done === MOP_PASSES
+  const returnProgress = returning ? clamp(g.mop.hold / MOP_RETURN_TIME, 0, 1) : 0
+  const actorTime = returnProgress >= 0.5 ? 0 : g.time
+  const p = g.mop && returnProgress < 0.5 ? cleaningPose(g, g.time) : pose(g, actorTime)
+  if (level.rope) drawRope(b, m, g, t, p.mop?.y)
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
   if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false, level.room)
   drawBowl(m, t, tx, lift, g.toilet)
-  if (g.mop) mopSparkle(m, g, tx, lift, t)
   if (!g.mop) drawDog(b, m, g, t)
   drawBoss(b, m, g)
-  const p = drawActor(m, g, t)
+  drawActor(m, g, t, p, actorTime)
+  mopSparkle(b, m, p, t)
   foregroundWeather(b, m, t, level)
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (p.shotAngle !== null) drawOutlet(c, m, g, p.shotAngle)
     if (!g.firing || g.supportActive) aim(b, m, g, forecast, t, p.shotAngle)
   }
   stream(b, m, g)
-  drawSpeech(b, m, g, p)
+  if (!g.mop) drawSpeech(b, m, g, p)
+  if (returning) {
+    c.fillStyle = 'rgba(5,15,20,' + Math.sin(Math.PI * returnProgress).toFixed(3) + ')'
+    c.fillRect(0, 0, w, h)
+  }
 }

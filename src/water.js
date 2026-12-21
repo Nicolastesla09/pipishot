@@ -145,9 +145,11 @@ export function aim(b, m, game, forecast, t, shotAngle) {
 export function floorWater(b, m, g) {
   const { X, Y, u } = m
   for (const f of g.wetSpots) {
-    const x = X(f.x),
-      y = Y(0)
-    const size = f.radius * u * (1 - 0.25 * Math.exp((f.last - g.time) * 7))
+    const swept = f.cleaned || 0
+    const x = X(f.x + f.radius * swept)
+    const y = Y(0)
+    const size = f.radius * (g.mop ? m.sx : u) * (1 - swept) *
+      (1 - 0.25 * Math.exp((f.last - g.time) * 7))
     b.oval(
       x,
       y,

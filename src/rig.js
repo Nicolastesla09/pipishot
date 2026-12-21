@@ -1,4 +1,6 @@
-import { effectiveShot, ORIGIN, clamp, windAt, targetX, originOf, standY, ropeBalance } from './physics.js'
+import { effectiveShot, ORIGIN, clamp, windAt, originOf, standY, ropeBalance } from './physics.js'
+
+import { mopPose } from './mop.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -39,11 +41,6 @@ export function pose(g, t) {
   const drunk = g.level.drunk || 0
   const reel = drunk && g.motion ? drunk * (0.07 * Math.sin(t * 1.35 + 0.6) + 0.035 * Math.sin(t * 3.1)) : 0
   const loll = drunk && g.motion ? drunk * (0.2 * Math.sin(t * 1.9) + 0.1 * Math.cos(t * 4.3)) : 0
-  // Cleaning phase after a revive: runs to the bowl and back, scrubbing, with a sad face.
-  const mop = g.mop && g.motion ? g.mopProgress || 0 : 0
-  const mopping = !!g.mop
-  const travel = clamp(Math.min(mop / 0.34, (1 - mop) / 0.34), 0, 1)
-  const runCycle = travel > 0 && travel < 1 ? t * 34 : 0
   const fear = g.bossState?.looking ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
   const recoil = g.motion ? g.kick : 0
   const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
@@ -56,7 +53,6 @@ export function pose(g, t) {
       shiver + fear +
       windSway +
       reel +
-      (mopping ? 0.28 + (mop > 0 && mop < 1 ? 0.06 * Math.sin(t * 22) : 0) : 0) +
       balance * 0.13 +
       flinch * (zone === 'body' ? -0.32 : zone === 'leg' ? 0.15 : 0.23),
     -0.15,
@@ -67,13 +63,6 @@ export function pose(g, t) {
   const grip = [-4.5, -ORIGIN.y * 100 + 1.5]
   const backFoot = [-41, -10],
     frontFoot = zone === 'leg' ? [9 + 15 * flinch, -10 - 23 * flinch] : [9 + balance * 1.6, -10]
-  if (runCycle) {
-    // Running legs: feet swing and lift in opposite phase.
-    backFoot[0] += 13 * Math.sin(runCycle)
-    backFoot[1] -= 9 * Math.max(0, Math.cos(runCycle))
-    frontFoot[0] -= 13 * Math.sin(runCycle)
-    frontFoot[1] -= 9 * Math.max(0, -Math.cos(runCycle))
-  }
   const drinking =
     g.drinkAnim > 0 && g.motion
       ? Math.sin(clamp((0.9 - g.drinkAnim) / 0.9, 0, 1) * Math.PI)
@@ -93,7 +82,6 @@ export function pose(g, t) {
   const farShoulder = farShoulderOf(shoulders)
   let mood = 'focused'
   if (zone) mood = zone
-  else if (mopping) mood = 'sad'
   else if (g.endMood) mood = g.endMood
   else if (g.bossState?.looking) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
@@ -128,12 +116,8 @@ export function pose(g, t) {
     evolution: g.evolution || { level: 1, id: 'rookie', bulk: 0.86 },
     drinkInfo: g.drinkInfo || null,
     drunk,
-    mop: mopping ? { progress: mop, cycle: runCycle, swing: Math.sin(t * 17) } : null,
-    // Metres the whole figure is displaced along the floor while it runs to the bowl and back.
-    runX: mop > 0 ? (targetX(g.level, g.time) - originOf(g.level, g.time).x - 0.95) * travel : 0,
     nod:
       loll +
-      (mopping ? 0.18 : 0) +
       flinch * (zone === 'head' ? -0.27 : 0.3) -
       aim * 0.1 +
       breath * 0.009 +
@@ -145,6 +129,51 @@ export function pose(g, t) {
     rope: !!g.level.rope,
     balance,
     firing: g.firing,
+  }
+}
+
+// Each foot holds its world X during stance, then advances during swing.
+function walkingFoot(offset, phase, frame, aspect) {
+  const { stride, distance } = frame
+  if (distance <= 0) return [offset, -10 - frame.lift]
+  const length = distance / Math.ceil(distance / 0.59)
+  const cycle = stride / length + phase
+  const swing = clamp((cycle % 1 - 0.50) * 2, 0, 1)
+  const eased = swing * swing * (3 - 2 * swing)
+  const traveled = clamp((Math.floor(cycle) - phase + eased) * length, 0, distance)
+  const lift = traveled > 0 && traveled < distance ? 16 * Math.sin(Math.PI * swing) : 0
+  return [offset + (traveled - stride) * 100 / aspect, -10 - lift]
+}
+
+export function cleaningPose(g, t) {
+  const p = pose(g, t)
+  const frame = mopPose(g)
+  const aspect = g.aspect || 1
+  const bend = frame.crouch
+  const reach = clamp((frame.tipX - frame.x) / aspect, 0.25, 1.4)
+  const shift = bend * (6 + 15 * reach)
+  const hip = [-15 + shift * 0.55, -73 + 16 * bend + frame.lift * 0.38]
+  const shoulders = [-14 + shift + frame.lean * 10, hip[1] - 51 + 10 * bend]
+  const head = [shoulders[0] + 6 + 5 * bend, shoulders[1] - 35 + 5 * bend]
+  const backFoot = walkingFoot(-32, 0, frame, aspect)
+  const frontFoot = walkingFoot(18, 0.5, frame, aspect)
+  const farShoulder = farShoulderOf(shoulders)
+  const brush = [(frame.tipX - frame.x) * 100 / aspect, -frame.tipY * 100 - 4]
+  // A rigid shaft. Both wrists are sampled along the same line.
+  const shaftAngle = Math.atan2(shoulders[0] - brush[0], brush[1] - shoulders[1])
+  const gripAt = (length) => [brush[0] + Math.sin(shaftAngle) * length,
+    brush[1] - Math.cos(shaftAngle) * length]
+  const grip = gripAt(105)
+  const farHand = gripAt(85)
+  const handle = gripAt(122)
+  return {
+    ...p, hip, shoulders, head, grip, farHand, farShoulder, backFoot, frontFoot,
+    backKnee: joint(hip, backFoot, 40, 39, 1),
+    frontKnee: joint(hip, frontFoot, 40, 39.5, 1),
+    elbow: joint(shoulders, grip, 34, 33, -1),
+    farElbow: joint(farShoulder, farHand, 31, 32, 1),
+    mood: 'sad', nod: 0.15 + bend * 0.22, rope: false,
+    mop: { ...frame, brush, handle },
   }
 }
 

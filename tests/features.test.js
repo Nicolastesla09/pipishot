@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, MAX_SHIFTS, MAX_LEAKS, MOP_PASSES, MIN_BURST } from '../src/game.js'
 import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, fly, RIM } from '../src/physics.js'
-import { bodyCollider, pose } from '../src/rig.js'
+import { bodyCollider, cleaningPose, pose } from '../src/rig.js'
 import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
 import { results } from '../src/dialogs.js'
 import { levelAt } from '../src/levels.js'
@@ -108,17 +108,46 @@ test('cleaning phase: Scrub three times, each pass takes ~1.1 s, then the stage 
   assert.ok(g.spent > 0, 'play resumes')
 })
 
-test('mopping pose: sad face, runs to the bowl and back, legs swing', () => {
-  const g = new Game(3, true, 'smart', { mop: true })
-  assert.equal(pose(g, 0).mood, 'sad')
-  assert.equal(pose(g, 0).runX, 0)
-  g.mopPress()
-  advance(g, 66) // half way through the pass
-  const p = pose(g, g.time)
-  assert.ok(p.runX > 3, 'half-way he is far along the floor: ' + p.runX)
-  assert.ok(p.mop && p.mop.progress > 0.4)
-  advance(g, 66)
-  assert.ok(pose(g, g.time).runX < 0.01, "back at the start")
+test('revive lowers the actor once and the brush contacts each puddle with planted feet', () => {
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+  for (const motion of [true, false]) {
+    for (const seed of [9, 58, 21, 10, 145, 4]) {
+      const g = new Game(0, motion, 'smart', { seed, orderVersion: 2, mop: true })
+      g.aspect = 1.7
+      const before = cleaningPose(g, g.time)
+      assert.equal(before.mop.y, motion ? g.level.rope?.y || 0 : 0)
+      if (motion) {
+        assert.equal(g.mopPress(), false)
+        while (!g.mopReady) g.step()
+      }
+      assert.equal(g.wetSpots.length, 6)
+      for (let pass = 0; pass < MOP_PASSES; pass++) {
+        assert.equal(g.mopPress(), true)
+        const pair = g.mop.spots.slice(pass * 2, pass * 2 + 2)
+        const visited = new Set()
+        let planted
+        while (g.mop.cleaning) {
+          const p = cleaningPose(g, g.time)
+          assert.equal(p.mood, 'sad')
+          assert.equal(p.mop.y, 0)
+          if (p.mop.contact) {
+            const feet = [p.backFoot, p.frontFoot].map(([x, y]) => [p.mop.x + x * g.aspect / 100, y])
+            if (planted) assert.deepEqual(feet, planted)
+            planted = feet
+            assert.equal(p.mop.brush[1] + 4, 0, 'bristles are at the floor')
+            assert.ok(Math.abs(distance(p.grip, p.mop.brush) - 105) < 1e-8)
+            assert.ok(Math.abs(distance(p.farHand, p.mop.brush) - 85) < 1e-8)
+            assert.ok(Math.abs(distance(p.mop.handle, p.mop.brush) - 122) < 1e-8)
+            for (const spot of pair) if (Math.abs(p.mop.tipX - spot.x) < 0.02) visited.add(spot)
+          }
+          g.step()
+        }
+        assert.equal(visited.size, 2)
+        assert.equal(g.wetSpots.length, 4 - 2 * pass)
+      }
+      assert.equal(g.mopPress(), false)
+    }
+  }
 })
 
 test('anti-probe: the bowl/wind jump at most twice per stage, on bursts 3 and 6 only', () => {

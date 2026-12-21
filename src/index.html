@@ -36,16 +36,16 @@
             <button id="sound" class="tool stepped" title="Sound (M)" aria-label="Sound"></button>
             <button id="pause" class="tool stepped" title="Menu (Esc)" aria-label="Menu" data-icon="menu"></button>
           </div>
-          <div class="corner-sub">
-            <div id="lang" class="seg-pill" role="group" aria-label="Language">
-              <button type="button" data-lang="en" aria-pressed="true" title="English">EN</button>
-              <button type="button" data-lang="es" aria-pressed="false" title="Español">ES</button>
-            </div>
-            <div id="zoom" class="seg-pill" role="group" aria-label="Zoom controls">
-              <button type="button" data-zoom="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
-              <button type="button" data-zoom="fit" aria-pressed="true" aria-label="Fit" title="Fit (0)">Fit</button>
-              <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
-            </div>
+        </div>
+        <div class="corner-sub">
+          <div id="lang" class="seg-pill" role="group" aria-label="Language">
+            <button type="button" data-lang="en" aria-pressed="true" title="English">EN</button>
+            <button type="button" data-lang="es" aria-pressed="false" title="Español">ES</button>
+          </div>
+          <div id="zoom" class="seg-pill" role="group" aria-label="Zoom controls">
+            <button type="button" data-zoom="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
+            <button type="button" data-zoom="fit" aria-pressed="true" aria-label="Fit" title="Fit (0)">Fit</button>
+            <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
           </div>
         </div>
       </header>
@@ -58,23 +58,25 @@
         </div>
         <div id="drunkTag" hidden></div>
         <div id="wind" hidden></div>
+      </div>
+    </section>
+    <section class="deck" aria-label="Controls">
+      <div class="meter-stack">
         <div id="physics" aria-live="off" title="Speed and acceleration">
           <span class="tel-v"><b id="speedLabel">v₀</b> <span id="speedValue"></span></span>
           <span class="tel-a"><b>a</b> <span id="accelValue"></span></span>
         </div>
-      </div>
-    </section>
-    <section class="deck" aria-label="Controls">
-      <div class="meters">
-        <div class="gauge" id="tank" role="meter" title="Water left" aria-label="Water left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-          <i data-icon="drop"></i><div class="liquid"><div></div></div><span>100%</span>
+        <div class="meters">
+          <div class="gauge" id="tank" role="meter" title="Water left" aria-label="Water left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <i data-icon="drop"></i><div class="liquid"><div></div></div><span>100%</span>
+          </div>
+          <button id="drink" class="stepped" aria-keyshortcuts="B" aria-label="Drink water" title="Drink (B)">
+            <i data-icon="bottle"></i><i data-icon="bottle"></i><i data-icon="bottle"></i>
+          </button>
+          <button id="support" class="stepped" aria-keyshortcuts="H" aria-label="Aim support" title="Aim Support (H)">
+            <i data-icon="support"></i><span>3</span>
+          </button>
         </div>
-        <button id="drink" class="stepped" aria-keyshortcuts="B" aria-label="Drink water" title="Drink (B)">
-          <i data-icon="bottle"></i><i data-icon="bottle"></i><i data-icon="bottle"></i>
-        </button>
-        <button id="support" class="stepped" aria-keyshortcuts="H" aria-label="Aim support" title="Aim Support (H)">
-          <i data-icon="support"></i><span>3</span>
-        </button>
       </div>
       <div class="controls">
         <div class="adjust angle">

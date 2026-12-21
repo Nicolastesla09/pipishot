@@ -338,34 +338,39 @@ function worldSection(data, world, lang, view) {
       date: new Date(view.cache.at).toLocaleString(lang),
     }) + '</p>' : '')
   const mine = board?.rank > 0
-    ? '<div class="stats world-rank">' +
-      cell(t(lang, 'worldRank'), '#' + formatNumber(board.rank, lang) + ' ' +
-        t(lang, 'worldOf', { n: formatNumber(board.total, lang) })) +
-      (Number.isSafeInteger(board.myScore) ? cell(t(lang, 'worldPosted'), formatNumber(board.myScore, lang)) : '') +
-      '</div>'
+    ? '<dl class="world-rank">' +
+      '<div><dt>' + t(lang, 'worldRank') + '</dt><dd><strong>#' +
+      formatNumber(board.rank, lang) + '</strong><small>' +
+      t(lang, 'worldOf', { n: formatNumber(board.total, lang) }) + '</small></dd></div>' +
+      (Number.isSafeInteger(board.myScore) ? '<div><dt>' + t(lang, 'worldPosted') +
+        '</dt><dd><strong>' + formatNumber(board.myScore, lang) + '</strong></dd></div>' : '') + '</dl>'
     : board ? '<p>' + t(lang, 'worldUnranked') + '</p>' : ''
   let legacyRank = 0
   const rows = (board?.top || []).slice(0, 5).map((row, i, top) => {
     if (i === 0 || row.score !== top[i - 1].score) legacyRank = i + 1
     return '<tr' + (row.me ? ' class="me"' : '') + '><td>' + formatNumber(row.rank || legacyRank, lang) +
-      '</td><td>' + esc(row.name) + (row.me ? ' (' + t(lang, 'worldYou') + ')' : '') +
+      '</td><td title="' + esc(row.name) + '">' + esc(row.name) + (row.me ? ' (' + t(lang, 'worldYou') + ')' : '') +
       '</td><td>' + formatNumber(row.score, lang) + '</td></tr>'
   }).join('')
   const top = rows
     ? '<table class="world-top"><caption>' + t(lang, 'worldTop') + '</caption><tbody>' + rows + '</tbody></table>'
     : board ? '<p>' + t(lang, 'worldEmpty') + '</p>' : ''
-  return (
-    '<section class="world"><h3>' + icon('trophy') + t(lang, 'worldTitle') + '</h3>' +
-    '<form class="name-form" id="nameForm"><label for="nameInput">' + t(lang, 'worldName') + '</label>' +
-    '<div><input id="nameInput" type="text" maxlength="16" minlength="2" autocomplete="nickname" enterkeyhint="done" aria-describedby="nameHelp" value="' +
-    esc(data.name || '') + '"><button type="submit" class="stepped">' + t(lang, 'worldSave') +
-    '</button></div><p id="nameHelp">' + t(lang, 'worldNameHelp') +
-    (view.nameError ? ' <span role="alert">' + t(lang, 'worldNameHint') + '</span>' : '') +
-    '</p></form>' + status + mine + top +
+  const profile = view.editingName
+    ? '<form class="name-form" id="nameForm"><label for="nameInput">' + t(lang, 'worldName') + '</label>' +
+      '<div><input id="nameInput" type="text" maxlength="16" minlength="2" autocomplete="nickname" ' +
+      'enterkeyhint="done" aria-describedby="nameHelp" value="' + esc(data.name || '') + '">' +
+      '<button type="submit" class="stepped">' + t(lang, 'worldSave') + '</button></div>' +
+      '<p id="nameHelp">' + t(lang, 'worldNameHelp') +
+      (view.nameError ? ' <span role="alert">' + t(lang, 'worldNameHint') + '</span>' : '') + '</p>' +
+      '<button type="button" class="stepped" data-action="cancel-name">' + t(lang, 'worldCancelName') + '</button></form>'
+    : '<div class="world-profile"><span class="profile-face" aria-hidden="true"></span>' +
+      '<div><small>' + t(lang, 'worldName') + '</small><strong>' +
+      esc(data.name || t(lang, 'worldNoName')) + '</strong></div>' +
+      button('open-name', t(lang, data.name ? 'worldEditName' : 'worldSetName')) + '</div>'
+  return '<section class="world">' + profile + status + mine + top +
     '<div class="secondary">' + button('refresh-rank', t(lang, 'worldRefresh')) +
     (view.candidate && !view.busy ? button('offer-score', t(lang, 'worldOffer')) : '') +
     '</div></section>'
-  )
 }
 
 export function publishDialog(proposal, busy, lang) {
@@ -456,8 +461,10 @@ export function ranking(data, canSave, lang = 'en', world, view = {}) {
     '</ul></div></div></details>'
   return (
     closeBtn(lang) +
-    title(t(lang, 'ranking')) +
+    title(t(lang, 'worldTitle')) +
     worldSection(data, world, lang, view) +
+    '<details class="fold device-fold"' + (view.deviceOpen ? ' open' : '') +
+    '><summary>' + t(lang, 'worldDevice') + '</summary><div class="fold-body">' +
     skillSection(data, lang) +
     '<div class="stats run-summary"><span>' +
     t(lang, 'bestScore') +
@@ -490,6 +497,7 @@ export function ranking(data, canSave, lang = 'en', world, view = {}) {
     t(lang, 'rankHelp') +
     '</p>' +
     (canSave ? '' : '<p>' + t(lang, 'noSave') + '</p>') +
+    '</div></details>' +
     backBtn(lang)
   )
 }

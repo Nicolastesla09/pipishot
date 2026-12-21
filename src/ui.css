@@ -308,8 +308,8 @@ h1 {
 .corner-sub {
   position: absolute;
   top: 100%;
-  left: 0;
   right: 0;
+  width: var(--corner-w);
   margin-top: var(--col-gap);
   display: flex;
   flex-direction: column;
@@ -969,13 +969,6 @@ dialog .stars svg {
   margin: 14px 0;
   text-align: left;
 }
-.world h3 {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 0 0 8px;
-  font-size: 16px;
-}
 .name-form label {
   display: block;
   font-size: 13px;
@@ -1001,16 +994,6 @@ dialog .stars svg {
   padding: 0 16px;
   font: inherit;
   font-weight: 900;
-}
-.world-rank {
-  margin: 12px 0 4px;
-}
-.world-rank small {
-  display: block;
-  font-size: 13px;
-}
-.world-top {
-  width: 100%;
 }
 .world-top tr.me {
   font-weight: 900;
@@ -2467,16 +2450,6 @@ dialog p.sr-help {
   line-height: 1.5;
   color: #9fbcc1;
 }
-/* Long dialogs: the Back button stays reachable while the content scrolls. */
-dialog[data-mode='ranking'] .big {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  box-shadow: 0 -16px 14px -6px #091c24;
-}
-dialog[data-mode='ranking'] h2 {
-  margin-bottom: 14px;
-}
 @media (max-width: 359px) {
   .sr-hero .emblem.hero {
     width: 68px;
@@ -2677,8 +2650,7 @@ dialog .big.revive {
   }
   #srBadge,
   #ranking,
-  #sound,
-  .corner-sub {
+  #sound {
     display: none;
   }
   .status {
@@ -2825,9 +2797,215 @@ dialog[data-mode='publish'] .stepped {
   padding-inline: 12px;
   min-height: 44px;
 }
-.world-top td:nth-child(2) {
-  overflow-wrap: anywhere;
-}
 .world .secondary {
   flex-wrap: wrap;
+}
+
+/* Keep changing readouts in the controls, outside the playable scene. */
+.meter-stack {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.meter-stack #physics {
+  order: 0;
+  font-variant-numeric: tabular-nums;
+}
+#physics > span {
+  min-inline-size: 7.5em;
+}
+@media (max-width: 740px), (max-height: 560px) and (orientation: landscape) {
+  .corner-sub {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    grid-area: quick;
+    width: auto;
+    margin: 0;
+  }
+  .corner-sub .seg-pill {
+    height: auto;
+    padding: 0;
+  }
+  .corner-sub button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #zoom {
+    grid-template-columns: 44px minmax(54px, auto) 44px;
+  }
+  #zoom [data-zoom='fit'] {
+    min-width: 54px;
+  }
+  .meter-stack {
+    gap: 2px;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  :root {
+    --env-top: calc(var(--hud-top) + 100px);
+  }
+  header {
+    grid-template-areas: 'logo status tools' 'quick quick quick';
+    row-gap: 3px;
+  }
+  .deck {
+    padding-bottom: 14px;
+  }
+  .deck .hints {
+    display: none;
+  }
+}
+@media (max-width: 359px) and (orientation: portrait) {
+  #wcSign {
+    min-width: 132px;
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  #wind {
+    font-size: 10px;
+  }
+  .deck {
+    padding-bottom: 10px;
+  }
+  .meter-stack .meters {
+    margin-bottom: 2px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  :root {
+    --logo-w: clamp(70px, 14vw, 124px);
+  }
+  header {
+    grid-template-columns: minmax(0, var(--logo-w)) minmax(max-content, 1fr) auto auto;
+    grid-template-areas: 'logo status quick tools';
+  }
+  #logo {
+    max-width: 100%;
+  }
+  .controls {
+    max-width: calc(100% - var(--hud-l) - var(--hud-r));
+  }
+  .corner-sub {
+    gap: 5px;
+  }
+  .status {
+    font-size: clamp(10px, 1.9vw, 13px);
+  }
+  .deck {
+    padding-bottom: 10px;
+  }
+}
+
+/* The world board and its personal best share one scoreboard. */
+dialog[data-mode='ranking'] h2 {
+  text-align: left;
+  padding-inline-end: 52px;
+  margin: 0 0 12px;
+}
+dialog[data-mode='ranking'] .tool,
+dialog[data-mode='ranking'] .stepped,
+.device-fold > summary {
+  min-height: 44px;
+}
+dialog[data-mode='ranking'] .tool {
+  width: 44px;
+}
+dialog[data-mode='ranking'] .big {
+  min-height: 44px;
+  margin-top: 12px;
+  font-size: 15px;
+}
+.world-profile {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding-block: 8px;
+}
+.world-profile small,
+.world-profile strong {
+  display: block;
+}
+.world-profile strong {
+  color: var(--white);
+  overflow-wrap: anywhere;
+}
+.profile-face {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #081f24;
+  background: radial-gradient(circle at 69% 49%, #122d30 0 6%, transparent 8%),
+    radial-gradient(circle at 47% 49%, #122d30 0 6%, transparent 8%),
+    linear-gradient(#c6e5df 22%, #39b872 23% 39%, #e9f9ee 40% 67%, #96c5b5 68%);
+}
+.world button {
+  padding-inline: 12px;
+}
+.world .name-form {
+  padding-block: 8px;
+}
+.world .name-form p {
+  font-size: 13px;
+  margin-block: 6px;
+}
+.world-rank {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 8px 0 14px;
+  padding: 10px 12px;
+  background: #09242c;
+  border-block: 1px solid #83d9dc45;
+}
+.world-rank dt {
+  color: #b9d5d7;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.world-rank dd {
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.world-rank strong {
+  font-size: clamp(20px, 7vw, 34px);
+  line-height: 1.1;
+}
+.world-rank dd small {
+  display: block;
+  margin-top: 2px;
+  color: #b9d5d7;
+  font-size: 11px;
+}
+.world-top {
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.world-top caption {
+  text-align: left;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+.world-top td:first-child {
+  width: 2.65em;
+}
+.world-top td:last-child {
+  width: 9ch;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.world-top td:nth-child(2) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.world-top tr.me {
+  background: #36738246;
+}
+.device-fold > summary {
+  font-size: 13px;
 }

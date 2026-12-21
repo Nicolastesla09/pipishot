@@ -249,7 +249,7 @@ export class Sounds {
       }
     }
     if (event === 'deny') this.tone(180, 0.16, 120, 0.07, 0, 'square')
-    if (event === 'mop' || event === 'wipe') {
+    if (event === 'scrub' || event === 'wipe') {
       // Soapy scrub: a few rising hissy swishes.
       const c = this.ctx,
         t = c.currentTime
@@ -261,7 +261,7 @@ export class Sounds {
         s.gain.exponentialRampToValueAtTime(0.0001, t + at + dur)
         s.source.start(t + at, Math.random() * 1.5, dur)
       }
-      if (event === 'mop') for (let i = 0; i < 4; i++) swish(i * 0.26, 0.22)
+      if (event === 'scrub') for (let i = 0; i < 2; i++) swish(i * 0.32, 0.20)
       else this.tone(880, 0.2, 1320, 0.05, 0, 'triangle')
     }
     if (event === 'star') {
