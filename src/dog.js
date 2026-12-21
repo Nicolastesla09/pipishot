@@ -6,6 +6,7 @@ export const DOG_FROM_INDEX = 14 // stage 15 (0-based 14) onwards
 export const DOG_SHARE = 0.18
 const RUN = 0.35 // seconds the dog takes to run between the door and the bowl
 const MAX_OUT_SHARE = 0.4
+const MAX_BLOCKED = DOG_TIME_LIMIT * MAX_OUT_SHARE
 
 function rng(seed) {
   let s = seed | 0
@@ -31,11 +32,12 @@ function schedule(dog) {
   while (t < 90) {
     out = !out
     let len = out ? 1.1 + rand() * 1.3 : 1.5 + rand() * 1.9
-    if (out && (outTotal + len) / (t + len) > MAX_OUT_SHARE) {
+    if (out && ((outTotal + len + RUN) / (t + len) > MAX_OUT_SHARE ||
+      (t < DOG_TIME_LIMIT && outTotal + len + RUN > MAX_BLOCKED))) {
       out = false
       len = 1.5 + rand() * 1.5
     }
-    if (out) outTotal += len
+    if (out) outTotal += len + RUN
     list.push({ start: t, end: t + len, out })
     t += len
   }
@@ -58,7 +60,7 @@ export function dogPosition(dog, time) {
 }
 
 // The dog blocks the stream as soon as it is on its way out and until it is back indoors.
-export const dogBlocks = (dog, time) => dogPosition(dog, time) > 0.12
+export const dogBlocks = (dog, time) => dogPosition(dog, time) > 0
 // Barks while it is outside.
 export const dogBarking = (dog, time) => dogPosition(dog, time) > 0.9
 
@@ -69,18 +71,18 @@ function roll(index, seed) {
   s = Math.imul(s ^ (s >>> 13), 3266489917)
   return ((s ^ (s >>> 16)) >>> 0) / 4294967296
 }
-export function hasDog(index, seed = 0) {
-  if (index < DOG_FROM_INDEX) return false
+export function hasDog(index, seed = 0, from = DOG_FROM_INDEX) {
+  if (index < from) return false
   if (roll(index, seed) >= DOG_SHARE) return false
-  return !(index > DOG_FROM_INDEX && roll(index - 1, seed) < DOG_SHARE)
+  return !(index > from && roll(index - 1, seed) < DOG_SHARE)
 }
 export const dogOf = (index, seed = 0) => ({ seed: Math.floor(roll(index, seed + 7) * 0x7fffffff) + 1 })
 
 // Drunk stickman: from stage 7 (0-based 6), about a third of stages. 0.3 (tipsy) .. 1 (hammered).
 export const DRUNK_FROM_INDEX = 6
 export const DRUNK_SHARE = 0.35
-export function drunkOf(index, seed = 0) {
-  if (index < DRUNK_FROM_INDEX) return 0
+export function drunkOf(index, seed = 0, from = DRUNK_FROM_INDEX) {
+  if (index < from) return 0
   if (roll(index, seed + 31) >= DRUNK_SHARE) return 0
   return Math.round((0.3 + 0.7 * roll(index, seed + 63)) * 100) / 100
 }

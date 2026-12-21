@@ -1,3 +1,4 @@
+import { FULL_CAMPAIGN_ORDER, TOTAL_LEVELS } from './levels.js'
 import { TANK } from './physics.js'
 import { cleanName, newPid, validPid } from './world.js'
 import { EVOLUTION_NAMES, drinkMeta, normalizeLang, t } from './i18n.js'
@@ -114,6 +115,7 @@ export function allEvolutions(lang = 'en') {
 function defaultRun() {
   return {
     round: 0,
+    orderVersion: FULL_CAMPAIGN_ORDER,
     score: 0,
     streak: 0,
     bottles: START_ITEMS,
@@ -121,6 +123,7 @@ function defaultRun() {
     retried: false,
     active: false,
     revived: false,
+    cleaning: null,
   }
 }
 
@@ -136,6 +139,7 @@ export function reviveRun(data, game) {
   if (!canRevive(data, game)) return { ok: false }
   data.run.bottles -= REVIVE_COST
   data.run.revived = true
+  data.run.cleaning = { round: game.index, done: 0, toilet: game.toilet }
   data.run.retried = true
   data.run.active = false
   data.run.supports = Math.max(0, Math.min(MAX_ITEMS, game.supports))
@@ -153,7 +157,7 @@ export function resetRun(data) {
 // Refused once used, or after the stage has ended (the result is already settled).
 export function retryRun(data, game) {
   if (!data.run) data.run = defaultRun()
-  if (game.ended) return { ok: false, reason: 'ended' }
+  if (game.ended || game.mop || game.timeUp) return { ok: false, reason: 'ended' }
   if (data.run.retried) return { ok: false, reason: 'used' }
   data.run.streak = 0
   data.run.retried = true
@@ -165,12 +169,14 @@ export function retryRun(data, game) {
 
 // A stage that was started (water fired or an aim support used) is flagged active in the save, so
 // closing or reloading the page mid-stage cannot be used as a free retry that keeps the streak.
-// Called once on load: the first reload counts as the stage's retry, a reload after a retry forfeits the run.
+// The active attempt is settled separately in skill rating. A shuffled campaign keeps its
+// current room on every reload, including after the regular retry has been spent.
 export function reloadPenalty(data) {
   const run = data.run
   if (!run?.active) return null
   run.active = false
-  if (!run.retried) {
+  const keepCampaign = run.orderVersion === FULL_CAMPAIGN_ORDER && run.round < TOTAL_LEVELS
+  if (!run.retried || keepCampaign) {
     run.streak = 0
     run.retried = true
     return 'retry'
@@ -210,6 +216,7 @@ export function career(stored) {
   const run =
     rawRun && typeof rawRun === 'object'
       ? {
+          orderVersion: rawRun.orderVersion === FULL_CAMPAIGN_ORDER ? FULL_CAMPAIGN_ORDER : 1,
           round: Math.max(0, Number.isInteger(rawRun.round) ? rawRun.round : 0),
           score: Math.max(0, Number.isSafeInteger(rawRun.score) ? rawRun.score : 0),
           streak: Math.max(0, Number.isInteger(rawRun.streak) ? rawRun.streak : 0),
@@ -224,6 +231,9 @@ export function career(stored) {
           retried: rawRun.retried === true,
           active: rawRun.active === true,
           revived: rawRun.revived === true,
+          cleaning: rawRun.revived === true && rawRun.cleaning?.round === rawRun.round &&
+            Number.isInteger(rawRun.cleaning?.done) && rawRun.cleaning.done >= 0 && rawRun.cleaning.done <= 3 &&
+            typeof rawRun.cleaning.toilet === 'string' ? { ...rawRun.cleaning } : null,
         }
       : defaultRun()
   const bestScore = Math.max(

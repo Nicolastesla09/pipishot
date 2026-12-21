@@ -1,4 +1,4 @@
-import { ORIGIN, clamp, windAt, originOf, standY, ropeBalance } from './physics.js'
+import { effectiveShot, ORIGIN, clamp, windAt, targetX, originOf, standY, ropeBalance } from './physics.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -42,7 +42,9 @@ export function pose(g, t) {
   // Cleaning phase after a revive: runs to the bowl and back, scrubbing, with a sad face.
   const mop = g.mop && g.motion ? g.mopProgress || 0 : 0
   const mopping = !!g.mop
-  const runCycle = mop > 0 && mop < 1 ? t * 27 : 0
+  const travel = clamp(Math.min(mop / 0.34, (1 - mop) / 0.34), 0, 1)
+  const runCycle = travel > 0 && travel < 1 ? t * 34 : 0
+  const fear = g.bossState?.looking ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
   const recoil = g.motion ? g.kick : 0
   const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const hip = [-14 - aim * 2, -81 + 3 * recoil + aim]
@@ -51,7 +53,7 @@ export function pose(g, t) {
       aim * 0.45 +
       recoil * 0.16 +
       (g.power - 65) * 0.0015 +
-      shiver +
+      shiver + fear +
       windSway +
       reel +
       (mopping ? 0.28 + (mop > 0 && mop < 1 ? 0.06 * Math.sin(t * 22) : 0) : 0) +
@@ -93,6 +95,7 @@ export function pose(g, t) {
   if (zone) mood = zone
   else if (mopping) mood = 'sad'
   else if (g.endMood) mood = g.endMood
+  else if (g.bossState?.looking) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
   else if (g.firing) mood = g.stamina < 30 ? 'strained' : g.power >= 95 ? 'super_saiyan' : 'firing'
@@ -104,6 +107,7 @@ export function pose(g, t) {
   else if (weather === 'fog') mood = 'peering'
   else if (weather === 'wind' || weather === 'storm') mood = 'bracing'
   return {
+    shotAngle: g.level.drunk ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
     hip,
     shoulders,
     head,
@@ -126,7 +130,7 @@ export function pose(g, t) {
     drunk,
     mop: mopping ? { progress: mop, cycle: runCycle, swing: Math.sin(t * 17) } : null,
     // Metres the whole figure is displaced along the floor while it runs to the bowl and back.
-    runX: mop > 0 ? 5.7 * Math.sin(Math.PI * mop) ** 0.8 : 0,
+    runX: mop > 0 ? (targetX(g.level, g.time) - originOf(g.level, g.time).x - 0.95) * travel : 0,
     nod:
       loll +
       (mopping ? 0.18 : 0) +

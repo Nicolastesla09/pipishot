@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, MAX_SHIFTS, MAX_LEAKS, MOP_PASSES, MIN_BURST } from '../src/game.js'
-import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, RIM } from '../src/physics.js'
+import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, fly, RIM } from '../src/physics.js'
 import { bodyCollider, pose } from '../src/rig.js'
 import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
 import { results } from '../src/dialogs.js'
@@ -65,8 +65,8 @@ test('the Run Over dialog offers Revive only when it is allowed (en + es)', () =
   data.run.bottles = 3
   const g = lostGame(data)
   g.score = undefined
-  assert.match(results(g, data, 'en'), /data-action="revive"[^>]*>.*Revive \(−3 drinks\)/)
-  assert.match(results(g, data, 'es'), /Revivir \(−3 bebidas\)/)
+  assert.match(results(g, data, 'en'), /data-action="revive"[^>]*>.*Scrub for \+1 life \(−3 drinks\)/)
+  assert.match(results(g, data, 'es'), /Fregar por \+1 vida \(−3 bebidas\)/)
   data.run.bottles = 2
   assert.doesNotMatch(results(g, data, 'en'), /data-action="revive"/)
   data.run.bottles = 5
@@ -180,14 +180,14 @@ test('rim splash-back: some drops on the inner lip fall in, by chance, capped at
   for (let i = 0; i < MAX_LEAKS + 10; i++) capped.splash(lipDrop(capped), hit)
   assert.equal(capped.hits, MAX_LEAKS)
   assert.ok(MAX_LEAKS / TANK <= 0.08)
-  // With real randomness the rate sits between "never" and "always"
+  // Sample the full probability interval deterministically.
   let wins = 0
   for (let i = 0; i < 400; i++) {
-    const g = new Game(9, false, 'classic')
+    const g = new Game(9, false, 'classic', { rand: () => i / 400 })
     g.splash(lipDrop(g), hit)
     wins += g.hits
   }
-  assert.ok(wins > 40 && wins < 300, 'leak rate ' + wins / 400)
+  assert.ok(wins >= 12 && wins <= 60, 'leak rate ' + wins / 400)
 })
 
 test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s clock ends the stage', () => {
@@ -201,7 +201,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
         assert.equal(l.timeLimit, DOG_TIME_LIMIT)
         assert.equal(DOG_TIME_LIMIT, 15)
         assert.ok(!levelAt(i - 1, seed).dog, 'never two dog stages in a row')
-      } else assert.equal(l.timeLimit, undefined)
+      } else if (!l.boss) assert.equal(l.timeLimit, undefined)
     }
     assert.ok(dogs >= 15 && dogs <= 90, `seed ${seed}: ${dogs} dog stages in 300`)
   }
@@ -225,7 +225,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
 
   // Find a dog stage and check the gameplay rules
   let index = 14
-  while (!hasDog(index, 0)) index++
+  while (!levelAt(index, 0).dog) index++
   const g = new Game(index, false, null, { seed: 0 })
   assert.ok(g.level.dog)
   assert.equal(g.timeLeft, 15)
@@ -240,7 +240,8 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
   g.tap(true)
   advance(g, 6)
   assert.ok(g.spent > 0)
-  while (!g.dogBlocked) g.step()
+  for (let n = 0; n < 1000 && !g.dogBlocked && !g.ended; n++) g.step()
+  assert.ok(g.dogBlocked)
   g.step()
   assert.equal(g.firing, false, 'a running stream is cut when the dog appears')
   // clock: at 15 s without reaching the goal the stage is lost
@@ -255,7 +256,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
 test('guard-dog stages can be cleared inside 15 seconds by a patient player', () => {
   const found = []
   for (const seed of [0, 1, 2, 3]) {
-    for (let i = 14; i < 160 && found.length < 6; i++) if (hasDog(i, seed)) found.push([i, seed])
+    for (let i = 14; i < 160 && found.length < 6; i++) if (levelAt(i, seed).dog) found.push([i, seed])
   }
   assert.ok(found.length >= 4)
   for (const [index, seed] of found) {
@@ -325,13 +326,14 @@ test('drunk stickman: from stage 7, 0.3..1, sways the stream and the preview ide
     maxL = Math.max(maxL, Math.abs(drunkSway(light, t)))
     maxH = Math.max(maxH, Math.abs(drunkSway(heavy, t)))
   }
-  assert.ok(maxH > 2 * maxL && maxH <= 2.41, `light ${maxL.toFixed(2)} heavy ${maxH.toFixed(2)}`)
+  assert.ok(maxH > 2 * maxL && maxH <= 4.21, `light ${maxL.toFixed(2)} heavy ${maxH.toFixed(2)}`)
   assert.notEqual(effectiveShot(48, 68, 100, heavy, 1.3).angle, effectiveShot(48, 68, 100, sober, 1.3).angle)
   // Visual: heavier drunk = bigger body reel, mood is "drunk" when idle
   const g = new Game(7, true)
   g.level.drunk = 1
   assert.equal(pose(g, 1).mood, 'drunk')
   assert.equal(pose(g, 1).drunk, 1)
+  assert.notEqual(pose(g, 0.5).shotAngle, pose(g, 2).shotAngle)
   const h = new Game(7, true)
   h.level.drunk = 0
   assert.equal(pose(h, 1).drunk, 0)
@@ -342,6 +344,15 @@ test('drunk stickman: from stage 7, 0.3..1, sways the stream and the preview ide
   live.angle = 50
   live.power = 70
   const deg = (d) => Math.atan2(d.vy, d.vx) * (180 / Math.PI)
+  const visual = pose(live, live.time).shotAngle
+  const center = launch(50, 70, 100, 0, live.level, live.time, live.activeSwayScale, 1)
+  assert.ok(Math.abs(visual - deg(center)) < 1e-9)
+  const preview = predict(live.level, live.time, 50, 70, 100)
+  assert.deepEqual(preview.path[0], { x: center.x, y: center.y })
+  for (let i = 0, time = live.time; i < 3; i++, time += STEP) {
+    assert.equal(fly(center, live.level, time), undefined)
+  }
+  assert.deepEqual(preview.path[1], { x: center.x, y: center.y })
   const drunkDrop = launch(50, 70, 100, 0.35, live.level, live.time, 1, 1)
   const soberDrop = launch(50, 70, 100, 0.35, { ...live.level, drunk: 0 }, live.time, 1, 1)
   assert.ok(Math.abs(deg(drunkDrop) - deg(soberDrop) - drunkSway(live.level, live.time)) < 1e-9)
@@ -437,17 +448,17 @@ test('chatter: every category exists in EN and ES with several lines; self-hits 
   assert.ok(CHATTER.en.drunkHeavy.includes(hard.speech.text), hard.speech.text)
 })
 
-test('every room has a surface material; the campaign hosts each room exactly twice', () => {
+test('every room has a surface material; the campaign visits each room exactly once', () => {
   const kinds = new Set()
-  for (let room = 0; room < 20; room++) kinds.add(materialOfRoom(room))
+  for (let room = 0; room < 40; room++) kinds.add(materialOfRoom(room))
   for (const k of ['tile', 'metal', 'ice', 'wood', 'neon', 'circus'])
     assert.ok(kinds.has(k), 'material ' + k + ' is used')
   assert.equal(materialOfRoom(13), 'metal', 'spaceship lab')
   assert.equal(materialOfRoom(14), 'ice', 'ice cave')
   assert.equal(materialOfRoom(16), 'wood', 'ship deck')
-  const counts = new Array(20).fill(0)
+  const counts = new Array(40).fill(0)
   for (let i = 0; i < 40; i++) counts[levelAt(i).room]++
-  assert.deepEqual(counts, new Array(20).fill(2))
+  assert.deepEqual(counts, new Array(40).fill(1))
 })
 
 test('new UI strings exist in EN and ES', () => {
@@ -458,4 +469,94 @@ test('new UI strings exist in EN and ES', () => {
     assert.ok(UI.en[key] && UI.es[key], key)
   }
   assert.equal(DOG_SHARE > 0.1 && DOG_SHARE < 0.3, true)
+})
+
+test('every campaign has 40 distinct rooms, three bosses, and a dog from room 15', () => {
+  for (let seed = 0; seed <= 1000; seed++) {
+    const levels = Array.from({ length: 40 }, (_, index) => levelAt(index, seed))
+    assert.equal(new Set(levels.map(l => l.room)).size, 40)
+    assert.equal(levels.filter(l => l.boss).length, 3)
+    assert.ok(levels.slice(14).some(l => l.dog))
+    levels.forEach((level, index) => {
+      if (index < 6) assert.ok(!level.drunk)
+      if (index < 14) assert.ok(!level.dog)
+      if (level.dog || level.boss) assert.equal(level.timeLimit, 15)
+      if (level.boss) assert.ok(!level.dog && !level.drunk)
+    })
+  }
+})
+
+test('a paid scrub survives save/load and rejects other actions', () => {
+  const data = career({ seed: 1 })
+  const lost = new Game(0, false, 'classic')
+  lost.ended = true
+  assert.equal(reviveRun(data, lost).ok, true)
+  data.run.cleaning.done = 2
+  const loaded = career(JSON.parse(JSON.stringify(data)))
+  const attempt = new Game(0, false, loaded.run.cleaning.toilet, {
+    mop: loaded.run.cleaning, bottles: loaded.run.bottles,
+  })
+  assert.equal(attempt.mop.done, 2)
+  assert.equal(attempt.useSupport(), false)
+  assert.equal(attempt.drink(), false)
+  attempt.endMop()
+  assert.ok(attempt.mop)
+  assert.equal(attempt.mopPress(), true)
+  assert.equal(attempt.mopPress(), false)
+  advance(attempt, 200)
+  assert.equal(attempt.mop.done, 3)
+  attempt.endMop()
+  assert.equal(attempt.mop, null)
+  assert.equal(loaded.run.bottles, 0)
+  assert.equal(reviveRun(loaded, lost).ok, false)
+})
+
+test('a boss cuts a held stream and the deadline is exactly 1800 ticks', () => {
+  const index = Array.from({length: 40}, (_, i) => i).find(i => levelAt(i).boss)
+  const game = new Game(index, false)
+  while (!game.bossState.looking) game.step()
+  game.tap(true)
+  assert.equal(game.spent, 0)
+  while (game.bossState.looking) game.step()
+  game.tap(true)
+  assert.ok(game.firing)
+  for (let i = 0; i < 600 && !game.bossState.looking && !game.ended; i++) game.step()
+  assert.ok(game.bossState.looking)
+  game.step()
+  assert.equal(game.firing, false)
+  const idle = new Game(index, false)
+  advance(idle, 1799)
+  assert.equal(idle.timeUp, false)
+  idle.step()
+  assert.equal(idle.timeUp, true)
+  idle.tap(true)
+  assert.equal(idle.spent, 0)
+})
+
+test('legacy and fully shuffled runs retain their stage across retry, scrub and reload', async () => {
+  const { resetRun, retryRun, reloadPenalty } = await import('../src/ranking.js')
+  const data = career({ seed: 23, run: { round: 0, score: 200 } })
+  assert.equal(data.run.orderVersion, 1)
+  assert.equal(levelAt(0, data.seed, 'en', data.run.orderVersion).room, 0)
+  const priorSeed = data.seed
+  resetRun(data)
+  assert.equal(data.run.orderVersion, 2)
+  assert.notEqual(data.seed, priorSeed)
+  data.seed = 23
+  const stage = (save) => new Game(save.run.round, false, null, {
+    seed: save.seed, orderVersion: save.run.orderVersion,
+  })
+  const g = stage(data)
+  assert.notEqual(g.level.room, 0)
+  assert.ok(retryRun(data, g).ok)
+  data.run.active = true
+  const loaded = career(JSON.parse(JSON.stringify(data)))
+  assert.equal(reloadPenalty(loaded), 'retry')
+  assert.deepEqual(stage(loaded).level, g.level)
+  g.ended = true
+  assert.ok(reviveRun(loaded, g).ok)
+  const cleaning = career(JSON.parse(JSON.stringify(loaded)))
+  assert.equal(cleaning.run.cleaning.done, 0)
+  assert.equal(reloadPenalty(cleaning), null)
+  assert.deepEqual(stage(cleaning).level, g.level)
 })

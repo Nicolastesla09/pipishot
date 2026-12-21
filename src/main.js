@@ -41,6 +41,7 @@ try {
 const data = career(stored)
 let canSave = stored !== undefined
 // A saved choice always wins; first visit follows the browser's preferred languages.
+let physicsOn = stored?.physics === true
 let lang = stored?.lang ? normalizeLang(stored.lang) : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
 // Per-stage bookkeeping for skill rating: aim supports at stage start and whether it is a retry.
@@ -55,7 +56,7 @@ function save() {
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ ...data, sound: audio.on, haptics: audio.haptics, lang }),
+      JSON.stringify({ ...data, sound: audio.on, haptics: audio.haptics, lang, physics: physicsOn }),
     )
     canSave = true
   } catch {
@@ -100,8 +101,6 @@ function applyLangUI() {
   $('angle').title = t(lang, 'angleTitle')
   $('powerLabel').textContent = t(lang, 'power')
   $('power').setAttribute('aria-label', t(lang, 'power'))
-  $('fireText').textContent = t(lang, 'fire')
-  $('fire').setAttribute('aria-label', t(lang, 'fire'))
   $('dragHint').textContent = t(lang, 'dragHint')
   $('holdHint').textContent = t(lang, 'holdHint')
   $('fireKeyHint').textContent = t(lang, 'fireKeyHint')
@@ -187,6 +186,7 @@ function setLanguage(next) {
     lastRating = -1
     $('tip').querySelector('span').dataset.dirty = '1'
     updateEnvHUD(true)
+    lastClock = null
     updateHUD()
     if (currentDialog) show(currentDialog, true)
     draw(game)
@@ -295,14 +295,44 @@ function updateHUD() {
 
 let lastClock = null,
   lastDrunk = null,
-  lastMop = null
+  lastMop = null,
+  lastWc = null,
+  lastFire = null
+let releaseToFire = false
 // Guard-dog clock, drunk tag and the Scrub button of the cleaning phase.
 function updateStageHUD() {
+  const active = !game.ended && !game.mop && !game.cleared && game.spent < TANK
+  const block = active ? game.shotBlock : ''
+  if (block && trigger != null) releaseToFire = true
+  const waiting = !!block
+  const fireKey = waiting ? 'fireWait' : releaseToFire && active ? 'fireRelease' : 'fire'
+  const fireLabel = t(lang, fireKey)
+  if (fireLabel !== lastFire) {
+    $('fireText').textContent = fireLabel
+    fire.setAttribute('aria-label', fireLabel)
+    fire.classList.toggle('waiting', fireKey !== 'fire')
+    if (fireKey !== 'fire') fire.setAttribute('aria-disabled', 'true')
+    else fire.removeAttribute('aria-disabled')
+    fire.querySelector('i').innerHTML = icon(waiting ? 'lock' : 'spray')
+    lastFire = fireLabel
+  }
   const left = game.mop ? null : game.timeLeft
+  const sign = $('wcSign')
+  const state = game.timeUp ? 'expired' : !active ? 'inactive' : waiting ? 'wait' : 'clear'
+  const signText = t(lang, state === 'wait' ? 'fireWait' : state === 'expired' ? 'timeUpNote' : 'wcClear')
+  const wcKey = left === null ? '' : state + ':' + lang
+  if (wcKey !== lastWc) {
+    sign.hidden = left === null
+    sign.dataset.state = state
+    $('wcIcon').innerHTML = state === 'clear' ? '✓' : icon('lock')
+    const status = $('wcStatus')
+    status.textContent = state === 'inactive' ? '' : signText
+    status.title = state === 'wait' ? t(lang, block) : ''
+    lastWc = wcKey
+  }
   const clockEl = $('clock')
   const clockText = left === null ? '' : (left < 5 ? left.toFixed(1) : Math.ceil(left)) + 's'
   if (clockText !== lastClock) {
-    clockEl.hidden = left === null
     clockEl.textContent = clockText ? '⏱ ' + clockText : ''
     clockEl.setAttribute('aria-label', t(lang, 'clockLabel') + ': ' + clockText)
     clockEl.classList.toggle('warn', left !== null && left < 5)
@@ -317,6 +347,7 @@ function updateStageHUD() {
   const mop = game.mop
   const key = mop ? lang + mop.done + (mop.cleaning ? 'b' : 'i') : ''
   if (key !== lastMop) {
+    for (const id of ['angle', 'power', 'drink', 'support']) $(id).disabled = !!mop
     $('fire').hidden = !!mop
     $('mop').hidden = !mop
     if (mop) {
@@ -402,9 +433,10 @@ function updateEnvHUD(force = false) {
       lastWindText = label
     }
   }
-  const tel = telemetry(game)
   const phys = $('physics')
-  if (phys) {
+  phys.hidden = !physicsOn
+  if (physicsOn) {
+    const tel = telemetry(game)
     const fmt = (n) => (n >= 0 ? '+' : '') + n.toFixed(1)
     const vLbl = tel.live ? 'v' : 'v₀'
     phys.innerHTML =
@@ -435,14 +467,15 @@ function start(index, keepToilet = false, mop = false) {
   if (modal.open) modal.close()
   document.activeElement?.blur()
   const toilet =
-    keepToilet && lastToilet
+    mop?.toilet || (keepToilet && lastToilet
       ? lastToilet
       : lastToilet === null
         ? defaultToilet(index)
-        : pickRandomToilet(lastToilet)
+        : pickRandomToilet(lastToilet))
   lastToilet = toilet
   game = new Game(index, !matchMedia('(prefers-reduced-motion: reduce)').matches, toilet, {
     seed: data.seed,
+    orderVersion: data.run.orderVersion,
     lang,
     points: total(data),
     bottles: data.run.bottles,
@@ -451,10 +484,6 @@ function start(index, keepToilet = false, mop = false) {
   })
   game.feedback = (event) => {
     audio.play(event)
-    if (event === 'deny' && !game.mop) {
-      $('notice').textContent = t(lang, game.timeUp ? 'timeUpNote' : 'dogWait')
-      game.noticeEnd = game.time + 1.8
-    }
   }
   stage = { supports0: game.supports, retried: !!data.run.retried }
   paused = false
@@ -462,7 +491,7 @@ function start(index, keepToilet = false, mop = false) {
   currentDialog = null
   lastBottles = lastSupports = lastSpent = lastRating = -1
   lastSupportActive = false
-  lastClock = lastDrunk = lastMop = null
+  lastClock = lastDrunk = lastMop = lastWc = lastFire = null
   adjust(game.angle, game.power)
   applyLangUI()
   updateEnvHUD(true)
@@ -470,11 +499,7 @@ function start(index, keepToilet = false, mop = false) {
   draw(game)
   const note = mop
     ? t(lang, 'revivedNote')
-    : game.level.dog
-      ? t(lang, 'dogNote', { n: game.level.timeLimit })
-      : game.drunkLevel
-        ? t(lang, 'drunkNote', { state: t(lang, 'drunk_' + game.drunkText) })
-        : ''
+    : ''
   if (note) {
     $('notice').textContent = note
     game.noticeEnd = game.time + 3.4
@@ -535,6 +560,7 @@ function startNewRun() {
 
 function stop() {
   trigger = null
+  releaseToFire = false
   game?.tap(false)
   audio.flow(0)
   fire.classList.remove('held')
@@ -544,8 +570,11 @@ function shoot(source) {
   if (trigger !== null || paused || game.spent >= TANK) return
   trigger = source
   game.tap(true)
-  fire.classList.add('held')
-  audio.flow(game.activePower)
+  updateStageHUD()
+  if (game.firing) {
+    fire.classList.add('held')
+    audio.flow(game.activePower)
+  }
 }
 
 // World board state: undefined = loading, null = offline, object = last answer from the server.
@@ -571,11 +600,12 @@ function show(mode, keep = false) {
   const focused = keep ? document.activeElement?.closest?.('#panel [data-action]')?.dataset.action : null
   paused = true
   drag = null
+  game.interruptStream()
   stop()
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on, newRunArmed),
+    pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on, newRunArmed, { zoom: getZoom(), physics: physicsOn }),
     ranking: () => ranking(data, canSave, lang, world),
     result: () => results(game, data, lang),
   }
@@ -607,6 +637,11 @@ function action(name) {
     setLanguage(name.slice(5))
     return
   }
+  if (name.startsWith('zoom:')) {
+    applyZoom(name.slice(5))
+    show('pause', true)
+    return
+  }
   if (name === 'sound' && !$('sound').matches(':focus-visible')) $('sound').blur()
   switch (name) {
     case 'sound':
@@ -615,6 +650,12 @@ function action(name) {
       soundButton()
       updateEnvHUD(true)
       if (currentDialog === 'pause') show('pause', true)
+      break
+    case 'physics':
+      physicsOn = !physicsOn
+      save()
+      updateEnvHUD(true)
+      show('pause', true)
       break
     case 'haptics':
       audio.toggleHaptics()
@@ -641,7 +682,7 @@ function action(name) {
       const res = reviveRun(data, game)
       if (!res.ok) break
       save()
-      start(res.index, true, true)
+      start(res.index, true, data.run.cleaning)
       break
     }
     case 'resume':
@@ -719,7 +760,7 @@ for (const id of ['angle', 'power']) {
   $(id).oninput = () => adjust($('angle').value, $('power').value)
 }
 scene.onpointerdown = (e) => {
-  if (paused || drag || e.button !== 0) return
+  if (paused || game.mop || drag || e.button !== 0) return
   scene.setPointerCapture(e.pointerId)
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: game.angle, power: game.power }
   scene.style.cursor = 'grabbing'
@@ -762,7 +803,8 @@ document.addEventListener('keydown', (e) => {
     if (e.repeat && e.code === 'Space') e.preventDefault()
     return
   }
-  if (game.mop && (e.code === 'Space' || e.code === 'Enter')) {
+  if (game.mop && (!e.target.closest('button') || e.target.closest('#mop')) &&
+    (e.code === 'Space' || e.code === 'Enter')) {
     e.preventDefault()
     if (!e.repeat) pressMop()
     return
@@ -774,7 +816,7 @@ document.addEventListener('keydown', (e) => {
     return
   }
   const arrows = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }
-  if (arrows[e.code]) {
+  if (arrows[e.code] && !game.mop) {
     if (e.target.tagName === 'INPUT') return
     e.preventDefault()
     const [a, p] = arrows[e.code]
@@ -797,7 +839,8 @@ document.addEventListener('keyup', (e) => {
   if (trigger === e.code) stop()
 })
 function loseFocus() {
-  if (!paused && (game.firing || game.drops.length || game.level.move)) show('pause')
+  if (!paused && (game.firing || game.drops.length || game.level.move || game.level.timeLimit || game.mop)) show('pause')
+  game.interruptStream()
   stop()
   drag = null
 }
@@ -880,10 +923,10 @@ function govern(now, dt) {
 // used) and keep the saved inventory current, so a reload cannot be used as a free retry.
 function syncActiveRun(now) {
   const run = data.run
-  if (game.ended) return
+  if (game.ended || game.mop || game.cleared) return
   let dirty = false
   if (!run.active) {
-    if (game.spent <= 0 && !game.supportActive) return
+    if (game.spent <= 0 && !game.supportActive && !game.level.timeLimit) return
     run.active = true
     dirty = true
   } else if (run.bottles !== game.bottles || run.supports !== game.supports) dirty = true
@@ -915,9 +958,16 @@ function frame(now) {
     syncActiveRun(now)
     updateHUD()
     updateEnvHUD(false)
+    if (!game.firing) fire.classList.remove('held')
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
     draw(game)
+    if (game.mop && data.run.cleaning && game.mop.done !== data.run.cleaning.done) {
+      data.run.cleaning.done = game.mop.done
+      save()
+    }
     if (game.mop?.complete) {
+      data.run.cleaning = null
+      save()
       game.endMop()
       lastSpent = lastBottles = -1
       $('notice').textContent = t(lang, 'mopReady')
@@ -935,8 +985,8 @@ applyLangUI()
 // penalty applies as before.
 const abandonedOnLoad = settleAbandoned(data)
 const reloaded = reloadPenalty(data)
-if (reloaded || abandonedOnLoad) save()
-start(data.run.round || 0)
+if (reloaded || abandonedOnLoad || !stored?.seed || !stored?.run) save()
+start(data.run.round || 0, false, data.run.cleaning)
 if (reloaded) {
   $('notice').textContent = t(lang, reloaded === 'retry' ? 'reloadRetryNote' : 'reloadLostNote')
   game.noticeEnd = game.time + 4

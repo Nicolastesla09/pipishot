@@ -3,6 +3,7 @@
 // bitmap can be mirrored into the floor as a soft reflection; all sizes derive from the wall height S
 // and a unit u (= min(S, 0.55 w)) so the same art reads in landscape and in tall portrait framing.
 import { brushes, prng } from './paint.js'
+import { additionalRooms } from './office-and-rooms.js'
 import { ROOM_DETAIL } from './roomdetail.js'
 
 const TAU = Math.PI * 2
@@ -1723,6 +1724,7 @@ export const NEW_ROOMS = [
   { wall: arcadeWall, floor: arcadeFloor, refl: 0.4, rd: 0.6, fade: '#0a0418' },
   { wall: factoryWall, floor: factoryFloor, refl: 0.16, rd: 0.5, fade: '#33383d' },
   { wall: moonWall, floor: moonFloor, refl: 0, rd: 0.5, fade: '#4a4948' },
+  ...additionalRooms,
 ]
 
 // Paint room 10-19 into context `c` (CSS pixel coordinates). `F` is the ground line the

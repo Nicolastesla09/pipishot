@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const { chromium } = require('playwright')
 const url = process.env.GAME_URL || 'http://127.0.0.1:3000/'
-const out = 'output/playwright/'
+const out = process.env.SCREENSHOT_DIR || 'output/playwright/'
 fs.mkdirSync(out, { recursive: true })
 const errors = []
 const capture = (page, name) => page.screenshot({ path: out + name + '.png' })
@@ -14,9 +14,19 @@ async function load(browser, opts = {}, offline = false) {
     if (e.type() === 'error') errors.push(e.text())
   })
   if (offline) {
+    // The offline win fixture needs a known first room without persistent storage.
+    await p.evaluate(() => { Math.random = () => 145.5 / 0x7fffffff })
     await p.context().setOffline(true)
     await p.setContent(fs.readFileSync('./dist/index.html', 'utf8'))
-  } else await p.goto(url)
+  } else {
+    await p.route('**/api/**', route => route.fulfill({ json: { rank: null, top: [] } }))
+    await p.addInitScript(() => {
+      if (!localStorage.getItem('pipi-duck-1')) {
+        localStorage.setItem('pipi-duck-1', JSON.stringify({ seed: 145, run: { orderVersion: 2 } }))
+      }
+    })
+    await p.goto(url)
+  }
   await p.evaluate(() => document.fonts.ready)
   return p
 }
@@ -52,16 +62,26 @@ async function layout(browser) {
         '#lang',
         '#zoom',
         '#fire',
+        '#clock',
+        '#wind',
+        '#drunkTag',
+        '#notice',
+        '#wcSign',
         '#angle',
         '#power',
       ]
-      const rects = ids.map((id) => document.querySelector(id).getBoundingClientRect())
-      return ids.filter((id, i) => {
+      const visible = ids.filter((id) => {
+        const el = document.querySelector(id)
+        return el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'
+      })
+      const rects = visible.map((id) => document.querySelector(id).getBoundingClientRect())
+      return visible.filter((id, i) => {
         const r = rects[i]
         if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return true
         return rects.some(
           (b, j) =>
-            i !== j && r.top < b.bottom && r.bottom > b.top && r.right > b.left && r.left < b.right,
+            i !== j && !document.querySelector(id).contains(document.querySelector(visible[j])) &&
+            !document.querySelector(visible[j]).contains(document.querySelector(id)) && r.top < b.bottom && r.bottom > b.top && r.right > b.left && r.left < b.right,
         )
       })
     })
@@ -141,6 +161,16 @@ async function desktop(browser) {
   await p.getByRole('button', { name: 'Tap again to confirm' }).click()
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await remaining(), 100)
+  const reset = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+  assert.equal(reset.run.orderVersion, 2)
+  assert.notEqual(reset.seed, 145)
+  // Use a reproducible opening for the fixed-angle win assertions below.
+  await setSave(p, {
+    ...reset,
+    seed: 145,
+    attempt: null,
+    run: { ...reset.run, active: false, retried: false },
+  })
   await win(p)
   await capture(p, 'win')
   await dialog.getByRole('button', { name: 'Ranking' }).click()
@@ -192,30 +222,64 @@ async function touch(browser) {
   await p.getByRole('button', { name: /Retry stage/ }).tap()
   await p.locator('dialog').waitFor({ state: 'hidden' })
   await capture(p, 'touch-start')
+  // Aim away from the bowl so a lucky win cannot open the results dialog
+  // during this input test.
+  await p.locator('#angle').press('Home')
   const boost = await p.locator('#drink').boundingBox()
   const bottle = [Math.round(boost.x + boost.width * 0.5), Math.round(boost.y + boost.height * 0.5)]
   await p.locator('#drink').tap()
   assert.equal(await p.locator('#drink .empty').count(), 0)
   const b = await p.locator('#fire').boundingBox()
   const finger = [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)]
+  const tank = p.locator('#tank')
+  const waterRemaining = async () => Number(await tank.getAttribute('aria-valuenow'))
+  // Sample both sides of the same pointer event. The held stream drains the
+  // tank between separate driver calls, including while the drink finger is down.
+  const drinkMeasure = await p.evaluateHandle(() => {
+    const button = document.querySelector('#drink')
+    const tank = document.querySelector('#tank')
+    const measure = {}
+    const read = () => ({
+      water: Number(tank.getAttribute('aria-valuenow')),
+      used: button.querySelectorAll('.empty').length,
+    })
+    button.addEventListener('pointerdown', () => { measure.before = read() }, { capture: true, once: true })
+    button.addEventListener('pointerdown', () => { measure.after = read() }, { once: true })
+    return measure
+  })
   await touch('Start', [finger])
-  await p.waitForTimeout(500)
-  const spentBefore = +(await p.getAttribute('#tank', 'aria-valuenow'))
-  await touch('Start', [finger, bottle])
+  await p.waitForFunction(() => Number(document.querySelector('#tank').getAttribute('aria-valuenow')) <= 65)
+  // Only the new contact is needed. Its ID is separate from the held fire contact.
+  await touch('Start', [[...bottle, 1]])
+  const { before, after } = await drinkMeasure.jsonValue()
+  await drinkMeasure.dispose()
+  assert.ok(before && after, 'the second finger reached the drink button')
+  assert.ok(before.water > 0 && before.water <= 65, 'the tank has room for the full refill')
+  assert.deepEqual({ before: before.used, after: after.used }, { before: 0, after: 1 })
+  assert.equal(after.water - before.water, 35, 'one bottle restores 35 percentage points')
+  await p.waitForFunction(refilled => Number(document.querySelector('#tank').getAttribute('aria-valuenow')) < refilled, after.water)
+  // Chromium ends the explicitly listed contact. Leave the drink finger down
+  // while releasing fire, then verify that the stream stops.
+  await touch('End', [finger])
+  await p.locator('#fire.held').waitFor({ state: 'detached' })
+  const stoppedAt = await waterRemaining()
+  await p.waitForTimeout(250)
+  assert.equal(await waterRemaining(), stoppedAt)
   await touch('End', [[...bottle, 1]])
-  assert.ok(+(await p.getAttribute('#tank', 'aria-valuenow')) >= spentBefore)
-  assert.equal(await p.locator('#drink .empty').count(), 1)
-  await touch('Start', [finger, [162, 345]])
+  assert.equal(await p.locator('#drink .empty').count(), 1, 'finger release does not consume another bottle')
+  await touch('Start', [finger])
+  await touch('Start', [[162, 345, 1]])
   await touch('Move', [finger, [189, 345]])
-  await p.waitForTimeout(1200)
   assert.ok(Number(await p.inputValue('#power')) > 70)
-  await capture(p, 'touch-shoot')
+  await p.waitForFunction(previous => Number(document.querySelector('#tank').getAttribute('aria-valuenow')) < previous, stoppedAt)
   await touch('End')
-  await p.waitForTimeout(200)
-  const water = await p.getAttribute('#tank', 'aria-valuenow')
-  assert.ok(+water < 100 && +water > 0)
-  await p.waitForTimeout(600)
-  assert.equal(await p.getAttribute('#tank', 'aria-valuenow'), water)
+  // Let the minimum burst finish before sampling the stopped tank.
+  await p.waitForTimeout(250)
+  const water = await waterRemaining()
+  assert.ok(water > 0 && water < stoppedAt)
+  await capture(p, 'touch-shoot')
+  await p.waitForTimeout(250)
+  assert.equal(await waterRemaining(), water)
   await p.locator('#pause').tap()
   await capture(p, 'touch-pause')
   await p.getByRole('button', { name: 'Ranking', exact: true }).last().tap()
@@ -237,51 +301,243 @@ async function offline(browser) {
   console.log('Self-contained HTML, offline and no persistent storage, won level 1 OK')
   await p.close()
 }
+async function setSave(page, data) {
+  await page.evaluate((value) => localStorage.setItem('pipi-duck-1', JSON.stringify(value)), data)
+  await page.reload()
+}
 async function savedLevels(browser) {
   const page = await load(browser, { viewport: { width: 1280, height: 720 } })
-  const data = { best: [3, 2, 3, 1, 2, 3, 3, 2, 1, 0], sound: false }
-  await page.evaluate((d) => localStorage.setItem('pipi-duck-1', JSON.stringify(d)), data)
-  await page.reload()
-  await page.locator('#select').click()
-  assert.equal(await page.locator('.picker button:enabled').count(), 10)
+  const best = [3, 2, 3, 1, 2, 3, 3, 2, 1, 0]
+  await setSave(page, { best, seed: 1, sound: false })
   assert.equal(await page.getAttribute('#sound', 'aria-pressed'), 'false')
-  await page.locator('.picker button').nth(7).click()
-  await page.locator('#angle').focus()
-  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight')
-  await page.locator('#power').focus()
-  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight')
-  await page.waitForTimeout(550)
+  await page.locator('#pause').click()
+  await page.locator('[data-action="lang:es"]').click()
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+  assert.deepEqual((await saved()).best, best.slice(0, 9))
+  const { levelAt } = await import('../src/levels.js')
+  const raised = Array.from({length: 40}, (_, i) => i).find(i => levelAt(i, 1).lift && !levelAt(i, 1).timeLimit)
+  await setSave(page, { best, seed: 1, sound: false, run: { round: raised } })
   await capture(page, 'raised')
+  const moving = Array.from({length: 40}, (_, i) => i).find(i => levelAt(i, 1).move && !levelAt(i, 1).timeLimit)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.locator('#select').click()
-  await page.locator('.picker button').last().click()
+  await setSave(page, { best, seed: 1, sound: false, run: { round: moving } })
   await page.locator('#angle').press('End')
   await page.locator('#power').press('End')
-  await page.waitForTimeout(650)
   await capture(page, 'maximum-angle')
   assert.equal(await page.inputValue('#angle'), '180')
   assert.equal(await page.inputValue('#power'), '100')
-  assert.match(await page.innerText('#levelName'), /10/)
-  const long = { best: Array(43).fill(2) }
-  await page.evaluate((d) => localStorage.setItem('pipi-duck-1', JSON.stringify(d)), long)
-  await page.reload()
-  await page.locator('#select').click()
-  assert.equal(await page.locator('.picker button').count(), 4)
-  await page.locator('[data-action=previous]').click()
-  assert.equal(await page.locator('.picker button').count(), 10)
-  await page.locator('[data-action=more]').click()
-  assert.equal(await page.locator('.picker button').count(), 4)
-  await page.locator('.picker button').last().click()
-  assert.match(await page.innerText('#levelName'), /44/)
+  await setSave(page, { best: Array(43).fill(2), seed: 1, run: { round: 43 }, sound: false })
+  assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
   await page.close()
-  console.log('Legacy stars, mute, elevated and moving targets, maximum angle on portrait OK')
+  console.log('Legacy stars, mute, raised and moving targets, maximum angle and endless save OK')
+}
+async function reviveAndTimer(browser) {
+  const page = await load(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await setSave(page, { seed: 145, sound: false, run: { orderVersion: 2 } })
+  await page.locator('#power').press('Home')
+  await page.keyboard.down('Space')
+  await page.locator('[data-action=revive]').waitFor()
+  await page.keyboard.up('Space')
+  await page.locator('[data-action=revive]').tap()
+  const mop = page.locator('#mop')
+  const progress = (done) => page.waitForFunction((n) => {
+    const run = JSON.parse(localStorage.getItem('pipi-duck-1')).run
+    return run.cleaning?.done === n && run.bottles === 0
+  }, done)
+  await progress(0)
+  assert.equal(await page.locator('#support').isDisabled(), true)
+  await mop.tap()
+  await progress(1)
+  await page.reload()
+  assert.match(await mop.innerText(), /1\/3/)
+  await page.keyboard.down('Space')
+  await page.keyboard.down('Space')
+  await progress(2)
+  await page.waitForTimeout(1300)
+  await progress(2)
+  await page.keyboard.up('Space')
+  await mop.tap()
+  await page.locator('#fire').waitFor()
+  assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
+  // This seed opens with a boss under the new shuffle rules.
+  await setSave(page, { seed: 4, sound: false, run: { orderVersion: 2 } })
+  const clock = page.locator('#clock')
+  await clock.waitFor()
+  await page.locator('#pause').tap()
+  const paused = await clock.innerText()
+  await page.waitForTimeout(1150)
+  assert.equal(await clock.innerText(), paused)
+  await page.locator('[data-action=resume]').first().tap()
+  await page.locator('[data-action=revive]').waitFor({ timeout: 22000 })
+  assert.match(await clock.innerText(), /0\.0s/)
+  assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
+  await page.close()
+  console.log('Touch scrub, reload, held key, pause and boss timeout OK')
+}
+async function shuffledSway(browser) {
+  for (const mobile of [false, true]) {
+    const page = await load(browser, {
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 760 },
+      isMobile: mobile,
+      hasTouch: mobile,
+    })
+    await page.addInitScript(() => {
+      // Observe the actual rendered outline without adding a public game hook.
+      const ctx = CanvasRenderingContext2D.prototype
+      const move = ctx.moveTo
+      const line = ctx.lineTo
+      const stroke = ctx.stroke
+      const paths = new WeakMap()
+      window.swayAngles = []
+      ctx.moveTo = function(x, y) {
+        if (this.canvas.id === 'scene') paths.set(this, [x, y])
+        return move.call(this, x, y)
+      }
+      ctx.lineTo = function(x, y) {
+        const path = paths.get(this)
+        if (path) path.splice(2, 2, x, y)
+        return line.call(this, x, y)
+      }
+      ctx.stroke = function(...args) {
+        const path = paths.get(this)
+        if (this.strokeStyle === '#fff3bb' && path?.length === 4) {
+          window.swayAngles.push(Math.atan2(path[1] - path[3], path[2] - path[0]))
+        }
+        return stroke.apply(this, args)
+      }
+    })
+    await setSave(page, { seed: 23, sound: false, run: { orderVersion: 2 } })
+    await page.locator('#drunkTag').waitFor()
+    await page.waitForFunction(() => Math.max(...window.swayAngles) - Math.min(...window.swayAngles) > 0.08)
+    assert.equal(await page.locator('#angle').inputValue(), '48')
+    assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
+    await capture(page, mobile ? 'shuffled-sway-touch' : 'shuffled-sway-desktop')
+    if (mobile) {
+      const box = await page.locator('#fire').boundingBox()
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      })
+      await page.waitForFunction(() => +document.querySelector('#tank').getAttribute('aria-valuenow') < 100)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } else {
+      await page.keyboard.down('Space')
+      await page.waitForFunction(() => +document.querySelector('#tank').getAttribute('aria-valuenow') < 100)
+      await page.keyboard.up('Space')
+    }
+    await page.reload()
+    await page.locator('#drunkTag').waitFor()
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+    assert.equal(saved.seed, 23)
+    assert.equal(saved.run.round, 0)
+    assert.equal(saved.run.orderVersion, 2)
+    await page.close()
+  }
+  console.log('Opening drunk room sways before launch and survives reload on desktop and touch')
+}
+async function compactHUD(browser) {
+  for (const [width, height, seed, lang] of [
+    [320, 568, 4, 'es'], [390, 844, 4, 'en'], [568, 320, 21, 'es'],
+    [844, 390, 4, 'es'], [1440, 900, 4, 'en'],
+    [320, 568, 145, 'en'], [390, 844, 23, 'es'],
+  ]) {
+    const mobile = width < 1000
+    const page = await load(browser, {
+      viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
+    })
+    await setSave(page, { seed, sound: false, lang, run: { orderVersion: 2 } })
+    const label = width + 'x' + height + '-' + seed + '-' + lang
+    const clock = page.locator('#clock')
+    const sign = page.locator('#wcSign')
+    const fire = page.locator('#fire')
+    const tank = page.locator('#tank')
+    const remaining = async () => Number(await tank.getAttribute('aria-valuenow'))
+    const timed = seed === 4 || seed === 21
+    assert.equal(await page.locator('#physics').isVisible(), false)
+    assert.equal(await sign.isVisible(), timed)
+    if (mobile) {
+      assert.equal(await page.locator('#zoom').isVisible(), false)
+      for (const id of ['pause', 'drink', 'support', 'fire', 'angle', 'power']) {
+        const size = await page.locator('#' + id).boundingBox()
+        assert.ok(size.height >= 44 && size.width >= 44, label + ' ' + id + ' touch target')
+      }
+    }
+    assert.ok(await fire.evaluate(el => [...el.children].every(child => {
+      const inside = child.getBoundingClientRect()
+      const button = el.getBoundingClientRect()
+      return inside.left >= button.left && inside.right <= button.right
+    })), label + ' Fire label fits')
+    await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded')
+    await page.waitForTimeout(1000)
+    await capture(page, label + (timed ? '-clear' : ''))
+    const footprint = await page.evaluate(() => ({
+      hudBottom: Math.round(Math.max(document.querySelector('header').getBoundingClientRect().bottom,
+        document.querySelector('#env-hud').getBoundingClientRect().bottom)),
+      deckHeight: Math.round(document.querySelector('.deck').getBoundingClientRect().height),
+    }))
+    console.log(label, footprint)
+    if (height > width && mobile) {
+      assert.ok(footprint.hudBottom <= 120)
+      assert.ok(footprint.deckHeight <= (width === 320 ? 210 : 230))
+    }
+    if (timed) {
+      const readyFire = await fire.boundingBox()
+      await page.locator('#wcSign[data-state=wait]').waitFor()
+      assert.deepEqual(await fire.boundingBox(), readyFire, 'Fire stays in place when the room locks')
+      assert.equal(await clock.evaluate(el => getComputedStyle(el).animationName), 'none')
+      assert.equal(await fire.innerText(), lang === 'es' ? 'ESPERA' : 'WAIT')
+      assert.equal(await fire.getAttribute('aria-disabled'), 'true')
+      await capture(page, label + '-wait')
+      let release
+      if (seed === 21) {
+        const touch = await page.context().newCDPSession(page)
+        const b = await fire.boundingBox()
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }],
+        })
+        release = () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      } else {
+        await page.keyboard.down('Space')
+        release = () => page.keyboard.up('Space')
+      }
+      await page.locator('#wcSign[data-state=clear]').waitFor()
+      assert.match(await fire.innerText(), /RELEASE|SUELTA/)
+      assert.equal(await remaining(), 100)
+      await capture(page, label + '-release')
+      await release()
+      await page.waitForFunction(() => !document.querySelector('#fire').hasAttribute('aria-disabled'))
+      await page.keyboard.down('Space')
+      await page.waitForFunction(() => +document.querySelector('#tank').getAttribute('aria-valuenow') < 100)
+      await page.keyboard.up('Space')
+    }
+    if (width === 320 && seed === 4) {
+      await page.locator('#pause').tap()
+      const paused = await clock.innerText()
+      await page.locator('[data-action="physics"]').tap()
+      assert.equal(await page.locator('[data-action="physics"]').getAttribute('aria-checked'), 'true')
+      assert.equal(await page.locator('#physics small').count(), 2)
+      await page.locator('[data-action="zoom:in"]').tap()
+      assert.equal(await page.locator('[data-action="zoom:fit"]').innerText(), '115%')
+      await page.locator('[data-action="zoom:fit"]').tap()
+      await page.locator('[data-action="lang:en"]').tap()
+      assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+      assert.equal(await clock.innerText(), paused)
+      await page.locator('[data-action="resume"]').first().tap()
+      assert.equal(await page.locator('#physics small').first().isVisible(), true)
+      await capture(page, label + '-physics')
+      await page.locator('#runBadge').tap()
+      await page.locator('dialog[data-mode=ranking]').waitFor()
+    }
+    await page.close()
+  }
+  console.log('Compact HUD screenshots, touch targets, pause settings, and timed shot locks OK')
 }
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, desktop, offline, savedLevels }
+    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, shuffledSway, compactHUD }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

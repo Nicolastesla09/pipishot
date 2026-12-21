@@ -2501,11 +2501,9 @@ dialog[data-mode='ranking'] h2 {
 /* ---- Revive, mopping, guard-dog clock and drunk tag ---- */
 #mop[hidden],
 #fire[hidden],
-#clock[hidden],
 #drunkTag[hidden] {
   display: none !important;
 }
-#clock,
 #drunkTag {
   display: flex;
   align-items: center;
@@ -2521,23 +2519,6 @@ dialog[data-mode='ranking'] h2 {
   backdrop-filter: blur(14px);
   pointer-events: none;
   white-space: nowrap;
-}
-#clock {
-  color: #ffe9a6;
-}
-#clock.warn {
-  color: #fff;
-  background: linear-gradient(#ff5a4a, #c4281c);
-  border-color: #ffb2a8;
-  animation: clock-pulse 0.5s ease-in-out infinite alternate;
-}
-@keyframes clock-pulse {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.1);
-  }
 }
 #drunkTag {
   color: #e3c4ff;
@@ -2572,4 +2553,269 @@ dialog .big.revive {
     0 6px 18px #19c98a36,
     0 6px 9px #0003;
   text-shadow: 0 1px 0 #cfffe9;
+}
+
+/* Timed rooms share one sign. Its width stays fixed as the door state changes. */
+#wcSign {
+  display: grid;
+  grid-template-columns: auto 14px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 158px;
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 1px solid #59887c;
+  border-radius: 6px;
+  background: #0b262b;
+  color: #b9ffdd;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.wc-mark {
+  color: #d5e9eb;
+  border-right: 1px solid #ffffff47;
+  padding-right: 6px;
+}
+#wcIcon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+#wcSign[data-state='wait'],
+#wcSign[data-state='expired'] {
+  color: #ffe09a;
+  background: #332616;
+  border-color: #b88b4e;
+}
+#wcSign[data-state='expired'] #wcStatus {
+  font-size: 10px;
+}
+#wcSign #clock {
+  display: block;
+  min-width: 31px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  text-transform: none;
+  backdrop-filter: none;
+  animation: none;
+}
+#wcSign #clock.warn {
+  color: #ffafa3;
+}
+#wcSign[hidden],
+#physics[hidden] {
+  display: none;
+}
+#physics small {
+  display: inline;
+}
+#physics {
+  order: 1;
+}
+#fire.waiting {
+  color: #f5e5c4;
+  background: #243237;
+  border-color: #a28e66;
+  box-shadow: inset 0 1px #ffffff24, 0 5px #101d21;
+  text-shadow: none;
+  font-size: clamp(11px, 3.7vw, 18px);
+}
+#fire.waiting::before {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #wcSign {
+    transition: background-color 160ms, border-color 160ms, color 160ms;
+  }
+}
+
+/* Notices occupy the footer so they cannot cover the actors or the target. */
+#notice {
+  position: relative;
+  inset: auto;
+  transform: none;
+  max-width: calc(100% - 24px);
+  margin-top: 4px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: #10252c;
+  text-align: center;
+  font-size: 11px;
+}
+#notice:not(:empty) + .hints {
+  visibility: hidden;
+}
+.deck {
+  padding-bottom: 29px;
+}
+.deck > #notice,
+.deck > .hints {
+  position: absolute;
+  bottom: 0;
+  margin: 0;
+  line-height: 1.25;
+}
+.menu-zoom .seg {
+  display: flex;
+}
+.menu-zoom button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 740px), (max-height: 560px) and (orientation: landscape) {
+  :root {
+    --hud-top: max(8px, env(safe-area-inset-top));
+    --logo-w: clamp(80px, 24vw, 124px);
+    --tool: 44px;
+    --pill-line: 0px;
+    --pill-h: 44px;
+    --env-top: calc(var(--hud-top) + 49px);
+  }
+  header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'logo status tools';
+    gap: 5px;
+  }
+  .level {
+    justify-self: center;
+    max-width: none;
+  }
+  #srBadge,
+  #ranking,
+  #sound,
+  .corner-sub {
+    display: none;
+  }
+  .status {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    min-height: 44px;
+    height: auto;
+    gap: 5px;
+    padding: 0 6px 4px;
+    border-radius: 7px;
+    font-size: clamp(10px, 3.15vw, 13px);
+  }
+  .status .sep {
+    display: block;
+  }
+  .status .stat.goal {
+    position: relative;
+  }
+  .status .bar {
+    bottom: auto;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 3px;
+    margin-top: 2px;
+  }
+  #runBadge {
+    min-height: 44px;
+  }
+  #runStreak {
+    display: none;
+  }
+  #env-hud {
+    left: var(--hud-l);
+    right: var(--hud-r);
+    max-width: none;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  #physics {
+    order: 2;
+    max-width: none;
+    font-size: 10px;
+  }
+  #drunkTag {
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+  #wind {
+    order: 1;
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  #drink,
+  #support {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .meters {
+    margin-bottom: 6px;
+  }
+  .controls {
+    row-gap: 4px;
+    padding-top: 8px;
+    padding-bottom: 7px;
+    border-radius: 12px;
+  }
+  #angle,
+  #power {
+    height: 44px;
+    margin: 0;
+  }
+  #fire,
+  #mop {
+    grid-column: 1 / -1;
+    min-height: 48px;
+    margin-bottom: 4px;
+    padding: 7px;
+    font-size: clamp(14px, 4vw, 19px);
+  }
+  #fire.waiting {
+    font-size: clamp(12px, 3.5vw, 16px);
+  }
+  .deck {
+    padding-bottom: 26px;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .deck {
+    padding-bottom: 15px;
+  }
+  .deck > #notice {
+    font-size: 10px;
+    padding-block: 0;
+  }
+  #fire,
+  #mop {
+    grid-column: auto;
+    min-height: 44px;
+    font-size: clamp(11px, 2.1vw, 17px);
+    gap: 0.38em;
+    padding-inline: 5px;
+  }
+  #fire.waiting {
+    font-size: clamp(10px, 2vw, 15px);
+  }
+  #wind {
+    margin-inline-start: auto;
+  }
+  .controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 3px 12px 2px;
+  }
+}
+
+@media (max-width: 359px) and (orientation: portrait) {
+  .controls {
+    row-gap: 2px;
+    padding-top: 6px;
+    padding-bottom: 5px;
+  }
 }

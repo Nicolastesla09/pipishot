@@ -50,10 +50,15 @@
         </div>
       </header>
       <div id="env-hud">
-        <div id="clock" hidden role="timer" aria-live="off"></div>
+        <div id="wcSign" hidden>
+          <span class="wc-mark" aria-hidden="true">WC</span>
+          <i id="wcIcon" aria-hidden="true"></i>
+          <span id="wcStatus" role="status"></span>
+          <span id="clock" role="timer" aria-live="off"></span>
+        </div>
         <div id="drunkTag" hidden></div>
         <div id="wind" hidden></div>
-        <div id="physics" aria-live="off" title="Live velocity (v) and acceleration (a)"></div>
+        <div id="physics" hidden aria-live="off" title="Live velocity (v) and acceleration (a)"></div>
       </div>
     </section>
     <section class="deck" aria-label="Controls">
@@ -67,7 +72,6 @@
         <button id="support" class="stepped" aria-keyshortcuts="H" aria-label="Aim support" title="Aim Support (H)">
           <i data-icon="support"></i><span>3</span>
         </button>
-        <div id="notice" role="status"></div>
       </div>
       <div class="controls">
         <div class="adjust angle">
@@ -81,6 +85,7 @@
         <button id="fire" class="stepped big" aria-label="Hold to Fire" aria-keyshortcuts="Space"><i data-icon="spray"></i><span id="fireText">Hold to Fire</span></button>
         <button id="mop" class="stepped big mop" hidden aria-keyshortcuts="Space"><i data-icon="again"></i><span id="mopText">Scrub 0/3</span></button>
       </div>
+      <div id="notice" role="status"></div>
       <div class="hints" id="hints"><i data-icon="drag"></i><span id="dragHint">Drag to aim</span><span class="keys"><b></b><span id="holdHint">Hold</span> <kbd>Space</kbd> <span id="fireKeyHint">to fire</span><b></b><kbd>B</kbd> <span id="drinkKeyHint">drink</span><b></b><kbd>H</kbd> <span id="supportKeyHint">assist</span></span></div>
     </section>
     <dialog aria-labelledby="dialog-title"><div id="panel"></div></dialog>

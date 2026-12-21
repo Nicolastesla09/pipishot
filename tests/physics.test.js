@@ -205,8 +205,8 @@ test('weather affects drag, launch speed, gusting wind and telemetry', () => {
 // short arc). Every 100 ms it may adjust angle & integer pressure or rest. No boosts.
 // It predicts with the stickman's own collision capsules, and gets flatter angles under low gravity
 // (the jet floats much farther) and a wider fan of angles whenever a wire, wall or obstacle is in play.
-export function solve(index, seed = 0) {
-  const g = new Game(index, false, null, { seed }),
+export function solve(index, seed = 0, orderVersion = 1) {
+  const g = new Game(index, false, null, { seed, orderVersion }),
     l = g.level
   g.aspect = 1
   const player = bodyCollider(g)
@@ -266,5 +266,15 @@ for (const index of [...Array(TOTAL_LEVELS).keys(), 45, 63, 99, 128, 177, 233]) 
       index >= TOTAL_LEVELS || g.accuracy >= cap,
       `Stage ${index + 1} only reaches ${g.accuracy}%, below the ${cap}% a shuffled slot of its tier may ask`,
     )
+  })
+}
+
+for (const [index, seed, label] of [
+  [0, 4, 'office boss'], [0, 10, 'former expert layout'], [0, 21, 'dog on a tightrope'],
+  [0, 23, 'heavy sway'], [2, 145, 'shuffled room 3'],
+]) {
+  test(`full shuffle is winnable at room ${index + 1}, seed ${seed} (${label})`, () => {
+    const g = solve(index, seed, 2)
+    assert.ok(g.ended && g.rating >= 1, `${g.level.name}: ${g.accuracy}% vs ${g.level.goals[0]}%`)
   })
 }

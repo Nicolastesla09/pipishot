@@ -213,7 +213,7 @@ function srResult(sr, lang) {
   )
 }
 
-export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, confirmNew = false) {
+export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, confirmNew = false, view = {}) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
   const drink = game.drinkInfo || characterDrink(game.rankPoints || 0, lang)
@@ -271,6 +271,18 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
         '</button>',
     ).join('') +
     '</div></div>'
+  const zoom = view.zoom
+  const zoomControls = zoom
+    ? '<div class="set-row menu-zoom"><span class="set-label">' + t(lang, 'zoomAria') +
+      '</span><div class="seg" role="group" aria-label="' + t(lang, 'zoomAria') + '">' +
+      ['out', 'fit', 'in'].map((mode, i) => {
+        const label = t(lang, ['zoomOut', 'zoomFit', 'zoomIn'][i])
+        const text = ['−', zoom.mode === 'fit' ? label : zoom.percent + '%', '+'][i]
+        const pressed = mode === 'fit' ? ' aria-pressed="' + (zoom.mode === 'fit') + '"' : ''
+        return '<button type="button" data-action="zoom:' + mode +
+          '" aria-label="' + label + '"' + pressed + '>' + text + '</button>'
+      }).join('') + '</div></div>'
+    : ''
   return (
     '<div class="menu-col">' +
     '<div class="menu-head">' +
@@ -293,6 +305,8 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     langSwitch +
     toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
     toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
+    toggle('physics', t(lang, 'physics'), !!view.physics) +
+    zoomControls +
     '</section></div><div class="menu-col">' +
     info +
     '<details class="howto"><summary>' +
