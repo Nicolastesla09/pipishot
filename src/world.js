@@ -4,14 +4,8 @@
 /* global __PIPI_API__ */
 export const API = (typeof __PIPI_API__ === 'string' ? __PIPI_API__ : '').replace(/\/$/, '')
 
-export const NAME_MAX = 16
-export const cleanName = (s) =>
-  String(s ?? '')
-    .normalize('NFKC')
-    .replace(/[\u0000-\u001f\u007f<>&"'`\\]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, NAME_MAX)
+import { cleanName } from './nickname.js'
+export { cleanName }
 
 export function newPid() {
   const a = new Uint8Array(16)
@@ -25,8 +19,10 @@ async function call(path, init, timeout = 6000) {
   const timer = setTimeout(() => ctl.abort(), timeout)
   try {
     const res = await fetch(API + path, { ...init, signal: ctl.signal, cache: 'no-store' })
-    if (!res.ok) return null
-    return await res.json()
+    if (!res.ok) return { error: res.status }
+    const data = await res.json()
+    if (!Array.isArray(data?.top) || !Number.isInteger(data.total)) return { error: 502 }
+    return data
   } catch {
     return null
   } finally {
@@ -36,14 +32,25 @@ async function call(path, init, timeout = 6000) {
 
 // Upload the player's best score + name. Resolves to { rank, total, top } or null.
 export function submitScore({ pid, name, score, streak }) {
-  if (!validPid(pid) || !name) return Promise.resolve(null)
+  if (!validPid(pid) || !name) return Promise.resolve({ error: 400 })
   return call('/api/score', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ pid, name: cleanName(name), score: score | 0, streak: streak | 0 }),
+    body: JSON.stringify({ pid, name: cleanName(name), score, streak }),
   })
 }
 
-export function fetchRank(pid) {
-  return call('/api/rank?pid=' + encodeURIComponent(validPid(pid) ? pid : ''))
+export function fetchRank(pid, candidate) {
+  const params = new URLSearchParams()
+  if (validPid(pid)) params.set('pid', pid)
+  if (Number.isSafeInteger(candidate) && candidate > 0) params.set('candidate', candidate)
+  const query = params.toString()
+  return call('/api/rank' + (query ? '?' + query : ''))
+}
+
+export function shouldOfferScore(board, candidate) {
+  return !!board && !board.error &&
+    Number.isInteger(board.projectedRank) && board.projectedRank > 0 &&
+    candidate > board.myScore &&
+    (board.rank === 0 || (board.rank > 0 && board.projectedRank < board.rank))
 }

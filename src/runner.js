@@ -1,5 +1,5 @@
 // The runner is drawn in layers. Light enters the bathroom high on the left.
-// Default headband is cobalt blue (no red); rank evolutions transform build and gear
+// The default look uses the green Brawler gear. Higher tiers transform build and gear
 // all the way up to Lv.6 Prehistoric Apex (strongest).
 const ink = '#090e17'
 
@@ -73,7 +73,7 @@ const PALETTES = {
 }
 
 function getPal(p) {
-  const id = p.evolution?.id || 'rookie'
+  const id = p.appearance?.id || 'rookie'
   return PALETTES[id] || PALETTES.rookie
 }
 
@@ -182,7 +182,7 @@ function ribbon({ c, fill, linear, stroke }, t, wind, i, pal) {
 
 function head(b, p, t) {
   const { c, oval, fill, stroke, linear, radial } = b
-  const evoId = p.evolution?.id || 'rookie'
+  const evoId = p.appearance?.id || 'rookie'
   const pal = getPal(p)
   c.save()
   c.translate(...p.head)
@@ -715,10 +715,18 @@ function mopProp(b, p, t) {
   }
 }
 
-export function runner(b, p, t) {
+const BRAWLER_APPEARANCE = Object.freeze({ id: 'brawler', bulk: 1 })
+export function runnerAppearance(evolution) {
+  return !evolution || evolution.id === 'rookie' || evolution.id === 'brawler'
+    ? BRAWLER_APPEARANCE
+    : evolution
+}
+
+export function runner(b, pose, t) {
+  const p = { ...pose, appearance: runnerAppearance(pose.evolution) }
   const { c, fill, stroke, oval, linear, radial } = b
-  const evoId = p.evolution?.id || 'rookie'
-  const bulk = p.evolution?.bulk || 0.86
+  const evoId = p.appearance?.id || 'rookie'
+  const bulk = p.appearance?.bulk || 0.86
   const pal = getPal(p)
   c.lineJoin = 'round'
   c.lineCap = 'round'

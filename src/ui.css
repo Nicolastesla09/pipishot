@@ -446,11 +446,6 @@ h1 {
 #physics .tel-a b {
   color: #ffab70;
 }
-#physics small {
-  font-size: 0.88em;
-  color: #bad4d8;
-  font-weight: 600;
-}
 .quote {
   font-style: italic;
   font-weight: 700;
@@ -1162,9 +1157,6 @@ td:last-child {
     justify-content: flex-start;
     gap: 1px 6px;
   }
-  #physics small {
-    display: none;
-  }
   .deck {
     bottom: max(15px, env(safe-area-inset-bottom));
   }
@@ -1330,9 +1322,6 @@ td:last-child {
     font-size: 9.5px;
     padding: 0.26em 0.56em;
     max-width: none;
-  }
-  #physics small {
-    display: none;
   }
   .deck {
     bottom: max(7px, env(safe-area-inset-bottom));
@@ -2610,12 +2599,8 @@ dialog .big.revive {
 #wcSign #clock.warn {
   color: #ffafa3;
 }
-#wcSign[hidden],
-#physics[hidden] {
+#wcSign[hidden] {
   display: none;
-}
-#physics small {
-  display: inline;
 }
 #physics {
   order: 1;
@@ -2818,4 +2803,31 @@ dialog .big.revive {
     padding-top: 6px;
     padding-bottom: 5px;
   }
+}
+
+#physics {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  max-width: none;
+}
+#physics > span {
+  min-width: 5.6em;
+}
+
+@media (max-width: 740px) {
+  #physics {
+    gap: 0.5em;
+    padding-inline: 0.5em;
+  }
+}
+dialog[data-mode='publish'] .stepped {
+  margin: 4px;
+  padding-inline: 12px;
+  min-height: 44px;
+}
+.world-top td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+.world .secondary {
+  flex-wrap: wrap;
 }

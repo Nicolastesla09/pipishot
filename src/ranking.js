@@ -231,6 +231,7 @@ export function career(stored) {
           retried: rawRun.retried === true,
           active: rawRun.active === true,
           revived: rawRun.revived === true,
+          ...(rawRun.worldOffered === true ? { worldOffered: true } : {}),
           cleaning: rawRun.revived === true && rawRun.cleaning?.round === rawRun.round &&
             Number.isInteger(rawRun.cleaning?.done) && rawRun.cleaning.done >= 0 && rawRun.cleaning.done <= 3 &&
             typeof rawRun.cleaning.toilet === 'string' ? { ...rawRun.cleaning } : null,

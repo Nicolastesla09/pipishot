@@ -58,7 +58,10 @@
         </div>
         <div id="drunkTag" hidden></div>
         <div id="wind" hidden></div>
-        <div id="physics" hidden aria-live="off" title="Live velocity (v) and acceleration (a)"></div>
+        <div id="physics" aria-live="off" title="Speed and acceleration">
+          <span class="tel-v"><b id="speedLabel">v₀</b> <span id="speedValue"></span></span>
+          <span class="tel-a"><b>a</b> <span id="accelValue"></span></span>
+        </div>
       </div>
     </section>
     <section class="deck" aria-label="Controls">

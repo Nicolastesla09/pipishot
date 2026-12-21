@@ -91,4 +91,12 @@ The game works offline; the world rank needs a tiny API in the same Pages projec
 4. `npm run build` then `npx wrangler pages deploy dist --project-name pipishot` (the `functions/` folder is picked up automatically).
    If the project is connected to Git instead, set build command `npm run build`, output `dist`, and bind D1 as `DB` in Pages > Settings > Bindings.
 
-Players name their stickman in the trophy (Ranking) dialog; rank is by best score of a single run. Scores are sent by the client, so this is a casual board: inputs are validated and rate-limited but not tamper-proof. To host the game elsewhere, build with `PIPI_API=https://pipishot.pages.dev npm run build`.
+Players can save an optional nickname on their device and view the global Top 5 without posting.
+The world ranking uses the last score the player explicitly agreed to post. A local best and a
+dated copy of the last confirmed ranking are kept separately. The browser profile and each app
+installation have separate player IDs and share the board rather than an account.
+Scores are reported by the client and the board is intended for casual play.
+
+Use the default build for same-origin Cloudflare Pages. If packaging the HTML in a native shell,
+build with `PIPI_API=https://pipishot.pages.dev npm run build` so the shell uses the same HTTPS API.
+This repository ships the web bundle and Pages Function. Native runtime testing belongs to the shell project.
