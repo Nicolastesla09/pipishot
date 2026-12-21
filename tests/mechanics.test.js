@@ -223,7 +223,8 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     assert.ok(goals.size >= 5)
   }
   assert.ok(seqA[0].goals[0] >= 72, `calm stage 0 should require >=72%, got ${seqA[0].goals[0]}`)
-  assert.ok(levelAt(5, 0).goals[0] >= 72, `calm stage 5 should require >=72%, got ${levelAt(5, 0).goals[0]}`)
+  const stage5 = levelAt(5, 0)
+  assert.ok(stage5.pest && stage5.timeLimit === 15, 'enclosed WC stage 5 (room 12) should be a 15s pest stage')
 })
 
 test('self-hit triggers wild flailing (both feet hop & far hand waves) without touching normal pose', () => {

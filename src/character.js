@@ -157,6 +157,19 @@ const CHATTER = {
     accurate: ['Great, great. Excellent.', 'That’s right.'],
     boss: ['Oh, it’s the boss. Act natural.', 'Morning, boss. Lovely tiles.'],
     bossBlock: ['Nothing to see here, boss.', 'Eyes front, please, mate.'],
+    pest: [
+      'Ugh, flying cockroaches in here... 15 seconds to finish!',
+      'Wait for the bugs to leave before firing! Clock is ticking!',
+      'Creepy crawlies in this WC! Shoot fast while it is clear!',
+      'Spiders AND flying roaches?! Make this quick!',
+    ],
+    pestBlock: [
+      'AAAH! Flying cockroach!! Not peeing till it is gone!',
+      'Ew! Flying bug! Get it away from me!',
+      'Nope, nope, nope! Roach in the room — stream on hold!',
+      'I literally freeze when bugs fly in here!',
+      'Shoo!! Leave so I can finish already!',
+    ],
     hard: [
       'Oi, this map looks dodgy, mate. We might be toast!',
       'Crikey! This one looks proper hard, cobber.',
@@ -237,6 +250,19 @@ const CHATTER = {
     accurate: ['Bien, bien. Excelente.', 'Así se hace.'],
     boss: ['Es el jefe. Actúa con naturalidad.', 'Buenos días, jefe. Qué bonitos azulejos.'],
     bossBlock: ['Nada que ver aquí, jefe.', 'Mire al frente, por favor.'],
+    pest: [
+      'Ugh, cucarachas voladoras... ¡15 segundos para acabar!',
+      '¡Espera a que se vayan los bichos! ¡Corre el reloj!',
+      '¡Qué asco de baño! ¡Dispara rápido cuando esté despejado!',
+      '¿Arañas y cucarachas voladoras? ¡Hazlo rápido!',
+    ],
+    pestBlock: [
+      '¡¡AAAH!! ¡Cucaracha voladora! ¡No puedo hasta que se vaya!',
+      '¡Puaj! ¡Un bicho volando! ¡Que se aleje de mí!',
+      '¡Ni hablar! Hay bichos — chorro en pausa.',
+      '¡Me congelo cuando entran bichos aquí!',
+      '¡¡Fuera!! ¡Vete para que pueda terminar!',
+    ],
     hard: [
       '¡Ojo, este mapa pinta feo, colega!',
       'Madre mía, este está difícil de verdad.',

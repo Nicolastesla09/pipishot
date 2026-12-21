@@ -1,5 +1,6 @@
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT } from './dog.js'
+import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
 
 /* =================================================================================================
  * LEVEL DATA REFERENCE (everything below is plain JSON; physics is a pure function of (level, time))
@@ -421,7 +422,7 @@ export function calmGoalBonus(level) {
   const movingBumper = (level.bumpers || []).some((b) =>
     b.kind === 'pendulum' || b.kind === 'fan' || b.kind === 'slider',
   )
-  if (level.dog || level.boss || level.drunk || level.rope || level.move || movingBumper) return 0
+  if (level.dog || level.boss || level.pest || level.drunk || level.rope || level.move || movingBumper) return 0
   const wind = Math.abs(level.wind || 0)
   if ((!level.weather || level.weather === 'calm') && wind < 1.0) return 16
   if (!['storm', 'sandstorm', 'snow', 'cold'].includes(level.weather) && wind <= 2.0) return 10
@@ -575,9 +576,12 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
   if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : hasDog(index, seed)) {
     level.dog = dogOf(index, seed)
     level.timeLimit = DOG_TIME_LIMIT
+  } else if (PEST_ROOMS[level.room]) {
+    level.pest = pestOf(index, seed)
+    level.timeLimit = PEST_TIME_LIMIT
   }
-  // A guard-dog stage already has the clock against you: it never stacks with a drunk stickman.
-  const drunk = level.dog ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
+  // Timed dog/boss/pest stages already have the clock against you: they never stack with a drunk stickman.
+  const drunk = level.dog || level.pest ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
   if (drunk) level.drunk = drunk
   const bonus = calmGoalBonus(level)
   if (bonus > 0) {

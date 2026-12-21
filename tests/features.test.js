@@ -232,7 +232,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
         assert.equal(l.timeLimit, DOG_TIME_LIMIT)
         assert.equal(DOG_TIME_LIMIT, 15)
         assert.ok(!levelAt(i - 1, seed).dog, 'never two dog stages in a row')
-      } else if (!l.boss) assert.equal(l.timeLimit, undefined)
+      } else if (!l.boss && !l.pest) assert.equal(l.timeLimit, undefined)
     }
     assert.ok(dogs >= 15 && dogs <= 90, `seed ${seed}: ${dogs} dog stages in 300`)
   }
@@ -624,6 +624,83 @@ test('tankless and low toilets do not shatter drops in mid-air above their rear'
   assert.equal(hitAt145('smart'), null)
   assert.equal(hitAt145('squat'), null)
   assert.equal(hitAt145('classic'), 'lid')
+})
+
+test('flying pests scare the stickman (blocking stream), run on a 15s timer, and stay winnable', async () => {
+  const { PEST_ROOMS, pestState, PEST_TIME_LIMIT } = await import('../src/pests.js')
+  assert.equal(PEST_TIME_LIMIT, 15)
+  assert.ok(!PEST_ROOMS[26], 'office boss room 26 should not double as a pest room')
+  assert.ok(UI.en.pestWait && UI.es.pestWait && UI.en.pestNote && UI.es.pestNote)
+
+  // Schedule caps blocked time inside 15s and toggles clear/swarm states
+  const pest = { seed: 42 }
+  let blocked = 0, flips = 0, prev = false
+  for (let i = 0; i < 120 * 15; i++) {
+    const st = pestState(pest, i / 120)
+    if (st.active) blocked += 1 / 120
+    if (st.active !== prev) flips++
+    prev = st.active
+  }
+  assert.ok(blocked > 1.2 && blocked < 6.0, `pest blocks ${blocked.toFixed(1)}s of 15s`)
+  assert.ok(flips >= 2, 'bugs enter and leave several times')
+
+  // Gameplay rule: stage 5 (room 12) has pest + 15s timer, blocks shooting during swarm, cuts held stream
+  const g = new Game(5, false, null, { seed: 0 })
+  assert.ok(g.level.pest && g.timeLeft === 15 && !g.level.drunk)
+  while (!g.pestBlocked) g.step()
+  g.tap(true)
+  advance(g, 30)
+  assert.equal(g.spent, 0, 'scared stickman refuses to pee while bugs are present')
+  assert.equal(g.shotBlock, 'pestWait')
+  while (g.pestBlocked) g.step()
+  g.tap(true)
+  advance(g, 6)
+  assert.ok(g.spent > 0)
+  for (let n = 0; n < 1000 && !g.pestBlocked && !g.ended; n++) g.step()
+  assert.ok(g.pestBlocked)
+  g.step()
+  assert.equal(g.firing, false, 'active stream cuts immediately when bugs fly in')
+
+  // Timer expires cleanly at 1800 ticks (15.0 s)
+  const idle = new Game(5, false, null, { seed: 0 })
+  advance(idle, 1799)
+  assert.equal(idle.timeUp, false)
+  idle.step()
+  assert.equal(idle.timeUp, true)
+
+  // Winnability check on representative pest rooms (room 12, room 9, room 23)
+  for (const room of [12, 9, 23]) {
+    const index = Array.from({ length: 40 }, (_, i) => i).find((i) => levelAt(i, 0).room === room)
+    const run = new Game(index, false, null, { seed: 0 })
+    run.aspect = 1
+    const l = run.level
+    const player = bodyCollider(run)
+    const angles = [30, 36, 42, 48, 54, 60, 66, 72]
+    const aim = () => {
+      let bestErr = 0.22, best = null
+      for (const angle of angles)
+        for (let power = 40; power <= 100; power += 2) {
+          const f = predict(l, run.time, angle, power, run.stamina, player)
+          if (f.type !== 'water') continue
+          const err = Math.abs(f.path.at(-1).x - targetX(l, run.time + f.age))
+          if (err < bestErr) { bestErr = err; best = { angle, power } }
+        }
+      return best
+    }
+    for (let frame = 0; frame < 120 * 20 && !run.ended; frame++) {
+      if (run.spent < TANK && frame % 12 === 0) {
+        const shot = aim()
+        if (!shot) run.tap(false)
+        else {
+          run.angle = shot.angle
+          run.power = shot.power
+          if (!run.firing) run.tap(true)
+        }
+      }
+      run.step()
+    }
+    assert.ok(run.ended && run.rating >= 1, `pest room ${room} failed: ${run.accuracy}% / ${run.level.goals[0]}% at ${run.time.toFixed(1)}s`)
+  }
 })
 
 test('back inner-lip rim splash-back deflects inward while respecting MAX_LEAKS', () => {

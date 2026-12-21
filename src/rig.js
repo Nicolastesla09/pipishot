@@ -44,7 +44,8 @@ export function pose(g, t) {
   const drunk = g.level.drunk || 0
   const reel = drunk && g.motion ? drunk * (0.07 * Math.sin(t * 1.35 + 0.6) + 0.035 * Math.sin(t * 3.1)) : 0
   const loll = drunk && g.motion ? drunk * (0.2 * Math.sin(t * 1.9) + 0.1 * Math.cos(t * 4.3)) : 0
-  const fear = g.bossState?.looking ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
+  const fear = g.bossState?.looking || g.pestBlocked ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
+  const pestFear = g.pestBlocked && !zone ? (g.motion ? 1 : 0.6) : 0
   const recoil = g.motion ? g.kick : 0
   const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const hip = [
@@ -59,7 +60,8 @@ export function pose(g, t) {
       shiver + fear +
       windSway +
       reel +
-      balance * 0.13 +
+      balance * 0.13 -
+      pestFear * 0.14 +
       panic * ((zone === 'body' ? -0.34 : zone === 'leg' ? 0.18 : 0.24) + 0.16 * Math.sin(t * 32)),
     -0.22,
     1.02,
@@ -88,6 +90,16 @@ export function pose(g, t) {
     const out = [farShoulderOf(shoulders)[0] - 54 + balance * 6, farShoulderOf(shoulders)[1] - 20 - balance * 14]
     farHand = [farHand[0] + (out[0] - farHand[0]) * (1 - drinking), farHand[1] + (out[1] - farHand[1]) * (1 - drinking)]
   }
+  if (pestFear && g.motion && !drinking) {
+    const waveHand = [
+      shoulders[0] + 18 + 10 * Math.sin(t * 28),
+      shoulders[1] - 24 + 8 * Math.cos(t * 24),
+    ]
+    farHand = [
+      farHand[0] + (waveHand[0] - farHand[0]) * pestFear,
+      farHand[1] + (waveHand[1] - farHand[1]) * pestFear,
+    ]
+  }
   if (panic) {
     const flailHand = [
       shoulders[0] + 22 + 16 * Math.sin(t * 34),
@@ -101,7 +113,7 @@ export function pose(g, t) {
   let mood = 'focused'
   if (zone) mood = zone
   else if (g.endMood) mood = g.endMood
-  else if (g.bossState?.looking) mood = 'shocked'
+  else if (g.bossState?.looking || g.pestBlocked) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
   else if (g.firing) mood = g.stamina < 30 ? 'strained' : g.power >= 95 ? 'super_saiyan' : 'firing'

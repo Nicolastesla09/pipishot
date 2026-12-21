@@ -6,6 +6,7 @@ import { levelAt } from './levels.js'
 import { pickMood, pickSpeech, pickChatter } from './character.js'
 import { bossState } from './boss.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
+import { pestState } from './pests.js'
 import { defaultToilet, toiletMaterial } from './toilets.js'
 import { normalizeLang, roomName } from './i18n.js'
 import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
@@ -87,17 +88,32 @@ export class Game {
     this.lastSay = -99
     this.said = {}
     this.dogOut = false
+    this.pestOut = false
     this.mop = null
     if (opts.mop) this.startMop(opts.mop.done || 0)
   }
   get dogBlocked() {
     return !!this.level.dog && dogBlocks(this.level.dog, this.time)
   }
+  get pestState() {
+    return this.mop ? null : pestState(this.level.pest, this.time)
+  }
+  get pestBlocked() {
+    return !!this.pestState?.active
+  }
   get bossState() {
     return this.mop ? null : bossState(this.level.boss, this.time)
   }
   get shotBlock() {
-    return this.timeUp ? 'timeUpNote' : this.dogBlocked ? 'dogWait' : this.bossState?.looking ? 'bossWait' : ''
+    return this.timeUp
+      ? 'timeUpNote'
+      : this.dogBlocked
+        ? 'dogWait'
+        : this.bossState?.looking
+          ? 'bossWait'
+          : this.pestBlocked
+            ? 'pestWait'
+            : ''
   }
   interruptStream() {
     this.firing = false
@@ -362,7 +378,10 @@ export class Game {
     this.lastDeny = this.time
     this.flashEmote('shocked', 1.1)
     this.feedback('deny')
-    if (!this.timeUp) this.say(this.level.boss ? 'bossBlock' : 'dogBlock', { priority: 3, duration: 2.2, cool: 2.4 })
+    if (!this.timeUp) {
+      const cat = this.level.boss ? 'bossBlock' : this.pestBlocked ? 'pestBlock' : 'dogBlock'
+      this.say(cat, { priority: 3, duration: 2.2, cool: 2.4 })
+    }
   }
   // Splash-back: drops landing on either inner lip (front or back) of the rim realistically split:
   // some deflect inward into the bowl, others mist outward. Total inward leaks stay capped at 8%.
@@ -577,6 +596,14 @@ export class Game {
       if (out && !this.dogOut) this.feedback('bark')
       this.dogOut = out
     }
+    if (this.level.pest) {
+      const pOut = this.pestBlocked
+      if (pOut && !this.pestOut) {
+        this.feedback('deny')
+        this.say('pestBlock', { priority: 3, duration: 2.2, cool: 2.8 })
+      }
+      this.pestOut = pOut
+    }
     if (this.shotBlock && this.firing) {
       this.interruptStream()
       this.denyShot()
@@ -587,7 +614,19 @@ export class Game {
       const hard =
         this.index >= 8 &&
         ((lvl.bumpers?.length || 0) >= 2 || lvl.rope || Math.abs(lvl.wind || 0) >= 4 || (lvl.wall && lvl.bumpers))
-      const cat = lvl.drunk >= 0.67 ? 'drunkHeavy' : lvl.drunk ? 'drunk' : lvl.dog ? 'dog' : lvl.boss ? 'boss' : hard ? 'hard' : ''
+      const cat = lvl.drunk >= 0.67
+        ? 'drunkHeavy'
+        : lvl.drunk
+          ? 'drunk'
+          : lvl.dog
+            ? 'dog'
+            : lvl.boss
+              ? 'boss'
+              : lvl.pest
+                ? 'pest'
+                : hard
+                  ? 'hard'
+                  : ''
       if (cat) this.say(cat, { priority: 3, duration: 3.6 })
     }
     if (lvl.timeLimit && !this.said.hurry && this.timeLeft < 5 && this.time > 0) {
