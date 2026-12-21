@@ -153,6 +153,10 @@ export const SPEECH = {
 // rate-limits them (see Game.say) so the stickman is chatty but never spams.
 const CHATTER = {
   en: {
+    confused: ['Well, this is awkward.', 'Hang on, where did that go?'],
+    accurate: ['Great, great. Excellent.', 'That’s right.'],
+    boss: ['Oh, it’s the boss. Act natural.', 'Morning, boss. Lovely tiles.'],
+    bossBlock: ['Nothing to see here, boss.', 'Eyes front, please, mate.'],
     hard: [
       'Oi, this map looks dodgy, mate. We might be toast!',
       'Crikey! This one looks proper hard, cobber.',
@@ -214,6 +218,10 @@ const CHATTER = {
     revive: ['Back from the dead, with a mop!', 'Second chance, mate. Do not waste it!'],
   },
   es: {
+    confused: ['Bueno, qué situación.', 'Un momento, ¿adónde fue eso?'],
+    accurate: ['Bien, bien. Excelente.', 'Así se hace.'],
+    boss: ['Es el jefe. Actúa con naturalidad.', 'Buenos días, jefe. Qué bonitos azulejos.'],
+    bossBlock: ['Nada que ver aquí, jefe.', 'Mire al frente, por favor.'],
     hard: [
       '¡Ojo, este mapa pinta feo, colega!',
       'Madre mía, este está difícil de verdad.',

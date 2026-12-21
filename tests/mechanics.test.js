@@ -555,6 +555,7 @@ test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses
     retried: false,
     active: false,
     revived: false,
+    cleaning: null,
   })
   assert.notEqual(mid.seed, seed)
   assert.equal(reloadPenalty({}), null)

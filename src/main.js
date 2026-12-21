@@ -317,6 +317,7 @@ function updateStageHUD() {
   const mop = game.mop
   const key = mop ? lang + mop.done + (mop.cleaning ? 'b' : 'i') : ''
   if (key !== lastMop) {
+    for (const id of ['angle', 'power', 'drink', 'support']) $(id).disabled = !!mop
     $('fire').hidden = !!mop
     $('mop').hidden = !mop
     if (mop) {
@@ -435,11 +436,11 @@ function start(index, keepToilet = false, mop = false) {
   if (modal.open) modal.close()
   document.activeElement?.blur()
   const toilet =
-    keepToilet && lastToilet
+    mop?.toilet || (keepToilet && lastToilet
       ? lastToilet
       : lastToilet === null
         ? defaultToilet(index)
-        : pickRandomToilet(lastToilet)
+        : pickRandomToilet(lastToilet))
   lastToilet = toilet
   game = new Game(index, !matchMedia('(prefers-reduced-motion: reduce)').matches, toilet, {
     seed: data.seed,
@@ -452,7 +453,7 @@ function start(index, keepToilet = false, mop = false) {
   game.feedback = (event) => {
     audio.play(event)
     if (event === 'deny' && !game.mop) {
-      $('notice').textContent = t(lang, game.timeUp ? 'timeUpNote' : 'dogWait')
+      $('notice').textContent = t(lang, game.shotBlock || 'timeUpNote')
       game.noticeEnd = game.time + 1.8
     }
   }
@@ -470,6 +471,7 @@ function start(index, keepToilet = false, mop = false) {
   draw(game)
   const note = mop
     ? t(lang, 'revivedNote')
+    : game.level.boss ? t(lang, 'bossNote')
     : game.level.dog
       ? t(lang, 'dogNote', { n: game.level.timeLimit })
       : game.drunkLevel
@@ -544,8 +546,10 @@ function shoot(source) {
   if (trigger !== null || paused || game.spent >= TANK) return
   trigger = source
   game.tap(true)
-  fire.classList.add('held')
-  audio.flow(game.activePower)
+  if (game.firing) {
+    fire.classList.add('held')
+    audio.flow(game.activePower)
+  }
 }
 
 // World board state: undefined = loading, null = offline, object = last answer from the server.
@@ -571,6 +575,7 @@ function show(mode, keep = false) {
   const focused = keep ? document.activeElement?.closest?.('#panel [data-action]')?.dataset.action : null
   paused = true
   drag = null
+  game.interruptStream()
   stop()
   audio.ambientWeather('calm', 0)
   currentDialog = mode
@@ -641,7 +646,7 @@ function action(name) {
       const res = reviveRun(data, game)
       if (!res.ok) break
       save()
-      start(res.index, true, true)
+      start(res.index, true, data.run.cleaning)
       break
     }
     case 'resume':
@@ -719,7 +724,7 @@ for (const id of ['angle', 'power']) {
   $(id).oninput = () => adjust($('angle').value, $('power').value)
 }
 scene.onpointerdown = (e) => {
-  if (paused || drag || e.button !== 0) return
+  if (paused || game.mop || drag || e.button !== 0) return
   scene.setPointerCapture(e.pointerId)
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: game.angle, power: game.power }
   scene.style.cursor = 'grabbing'
@@ -762,7 +767,8 @@ document.addEventListener('keydown', (e) => {
     if (e.repeat && e.code === 'Space') e.preventDefault()
     return
   }
-  if (game.mop && (e.code === 'Space' || e.code === 'Enter')) {
+  if (game.mop && (!e.target.closest('button') || e.target.closest('#mop')) &&
+    (e.code === 'Space' || e.code === 'Enter')) {
     e.preventDefault()
     if (!e.repeat) pressMop()
     return
@@ -774,7 +780,7 @@ document.addEventListener('keydown', (e) => {
     return
   }
   const arrows = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }
-  if (arrows[e.code]) {
+  if (arrows[e.code] && !game.mop) {
     if (e.target.tagName === 'INPUT') return
     e.preventDefault()
     const [a, p] = arrows[e.code]
@@ -797,7 +803,8 @@ document.addEventListener('keyup', (e) => {
   if (trigger === e.code) stop()
 })
 function loseFocus() {
-  if (!paused && (game.firing || game.drops.length || game.level.move)) show('pause')
+  if (!paused && (game.firing || game.drops.length || game.level.move || game.level.timeLimit || game.mop)) show('pause')
+  game.interruptStream()
   stop()
   drag = null
 }
@@ -880,10 +887,10 @@ function govern(now, dt) {
 // used) and keep the saved inventory current, so a reload cannot be used as a free retry.
 function syncActiveRun(now) {
   const run = data.run
-  if (game.ended) return
+  if (game.ended || game.mop || game.cleared) return
   let dirty = false
   if (!run.active) {
-    if (game.spent <= 0 && !game.supportActive) return
+    if (game.spent <= 0 && !game.supportActive && !game.level.timeLimit) return
     run.active = true
     dirty = true
   } else if (run.bottles !== game.bottles || run.supports !== game.supports) dirty = true
@@ -915,9 +922,16 @@ function frame(now) {
     syncActiveRun(now)
     updateHUD()
     updateEnvHUD(false)
+    if (!game.firing) fire.classList.remove('held')
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
     draw(game)
+    if (game.mop && data.run.cleaning && game.mop.done !== data.run.cleaning.done) {
+      data.run.cleaning.done = game.mop.done
+      save()
+    }
     if (game.mop?.complete) {
+      data.run.cleaning = null
+      save()
       game.endMop()
       lastSpent = lastBottles = -1
       $('notice').textContent = t(lang, 'mopReady')
@@ -936,7 +950,7 @@ applyLangUI()
 const abandonedOnLoad = settleAbandoned(data)
 const reloaded = reloadPenalty(data)
 if (reloaded || abandonedOnLoad) save()
-start(data.run.round || 0)
+start(data.run.round || 0, false, data.run.cleaning)
 if (reloaded) {
   $('notice').textContent = t(lang, reloaded === 'retry' ? 'reloadRetryNote' : 'reloadLostNote')
   game.noticeEnd = game.time + 4

@@ -83,7 +83,8 @@ export const WEATHER_META = {
 export const WEATHER_KINDS = Object.keys(WEATHER_META)
 
 // Star-field rooms: no floating dust and no climate tint over the sky.
-const SPACE_ROOMS = new Set([13, 19])
+const SPACE_ROOMS = new Set([13, 19, 34, 36])
+const OFFICE_ROOMS = [20, 25, 26]
 
 // Compact builders for obstacle entries (the output is the plain data documented above).
 const ceil = (y = 4.15, x1 = 4.6, x2 = 11.1, bounce = 0.85) => ({ kind: 'ceiling', x1, y1: y, x2, y2: y, bounce })
@@ -305,6 +306,9 @@ const CAMPAIGN = [
   },
 ]
 
+// Keep the original twenty room IDs and the layout/physics of every campaign slot.
+for (let slot = 20; slot < CAMPAIGN.length; slot++) CAMPAIGN[slot].room = slot
+
 const WEATHER_CYCLE = ['wind', 'sandstorm', 'fog', 'cold', 'heat', 'rain', 'snow', 'storm', 'lowgrav', 'humid']
 
 function makeRng(seed) {
@@ -474,7 +478,7 @@ function makeEndless(index, seed, prev) {
   const base = CAMPAIGN[from]
   // Climate from the layout's family, then a room that suits it; never the previous room or climate.
   const weather = pickFrom(COMPAT[base.weather].filter((w) => w !== prev.weather))
-  const allRooms = [...Array(ROOM_COUNT).keys()]
+  const allRooms = [...Array(20).keys()]
   const roomPool = roped ? ROPE_ROOMS : random() < 0.75 ? ROOMS_FOR[weather] : allRooms
   const room = pickFrom(roomPool.filter((r) => r !== prev.room))
   const jitter = (v, k) => Math.round((v + (random() - 0.5) * 2 * k) * 100) / 100
@@ -533,7 +537,15 @@ function rawLevel(index, seed = 0) {
 // (from stage 15) and a drunk stickman (from stage 7). Both are seeded, so a retry meets the same stage.
 export function levelAt(index, seed = 0, lang = 'en') {
   const level = cloneLevel(rawLevel(index, seed), lang)
-  if (hasDog(index, seed)) {
+  if (index < TOTAL_LEVELS) {
+    const variant = OFFICE_ROOMS.indexOf(level.room)
+    if (variant !== -1) {
+      level.boss = { variant }
+      level.timeLimit = DOG_TIME_LIMIT
+      return level
+    }
+  }
+  if (index < TOTAL_LEVELS ? campaignDogs(seed).has(index) : hasDog(index, seed)) {
     level.dog = dogOf(index, seed)
     level.timeLimit = DOG_TIME_LIMIT
   }
@@ -620,4 +632,22 @@ export const DEMO_LEVELS = {
 }
 export function demoLevel(name, lang = 'en') {
   return cloneLevel(DEMO_LEVELS[name], lang)
+}
+
+const dogOrders = new Map()
+function campaignDogs(seed) {
+  if (dogOrders.has(seed)) return dogOrders.get(seed)
+  if (dogOrders.size > 32) dogOrders.clear()
+  const eligible = []
+  for (let index = 14; index < TOTAL_LEVELS; index++) {
+    if (!OFFICE_ROOMS.includes(CAMPAIGN[campaignSlot(index, seed)].room)) eligible.push(index)
+  }
+  const dogs = new Set(eligible.filter((index) => hasDog(index, seed)))
+  if (!dogs.size) {
+    // Reserve a dog before the last slot so the endless boundary stays unchanged.
+    const pool = eligible.filter((index) => index < TOTAL_LEVELS - 1)
+    dogs.add(pool[Math.floor(makeRng(seed ^ 0x362972af)() * pool.length)])
+  }
+  dogOrders.set(seed, dogs)
+  return dogs
 }

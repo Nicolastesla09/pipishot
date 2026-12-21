@@ -6,18 +6,19 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 
 ## Features
 
-- **Mysterious Shuffled Stages**: 40 handcrafted stages in four tiers (tutorial, easy, medium, hard, expert) over 20 rooms and 11 climates, with tightrope, moving-obstacle and bank-shot layouts, plus endless procedural stages beyond. Every career gets its own seeded shuffle inside each tier (the tutorial stays first, no two neighbours share a room or a climate), hides future locked stages, and omits total stage counts so every new room is a surprise.
+- **Mysterious Shuffled Stages**: 40 handcrafted stages in four tiers (tutorial, easy, medium, hard, expert) across 40 distinct rooms and 11 climates, with tightrope, moving-obstacle and bank-shot layouts, plus endless procedural stages beyond. Every career gets its own seeded shuffle inside each tier (the tutorial stays first, no two neighbours share a room or a climate), hides future locked stages, and omits total stage counts so every new room is a surprise.
 - **Live Physics Telemetry**: Real-time velocity (`v` / `v₀`, `vₓ`, `vᵧ`) and acceleration (`a`, `aₓ`, `aᵧ`) readout in the HUD alongside launch vectors drawn directly on the canvas.
 - **10 Environments & 5 Active Weather Effects**: Tropical Garden, Rainy Tokyo Night, Autumn Maple Dusk, Aquarium Hall, Sandstorm Desert, Misty Alpine Peak, Arctic Ice Chamber, Volcanic Sauna, Gale Rooftop, and Underground Pool Hall. Weather dynamically alters drag, launch speed, upward thermals, aim sway/shivering, stamina drain, and ambient visuals.
 - **Billiards Bank-Shot Obstacles**: Ceilings, backwalls, and angled reflective cushions let players ricochet the stream around barriers like pool bank shots, complete with impact flash sparks, bounce path markers, and clack audio.
 - **7 Randomized Toilets**: Classic Porcelain, 24K Golden Throne, Smart Bidet, Cyberpunk Neon, Ice Crystal, Rustic Oak, and Royal Jade — rotated randomly (never repeating back-to-back) on each stage transition while matching the exact ceramic collider.
 - **Expressive Stickman & Localized Speech**: 5 random win moods, 5 random lose moods, weather-reactive animations (shivering, sweating, squinting, bracing), self-hit reactions (`head`, `body`, `leg`), and a single comic speech bubble at stage end (win/lose quote) in EN/ES.
-- **Revive & Scrub**: lose a stage with 3+ drinks and, once per run, you can revive for 3 drinks: the stickman (sad face) runs to the bowl and scrubs it; tap **Scrub** three times (~1.1 s each), then the same stage restarts. The streak and run score are kept.
-- **Guard Dog stages**: from stage 15, about one stage in seven brings a dog that runs out and barks. While it is out you cannot pee (a running stream is cut); it runs in and out at random, and a **15 s clock** is on. Never two in a row.
-- **Drunk stickman**: from stage 7, about a third of stages (never together with the dog) have a tipsy-to-hammered stickman (stars circle his head, body reels) and the stream sways; the preview arc sways with it.
+- **Revive & Scrub**: lose a stage with 3+ drinks and, once per run, you can revive for 3 drinks: the stickman (sad face) runs to the bowl and scrubs it; tap **Scrub** three times (~1.1 s each), then the same stage restarts. Completed passes survive a reload. The streak and run score are kept.
+- **Guard Dog stages**: from stage 15, about one stage in seven brings a dog that runs out and barks. While it is out you cannot pee (a running stream is cut); it runs in and out at random, and a **15 s clock** is on. At least one appears per campaign. Never two in a row.
+- **Office Boss stages**: Three office washrooms have a 15-second clock. Fire while the boss looks away.
+- **Drunk stickman**: from stage 7, about a third of stages (never together with the dog or boss) have a tipsy-to-hammered stickman (stars circle his head, body reels) and the stream sways; the preview arc sways with it.
 - **Splash-back**: a drop that lands on the inner lip of the bowl rim sometimes falls in (chance rises near the lip, capped at 8% of the tank). The bowl and crosswind now jump at most twice per stage (3rd and 6th burst).
 - **Chatty stickman**: British/Australian/American slang remarks on hard stages, drunk or dog stages, low water, lucky splash-back, scrubbing, and telling-offs when you hit his head, body or feet (EN/ES).
-- **Room materials**: obstacles are drawn in the surface of their room (steel, ice, planks, basalt, moss, sandstone, neon, circus boards, tile); every room hosts exactly two campaign stages.
+- **Room materials**: obstacles are drawn in the surface of their room (steel, ice, planks, basalt, moss, sandstone, neon, circus boards, tile); each campaign room appears once.
 - **Audio & Mobile Haptics**: Synthesized Web Audio for spray, surface splashes, billiards bounces, weather ambience, flush chimes, and win/lose fanfares, plus `navigator.vibrate` haptic patterns with a toggle in the Pause menu.
 
 ## How to Play

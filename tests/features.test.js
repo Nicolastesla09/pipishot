@@ -65,8 +65,8 @@ test('the Run Over dialog offers Revive only when it is allowed (en + es)', () =
   data.run.bottles = 3
   const g = lostGame(data)
   g.score = undefined
-  assert.match(results(g, data, 'en'), /data-action="revive"[^>]*>.*Revive \(−3 drinks\)/)
-  assert.match(results(g, data, 'es'), /Revivir \(−3 bebidas\)/)
+  assert.match(results(g, data, 'en'), /data-action="revive"[^>]*>.*Scrub for \+1 life \(−3 drinks\)/)
+  assert.match(results(g, data, 'es'), /Fregar por \+1 vida \(−3 bebidas\)/)
   data.run.bottles = 2
   assert.doesNotMatch(results(g, data, 'en'), /data-action="revive"/)
   data.run.bottles = 5
@@ -180,14 +180,14 @@ test('rim splash-back: some drops on the inner lip fall in, by chance, capped at
   for (let i = 0; i < MAX_LEAKS + 10; i++) capped.splash(lipDrop(capped), hit)
   assert.equal(capped.hits, MAX_LEAKS)
   assert.ok(MAX_LEAKS / TANK <= 0.08)
-  // With real randomness the rate sits between "never" and "always"
+  // Sample the full probability interval deterministically.
   let wins = 0
   for (let i = 0; i < 400; i++) {
-    const g = new Game(9, false, 'classic')
+    const g = new Game(9, false, 'classic', { rand: () => i / 400 })
     g.splash(lipDrop(g), hit)
     wins += g.hits
   }
-  assert.ok(wins > 40 && wins < 300, 'leak rate ' + wins / 400)
+  assert.ok(wins >= 12 && wins <= 60, 'leak rate ' + wins / 400)
 })
 
 test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s clock ends the stage', () => {
@@ -201,7 +201,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
         assert.equal(l.timeLimit, DOG_TIME_LIMIT)
         assert.equal(DOG_TIME_LIMIT, 15)
         assert.ok(!levelAt(i - 1, seed).dog, 'never two dog stages in a row')
-      } else assert.equal(l.timeLimit, undefined)
+      } else if (!l.boss) assert.equal(l.timeLimit, undefined)
     }
     assert.ok(dogs >= 15 && dogs <= 90, `seed ${seed}: ${dogs} dog stages in 300`)
   }
@@ -225,7 +225,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
 
   // Find a dog stage and check the gameplay rules
   let index = 14
-  while (!hasDog(index, 0)) index++
+  while (!levelAt(index, 0).dog) index++
   const g = new Game(index, false, null, { seed: 0 })
   assert.ok(g.level.dog)
   assert.equal(g.timeLeft, 15)
@@ -240,7 +240,8 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
   g.tap(true)
   advance(g, 6)
   assert.ok(g.spent > 0)
-  while (!g.dogBlocked) g.step()
+  for (let n = 0; n < 1000 && !g.dogBlocked && !g.ended; n++) g.step()
+  assert.ok(g.dogBlocked)
   g.step()
   assert.equal(g.firing, false, 'a running stream is cut when the dog appears')
   // clock: at 15 s without reaching the goal the stage is lost
@@ -255,7 +256,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
 test('guard-dog stages can be cleared inside 15 seconds by a patient player', () => {
   const found = []
   for (const seed of [0, 1, 2, 3]) {
-    for (let i = 14; i < 160 && found.length < 6; i++) if (hasDog(i, seed)) found.push([i, seed])
+    for (let i = 14; i < 160 && found.length < 6; i++) if (levelAt(i, seed).dog) found.push([i, seed])
   }
   assert.ok(found.length >= 4)
   for (const [index, seed] of found) {
@@ -437,17 +438,17 @@ test('chatter: every category exists in EN and ES with several lines; self-hits 
   assert.ok(CHATTER.en.drunkHeavy.includes(hard.speech.text), hard.speech.text)
 })
 
-test('every room has a surface material; the campaign hosts each room exactly twice', () => {
+test('every room has a surface material; the campaign visits each room exactly once', () => {
   const kinds = new Set()
-  for (let room = 0; room < 20; room++) kinds.add(materialOfRoom(room))
+  for (let room = 0; room < 40; room++) kinds.add(materialOfRoom(room))
   for (const k of ['tile', 'metal', 'ice', 'wood', 'neon', 'circus'])
     assert.ok(kinds.has(k), 'material ' + k + ' is used')
   assert.equal(materialOfRoom(13), 'metal', 'spaceship lab')
   assert.equal(materialOfRoom(14), 'ice', 'ice cave')
   assert.equal(materialOfRoom(16), 'wood', 'ship deck')
-  const counts = new Array(20).fill(0)
+  const counts = new Array(40).fill(0)
   for (let i = 0; i < 40; i++) counts[levelAt(i).room]++
-  assert.deepEqual(counts, new Array(20).fill(2))
+  assert.deepEqual(counts, new Array(40).fill(1))
 })
 
 test('new UI strings exist in EN and ES', () => {
@@ -458,4 +459,66 @@ test('new UI strings exist in EN and ES', () => {
     assert.ok(UI.en[key] && UI.es[key], key)
   }
   assert.equal(DOG_SHARE > 0.1 && DOG_SHARE < 0.3, true)
+})
+
+test('every campaign has 40 distinct rooms, three bosses, and a dog from room 15', () => {
+  for (let seed = 0; seed <= 1000; seed++) {
+    const levels = Array.from({ length: 40 }, (_, index) => levelAt(index, seed))
+    assert.equal(new Set(levels.map(l => l.room)).size, 40)
+    assert.equal(levels.filter(l => l.boss).length, 3)
+    assert.ok(levels.slice(14).some(l => l.dog))
+    levels.forEach((level, index) => {
+      if (index < 6) assert.ok(!level.drunk)
+      if (index < 14) assert.ok(!level.dog)
+      if (level.dog || level.boss) assert.equal(level.timeLimit, 15)
+      if (level.boss) assert.ok(!level.dog && !level.drunk)
+    })
+  }
+})
+
+test('a paid scrub survives save/load and rejects other actions', () => {
+  const data = career({ seed: 1 })
+  const lost = new Game(0, false, 'classic')
+  lost.ended = true
+  assert.equal(reviveRun(data, lost).ok, true)
+  data.run.cleaning.done = 2
+  const loaded = career(JSON.parse(JSON.stringify(data)))
+  const attempt = new Game(0, false, loaded.run.cleaning.toilet, {
+    mop: loaded.run.cleaning, bottles: loaded.run.bottles,
+  })
+  assert.equal(attempt.mop.done, 2)
+  assert.equal(attempt.useSupport(), false)
+  assert.equal(attempt.drink(), false)
+  attempt.endMop()
+  assert.ok(attempt.mop)
+  assert.equal(attempt.mopPress(), true)
+  assert.equal(attempt.mopPress(), false)
+  advance(attempt, 200)
+  assert.equal(attempt.mop.done, 3)
+  attempt.endMop()
+  assert.equal(attempt.mop, null)
+  assert.equal(loaded.run.bottles, 0)
+  assert.equal(reviveRun(loaded, lost).ok, false)
+})
+
+test('a boss cuts a held stream and the deadline is exactly 1800 ticks', () => {
+  const index = Array.from({length: 40}, (_, i) => i).find(i => levelAt(i).boss)
+  const game = new Game(index, false)
+  while (!game.bossState.looking) game.step()
+  game.tap(true)
+  assert.equal(game.spent, 0)
+  while (game.bossState.looking) game.step()
+  game.tap(true)
+  assert.ok(game.firing)
+  for (let i = 0; i < 600 && !game.bossState.looking && !game.ended; i++) game.step()
+  assert.ok(game.bossState.looking)
+  game.step()
+  assert.equal(game.firing, false)
+  const idle = new Game(index, false)
+  advance(idle, 1799)
+  assert.equal(idle.timeUp, false)
+  idle.step()
+  assert.equal(idle.timeUp, true)
+  idle.tap(true)
+  assert.equal(idle.spent, 0)
 })

@@ -696,7 +696,7 @@ function head(b, p, t) {
 function mopProp(b, p, t) {
   const { c, fill, stroke, oval } = b
   const [gx, gy] = p.grip
-  const active = p.mop.progress > 0 && p.mop.progress < 1
+  const active = p.mop.progress >= 0.34 && p.mop.progress <= 0.66
   c.save()
   c.translate(gx, gy)
   c.rotate(0.95 + (active ? p.mop.swing * 0.42 : 0.04 * Math.sin(t * 2)))

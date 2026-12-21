@@ -121,6 +121,7 @@ function defaultRun() {
     retried: false,
     active: false,
     revived: false,
+    cleaning: null,
   }
 }
 
@@ -136,6 +137,7 @@ export function reviveRun(data, game) {
   if (!canRevive(data, game)) return { ok: false }
   data.run.bottles -= REVIVE_COST
   data.run.revived = true
+  data.run.cleaning = { round: game.index, done: 0, toilet: game.toilet }
   data.run.retried = true
   data.run.active = false
   data.run.supports = Math.max(0, Math.min(MAX_ITEMS, game.supports))
@@ -153,7 +155,7 @@ export function resetRun(data) {
 // Refused once used, or after the stage has ended (the result is already settled).
 export function retryRun(data, game) {
   if (!data.run) data.run = defaultRun()
-  if (game.ended) return { ok: false, reason: 'ended' }
+  if (game.ended || game.mop || game.timeUp) return { ok: false, reason: 'ended' }
   if (data.run.retried) return { ok: false, reason: 'used' }
   data.run.streak = 0
   data.run.retried = true
@@ -224,6 +226,9 @@ export function career(stored) {
           retried: rawRun.retried === true,
           active: rawRun.active === true,
           revived: rawRun.revived === true,
+          cleaning: rawRun.revived === true && rawRun.cleaning?.round === rawRun.round &&
+            Number.isInteger(rawRun.cleaning?.done) && rawRun.cleaning.done >= 0 && rawRun.cleaning.done <= 3 &&
+            typeof rawRun.cleaning.toilet === 'string' ? { ...rawRun.cleaning } : null,
         }
       : defaultRun()
   const bestScore = Math.max(

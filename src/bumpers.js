@@ -182,6 +182,12 @@ const ROOM_THEME = {
   0: 'wood', 1: 'neon', 2: 'wood', 3: 'tile', 4: 'sandstone', 5: 'ice', 6: 'ice', 7: 'basalt', 8: 'metal', 9: 'tile',
   10: 'circus', 11: 'neon', 12: 'metal', 13: 'metal', 14: 'ice', 15: 'mossy', 16: 'wood', 17: 'neon', 18: 'metal', 19: 'metal',
 }
+Object.assign(ROOM_THEME, {
+  20: 'tile', 21: 'metal', 22: 'sandstone', 23: 'tile', 24: 'ice',
+  25: 'tile', 26: 'tile', 27: 'circus', 28: 'metal', 29: 'moss',
+  30: 'metal', 31: 'wood', 32: 'sandstone', 33: 'wood', 34: 'metal',
+  35: 'ice', 36: 'metal', 37: 'moss', 38: 'metal', 39: 'ice',
+})
 export const materialOfRoom = (room) => ROOM_THEME[room] || 'tile'
 let TH = THEMES.tile
 const useTheme = (room) => (TH = THEMES[materialOfRoom(room)] || THEMES.tile)

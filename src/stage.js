@@ -7,6 +7,7 @@ import { drawBumpers, obstruction } from './bumpers.js'
 import { drawRope } from './circus.js'
 import { floorWater, aim, stream } from './water.js'
 import { toiletSprite } from './toilets.js'
+import { drawBoss } from './bossart.js'
 import { drawDog } from './dogart.js'
 
 const canvas = document.querySelector('#scene')
@@ -353,10 +354,11 @@ export function draw(g) {
   if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false, level.room)
   drawBowl(m, t, tx, lift, g.toilet)
   if (g.mop) mopSparkle(m, g, tx, lift, t)
-  drawDog(b, m, g, t)
+  if (!g.mop) drawDog(b, m, g, t)
+  drawBoss(b, m, g)
   const p = drawActor(m, g, t)
   foregroundWeather(b, m, t, level)
-  if ((!g.firing || g.supportActive) && !g.ended && g.spent < TANK && !g.mop && !g.dogBlocked && !g.timeUp)
+  if ((!g.firing || g.supportActive) && !g.ended && g.spent < TANK && !g.mop && !g.shotBlock)
     aim(b, m, g, forecast, t)
   stream(b, m, g)
   drawSpeech(b, m, g, p)
