@@ -5,7 +5,7 @@ import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, fly, RI
 import { bodyCollider, cleaningPose, pose } from '../src/rig.js'
 import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
 import { results } from '../src/dialogs.js'
-import { levelAt } from '../src/levels.js'
+import { levelAt, BOSS_TIME_LIMIT } from '../src/levels.js'
 import { hasDog, dogPosition, dogBlocks, DOG_TIME_LIMIT, DOG_ROOMS, drunkOf, DOG_SHARE } from '../src/dog.js'
 import { CHATTER, CHATTER_CATEGORIES, pickChatter } from '../src/character.js'
 import { materialOfRoom } from '../src/bumpers.js'
@@ -221,7 +221,7 @@ test('rim splash-back: some drops on the inner lip fall in, by chance, capped at
   assert.ok(wins >= 12 && wins <= 60, 'leak rate ' + wins / 400)
 })
 
-test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s clock ends the stage', () => {
+test('guard dog: stages 15+ only, never back to back, blocks the stream, 25 s clock ends the stage', () => {
   for (const seed of [0, 1, 7, 99, 20240607]) {
     let dogs = 0
     for (let i = 0; i < 300; i++) {
@@ -231,7 +231,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
         dogs++
         assert.ok(DOG_ROOMS.has(l.room), `dog in room ${l.room}: only at home or in a public restroom`)
         assert.equal(l.timeLimit, DOG_TIME_LIMIT)
-        assert.equal(DOG_TIME_LIMIT, 15)
+        assert.equal(DOG_TIME_LIMIT, 25)
         assert.ok(!levelAt(i - 1, seed).dog, 'never two dog stages in a row')
       } else if (!l.boss && !l.pest) assert.equal(l.timeLimit, undefined)
     }
@@ -239,19 +239,19 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
     assert.ok(dogs >= 1 && dogs <= 40, `seed ${seed}: ${dogs} dog stages in 300`)
   }
   assert.deepEqual(levelAt(40, 5), levelAt(40, 5), 'deterministic per seed')
-  // Schedule: indoors at first, comes and goes, and is outside well under half of the 15 s
+  // Schedule: indoors at first, comes and goes, and is outside well under half of the 25 s
   const dog = { seed: 4242 }
   assert.equal(dogBlocks(dog, 0), false)
   let blocked = 0,
     flips = 0,
     prev = false
-  for (let t = 0; t < 15; t += 0.01) {
+  for (let t = 0; t < 25; t += 0.01) {
     const b = dogBlocks(dog, t)
     if (b) blocked += 0.01
     if (b !== prev) flips++
     prev = b
   }
-  assert.ok(blocked > 1.5 && blocked < 6.5, 'dog blocks ' + blocked.toFixed(1) + ' s of 15')
+  assert.ok(blocked > 2 && blocked < 10, 'dog blocks ' + blocked.toFixed(1) + ' s of 25')
   assert.ok(flips >= 4, 'it runs out and in several times')
   for (const p of [0, 3, 7, 11]) assert.ok(dogPosition(dog, p) >= 0 && dogPosition(dog, p) <= 1)
   assert.equal(dogPosition(null, 3), 0)
@@ -261,7 +261,7 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
   while (!levelAt(index, 0).dog) index++
   const g = new Game(index, false, null, { seed: 0 })
   assert.ok(g.level.dog)
-  assert.equal(g.timeLeft, 15)
+  assert.equal(g.timeLeft, 25)
   // find a moment when the dog is out and press: nothing is fired
   while (!g.dogBlocked) g.step()
   g.tap(true)
@@ -277,16 +277,16 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
   assert.ok(g.dogBlocked)
   g.step()
   assert.equal(g.firing, false, 'a running stream is cut when the dog appears')
-  // clock: at 15 s without reaching the goal the stage is lost
+  // clock: at 25 s without reaching the goal the stage is lost
   const timed = new Game(index, false, null, { seed: 0 })
-  advance(timed, 120 * 16)
+  advance(timed, 120 * 26)
   assert.equal(timed.timeUp, true)
   assert.ok(timed.ended && timed.rating === 0, 'timed out')
   assert.ok(timed.endQuote.length > 0)
   assert.equal(timed.spent, 0, 'idle player never fired')
 })
 
-test('guard-dog stages can be cleared inside 15 seconds by a patient player', () => {
+test('guard-dog stages can be cleared inside 25 seconds by a patient player', () => {
   const found = []
   for (const seed of [0, 1, 2, 3]) {
     for (let i = 14; i < 160 && found.length < 6; i++) if (levelAt(i, seed).dog) found.push([i, seed])
@@ -313,7 +313,7 @@ test('guard-dog stages can be cleared inside 15 seconds by a patient player', ()
         }
       return best
     }
-    for (let frame = 0; frame < 120 * 20 && !g.ended; frame++) {
+    for (let frame = 0; frame < 120 * 30 && !g.ended; frame++) {
       if (g.spent < TANK && frame % 12 === 0) {
         if (g.stamina < 60 && g.bottles > 0) g.drink()
         const shot = aim()
@@ -328,7 +328,7 @@ test('guard-dog stages can be cleared inside 15 seconds by a patient player', ()
     }
     assert.ok(g.ended)
     assert.ok(g.rating >= 1, `dog stage ${index + 1} (seed ${seed}) lost: ${g.accuracy}% / ${g.level.goals[0]}% at ${g.time.toFixed(1)}s`)
-    assert.ok(g.time <= 15.3, `cleared after ${g.time.toFixed(1)}s`)
+    assert.ok(g.time <= 25.3, `cleared after ${g.time.toFixed(1)}s`)
   }
 })
 
@@ -526,7 +526,8 @@ test('every campaign has 40 distinct rooms, three bosses, and a dog from room 15
     levels.forEach((level, index) => {
       if (index < 6) assert.ok(!level.drunk)
       if (index < 14) assert.ok(!level.dog)
-      if (level.dog || level.boss) assert.equal(level.timeLimit, 15)
+      if (level.dog) assert.equal(level.timeLimit, 25)
+      if (level.boss) assert.equal(level.timeLimit, BOSS_TIME_LIMIT)
       if (level.boss) assert.ok(!level.dog && !level.drunk)
     })
   }

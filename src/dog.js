@@ -1,7 +1,7 @@
 // Guard-dog stages (level.dog = { seed }, level.timeLimit seconds). The dog runs out of the
 // bathroom door and back in on a schedule that is a pure function of (dog, time): while it is out
 // the stickman cannot pee. Out-time is capped so a stage stays winnable inside the time limit.
-export const DOG_TIME_LIMIT = 15
+export const DOG_TIME_LIMIT = 25
 // A dog only turns up where one plausibly would: at home (0 Tropical Garden bathroom, 1 Rainy Tokyo
 // apartment, 2 Japanese home) or in a public restroom setting (9 Underground Pool Hall, 12 Subway
 // Station, 17 Neon Arcade, 23 Steam Bath). Never in space or anywhere else.

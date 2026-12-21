@@ -20,7 +20,7 @@ Already done in commit e3dc9f6, so do not redo it: Global Top 20 with your rank 
   - In `levelAt()`'s endless branch, require `DOG_ROOMS.has(level.room)` next to `hasDog(index, seed)`.
   - Update the tests in `tests/features.test.js` (~L225–238: assert every dog room is in `DOG_ROOMS`; lower the "dogs >= 15 in 300" bound to match the real count, measured rather than guessed) and `tests/campaign.test.js`. Add a test that no space room (13, 19, 34, 36) ever gets a dog, across many seeds and both order versions.
   - Commit with the message "Dogs only appear at home or in public restrooms, never in space".
-- [ ] **T3 — 25 s dog countdown.**
+- [x] **T3 — 25 s dog countdown.**
   - In `src/dog.js`, set `DOG_TIME_LIMIT = 25`. `MAX_BLOCKED` scales with it automatically; confirm the schedule still keeps the dog out under 40% of the time.
   - In `src/levels.js`, add `BOSS_TIME_LIMIT = 15` and use it for the office/boss branch instead of `DOG_TIME_LIMIT`.
   - Check that the HUD countdown and the "hurry" chatter (fires below 5 s, `src/game.js` ~L661) still behave; the EN/ES hurry lines say "Five seconds left", which stays correct.
@@ -36,4 +36,4 @@ Already done in commit e3dc9f6, so do not redo it: Global Top 20 with your rank 
 - In the game, a dog stage shows a countdown starting at 25. A full tank gives a long arc, a nearly empty tank gives a short, sputtering stream, and drinking restores the range.
 
 ## Stopping point
-T2 done: DOG_ROOMS in src/dog.js, filtered in campaignDogs() and endless levelAt(); dog-stage winnability test bot now drinks; dog count bound set to 1..40 (measured 3..17 per 300 for seeds 0..29). Next: T3.
+T3 done: DOG_TIME_LIMIT=25, BOSS_TIME_LIMIT=15 exported from src/levels.js; dog out-share max 39.4% over 2000 seeds. npm test 178/178. Next: T4 (build, commit dist, push).

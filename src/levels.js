@@ -2,6 +2,9 @@ import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS } from './dog.js'
 import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
 
+// Boss/office stages keep the short 15 s clock; dog stages get 25 s (see DOG_TIME_LIMIT).
+export const BOSS_TIME_LIMIT = 15
+
 /* =================================================================================================
  * LEVEL DATA REFERENCE (everything below is plain JSON; physics is a pure function of (level, time))
  *
@@ -569,7 +572,7 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
     const variant = OFFICE_ROOMS.indexOf(level.room)
     if (variant !== -1) {
       level.boss = { variant }
-      level.timeLimit = DOG_TIME_LIMIT
+      level.timeLimit = BOSS_TIME_LIMIT
       return level
     }
   }
