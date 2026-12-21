@@ -448,20 +448,25 @@ function updateEnvHUD(force = false) {
   windEl.hidden = !showEnv
   if (showEnv) {
     const absW = Math.abs(wSpeed)
-    const unit = wSpeed >= 0 ? '→' : '←'
-    const arrows = absW >= 4 ? unit.repeat(3) : absW >= 2 ? unit.repeat(2) : absW >= 0.4 ? unit : ''
-    windEl.classList.toggle('wind-mild', hasWind && absW >= 0.4 && absW < 2)
-    windEl.classList.toggle('wind-strong', hasWind && absW >= 2 && absW < 4)
-    windEl.classList.toggle('wind-gale', hasWind && absW >= 4)
-    const label = hasWind
-      ? (weather !== 'calm' && weather !== 'wind' ? wMeta.label + ' ' : '') +
-        (arrows ? arrows + ' ' : '') +
-        absW.toFixed(1) +
-        ' m/s'
+    const dir = wSpeed >= 0 ? 'right' : 'left'
+    const lvl = absW >= 4 ? 3 : absW >= 2 ? 2 : absW >= 0.4 ? 1 : 0
+    windEl.classList.toggle('wind-mild', hasWind && lvl === 1)
+    windEl.classList.toggle('wind-strong', hasWind && lvl === 2)
+    windEl.classList.toggle('wind-gale', hasWind && lvl === 3)
+    const text = hasWind
+      ? (weather !== 'calm' && weather !== 'wind' ? wMeta.label + ' ' : '') + absW.toFixed(1) + ' m/s'
       : wMeta.label
-    if (force || label !== lastWindText) {
-      windEl.innerHTML = '<i>' + icon(wMeta.icon) + '</i>' + label
-      lastWindText = label
+    const key = `${text}|${hasWind && lvl ? dir : ''}|${lvl}`
+    if (force || key !== lastWindText) {
+      const vane = hasWind && lvl
+        ? '<svg class="wind-dir" data-dir="' + dir + '" viewBox="0 0 16 12" aria-hidden="true">' +
+          '<path d="M1 6h12M9 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : ''
+      const bars = hasWind && lvl
+        ? '<span class="wind-bars" data-lvl="' + lvl + '" aria-hidden="true"><i></i><i></i><i></i></span>'
+        : ''
+      windEl.innerHTML = '<i>' + icon(wMeta.icon) + '</i>' + vane + '<span>' + text + '</span>' + bars
+      lastWindText = key
     }
   } else {
     windEl.classList.remove('wind-mild', 'wind-strong', 'wind-gale')

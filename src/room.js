@@ -356,65 +356,158 @@ export function sunlight(b, m, t, room, level) {
     b.c.restore()
   }
 
-  // Visible wind ribbons & directional chevrons whenever ANY wind is active (|wind| >= 0.4 m/s)
+  // Natural multi-layer atmospheric wind FX (inspired by Wind Waker / Ghost of Tsushima / Hollow Knight):
+  // 1) Silky tapered air wisps with occasional spiral curls (zero arrowheads!)
+  // 2) Parallax dust motion-blur streaks (far & near depth layers)
+  // 3) Organic tumbling particles (leaves / sand grains / pale indoor lint)
+  // 4) Ground-skimming low draft wisps
   const absWind = Math.abs(wind)
-  if (absWind >= 0.4) {
-    const count = Math.min(16, Math.max(6, Math.round(5 + absWind * 1.9)))
-    const col =
+  if (absWind >= 0.35) {
+    const c = b.c
+    const strength = Math.min(1, absWind / 6)
+    const [r, gr, bl] =
       weather === 'sandstorm'
-        ? '#ffd988'
-        : absWind >= 4
-          ? '#ff9d7a'
-          : absWind >= 2
-            ? '#ffe378'
-            : '#8cecff'
-    b.c.save()
-    b.c.lineCap = 'round'
-    b.c.lineJoin = 'round'
-    b.c.strokeStyle = col
-    for (let i = 0; i < count; i++) {
-      const speed = 0.22 + absWind * 0.068
-      const p = ((t * speed + i * 0.37) % 1.3) - 0.15
+        ? [234, 202, 152]
+        : weather === 'heat'
+          ? [242, 214, 178]
+          : weather === 'snow' || weather === 'cold'
+            ? [235, 247, 255]
+            : [226, 238, 246]
+    const rgb = `${r},${gr},${bl}`
+
+    c.save()
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+
+    // Layer 1: Silky tapered sinusoidal air ribbons + occasional delicate wind curls
+    const ribbonCount = Math.min(10, Math.max(4, Math.round(3 + absWind * 1.15)))
+    const ribbonSpeed = 0.22 + absWind * 0.085
+    for (let i = 0; i < ribbonCount; i++) {
+      const seed = i * 1.73 + 0.41
+      const cycle = ((t * ribbonSpeed * (0.82 + 0.34 * ((i * 37) % 10) / 10) + seed * 0.29) % 1.45) - 0.22
+      const fade = Math.sin(Math.max(0, Math.min(1, (cycle + 0.15) / 1.3)) * Math.PI)
+      if (fade < 0.04) continue
+      const len = (88 + absWind * 24) * (0.8 + ((i * 53) % 10) / 25)
+      const headX = dir > 0 ? cycle * w : (1 - cycle) * w
+      const tailX = headX - dir * len
+      const baseY = ground * (0.14 + (((i * 0.293 + 0.07) % 0.68))) + Math.sin(t * 2.1 + seed) * 14
+      const amp = (5 + absWind * 1.6) * (i % 2 ? 1 : -0.85)
+      const alpha = fade * (0.13 + strength * 0.24) * (i % 3 === 0 ? 1.15 : 0.78)
+
+      const grad = c.createLinearGradient(tailX, baseY, headX, baseY)
+      grad.addColorStop(0, `rgba(${rgb},0)`)
+      grad.addColorStop(0.28, `rgba(${rgb},${(alpha * 0.55).toFixed(3)})`)
+      grad.addColorStop(0.68, `rgba(${rgb},${alpha.toFixed(3)})`)
+      grad.addColorStop(1, `rgba(${rgb},0)`)
+
+      c.strokeStyle = grad
+      c.lineWidth = i % 3 === 0 ? 2.1 + strength * 1.1 : 1.2 + strength * 0.6
+      c.beginPath()
+      const segs = 12
+      let lastX = tailX, lastY = baseY
+      for (let s = 0; s <= segs; s++) {
+        const u = s / segs
+        const px = tailX + dir * len * u
+        const wave = Math.sin(u * Math.PI * 2.1 - t * (3.2 + absWind * 0.45) + seed) * amp * Math.sin(u * Math.PI)
+        const py = baseY + wave
+        if (!s) c.moveTo(px, py)
+        else c.lineTo(px, py)
+        lastX = px
+        lastY = py
+      }
+      // Graceful spiral curl at the tail/wake on ~30% of wisps (classic Wind Waker eddy)
+      if (i % 3 === 0) {
+        const curlR = 6.5 + strength * 5.5
+        const curlDir = i % 2 === 0 ? -1 : 1
+        const cx = lastX - dir * len * 0.16
+        const cy = lastY + curlDir * curlR
+        c.moveTo(cx - dir * curlR * 0.5, cy + curlDir * curlR * 0.35)
+        for (let k = 0; k <= 14; k++) {
+          const a = (k / 14) * Math.PI * 1.85
+          const rr = curlR * (1 - k * 0.055)
+          const px = cx - dir * Math.sin(a) * rr
+          const py = cy + curlDir * Math.cos(a) * rr
+          c.lineTo(px, py)
+        }
+      }
+      c.stroke()
+    }
+
+    // Layer 2: Parallax windborne dust micro-streaks (far faint + near sharper motion blur)
+    const streakCount = Math.min(48, Math.max(16, Math.round(12 + absWind * 6)))
+    for (let near = 0; near < 2; near++) {
+      c.beginPath()
+      const sp = (0.34 + absWind * 0.12) * (near ? 1.35 : 0.72)
+      const streakLen = (near ? 5 : 2.5) + absWind * (near ? 3.2 : 1.7)
+      for (let i = 0; i < streakCount; i++) {
+        const isNear = i % 3 === 0
+        if ((isNear ? 1 : 0) !== near) continue
+        const p = (((t * sp * (0.85 + 0.3 * frac(i * 0.47)) + frac(i * 0.618034)) % 1) + 1) % 1
+        const x = dir > 0 ? p * (w + 40) - 20 : w + 20 - p * (w + 40)
+        const y = ground * (0.08 + 0.84 * frac(i * 0.381966 + Math.sin(t * 1.4 + i) * 0.01))
+        const driftY = Math.sin(t * 3 + i * 2.1) * (near ? 2.2 : 1.1)
+        c.moveTo(x, y)
+        c.lineTo(x + dir * streakLen, y + driftY)
+      }
+      c.strokeStyle = `rgba(${rgb},${(near ? 0.24 + strength * 0.26 : 0.12 + strength * 0.14).toFixed(3)})`
+      c.lineWidth = near ? 1.4 : 0.9
+      c.stroke()
+    }
+
+    // Layer 3: Tumbling windborne particles (leaves in outdoor rooms, sand in desert, lint indoors)
+    const outdoorFoliage = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32]).has(room)
+    const desert = room === 4 || weather === 'sandstorm'
+    const debrisCount = Math.min(10, Math.max(5, Math.round(4 + absWind * 1.1)))
+    for (let i = 0; i < debrisCount; i++) {
+      const sp = 0.18 + absWind * 0.075
+      const p = (((t * sp * (0.78 + 0.42 * frac(i * 0.71)) + frac(i * 0.29)) % 1.16) + 1.16) % 1.16 - 0.08
       const x = dir > 0 ? p * w : (1 - p) * w
-      const y = ground * (0.14 + ((i * 0.173) % 0.68))
-      const len = 32 + absWind * 13
-      const endX = x + dir * len
-      const wave = 4.5 * Math.sin(t * 3.4 + i)
-      const alpha = Math.min(0.62, 0.22 + absWind * 0.07) * (i % 3 === 0 ? 1 : 0.65)
-      b.c.globalAlpha = alpha
-      b.c.lineWidth = i % 3 === 0 ? 2.4 : 1.5
-      b.c.beginPath()
-      b.c.moveTo(x, y)
-      b.c.quadraticCurveTo(x + dir * len * 0.5, y - wave, endX, y)
-      b.c.stroke()
-      // Directional arrowhead chevron at leading tip
-      const head = i % 3 === 0 ? 6.5 : 4.5
-      b.c.beginPath()
-      b.c.moveTo(endX - dir * head, y - head * 0.65)
-      b.c.lineTo(endX, y)
-      b.c.lineTo(endX - dir * head, y + head * 0.65)
-      b.c.stroke()
+      const y = ground * (0.16 + 0.68 * frac(i * 0.413)) + Math.sin(t * (2.6 + (i % 3) * 0.7) + i * 1.9) * (10 + absWind * 2)
+      const fade = Math.sin(Math.max(0, Math.min(1, p)) * Math.PI)
+      if (fade < 0.05) continue
+      const ang = t * (3.2 + (i % 4)) * dir + i * 1.4
+      c.globalAlpha = fade * (0.38 + strength * 0.34)
+      if (outdoorFoliage) {
+        c.fillStyle = i % 2 ? '#8f9b78' : '#b89460'
+        b.oval(x, y, 4.4, 1.9, c.fillStyle, ang)
+      } else if (desert) {
+        c.fillStyle = i % 2 ? '#d9b176' : '#e6caa0'
+        b.oval(x, y, 2.6, 1.4, c.fillStyle, ang)
+      } else {
+        // Subtle pale lint / micro-dust wisp swirling indoors
+        c.strokeStyle = `rgba(${rgb},0.85)`
+        c.lineWidth = 1.2
+        c.beginPath()
+        c.moveTo(x - Math.cos(ang) * 3.2, y - Math.sin(ang) * 2.2)
+        c.quadraticCurveTo(x, y - 2.4, x + Math.cos(ang) * 3.2, y + Math.sin(ang) * 2.2)
+        c.stroke()
+      }
     }
-    // Sleek on-canvas aerodynamic wind-direction chevron bar (no flags!) in upper mid-sky
-    const nChev = absWind >= 4 ? 4 : absWind >= 2 ? 3 : absWind >= 1 ? 2 : 1
-    const cy = Math.max(76, ground * 0.13)
-    const cx = w * 0.5
-    const spacing = 13
-    const startX = cx - ((nChev - 1) * spacing) / 2
-    b.c.globalAlpha = 0.72
-    b.c.lineWidth = 2.6
-    for (let k = 0; k < nChev; k++) {
-      const idx = dir > 0 ? k : nChev - 1 - k
-      const pulse = 0.4 + 0.6 * Math.pow(Math.max(0, Math.sin(t * (3.5 + absWind * 0.5) - idx * 0.75)), 2)
-      const px = startX + k * spacing
-      b.c.globalAlpha = 0.28 + pulse * 0.62
-      b.c.beginPath()
-      b.c.moveTo(px - dir * 5.5, cy - 6.5)
-      b.c.lineTo(px + dir * 3.5, cy)
-      b.c.lineTo(px - dir * 5.5, cy + 6.5)
-      b.c.stroke()
+    c.globalAlpha = 1
+
+    // Layer 4: Low ground-skimming draft wisps right above the tiles
+    const lowCount = Math.min(5, Math.max(3, Math.round(2 + strength * 3)))
+    for (let i = 0; i < lowCount; i++) {
+      const p = (((t * (0.28 + absWind * 0.09) + i * 0.31) % 1.35) + 1.35) % 1.35 - 0.17
+      const fade = Math.sin(Math.max(0, Math.min(1, (p + 0.1) / 1.2)) * Math.PI)
+      if (fade < 0.04) continue
+      const len = 70 + absWind * 20
+      const hx = dir > 0 ? p * w : (1 - p) * w
+      const tx = hx - dir * len
+      const ly = ground - 7 - (i % 3) * 7
+      const grad = c.createLinearGradient(tx, ly, hx, ly)
+      grad.addColorStop(0, `rgba(${rgb},0)`)
+      grad.addColorStop(0.5, `rgba(${rgb},${(fade * (0.09 + strength * 0.14)).toFixed(3)})`)
+      grad.addColorStop(1, `rgba(${rgb},0)`)
+      c.strokeStyle = grad
+      c.lineWidth = 1.6
+      c.beginPath()
+      c.moveTo(tx, ly)
+      c.quadraticCurveTo((tx + hx) * 0.5, ly - 3 - Math.sin(t * 4 + i) * 2, hx, ly)
+      c.stroke()
     }
-    b.c.restore()
+
+    c.restore()
   }
 }
 

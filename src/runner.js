@@ -152,15 +152,32 @@ function glove({ c, oval, radial }, point, far) {
 
 function ribbon({ c, fill, linear, stroke }, t, wind, i, pal) {
   c.save()
-  c.translate(-31, -8)
-  const wave = t * 5.2 + i * 1.3
-  c.rotate((i === 0 ? 0.1 : -0.28) - 0.14 * wind + Math.sin(t * 3) * 0.04)
-  const m = 3.6 * Math.sin(wave)
-  const end = 6.2 * Math.sin(wave - 2) + wind * 4
-  const n = -36 + 5 * i - 5 * wind
-  const path = `M0 -3.2 C-12 ${m - 5} -16 ${end + 3} ${n} ${end - 3.5} L${n + 5} ${end + 1.5} l-4 4.5 C-18 ${end + 9} -10 ${m + 3} 0 3.2Z`
-  fill(path, linear(n, 0, 0, 0, ...pal.ribbon), pal.bandStroke, 0.9)
-  stroke(`M-3 -2 Q-10 ${m - 4} -18 ${end + 0.5}`, pal.ribbonHi, 1.1)
+  const absW = Math.abs(wind)
+  const rightBlow = wind > 0.22
+  const freq = 5 + absW * 6
+  const wave = t * freq + i * 1.3
+  const flutter = 1 + absW * 1.25
+  if (rightBlow) {
+    // Wind blowing right (tailwind): ribbons whip smoothly up and forward-right
+    c.translate(-29, -11)
+    c.rotate((i === 0 ? -0.35 : -0.72) + Math.min(0.42, absW * 0.25) + Math.sin(t * (3 + absW * 2)) * 0.06)
+    const m = 3.2 * flutter * Math.sin(wave)
+    const end = 5.2 * flutter * Math.sin(wave - 1.8)
+    const n = 28 + 6 * i + absW * 14
+    const path = `M0 -3 C${n * 0.35} ${m - 5} ${n * 0.68} ${end + 2} ${n} ${end - 3} L${n - 4} ${end + 1.5} l4 4 C${n * 0.62} ${end + 8} ${n * 0.3} ${m + 3} 0 3Z`
+    fill(path, linear(0, 0, n, 0, ...pal.ribbon), pal.bandStroke, 0.9)
+    stroke(`M3 -2 Q${n * 0.35} ${m - 4} ${n * 0.65} ${end + 0.5}`, pal.ribbonHi, 1.1)
+  } else {
+    // Calm or wind blowing left (headwind): tails stream backward-left, stretching longer & faster with speed
+    c.translate(-31, -8)
+    c.rotate((i === 0 ? 0.1 : -0.28) - 0.12 * wind + Math.sin(t * (3 + absW * 2.5)) * (0.04 + absW * 0.05))
+    const m = 3.6 * flutter * Math.sin(wave)
+    const end = 6.2 * flutter * Math.sin(wave - 2) + wind * 3
+    const n = -36 + 5 * i - absW * 18
+    const path = `M0 -3.2 C-12 ${m - 5} ${n * 0.55} ${end + 3} ${n} ${end - 3.5} L${n + 5} ${end + 1.5} l-4 4.5 C${n * 0.5} ${end + 9} -10 ${m + 3} 0 3.2Z`
+    fill(path, linear(n, 0, 0, 0, ...pal.ribbon), pal.bandStroke, 0.9)
+    stroke(`M-3 -2 Q${n * 0.32} ${m - 4} ${n * 0.62} ${end + 0.5}`, pal.ribbonHi, 1.1)
+  }
   c.restore()
 }
 

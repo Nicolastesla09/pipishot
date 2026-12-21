@@ -2,6 +2,7 @@
 // active stream), dangling spiders on cobweb silk threads, and buzzing drain flies.
 // Pure procedural canvas drawing — zero gameplay/physics side effects.
 import { prng } from './paint.js'
+import { windAt } from './physics.js'
 
 export const PEST_ROOMS = {
   9: 'cellar',
@@ -91,10 +92,13 @@ function drawRoach(c, x, y, angle, scale, t, flying, seed) {
   c.restore()
 }
 
-function drawSpider(c, anchorX, topY, drop, scale, t, seed) {
-  const sy = topY + drop
-  const sway = Math.sin(t * 1.3 + seed * 4) * 5
-  const sx = anchorX + sway
+function drawSpider(c, anchorX, topY, drop, scale, t, seed, wind = 0) {
+  const windPush = Math.max(-42, Math.min(42, wind * 7.5))
+  const flutter = Math.sin(t * (2.2 + Math.abs(wind) * 0.6) + seed * 4) * (3.5 + Math.abs(wind) * 1.1)
+  const drift = (windPush + flutter) * Math.min(1, drop / 100)
+  const sy = topY + drop - Math.abs(drift) * 0.08
+  const sx = anchorX + drift
+  const tilt = Math.max(-0.38, Math.min(0.38, -drift / Math.max(85, drop)))
 
   // Delicate upper corner radial cobweb
   c.save()
@@ -123,16 +127,17 @@ function drawSpider(c, anchorX, topY, drop, scale, t, seed) {
     c.stroke()
   }
 
-  // Shimmering silk thread
+  // Wind-curved shimmering silk thread
   c.strokeStyle = 'rgba(235, 248, 255, 0.42)'
   c.lineWidth = 1
   c.beginPath()
   c.moveTo(anchorX, topY)
-  c.lineTo(sx, sy)
+  c.quadraticCurveTo(anchorX + drift * 0.32, topY + drop * 0.52, sx, sy)
   c.stroke()
 
   // Spider body & 8 articulated legs
   c.translate(sx, sy)
+  c.rotate(tilt)
   c.scale(scale, scale)
   const wiggle = Math.sin(t * 9 + seed * 6) * 1.4
   c.strokeStyle = '#120e14'
@@ -176,13 +181,15 @@ function drawSpider(c, anchorX, topY, drop, scale, t, seed) {
   c.restore()
 }
 
-function drawFlies(c, w, ground, t, seed, count) {
+function drawFlies(c, w, ground, t, seed, count, wind = 0) {
   c.save()
+  const drift = Math.abs(wind) > 1.5 ? wind * 3.5 : 0
   for (let i = 0; i < count; i++) {
     const ph = seed * 13 + i * 2.17
     const cx = w * (0.28 + ((i * 0.23 + seed * 0.37) % 0.52))
     const cy = ground * (0.16 + ((i * 0.17 + seed * 0.29) % 0.38))
-    const x = cx + Math.sin(t * (2.6 + (i % 3) * 0.6) + ph) * (24 + (i % 3) * 14)
+    const windShift = drift ? Math.sin(t * 0.9 + ph) * 8 + Math.max(-28, Math.min(28, drift)) : 0
+    const x = cx + windShift + Math.sin(t * (2.6 + (i % 3) * 0.6) + ph) * (24 + (i % 3) * 14)
     const y = cy + Math.sin(t * (5.2 + (i % 2) * 1.1) + ph * 1.7) * (12 + (i % 2) * 9)
     const flap = Math.sin(t * 70 + i) > 0 ? 1 : 0.4
     // Wings
@@ -237,14 +244,15 @@ export function drawPests(b, m, g, t) {
     drawRoach(c, rx, ry, ang, scale * (flying ? 1.0 : 0.92), t, flying, seed)
   }
 
+  const wind = windAt(g.level, t)
   // 1 Dangling spider from an upper corner
   const spSeed = rnd() * 10
   const leftCorner = (g.level.room + (g.seed || 0)) % 2 === 0
   const spX = leftCorner ? w * 0.16 : w * 0.84
   const maxDrop = Math.min(ground * 0.38, 175)
   const spCycle = 0.5 + 0.5 * Math.sin(t * 0.42 + spSeed)
-  drawSpider(c, spX, 0, 26 + spCycle * maxDrop, scale * 1.05, t, spSeed)
+  drawSpider(c, spX, 0, 26 + spCycle * maxDrop, scale * 1.05, t, spSeed, wind)
 
   // 3-5 buzzing drain flies hovering in damp corners / near lights
-  drawFlies(c, w, ground, t, rnd(), 4)
+  drawFlies(c, w, ground, t, rnd(), 4, wind)
 }
