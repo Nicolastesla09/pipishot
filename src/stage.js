@@ -6,7 +6,7 @@ import { pose, cleaningPose, bodyCollider } from './rig.js'
 import { paintRoom, sunlight, foregroundWeather, contact, weatherTint } from './room.js'
 import { drawBumpers, obstruction } from './bumpers.js'
 import { drawRope } from './circus.js'
-import { floorWater, aim, drawOutlet, stream } from './water.js'
+import { floorWater, aim, stream } from './water.js'
 import { toiletSprite } from './toilets.js'
 import { drawBoss } from './bossart.js'
 import { drawDog } from './dogart.js'
@@ -444,7 +444,6 @@ export function draw(g) {
   drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
-    if (p.shotAngle !== null) drawOutlet(c, m, g, p.shotAngle)
     if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }
   stream(b, m, g)

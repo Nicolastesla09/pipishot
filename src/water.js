@@ -1,26 +1,5 @@
 import { RIM, clamp, effectiveShot, targetX, originOf } from './physics.js'
 
-// A short direction marker drawn from the same release point as the liquid.
-export function drawOutlet(c, m, game, angle) {
-  const a = angle * Math.PI / 180
-  const o = originOf(game.level, game.time)
-  const x = m.X(o.x)
-  const y = m.Y(o.y)
-  const endX = m.X(o.x + 0.56 * Math.cos(a))
-  const endY = m.Y(o.y + 0.56 * Math.sin(a))
-  c.save()
-  c.beginPath()
-  c.moveTo(x, y)
-  c.lineTo(endX, endY)
-  c.lineWidth = 5
-  c.strokeStyle = '#282525'
-  c.stroke()
-  c.lineWidth = 2.4
-  c.strokeStyle = '#fff3bb'
-  c.stroke()
-  c.restore()
-}
-
 let goldDotSprite, mintDotSprite
 function dotSprites() {
   if (goldDotSprite && mintDotSprite) return
