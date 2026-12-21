@@ -447,6 +447,22 @@ export function draw(g) {
     if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }
   stream(b, m, g)
+  if (g.trickPop && g.time < g.trickPop.until && g.motion) {
+    const tp = g.trickPop
+    const life = clamp((g.time - tp.started) / (tp.until - tp.started), 0, 1)
+    const tx = m.X(tp.x)
+    const ty = m.Y(tp.y) - life * 32
+    c.save()
+    c.globalAlpha = life < 0.2 ? life / 0.2 : 1 - (life - 0.2) / 0.8
+    c.font = `900 ${Math.round(clamp(m.u * 0.16, 13, 18))}px "Be Vietnam Pro", sans-serif`
+    c.textAlign = 'center'
+    c.strokeStyle = '#0e1116dd'
+    c.lineWidth = 4
+    c.strokeText(tp.text, tx, ty)
+    c.fillStyle = '#e5c35c'
+    c.fillText(tp.text, tx, ty)
+    c.restore()
+  }
   if (!g.mop) drawSpeech(b, m, g, p)
   if (returning) {
     c.fillStyle = 'rgba(5,15,20,' + Math.sin(Math.PI * returnProgress).toFixed(3) + ')'

@@ -296,7 +296,15 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
   const time = Math.round((g.time - g.began) * 10) / 10
   const beforeEvo = characterLevel(before, lang)
   const streakBonus = Math.min(300, (data.run.streak || 0) * 35)
-  const bankBonus = Math.min(250, (g.bankHits || 0) * 45)
+  const trickHits = g.scoredBankHits || 0
+  const maxBounces = g.maxBouncesScored || 0
+  const bounceBonus = maxBounces >= 2 ? (maxBounces - 1) * 180 : 0
+  const rimBonus = Math.min(180, (g.scoredLeaks || 0) * 25)
+  const angleBonus = Math.min(200, (g.scoredTricks || 0) * 6)
+  const bankBonus =
+    trickHits > 0 || angleBonus > 0
+      ? Math.min(950, trickHits * 15 + bounceBonus + rimBonus + angleBonus)
+      : Math.min(250, (g.bankHits || 0) * 45) + rimBonus
   const rawPoints =
     2.5 * g.hits +
     150 * g.rating +
@@ -364,6 +372,9 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
     bottles: bottles.length,
     supports,
     gift,
+    bankBonus,
+    trickHits,
+    maxBounces,
   }
 }
 

@@ -2,7 +2,7 @@ import { accountSession, authRequired, authRoute, privateJson, sameOriginJson } 
 import { cleanName } from '../src/nickname.js'
 export { cleanName }
 
-// Pipi Shot world leaderboard: Cloudflare Worker + D1. Static game files are served by the
+// Pew Shot world leaderboard: Cloudflare Worker + D1. Static game files are served by the
 // `assets` binding (dist/); only /api/* reaches this code.
 // Scores are reported by the client, so this is a casual leaderboard: values are validated and
 // rate-limited, but a determined cheater can still forge a score.
@@ -39,7 +39,7 @@ async function board(db, pid, candidate, accounts = false) {
   const myScore = me?.score || 0
   const aheadOf = (score) => db.prepare('SELECT COUNT(*) AS n FROM ' + rows + ' WHERE score > ?').bind(score).first()
   const [{ results: top }, count, ahead, projected] = await Promise.all([
-    db.prepare('SELECT pid, name, score FROM ' + rows + ' WHERE score > 0 ORDER BY score DESC, pid ASC LIMIT 5').all(),
+    db.prepare('SELECT pid, name, score FROM ' + rows + ' WHERE score > 0 ORDER BY score DESC, pid ASC LIMIT 20').all(),
     db.prepare('SELECT COUNT(*) AS n FROM ' + rows + ' WHERE score > 0').first(),
     myScore > 0 ? aheadOf(myScore) : null,
     candidate > myScore ? aheadOf(candidate) : null,

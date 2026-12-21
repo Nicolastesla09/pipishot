@@ -14,7 +14,7 @@ import {
   characterDrink,
   allEvolutions,
 } from '../src/ranking.js'
-import { results, pauseMenu, ranking } from '../src/dialogs.js'
+import { results, pauseMenu, ranking, publishDialog } from '../src/dialogs.js'
 import { WIN_MOODS, LOSE_MOODS, SPEECH, CHATTER, pickSpeech } from '../src/character.js'
 import { TOILETS, TOILET_MATERIALS, toiletMaterial, pickRandomToilet, toiletName } from '../src/toilets.js'
 import { levelAt } from '../src/levels.js'
@@ -225,6 +225,35 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
   assert.ok(seqA[0].goals[0] >= 72, `calm stage 0 should require >=72%, got ${seqA[0].goals[0]}`)
   const stage5 = levelAt(5, 0)
   assert.ok(stage5.pest && stage5.timeLimit === 15, 'enclosed WC stage 5 (room 12) should be a 15s pest stage')
+})
+
+test('billiards bank/trick shots boost score, ranking shows Top 20 without device fold, and publish dialog puts Post first', async () => {
+  const { publishDialog } = await import('../src/dialogs.js')
+  const plainRun = career({ seed: 1 })
+  const plainGame = new Game(0, false, 'classic', { seed: 1 })
+  Object.assign(plainGame, { began: 0, time: 6, hits: 160 })
+  const plainScore = recordWin(plainRun, plainGame, 'en')
+
+  const trickRun = career({ seed: 1 })
+  const trickGame = new Game(0, false, 'classic', { seed: 1 })
+  Object.assign(trickGame, {
+    began: 0, time: 6, hits: 160,
+    scoredBankHits: 12, maxBouncesScored: 2, scoredLeaks: 2, scoredTricks: 10,
+  })
+  const trickScore = recordWin(trickRun, trickGame, 'en')
+  assert.ok(trickScore.bankBonus > 0)
+  assert.ok(trickScore.points > plainScore.points + 300, `${trickScore.points} vs ${plainScore.points}`)
+
+  const top = Array.from({ length: 20 }, (_, i) => ({ name: 'P' + (i + 1), score: 5000 - i * 100, rank: i + 1, me: false }))
+  const rankHtml = ranking(plainRun, true, 'en', { rank: 24, total: 30, myScore: 1200, top })
+  assert.doesNotMatch(rankHtml, /device-fold|On this device/)
+  assert.match(rankHtml, /Global Top 20/)
+  assert.match(rankHtml, /P20/)
+  assert.match(rankHtml, /#24/)
+
+  const pubHtml = publishDialog({ score: 7209, name: 'SNL', estimate: 2 }, false, 'en')
+  assert.ok(pubHtml.indexOf('confirm-score') < pubHtml.indexOf('cancel-score'), 'Post CTA must come before Skip')
+  assert.match(pubHtml, /class="stepped big" data-action="confirm-score"/)
 })
 
 test('self-hit triggers wild flailing (both feet hop & far hand waves) without touching normal pose', () => {
@@ -638,4 +667,43 @@ test('typed bottles retain character effects, respect the tank cap and record th
   assert.equal(ninja.drink(), true)
   assert.equal(ninja.activeSwayScale, 0.8 * 0.25 * 0.55)
   assert.equal(ninja.scoreBuff, 1)
+})
+
+test('Global Top 20 removes device fold, publishDialog prioritizes Post, results trims clutter, and trick shots pay bonus', () => {
+  const board = {
+    rank: 22,
+    total: 30,
+    myScore: 4200,
+    top: Array.from({ length: 20 }, (_, i) => ({ name: 'P' + (i + 1), score: 10000 - i * 100, rank: i + 1, me: false })),
+  }
+  const d = career({ name: 'Tester', bestScore: 4200 })
+  const rankHtml = ranking(d, true, 'en', board, {})
+  assert.doesNotMatch(rankHtml, /device-fold|On this device/)
+  assert.match(rankHtml, /Global Top 20/)
+  assert.match(rankHtml, /#22/)
+  assert.match(rankHtml, /class="me pinned"/)
+
+  const pubHtml = publishDialog({ score: 7209, name: 'SNL', estimate: 2 }, false, 'en')
+  assert.match(pubHtml, /class="stepped big" data-action="confirm-score"/)
+  assert.match(pubHtml, /class="stepped gate-ghost" data-action="cancel-score"/)
+  assert.doesNotMatch(pubHtml, /class="stepped big" data-action="cancel-score"/)
+
+  const lost = new Game(0, false, null, { bottles: 3 })
+  lost.ended = true
+  lost.bankHits = 133
+  const resHtml = results(lost, career({ run: { bottles: 3 } }), 'en')
+  assert.doesNotMatch(resHtml, /Once per run|recover stamina|Bank shots: <strong>133/)
+
+  // Billiards multi-bounce + tricky angle scoring pays strictly higher bonus points
+  const plainData = career({ seed: 1 })
+  const trickData = career({ seed: 1 })
+  const plain = new Game(1, false, null, { seed: 1 })
+  const trick = new Game(1, false, null, { seed: 1 })
+  Object.assign(plain, { began: 0, time: 6, hits: 160, spent: 170 })
+  Object.assign(trick, { began: 0, time: 6, hits: 160, spent: 170, scoredBankHits: 20, maxBouncesScored: 2, scoredLeaks: 2, scoredTricks: 15 })
+  const pScore = recordWin(plainData, plain, 'en')
+  const tScore = recordWin(trickData, trick, 'en')
+  assert.ok(tScore.bankBonus > pScore.bankBonus && tScore.bankBonus >= 500, `bankBonus ${tScore.bankBonus}`)
+  assert.ok(tScore.points > pScore.points)
+  assert.equal(tScore.maxBounces, 2)
 })

@@ -357,9 +357,9 @@ function worldSection(data, world, lang, view) {
   const board = world && !world.error ? world : view.cache?.board
   const msg = world === undefined ? 'worldLoading'
     : world?.error === 429 ? 'worldSlow' : !world || world.error ? 'worldOffline' : ''
-  const cached = board && board === view.cache?.board
-  const status = (msg ? '<p role="status">' + t(lang, msg) + '</p>' : '') +
-    (cached ? '<p>' + t(lang, 'worldCached', {
+  const cached = board && board === view.cache?.board && (!world || world.error)
+  const status = (msg ? '<p class="world-status" role="status">' + t(lang, msg) + '</p>' : '') +
+    (cached ? '<p class="world-status">' + t(lang, 'worldCached', {
       date: new Date(view.cache.at).toLocaleString(lang),
     }) + '</p>' : '')
   const mine = board?.rank > 0
@@ -369,30 +369,51 @@ function worldSection(data, world, lang, view) {
       t(lang, 'worldOf', { n: formatNumber(board.total, lang) }) + '</small></dd></div>' +
       (Number.isSafeInteger(board.myScore) ? '<div><dt>' + t(lang, 'worldPosted') +
         '</dt><dd><strong>' + formatNumber(board.myScore, lang) + '</strong></dd></div>' : '') + '</dl>'
-    : board ? '<p>' + t(lang, 'worldUnranked') + '</p>' : ''
+    : board && !view.guestAuth && board.projectedRank > 0
+      ? '<dl class="world-rank">' +
+        '<div><dt>' + t(lang, 'worldRank') + '</dt><dd><strong>#' +
+        formatNumber(board.projectedRank, lang) + '</strong><small>' +
+        t(lang, 'worldOf', { n: formatNumber(board.total, lang) }) + '</small></dd></div>' +
+        '<div><dt>' + t(lang, 'worldPosted') + '</dt><dd><small>' +
+        t(lang, 'worldUnranked') + '</small></dd></div></dl>'
+      : board && !view.guestAuth
+        ? '<p class="world-status">' + t(lang, 'worldUnranked') + '</p>'
+        : ''
   let legacyRank = 0
-  const rows = (board?.top || []).slice(0, 5).map((row, i, top) => {
+  const topList = (board?.top || []).slice(0, 20)
+  const rowsArr = topList.map((row, i, top) => {
     if (i === 0 || row.score !== top[i - 1].score) legacyRank = i + 1
-    return '<tr' + (row.me ? ' class="me"' : '') + '><td>' + formatNumber(row.rank || legacyRank, lang) +
+    const r = row.rank || legacyRank
+    const medal = r <= 3 ? ' r' + r : ''
+    return '<tr class="' + (row.me ? 'me' : '') + medal + '"><td>' + formatNumber(r, lang) +
       '</td><td title="' + esc(row.name) + '">' + esc(row.name) + (row.me ? ' (' + t(lang, 'worldYou') + ')' : '') +
       '</td><td>' + formatNumber(row.score, lang) + '</td></tr>'
-  }).join('')
+  })
+  if (board?.rank > 20 && !topList.some((row) => row.me)) {
+    rowsArr.push(
+      '<tr class="me pinned"><td>#' + formatNumber(board.rank, lang) +
+      '</td><td title="' + esc(data.name || t(lang, 'worldYou')) + '">' +
+      esc(data.name || t(lang, 'worldYou')) + ' (' + t(lang, 'worldYou') + ')</td><td>' +
+      formatNumber(board.myScore || 0, lang) + '</td></tr>',
+    )
+  }
+  const rows = rowsArr.join('')
   const top = rows
-    ? '<table class="world-top"><caption>' + t(lang, 'worldTop') + '</caption><tbody>' + rows + '</tbody></table>'
-    : board ? '<p>' + t(lang, 'worldEmpty') + '</p>' : ''
+    ? '<div class="world-top-wrap"><table class="world-top"><caption>' + t(lang, 'worldTop') +
+      '</caption><tbody>' + rows + '</tbody></table></div>'
+    : board ? '<p class="world-status">' + t(lang, 'worldEmpty') + '</p>' : ''
   const profile = view.guestAuth
     ? '<div class="guest-world-card">' +
       '<div class="world-profile"><span class="profile-face" aria-hidden="true"></span>' +
       '<div><small>' + t(lang, 'worldName') + '</small><strong>' + t(lang, 'guestLabel') + '</strong></div></div>' +
-      '<p class="guest-pitch">' +
       (view.guestBest > 0 && board?.projectedRank > 0
-        ? t(lang, 'guestBestEstimate', {
-            score: formatNumber(view.guestBest, lang),
-            rank: formatNumber(board.projectedRank, lang),
-            total: formatNumber(board.total, lang),
-          })
-        : t(lang, 'guestWorldPitch')) +
-      '</p>' +
+        ? '<dl class="world-rank guest-rank">' +
+          '<div><dt>' + t(lang, 'worldRank') + '</dt><dd><strong>#' +
+          formatNumber(board.projectedRank, lang) + '</strong><small>' +
+          t(lang, 'worldOf', { n: formatNumber(board.total, lang) }) + '</small></dd></div>' +
+          '<div><dt>' + t(lang, 'bestScore') + '</dt><dd><strong>' +
+          formatNumber(view.guestBest, lang) + '</strong></dd></div></dl>'
+        : '<p class="guest-pitch">' + t(lang, 'guestWorldPitch') + '</p>') +
       button(
         view.guestBest > 0 ? 'sign-in-claim' : 'sign-in',
         view.guestBest > 0 && board?.projectedRank > 0
@@ -421,16 +442,31 @@ function worldSection(data, world, lang, view) {
 
 export function publishDialog(proposal, busy, lang) {
   const { score, name, estimate, error } = proposal || {}
-  const feedback = error === undefined ? '' : '<p role="status">' +
+  const feedback = error === undefined ? '' : '<p class="auth-error" role="alert">' +
     t(lang, error === 429 ? 'worldSlow' : 'worldUnconfirmed') + '</p>'
-  return title(t(lang, 'worldConsent')) +
-    '<p>' + t(lang, 'worldPostHelp', { score: formatNumber(score || 0, lang),
-      name: esc(name || t(lang, 'worldNoName')) }) + '</p>' +
-    (estimate ? '<p>' + t(lang, 'worldEstimate', { rank: formatNumber(estimate, lang) }) + '</p>' : '') +
-    feedback + (busy ? '<p role="status">' + t(lang, 'worldSending') + '</p>' : '') +
-    button('cancel-score', t(lang, 'worldSkip'), 'big') +
-    (busy ? '' : name ? button('confirm-score', t(lang, 'worldConfirm'))
-      : button('edit-name', t(lang, 'worldName')))
+  return (
+    '<div class="publish-head">' + icon('trophy') + title(t(lang, 'worldConsent')) + '</div>' +
+    '<div class="publish-card">' +
+    (estimate
+      ? '<div class="publish-rank"><small>' + t(lang, 'worldRank') + '</small><strong>#' +
+        formatNumber(estimate, lang) + '</strong></div>'
+      : '') +
+    '<div class="publish-meta"><span class="publish-name">' +
+    esc(name || t(lang, 'worldNoName')) +
+    '</span><strong class="publish-score">' +
+    formatNumber(score || 0, lang) +
+    ' <small>PTS</small></strong></div></div>' +
+    feedback +
+    (busy ? '<p class="world-status" role="status">' + t(lang, 'worldSending') + '</p>' : '') +
+    '<div class="publish-actions">' +
+    (busy
+      ? ''
+      : name
+        ? button('confirm-score', t(lang, 'worldConfirm'), 'big')
+        : button('edit-name', t(lang, 'worldName'), 'big')) +
+    button('cancel-score', t(lang, 'worldSkip'), 'gate-ghost') +
+    '</div>'
+  )
 }
 
 export function ranking(data, canSave, lang = 'en', world, view = {}) {
@@ -509,8 +545,6 @@ export function ranking(data, canSave, lang = 'en', world, view = {}) {
     closeBtn(lang) +
     title(t(lang, 'worldTitle')) +
     worldSection(data, world, lang, view) +
-    '<details class="fold device-fold"' + (view.deviceOpen ? ' open' : '') +
-    '><summary>' + t(lang, 'worldDevice') + '</summary><div class="fold-body">' +
     skillSection(data, lang) +
     '<div class="stats run-summary"><span>' +
     t(lang, 'bestScore') +
@@ -522,38 +556,9 @@ export function ranking(data, canSave, lang = 'en', world, view = {}) {
     (data.bestStreak || 0) +
     '</strong></span></div>' +
     evoSection +
-    (top.length
-      ? '<table><caption>' +
-        t(lang, 'rankTableCaption') +
-        '</caption><thead><tr><th>' +
-        t(lang, 'colRank') +
-        '</th><th>' +
-        t(lang, 'colStage') +
-        '</th><th>' +
-        t(lang, 'colHit') +
-        '</th><th>' +
-        t(lang, 'colPts') +
-        '</th></tr></thead><tbody>' +
-        rows +
-        '</tbody></table>'
-      : '<p>' + t(lang, 'noRecords') + '</p>') +
-    '<p class="sr-help">' +
-    t(lang, 'srHelp') +
-    '</p><p>' +
-    t(lang, 'rankHelp') +
-    '</p>' +
-    (canSave ? '' : '<p>' + t(lang, 'noSave') + '</p>') +
-    '</div></details>' +
+    (canSave ? '' : '<p class="world-status">' + t(lang, 'noSave') + '</p>') +
     backBtn(lang)
   )
-}
-
-function advice(g, lang) {
-  const { far, short, wall } = g.misses
-  if (g.selfHits >= Math.max(far, short, wall)) return t(lang, 'adviceSelf')
-  if (wall >= Math.max(far, short)) return t(lang, 'adviceWall')
-  if (far > short) return t(lang, 'adviceFar')
-  return t(lang, 'adviceShort')
 }
 
 export function results(game, data, lang = game.lang || 'en', view = {}) {
@@ -561,9 +566,16 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     score = game.score
   const summary = won ? t(lang, 'sum' + game.rating) : t(lang, 'runOver')
   const quote = game.endQuote ? '<p class="quote">“' + game.endQuote + '”</p>' : ''
-  const bankStat = game.bankHits
-    ? '<p class="bank-note">' + t(lang, 'bankStat', { n: game.bankHits }) + '</p>'
-    : ''
+  const trickCount = game.scoredBankHits || (won ? game.bankHits : 0)
+  const bankStat =
+    won && score?.bankBonus > 0
+      ? '<p class="bank-note">' +
+        t(lang, 'trickBonus', { n: formatNumber(score.bankBonus, lang) }) +
+        (score.maxBounces >= 2 ? ' · ' + t(lang, 'trickCushion', { n: score.maxBounces }) : '') +
+        '</p>'
+      : trickCount > 0
+        ? '<p class="bank-note">' + t(lang, 'bankStat', { n: trickCount }) + '</p>'
+        : ''
   const evoBanner =
     won && score?.evolved
       ? '<p class="evo-banner">' +
@@ -593,8 +605,8 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
       '</small></p>' +
       bankStat
     : '<p>' +
-      t(lang, game.timeUp ? 'timeUpNote' : 'needGoal', { goal: game.level.goals[0], advice: advice(game, lang) }) +
-      (game.timeUp ? ' ' + t(lang, 'needGoal', { goal: game.level.goals[0], advice: advice(game, lang) }) : '') +
+      (game.timeUp ? t(lang, 'timeUpNote') + ' · ' : '') +
+      t(lang, 'needGoal', { goal: game.level.goals[0] }) +
       '</p>' +
       bankStat
   const statsHtml = won
@@ -654,9 +666,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
         '</div>'
       : canRevive(data, game)
         ? button('revive', icon('again') + '<span class="lbl">' + t(lang, 'reviveBtn') + '</span>', 'big revive') +
-          '<p class="revive-note">' +
-          t(lang, 'reviveNote') +
-          '</p><div class="secondary">' +
+          '<div class="secondary">' +
           button('ranking', t(lang, 'ranking')) +
           button('newrun', t(lang, 'newRun')) +
           '</div>'

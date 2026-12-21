@@ -59,6 +59,11 @@ export class Game {
     this.lastShot = -1
     this.misses = { short: 0, far: 0, wall: 0 }
     this.bankHits = 0
+    this.scoredBankHits = 0
+    this.maxBouncesScored = 0
+    this.scoredLeaks = 0
+    this.scoredTricks = 0
+    this.trickPop = null
     this.bumperFlash = []
     this.bumperHit = []
     this.endMood = ''
@@ -319,6 +324,7 @@ export class Game {
         this.activeSpeedBuff,
       ),
       id: this.spent,
+      launchAngle: this.angle,
     })
     if (this.spent === 0) this.began = this.time
     this.lastShot = this.time
@@ -455,6 +461,23 @@ export class Game {
     if (wet) {
       const old = this.rating
       this.hits++
+      if (d.launchAngle >= 68 || d.launchAngle <= 25) {
+        this.scoredTricks++
+      }
+      if (hit.leaked) {
+        this.scoredLeaks++
+        if (!this.trickPop || this.time - this.trickPop.started > 0.8) {
+          this.trickPop = { text: 'RIM IN!', x: d.x, y: d.y + 0.3, started: this.time, until: this.time + 0.85 }
+        }
+      }
+      if ((d.bounces || 0) >= 1) {
+        this.scoredBankHits++
+        this.maxBouncesScored = Math.max(this.maxBouncesScored, d.bounces)
+        if (!this.trickPop || this.time - this.trickPop.started > 0.5) {
+          const label = d.bounces >= 2 ? `BANK ×${d.bounces}!` : 'BANK!'
+          this.trickPop = { text: label, x: d.x, y: d.y + 0.36, started: this.time, until: this.time + 1.0 }
+        }
+      }
       this.cleanHits = hit.leaked ? 0 : (this.cleanHits || 0) + 1
       if (this.cleanHits === 24 && this.rating === 0) this.say('accurate', { cool: 5 })
       this.impact = this.time

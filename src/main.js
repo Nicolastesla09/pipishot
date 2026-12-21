@@ -774,7 +774,6 @@ function show(mode, keep = false) {
     if (mode === 'pause') pauseBoard = undefined
   }
   const scroll = keep ? modal.scrollTop : 0
-  const deviceOpen = keep && !!modal.querySelector('.device-fold[open]')
   const oldName = keep && mode === 'ranking' ? $('nameInput') : null
   const draft = oldName?.value
   const editingName = !!oldName && document.activeElement === oldName
@@ -792,7 +791,7 @@ function show(mode, keep = false) {
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
-    ranking: () => ranking(displayData(), canSave, lang, world, rankView(deviceOpen)),
+    ranking: () => ranking(displayData(), canSave, lang, world, rankView(false)),
     result: () => results(game, data, lang, { guestOffer: AUTH_REQUIRED && !account ? guestOffer : null }),
     publish: () => publishDialog(proposal, publishing, lang),
   }

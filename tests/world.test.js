@@ -62,8 +62,18 @@ test('Pages Function uses real SQL for ties, projection, guest reads and monoton
   }
   const guest = await (await request('rank')).json()
   assert.equal(guest.total, 6)
-  assert.deepEqual(guest.top.map(row => row.rank), [1, 1, 3, 4, 5])
+  assert.deepEqual(guest.top.map(row => row.rank), [1, 1, 3, 4, 5, 6])
   assert.ok(guest.top.every(row => !('pid' in row) && !row.me))
+  // Add 20 more players (26 total) and confirm the board caps at Global Top 20
+  for (let i = 7; i <= 26; i++) {
+    const pid = i.toString(16).padStart(32, '0')
+    const res = await request('score', { pid, name: 'Player ' + i, score: 100 + i, streak: 1 })
+    assert.equal(res.status, 200)
+  }
+  const full = await (await request('rank')).json()
+  assert.equal(full.total, 26)
+  assert.equal(full.top.length, 20)
+  assert.equal(full.top[0].score, 900)
   const mine = async score => (await request('rank?pid=' + ids[5] + '&candidate=' + score)).json()
   const same = await mine(399)
   assert.equal(same.rank, 6)
