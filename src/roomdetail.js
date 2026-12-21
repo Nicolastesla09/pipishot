@@ -33,7 +33,7 @@ function glowDot(b, x, y, r, col) {
   c.fillRect(x - r, y - r, r * 2, r * 2)
 }
 
-// 10 Circus: popcorn cart, juggling pins and striped crates on the ring edge, bunting at the top.
+// 10 Circus: popcorn cart, juggling pins and striped crates on the ring edge.
 function circus(b, w, S, u, rnd) {
   const { c } = b
   for (const x of spread(rnd, w, 3)) {
@@ -416,7 +416,7 @@ function factory(b, w, S, u, rnd) {
   }
 }
 
-// 19 Moon base: crater rims, a planted flag, rover tracks and a bright Earth.
+// 19 Moon base: crater rims.
 function moon(b, w, S, u, rnd) {
   const { c } = b
   for (const x of spread(rnd, w, 5, 0.04)) {
@@ -432,22 +432,6 @@ function moon(b, w, S, u, rnd) {
     c.ellipse(x, y, r, r * 0.22, 0, Math.PI, TAU)
     c.stroke()
   }
-  const fx = w * (0.2 + rnd() * 0.6),
-    fh = u * 0.28
-  c.strokeStyle = '#d8dbe2'
-  c.lineWidth = 2
-  c.beginPath()
-  c.moveTo(fx, S)
-  c.lineTo(fx, S - fh)
-  c.stroke()
-  const fw = u * 0.13
-  c.fillStyle = '#e8eef8'
-  c.fillRect(fx, S - fh, fw, fw * 0.62)
-  c.fillStyle = '#3a5ac8'
-  c.fillRect(fx, S - fh, fw * 0.45, fw * 0.34)
-  c.fillStyle = '#d8323a'
-  for (let i = 0; i < 3; i++) c.fillRect(fx + fw * 0.45, S - fh + i * fw * 0.124, fw * 0.55, fw * 0.062)
-  shadow(c, fx, S - 1, u * 0.05)
 }
 
 export const ROOM_DETAIL = [circus, rooftop, subway, spaceship, ice, jungle, ship, arcade, factory, moon]

@@ -30,7 +30,6 @@ const shapes = {
   angle:
     '<path d="m3 19 15-15M3 19h18M10 12q4 2 4 7"/><circle cx="3.5" cy="18.5" r="1.8" fill="currentColor"/>',
   bolt: '<path d="m14 1-11 13h8l-1 9L21 9h-8z" fill="currentColor" stroke-linejoin="round" stroke-width="1"/>',
-  flag: '<path d="M5 21V3"/><path d="M5 4c7-4 9 3 16-.4v10.2c-7 3.3-9-3.8-16 .2" fill="currentColor" stroke-width="1.4"/>',
   drag: '<path d="M9 11V4.6a1.7 1.7 0 1 1 3.4 0v6M9 10v3.3l-1.6-2a1.7 1.7 0 0 0-2.9 1.8l4 6q1 1.7 4.4 1.7h2.3q4.8 0 4.8-5.3v-4q0-2-1.8-2.1l-5.8-1.1M4.5 3 2 5.5 4.5 8M18 3l2.5 2.5L18 8" stroke-width="1.8"/>',
   drop: '<path d="M12 1.3c-1.7 3.2-7.6 9.8-7.6 14a7.6 7.6 0 1 0 15.2 0c0-4.2-5.9-10.8-7.6-14Z" stroke-width=".8" fill="currentColor"/><path d="M8 15q0 3 3 4" stroke="#fff" stroke-width="1.7"/>',
   spray:

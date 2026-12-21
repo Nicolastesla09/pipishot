@@ -185,8 +185,8 @@ function circusWall(b, w, S, u, rnd) {
   c.strokeStyle = '#fff2b866'
   c.lineWidth = 1
   c.stroke()
-  // Bunting across the top and a string of bulbs.
-  for (const [sag, off, bulbs] of [[0.55, 0.16, false], [0.62, 0.26, true]]) {
+  // Strings of warm circus bulbs across the top.
+  for (const [sag, off] of [[0.55, 0.16], [0.62, 0.26]]) {
     const y0 = S * off,
       ym = S * sag
     c.strokeStyle = '#2a1a14'
@@ -195,28 +195,16 @@ function circusWall(b, w, S, u, rnd) {
     c.moveTo(-10, y0)
     c.quadraticCurveTo(w * 0.5, ym * 2 - y0, w + 10, y0)
     c.stroke()
-    const flags = bulbs ? Math.round(w / 26) : Math.round(w / (u * 0.1))
-    const cols = ['#ffd23c', '#e8374a', '#2fb7e8', '#fff', '#59c85a']
-    for (let i = 1; i < flags; i++) {
-      const t = i / flags
+    const bulbs = Math.round(w / 26)
+    for (let i = 1; i < bulbs; i++) {
+      const t = i / bulbs
       const x = w * t,
         y = (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * (ym * 2 - y0) + t * t * y0
-      if (bulbs) {
-        glow(b, x, y + 4, 13, '#ffd27a', 0.55)
-        c.fillStyle = '#fff6c8'
-        c.beginPath()
-        c.arc(x, y + 3, 2.1, 0, TAU)
-        c.fill()
-      } else {
-        const s = u * 0.032
-        c.fillStyle = cols[i % cols.length]
-        c.beginPath()
-        c.moveTo(x - s, y)
-        c.lineTo(x + s, y + 0.5)
-        c.lineTo(x, y + s * 2.1)
-        c.closePath()
-        c.fill()
-      }
+      glow(b, x, y + 4, 13, '#ffd27a', 0.55)
+      c.fillStyle = '#fff6c8'
+      c.beginPath()
+      c.arc(x, y + 3, 2.1, 0, TAU)
+      c.fill()
     }
   }
   // Striped ring curb.

@@ -97,23 +97,8 @@ function poleArt(h, u, withGuy, guyDx, sx, wood = false) {
       for (const y of [-base - u * 0.045, -H + u * 0.02]) {
         box(-pw * 0.62, y, pw * 1.24, u * 0.05, 2, linear(-pw * 0.62, 0, pw * 0.62, 0, '#7a5a16', '#f7dc7e', '#d6a82d', '#6b4c0e'), '#4a3308', 1)
       }
-      // Golden ball finial with a red pennant.
+      // Golden ball finial.
       const R = pw * 0.62
-      c.strokeStyle = '#2a2a2a'
-      c.lineWidth = 1.6
-      c.beginPath()
-      c.moveTo(0, -H - R)
-      c.lineTo(0, -H - R - pw * 1.7)
-      c.stroke()
-      c.beginPath()
-      c.moveTo(0, -H - R - pw * 1.7)
-      c.lineTo(pw * 1.5, -H - R - pw * 1.45)
-      c.lineTo(0, -H - R - pw * 1.1)
-      c.closePath()
-      c.fillStyle = '#e03a3e'
-      c.fill()
-      c.strokeStyle = '#6b1417'
-      c.stroke()
       oval(0, -H - R * 0.45, R, R, b.radial(-R * 0.35, -H - R * 0.9, 0, 0, -H - R * 0.45, R * 1.1, '#fff6c4', '#e8b932', '#8a6210'), 0, '#4d3606', 1)
     },
   }
