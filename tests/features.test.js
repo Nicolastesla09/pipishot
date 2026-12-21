@@ -6,7 +6,7 @@ import { bodyCollider, cleaningPose, pose } from '../src/rig.js'
 import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
 import { results } from '../src/dialogs.js'
 import { levelAt } from '../src/levels.js'
-import { hasDog, dogPosition, dogBlocks, DOG_TIME_LIMIT, drunkOf, DOG_SHARE } from '../src/dog.js'
+import { hasDog, dogPosition, dogBlocks, DOG_TIME_LIMIT, DOG_ROOMS, drunkOf, DOG_SHARE } from '../src/dog.js'
 import { CHATTER, CHATTER_CATEGORIES, pickChatter } from '../src/character.js'
 import { materialOfRoom } from '../src/bumpers.js'
 import { UI } from '../src/i18n.js'
@@ -229,12 +229,14 @@ test('guard dog: stages 15+ only, never back to back, blocks the stream, 15 s cl
       if (i < 14) assert.equal(l.dog, undefined, 'no dog before stage 15')
       if (l.dog) {
         dogs++
+        assert.ok(DOG_ROOMS.has(l.room), `dog in room ${l.room}: only at home or in a public restroom`)
         assert.equal(l.timeLimit, DOG_TIME_LIMIT)
         assert.equal(DOG_TIME_LIMIT, 15)
         assert.ok(!levelAt(i - 1, seed).dog, 'never two dog stages in a row')
       } else if (!l.boss && !l.pest) assert.equal(l.timeLimit, undefined)
     }
-    assert.ok(dogs >= 15 && dogs <= 90, `seed ${seed}: ${dogs} dog stages in 300`)
+    // Measured over seeds 0..29: 3..17 dog stages in 300 now that only 7 rooms qualify.
+    assert.ok(dogs >= 1 && dogs <= 40, `seed ${seed}: ${dogs} dog stages in 300`)
   }
   assert.deepEqual(levelAt(40, 5), levelAt(40, 5), 'deterministic per seed')
   // Schedule: indoors at first, comes and goes, and is outside well under half of the 15 s
@@ -313,6 +315,7 @@ test('guard-dog stages can be cleared inside 15 seconds by a patient player', ()
     }
     for (let frame = 0; frame < 120 * 20 && !g.ended; frame++) {
       if (g.spent < TANK && frame % 12 === 0) {
+        if (g.stamina < 60 && g.bottles > 0) g.drink()
         const shot = aim()
         if (!shot) g.tap(false)
         else {
@@ -393,6 +396,18 @@ test('drunk stickman: from stage 7, 0.3..1, sways the stream and the preview ide
   const d = live.drops[0]
   assert.ok(Math.abs(deg(d) - deg(drunkDrop)) < 1e-9)
 })
+test('dogs never appear in space rooms or any non home/restroom room, across seeds and both campaign orders', () => {
+  assert.deepEqual([...DOG_ROOMS].sort((a, b) => a - b), [0, 1, 2, 9, 12, 17, 23])
+  const SPACE = [13, 19, 34, 36]
+  for (const orderVersion of [1, 2])
+    for (let seed = 0; seed <= 1000; seed++)
+      for (let i = 0; i < 120; i++) {
+        const l = levelAt(i, seed, 'en', orderVersion)
+        if (SPACE.includes(l.room)) assert.ok(!l.dog, `space room ${l.room} got a dog (seed ${seed}, stage ${i}, order ${orderVersion})`)
+        if (l.dog) assert.ok(DOG_ROOMS.has(l.room), `room ${l.room} got a dog (seed ${seed}, stage ${i})`)
+      }
+})
+
 test('a guard-dog stage is never also a drunk stage', () => {
   for (const seed of [0, 1, 2, 3, 4, 5]) {
     for (let i = 0; i < 300; i++) {

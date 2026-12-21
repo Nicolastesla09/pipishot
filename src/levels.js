@@ -1,5 +1,5 @@
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
-import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT } from './dog.js'
+import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS } from './dog.js'
 import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
 
 /* =================================================================================================
@@ -573,7 +573,7 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
       return level
     }
   }
-  if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : hasDog(index, seed)) {
+  if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : DOG_ROOMS.has(level.room) && hasDog(index, seed)) {
     level.dog = dogOf(index, seed)
     level.timeLimit = DOG_TIME_LIMIT
   } else if (PEST_ROOMS[level.room]) {
@@ -678,7 +678,7 @@ function campaignDogs(seed, orderVersion) {
   const fullCampaign = orderVersion === FULL_CAMPAIGN_ORDER
   const eligible = []
   for (let index = fullCampaign ? 0 : 14; index < TOTAL_LEVELS; index++) {
-    if (!OFFICE_ROOMS.includes(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)) eligible.push(index)
+    if (DOG_ROOMS.has(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)) eligible.push(index)
   }
   const dogs = new Set(eligible.filter((index) => hasDog(index, seed, fullCampaign ? 0 : undefined)))
   if (!dogs.size) {

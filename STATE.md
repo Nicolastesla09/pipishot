@@ -14,7 +14,7 @@ Already done in commit e3dc9f6, so do not redo it: Global Top 20 with your rank 
   - If stages are still unwinnable, soften `bladderPressure()` in `src/physics.js`, for example by starting the terminal zone at fill < 0.12 instead of 0.18, or by flooring pressure at around 20. Keep the `pFactor` formula in `src/physics.js` `effectiveShot` and `src/game.js` `activePower` identical, and keep the asserts in the `tests/mechanics.test.js` "biological bladder pressure" test consistent with the new curve.
   - Never lower a stage goal just to make a test pass.
   - Commit with the message "Bladder pressure model: strong when full, sputters near empty, rebounds on drink".
-- [ ] **T2 — Restrict dogs to home and public-restroom rooms.**
+- [x] **T2 — Restrict dogs to home and public-restroom rooms.**
   - In `src/dog.js`, export `DOG_ROOMS = new Set([0, 1, 2, 9, 12, 17, 23])`.
   - In `src/levels.js` `campaignDogs()`, filter `eligible` by `DOG_ROOMS.has(room)`. The existing fallback still guarantees one dog per campaign, because room 23 always falls at index ≥ 20.
   - In `levelAt()`'s endless branch, require `DOG_ROOMS.has(level.room)` next to `hasDog(index, seed)`.
@@ -36,4 +36,4 @@ Already done in commit e3dc9f6, so do not redo it: Global Top 20 with your rank 
 - In the game, a dog stage shows a countdown starting at 25. A full tank gives a long arc, a nearly empty tank gives a short, sputtering stream, and drinking restores the range.
 
 ## Stopping point
-T1 done: bots now drink (stamina < 60 && bottles > 0) in solve(), pest test and motion test; bladderPressure() was NOT softened. npm test 177/177. Next: T2.
+T2 done: DOG_ROOMS in src/dog.js, filtered in campaignDogs() and endless levelAt(); dog-stage winnability test bot now drinks; dog count bound set to 1..40 (measured 3..17 per 300 for seeds 0..29). Next: T3.
