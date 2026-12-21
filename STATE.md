@@ -26,7 +26,7 @@ Already done in commit e3dc9f6, so do not redo it: Global Top 20 with your rank 
   - Check that the HUD countdown and the "hurry" chatter (fires below 5 s, `src/game.js` ~L661) still behave; the EN/ES hurry lines say "Five seconds left", which stays correct.
   - Update the asserts that expect 15: `tests/features.test.js` L232–233 and L514, `tests/campaign.test.js` L237–238, and the "15 s" comment in the features test.
   - Commit with the message "Dog stages: 25 s countdown (boss/pest stay 15 s)".
-- [ ] **T4 — Build, verify, push.** Run `npm test` (all green) and `npm run build` (regenerates `dist/index.html`). Commit `dist/index.html` with the message "Rebuild dist", then `git push origin main`. Update this file with every box ticked and the exact stopping point.
+- [x] **T4 — Build, verify, push.** Run `npm test` (all green) and `npm run build` (regenerates `dist/index.html`). Commit `dist/index.html` with the message "Rebuild dist", then `git push origin main`. Update this file with every box ticked and the exact stopping point.
 
 ## Verification
 - `npm test` shows `fail 0` (baseline before this work: 173 pass / 4 fail; clean HEAD e3dc9f6 is green).
@@ -36,4 +36,4 @@ Already done in commit e3dc9f6, so do not redo it: Global Top 20 with your rank 
 - In the game, a dog stage shows a countdown starting at 25. A full tank gives a long arc, a nearly empty tank gives a short, sputtering stream, and drinking restores the range.
 
 ## Stopping point
-T3 done: DOG_TIME_LIMIT=25, BOSS_TIME_LIMIT=15 exported from src/levels.js; dog out-share max 39.4% over 2000 seeds. npm test 178/178. Next: T4 (build, commit dist, push).
+All tasks T1-T4 done. npm test 178/178 pass, build OK, dist/index.html committed and pushed to origin main.
