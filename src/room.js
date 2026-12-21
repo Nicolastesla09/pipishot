@@ -280,19 +280,27 @@ export function sunlight(b, m, t, room, level) {
     }
   } else if (room === 9) {
     // Floating billiard chalk dust
+    b.c.fillStyle = '#e8fff244'
+    b.c.beginPath()
     for (let i = 1; i < 24; i++) {
       const x = w * (0.1 + ((i * 0.39) % 0.8)) + Math.sin(t * 0.6 + i) * 10
       const y = ground * (0.15 + ((i * 0.29) % 0.65)) + Math.cos(t * 0.5 + i) * 8
-      b.oval(x, y, 1.3, 1.3, '#e8fff244')
+      b.c.moveTo(x + 1.3, y)
+      b.c.arc(x, y, 1.3, 0, Math.PI * 2)
     }
+    b.c.fill()
   } else if (weather === 'calm' && !level?.space) {
+    b.c.fillStyle = '#fff3b868'
+    b.c.beginPath()
     for (let i = 1; i < 32; i++) {
       const phase = t * (0.44 + 0.11 * Math.sin(i)) + i * 582
       const x = w * (0.085 + ((0.39 * i * 1.71) % 0.47)) + Math.sin(phase) * 8
       const y = ground * (0.17 + ((i * 0.264) % 0.62)) + Math.sin(t * 0.35 + i) * 14
       const size = (0.57 + 0.57 * Math.cos(i * 0.65)) * (1.1 + 0.48 * Math.sin(phase))
-      b.oval(x, y, size, size, '#fff3b868')
+      b.c.moveTo(x + size, y)
+      b.c.arc(x, y, size, 0, Math.PI * 2)
     }
+    b.c.fill()
   }
 
   // Active weather FX
@@ -310,20 +318,28 @@ export function sunlight(b, m, t, room, level) {
     b.c.lineWidth = 1.6
     b.c.stroke()
   } else if (weather === 'cold') {
+    b.c.fillStyle = '#e8fbff95'
+    b.c.beginPath()
     for (let i = 0; i < 55; i++) {
       const x = ((w * ((i * 0.317) % 1) + Math.sin(t * 1.4 + i) * 18 + t * wind * 6) % w + w) % w
       const y = (ground * ((i * 0.231 + t * (0.08 + (i % 4) * 0.02)) % 1))
       const r = 1.4 + (i % 3) * 0.9
-      b.oval(x, y, r, r, '#e8fbff95')
+      b.c.moveTo(x + r, y)
+      b.c.arc(x, y, r, 0, Math.PI * 2)
     }
+    b.c.fill()
   } else if (weather === 'heat') {
     // Rising embers and warm shimmer lines
+    b.c.fillStyle = '#ff9c3899'
+    b.c.beginPath()
     for (let i = 0; i < 32; i++) {
       const x = w * ((i * 0.293) % 1) + Math.sin(t * 2.2 + i) * 10
       const y = ground * (1 - ((i * 0.17 + t * (0.12 + (i % 3) * 0.05)) % 1))
       const r = 1.3 + (i % 3) * 0.7
-      b.oval(x, y, r, r * 1.4, '#ff9c3899')
+      b.c.moveTo(x + r, y)
+      b.c.arc(x, y, r, 0, Math.PI * 2)
     }
+    b.c.fill()
     b.c.save()
     b.c.strokeStyle = '#ffd29a24'
     b.c.lineWidth = 2.5
@@ -364,9 +380,9 @@ export function sunlight(b, m, t, room, level) {
 // ---- Precipitation / atmosphere overlays ---------------------------------------------------------
 // Sprites are painted once; each frame is at most ~120 drawImage calls plus a couple of fills
 // (no filters, no shadowBlur, no per-frame gradients).
-let flakeSprite
+let flakeSprite, fogSprite
 function sprites() {
-  if (flakeSprite) return
+  if (flakeSprite && fogSprite) return
   const mk = (w, h) => {
     const cv = document.createElement('canvas')
     cv.width = w
@@ -381,6 +397,14 @@ function sprites() {
   grad.addColorStop(1, 'rgba(240,250,255,0)')
   g.fillStyle = grad
   g.fillRect(0, 0, 24, 24)
+  fogSprite = mk(128, 128)
+  const fg = fogSprite.getContext('2d')
+  const fgrad = fg.createRadialGradient(64, 64, 0, 64, 64, 64)
+  fgrad.addColorStop(0, 'rgba(218,236,242,0.52)')
+  fgrad.addColorStop(0.5, 'rgba(195,220,230,0.28)')
+  fgrad.addColorStop(1, 'rgba(195,220,230,0)')
+  fg.fillStyle = fgrad
+  fg.fillRect(0, 0, 128, 128)
 }
 const frac = (x) => x - Math.floor(x)
 function rainfall(c, m, t, level, count, heavy) {
@@ -528,23 +552,14 @@ export function foregroundWeather(b, m, t, level) {
     else if (weather === 'lowgrav') floaters(b, m, t, level)
   }
   if (weather === 'fog') {
+    sprites()
     // Drifting translucent fog banks veiling the right half / toilet area
     for (let i = 0; i < 6; i++) {
       const cx = w * (0.48 + (i % 3) * 0.21) + Math.sin(t * (0.35 + i * 0.08) + i * 1.7) * w * 0.06
       const cy = ground * (0.34 + Math.floor(i / 3) * 0.38)
       const rx = w * (0.28 + (i % 2) * 0.08)
       const ry = ground * 0.32
-      c.save()
-      c.translate(cx, cy)
-      c.scale(rx, ry)
-      b.oval(
-        0,
-        0,
-        1,
-        1,
-        b.radial(0, 0, 0, 0, 0, 1, 'rgba(218,236,242,0.52)', 'rgba(195,220,230,0.28)', 'rgba(195,220,230,0)'),
-      )
-      c.restore()
+      c.drawImage(fogSprite, cx - rx, cy - ry, rx * 2, ry * 2)
     }
   } else if (weather === 'sandstorm') {
     c.fillStyle = b.linear(0, 0, w, 0, '#d9933c18', '#d9933c36', '#c27b2644')

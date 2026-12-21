@@ -52,11 +52,13 @@ function loadGoogle() {
   return gis
 }
 
+export function preloadGoogle() {
+  loadGoogle().catch(() => {})
+}
+
 export async function googleButton(element, lang, onResult, deleteAccountId) {
   try {
-    const google = await loadGoogle()
-    if (!element.isConnected) return
-    const challenge = await request('challenge', {})
+    const [google, challenge] = await Promise.all([loadGoogle(), request('challenge', {})])
     if (!element.isConnected) return
     if (challenge.error !== undefined) return onResult(challenge)
     google.initialize({
@@ -74,7 +76,17 @@ export async function googleButton(element, lang, onResult, deleteAccountId) {
         if (element.isConnected) onResult(result)
       },
     })
-    google.renderButton(element, { text: deleteAccountId ? 'signin_with' : 'continue_with', locale: lang })
+    element.innerHTML = ''
+    const width = Math.min(280, Math.max(220, Math.floor((element.parentElement?.clientWidth || 280) - 8)))
+    google.renderButton(element, {
+      theme: 'filled_black',
+      size: 'large',
+      shape: 'pill',
+      width,
+      logo_alignment: 'left',
+      text: deleteAccountId ? 'signin_with' : 'continue_with',
+      locale: lang,
+    })
   } catch {
     if (element.isConnected) onResult({ error: 0 })
   }

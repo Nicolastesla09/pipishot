@@ -1,4 +1,4 @@
-import { TANK, WIDTH, RIM, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop } from './physics.js'
+import { TANK, WIDTH, RIM, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving } from './physics.js'
 import { MOP_RETURN_TIME, MOP_PASSES } from './mop.js'
 import { brushes, stops } from './paint.js'
 import { runner } from './runner.js'
@@ -109,17 +109,21 @@ function resize(repaint = false) {
 }
 // ResizeObserver can fire dozens of times a second while HUD text changes width;
 // coalesce into at most one measurement per frame.
-let pending = 0
-function scheduleResize() {
+let pending = 0,
+  pendingRepaint = false
+function scheduleResize(repaint = false) {
+  if (repaint) pendingRepaint = true
   if (pending) return
   pending = requestAnimationFrame(() => {
+    const r = pendingRepaint
     pending = 0
-    resize()
+    pendingRepaint = false
+    resize(r)
   })
 }
-const observer = new ResizeObserver(scheduleResize)
+const observer = new ResizeObserver(() => scheduleResize())
 for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
-for (const el of [room, atlas, upright, bowl]) el.addEventListener('load', () => resize(true))
+for (const el of [room, atlas, upright, bowl]) el.addEventListener('load', () => scheduleResize(true))
 document.fonts.ready.then(() => resize())
 resize()
 // Lower the pixel-density ceiling (never raised again) when the device cannot keep up.
@@ -288,6 +292,50 @@ function drawSpeech(b, m, g, p) {
   c.fillText(text, bx + padX, by + bh * 0.5 + 0.5, bw - padX * 2)
   c.restore()
 }
+const bowlLightCache = new WeakMap()
+function drawCachedFloorLight(sprite, x, y, width, height, foot, light, shade) {
+  let cached = bowlLightCache.get(sprite)
+  if (!cached) {
+    const shadowCv = document.createElement('canvas')
+    shadowCv.width = shadowCv.height = 160
+    const s = shadowCv.getContext('2d')
+    s.drawImage(sprite, 0, 0, 160, 160)
+    const t = document.createElement('canvas')
+    t.width = t.height = 56
+    const tc = t.getContext('2d')
+    tc.drawImage(shadowCv, 0, 0, 56, 56)
+    const soft = document.createElement('canvas')
+    soft.width = soft.height = 160
+    const sc = soft.getContext('2d')
+    sc.drawImage(t, 0, 0, 160, 160)
+    s.clearRect(0, 0, 160, 160)
+    s.drawImage(soft, 0, 0)
+    s.globalCompositeOperation = 'source-in'
+    s.fillStyle = '#201809'
+    s.fillRect(0, 0, 160, 160)
+    const mirrorCv = document.createElement('canvas')
+    mirrorCv.width = mirrorCv.height = 160
+    const mc = mirrorCv.getContext('2d')
+    mc.drawImage(soft, 0, 0)
+    mc.globalCompositeOperation = 'destination-in'
+    mc.fillStyle = mirrorFade
+    mc.fillRect(0, 0, 160, 160)
+    cached = { shadowCv, mirrorCv }
+    bowlLightCache.set(sprite, cached)
+  }
+  c.save()
+  c.translate(x, foot)
+  c.transform(1, 0, -0.71, -0.125, 0, 0)
+  c.globalAlpha = shade
+  c.drawImage(cached.shadowCv, 0, y - foot, width, height)
+  c.restore()
+  c.save()
+  c.translate(x, foot)
+  c.scale(1, -0.83)
+  c.globalAlpha = light
+  c.drawImage(cached.mirrorCv, 0, y - foot, width, height)
+  c.restore()
+}
 function drawBowl(m, t, tx, lift, toiletId) {
   const sprite = toiletSprite(toiletId, bowl)
   if (!sprite || !(sprite.naturalWidth || sprite.width)) return
@@ -299,7 +347,7 @@ function drawBowl(m, t, tx, lift, toiletId) {
   const xfactor = k * (sx / u) * bowlScale(u / sx)
   const img = [sprite, X(tx) - 260 * xfactor, rimY - 342 * k, 640 * xfactor, 640 * k, foot]
   if (!lift) {
-    floorLight(img, 0.31, 0.24)
+    drawCachedFloorLight(sprite, img[1], img[2], img[3], img[4], foot, 0.31, 0.24)
   }
   contact(b, X(tx) + 86 * xfactor, foot - 5 * k, 256 * xfactor, 47 * k, 0.56)
   contact(b, X(tx) + 88 * xfactor, foot - 7 * k, 190 * xfactor, 21 * k, 0.92)
@@ -322,28 +370,54 @@ function mopSparkle(b, m, p, t) {
       'rgba(221,250,255,' + (0.75 * (1 - phase)).toFixed(2) + ')', 0, '#ffffff77', 1)
   }
 }
+let cachedForecastKey = null,
+  cachedForecast = null,
+  cachedForecastGame = null
 export function draw(g) {
   if (!baseX) return
   if (lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather)
     changeRoom(g.level.room, g.level)
   g.aspect = baseY / baseX
   g.level.scale = bowlScale(g.aspect)
-  const forecast = predict(
-    g.level,
-    g.time,
-    g.angle,
-    g.power,
-    g.stamina,
-    bodyCollider(g),
-    g.activeSwayScale ?? g.evolution?.swayScale ?? 1,
-    g.activeSpeedBuff ?? 1,
-    g.activeWindShield ?? 1,
-  )
   const m = metrics(g)
   lastGame = g
   const level = g.level,
     tx = targetX(level, g.time),
     lift = level.lift || 0
+  const showAim = !g.ended && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
+  let forecast = null
+  if (showAim) {
+    const w = weatherOf(level)
+    const isStatic =
+      !level.move &&
+      !level.gust &&
+      !level.rope &&
+      !level.drunk &&
+      !w.swayAmp &&
+      !w.gustAdd &&
+      !(level.bumpers?.some(isMoving))
+    const key = isStatic
+      ? `${g.index}|${g.angle}|${g.power}|${g.stamina}|${level.windShift || 0}|${level.xShift || 0}|${g.activeSwayScale}|${g.activeSpeedBuff}|${g.activeWindShield}|${g.aspect}`
+      : null
+    if (key && key === cachedForecastKey && cachedForecastGame === g && cachedForecast) {
+      forecast = cachedForecast
+    } else {
+      forecast = predict(
+        level,
+        g.time,
+        g.angle,
+        g.power,
+        g.stamina,
+        bodyCollider(g),
+        g.activeSwayScale ?? g.evolution?.swayScale ?? 1,
+        g.activeSpeedBuff ?? 1,
+        g.activeWindShield ?? 1,
+      )
+      cachedForecastKey = key
+      cachedForecast = key ? forecast : null
+      cachedForecastGame = key ? g : null
+    }
+  }
   const t = g.motion ? g.time : 0
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.clearRect(0, 0, canvas.width, canvas.height)
@@ -369,7 +443,7 @@ export function draw(g) {
   foregroundWeather(b, m, t, level)
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (p.shotAngle !== null) drawOutlet(c, m, g, p.shotAngle)
-    if (!g.firing || g.supportActive) aim(b, m, g, forecast, t, p.shotAngle)
+    if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }
   stream(b, m, g)
   if (!g.mop) drawSpeech(b, m, g, p)

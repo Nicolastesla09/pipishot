@@ -9,7 +9,7 @@
   --ice: #4fdef7;
   --ink: #151e20;
   --outline: 1px solid #ffffff35;
-  --glass: linear-gradient(135deg, #193238ed, #0a1c24e8);
+  --glass: linear-gradient(135deg, #193238f4, #0a1c24f0);
   --shadow: 0 5px 12px #00191b30, inset 0 1px 1px #ffffff26, inset 0 -2px 1px #0519205e;
 }
 * {
@@ -105,6 +105,7 @@ button.held:not(:disabled) {
   inset: 0;
   width: 100%;
   height: 100%;
+  contain: layout style paint;
 }
 #backdrop {
   pointer-events: none;
@@ -120,7 +121,6 @@ button.held:not(:disabled) {
   background: var(--glass);
   border: var(--outline);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
 }
 /* ---- Top HUD: one row (logo | score + goal pill | ranking, sound, menu) ---- */
 :root {
@@ -188,10 +188,9 @@ h1 {
   padding: 0.35em 1.15em;
   font-size: var(--pill-fs);
   border-radius: 99px;
-  background: #10272bc4;
+  background: #10272bec;
   border: var(--outline);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
   white-space: nowrap;
   transition:
     border-color 0.3s,
@@ -322,10 +321,9 @@ h1 {
   height: var(--seg-h);
   padding: 2px;
   border-radius: 99px;
-  background: #10272bc4;
+  background: #10272bec;
   border: var(--outline);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
   pointer-events: auto;
 }
 #lang {
@@ -412,7 +410,6 @@ h1 {
   background: var(--glass);
   border: var(--outline);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -698,12 +695,11 @@ button.muted {
   padding: clamp(18px, 2.65vh, 32px) clamp(24px, 2.45vw, 44px);
   border: 1px solid #ffffff45;
   border-radius: 28px;
-  background: linear-gradient(108deg, #10272eea, #10242ae8 61%, #0f2128ed);
+  background: linear-gradient(108deg, #10272ef7, #10242af5 61%, #0f2128f7);
   box-shadow:
     0 14px 38px #04131959,
     inset 0 1px #ffffff1f,
     inset 0 -2px #06191e71;
-  backdrop-filter: blur(20px);
   pointer-events: auto;
 }
 .adjust {
@@ -885,8 +881,7 @@ dialog {
   scrollbar-width: thin;
 }
 dialog::backdrop {
-  background: #030f14a6;
-  backdrop-filter: blur(7px);
+  background: rgba(3, 15, 20, 0.72);
 }
 #panel {
   padding: clamp(27px, 4vh, 44px) clamp(19px, 3vw, 34px) clamp(24px, 3.7vh, 35px);
@@ -1768,16 +1763,19 @@ dialog .howto p {
     pointer-events: none;
     box-shadow: 0 0 22px 5px #ffc82ed9;
     opacity: 0.12;
+    will-change: opacity, transform;
     animation: breathe 2.4s ease-in-out infinite;
   }
-  #fire.held::before {
+  #fire.held::before,
+  body.on-title #fire::before,
+  body.modal-open #fire::before {
     animation: none;
     opacity: 0;
   }
   @keyframes breathe {
     50% {
       opacity: 0.7;
-      scale: 1.025;
+      transform: scale(1.025);
     }
   }
 }
@@ -2440,7 +2438,6 @@ dialog p.sr-help {
   background: var(--glass);
   border: var(--outline);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -2987,7 +2984,286 @@ dialog[data-mode='ranking'] .big {
   min-height: 2.5em;
 }
 
-#accountGate { width: min(420px, calc(100% - 24px)); padding: 22px; }
-#accountGate #googleButton { min-height: 44px; margin-block: 12px; }
-#accountGate button { min-height: 44px; }
-#accountGate input { min-height: 44px; max-width: 100%; }
+/* ---- Title screen, Sign-In modal & Guest World Rank UI ---- */
+body.on-title header,
+body.on-title .deck,
+body.on-title #env-hud {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+#accountGate {
+  width: min(410px, calc(100vw - 24px));
+  max-height: 92dvh;
+  padding: clamp(22px, 4vw, 32px) clamp(18px, 4vw, 28px);
+  border: 1px solid #8ae7ed48;
+  border-top-color: #ffe38488;
+  background: linear-gradient(160deg, #1b383ef8, #081920fc 68%, #07141afc);
+  box-shadow:
+    inset 0 1px 0 #ffffff2a,
+    0 28px 90px #010b0e99;
+  overflow-y: auto;
+}
+#accountGate::backdrop {
+  background: rgba(3, 15, 20, 0.72);
+}
+#accountGate[data-mode='title']::backdrop {
+  background: radial-gradient(circle at 50% 45%, rgba(4, 22, 28, 0.38), rgba(3, 12, 17, 0.78));
+}
+.gate-logo {
+  display: block;
+  width: min(240px, 72%);
+  height: auto;
+  margin: 0 auto 6px;
+  filter: drop-shadow(0 6px 10px #00131266);
+}
+.gate-logo.compact {
+  width: 170px;
+  margin-bottom: 10px;
+}
+.gate-sub {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+#accountGate h2 {
+  margin: 0 auto 10px;
+  font-size: clamp(21px, 5vw, 26px);
+}
+.gate-title-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#accountGate .big.gate-play {
+  width: 100%;
+  min-height: 58px;
+  margin-top: 14px;
+  font-size: clamp(18px, 4.5vw, 22px);
+}
+.gate-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--quiet);
+}
+.gate-divider::before,
+.gate-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #ffffff24;
+}
+.gate-context {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #e6f6f8;
+}
+.google-slot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  margin: 6px 0;
+}
+#googleButton {
+  color-scheme: light;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: transparent;
+}
+.google-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 240px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #14323b;
+  border: 1px solid #ffffff26;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 600;
+}
+.auth-error {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #4a1824;
+  border: 1px solid #ff6b7a66;
+  color: #ffb4bc;
+  font-size: 13px;
+  font-weight: 600;
+}
+.auth-error:empty {
+  display: none;
+}
+.gate-retry {
+  margin: 10px auto 0;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.gate-lang {
+  grid-template-columns: repeat(2, 1fr);
+  width: 112px;
+  margin: 16px auto 0;
+}
+.gate-lang button[aria-pressed='true'] {
+  background: linear-gradient(#ffe571, #ffc113);
+  color: #1f1708;
+  box-shadow: 0 1px 0 #fff6 inset, 0 1px 3px #0005;
+}
+.gate-form {
+  text-align: left;
+  margin-top: 8px;
+}
+.gate-form label {
+  display: block;
+  font-size: 13px;
+  color: var(--quiet);
+  margin-bottom: 6px;
+}
+.gate-form input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--white);
+  background: #0a2028;
+  border: 2px solid #8be0ea66;
+  border-radius: 14px;
+}
+.gate-form input:focus-visible {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px #ffcf3444;
+}
+.gate-help {
+  margin: 8px 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+.gate-ghost {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  padding: 11px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--quiet);
+}
+#accountGate .big.danger {
+  background: linear-gradient(#ff8391, #df3c50 55%, #b12034);
+  border-color: #ff9eaa;
+  color: #fff;
+  text-shadow: 0 1px 1px #520914;
+  box-shadow:
+    inset 0 2px 1px #ffc2c9aa,
+    inset 0 -2px #911829,
+    0 5px #64101c;
+}
+#accountGate .tool {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.guest-world-card {
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #0d2e38, #081d25);
+  border: 1px solid #ffcf344d;
+}
+.guest-pitch {
+  margin: 6px 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #dff0f2;
+}
+dialog .big.guest-cta {
+  margin-top: 4px;
+  min-height: 46px;
+  font-size: 15px;
+}
+.guest-claim-banner {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #123e4a, #243850);
+  border: 1px solid #ffcf347a;
+}
+.guest-claim-banner p {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #fff6d2;
+}
+.claim-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #231b10;
+  background: linear-gradient(#ffe571, #ffc113);
+  border: 1px solid #ffe88a;
+  box-shadow: 0 3px #a86c08;
+}
+.menu-signin {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffea9c;
+  border-color: #ffcf345e;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #accountGate {
+    padding: 14px 18px;
+  }
+  .gate-logo {
+    width: 155px;
+    margin-bottom: 2px;
+  }
+  .gate-sub {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  #accountGate .big.gate-play {
+    min-height: 46px;
+    margin-top: 8px;
+    font-size: 16px;
+  }
+  .gate-divider {
+    margin: 10px 0 8px;
+  }
+  .gate-lang {
+    margin-top: 10px;
+  }
+}

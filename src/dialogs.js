@@ -290,13 +290,14 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     closeBtn(lang) +
     '</div>' +
     '<dl class="pause-profile">' +
-    cell(t(lang, 'worldName'), esc(data?.name || t(lang, 'worldNoName'))) +
+    cell(t(lang, 'worldName'), esc(view.guestAuth ? t(lang, 'guestLabel') : (data?.name || t(lang, 'worldNoName')))) +
     cell(t(lang, 'worldRank'), '<div id="pauseWorldRank" role="status">' +
       pauseWorldRank(view.board, view.cache, lang) + '</div>') +
     '</dl>' +
     (view.account ? '<div class="secondary">' +
       button('edit-name', t(lang, 'worldEditName')) + button('sign-out', view.account.logout) +
       button('delete-account', view.account.delete) + '</div>' : '') +
+    (view.guestAuth ? button('sign-in', t(lang, 'signInGoogle'), 'menu-signin') : '') +
     button('resume', t(lang, 'resume'), 'big') +
     '<div class="menu-actions">' +
     (game.ended ? '' : retryBtn(lang, !!data?.run?.retried)) +
@@ -328,7 +329,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     t(lang, 'itemsCarryNote') +
     '</p></details>' +
     button('ranking', icon('trophy') + t(lang, 'ranking'), 'menu-rank') +
-    (view.account ? '' : button('edit-name', data?.name
+    (view.account || view.guestAuth ? '' : button('edit-name', data?.name
       ? t(lang, 'worldEdit', { name: esc(data.name) }) : t(lang, 'worldName'), 'menu-rank')) +
     '</div>'
   )
@@ -379,7 +380,28 @@ function worldSection(data, world, lang, view) {
   const top = rows
     ? '<table class="world-top"><caption>' + t(lang, 'worldTop') + '</caption><tbody>' + rows + '</tbody></table>'
     : board ? '<p>' + t(lang, 'worldEmpty') + '</p>' : ''
-  const profile = view.editingName
+  const profile = view.guestAuth
+    ? '<div class="guest-world-card">' +
+      '<div class="world-profile"><span class="profile-face" aria-hidden="true"></span>' +
+      '<div><small>' + t(lang, 'worldName') + '</small><strong>' + t(lang, 'guestLabel') + '</strong></div></div>' +
+      '<p class="guest-pitch">' +
+      (view.guestBest > 0 && board?.projectedRank > 0
+        ? t(lang, 'guestBestEstimate', {
+            score: formatNumber(view.guestBest, lang),
+            rank: formatNumber(board.projectedRank, lang),
+            total: formatNumber(board.total, lang),
+          })
+        : t(lang, 'guestWorldPitch')) +
+      '</p>' +
+      button(
+        view.guestBest > 0 ? 'sign-in-claim' : 'sign-in',
+        view.guestBest > 0 && board?.projectedRank > 0
+          ? t(lang, 'signInToClaim', { rank: formatNumber(board.projectedRank, lang) })
+          : t(lang, 'signInGoogle'),
+        'big guest-cta',
+      ) +
+      '</div>'
+    : view.editingName
     ? '<form class="name-form" id="nameForm"><label for="nameInput">' + t(lang, 'worldName') + '</label>' +
       '<div><input id="nameInput" type="text" maxlength="16" minlength="2" autocomplete="nickname" ' +
       'enterkeyhint="done" aria-describedby="nameHelp" value="' + esc(data.name || '') + '">' +
@@ -534,7 +556,7 @@ function advice(g, lang) {
   return t(lang, 'adviceShort')
 }
 
-export function results(game, data, lang = game.lang || 'en') {
+export function results(game, data, lang = game.lang || 'en', view = {}) {
   const won = game.rating > 0,
     score = game.score
   const summary = won ? t(lang, 'sum' + game.rating) : t(lang, 'runOver')
@@ -602,6 +624,16 @@ export function results(game, data, lang = game.lang || 'en') {
       '<strong>×' +
       (data.run?.streak || 0) +
       '</strong></span></div>'
+  const guestBanner = view.guestOffer
+    ? '<div class="guest-claim-banner"><p>' +
+      t(lang, 'guestRankBanner', {
+        rank: formatNumber(view.guestOffer.rank, lang),
+        total: formatNumber(view.guestOffer.total, lang),
+      }) +
+      '</p>' +
+      button('sign-in-claim', t(lang, 'signInToClaim', { rank: formatNumber(view.guestOffer.rank, lang) }), 'claim-btn') +
+      '</div>'
+    : ''
   return (
     title(summary) +
     quote +
@@ -613,6 +645,7 @@ export function results(game, data, lang = game.lang || 'en') {
     statsHtml +
     srResult(game.sr, lang) +
     text +
+    guestBanner +
     (won
       ? button('next', t(lang, 'nextChallenge'), 'big') +
         '<div class="secondary">' +

@@ -26,14 +26,30 @@ export function brushes(c) {
     fill(path, null, color, width)
   }
   function oval(x, y, rx, ry, color, rotation = 0, outline = null, width = 1) {
-    const p = new Path2D()
-    p.ellipse(x, y, rx, ry, rotation, 0, 2 * Math.PI)
-    fill(p, color, outline, width)
+    c.beginPath()
+    c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), rotation, 0, 2 * Math.PI)
+    if (color) {
+      c.fillStyle = color
+      c.fill()
+    }
+    if (outline) {
+      c.lineWidth = width
+      c.strokeStyle = outline
+      c.stroke()
+    }
   }
   function box(x, y, w, h, r, color, outline, width = 1) {
-    const p = new Path2D()
-    p.roundRect(x, y, w, h, r)
-    fill(p, color, outline, width)
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    if (color) {
+      c.fillStyle = color
+      c.fill()
+    }
+    if (outline) {
+      c.lineWidth = width
+      c.strokeStyle = outline
+      c.stroke()
+    }
   }
   return { c, fill, stroke, oval, box, linear, radial }
 }

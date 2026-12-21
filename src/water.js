@@ -21,6 +21,39 @@ export function drawOutlet(c, m, game, angle) {
   c.restore()
 }
 
+let goldDotSprite, mintDotSprite
+function dotSprites() {
+  if (goldDotSprite && mintDotSprite) return
+  const make = (halo0, halo1, c0, c1, c2, stroke) => {
+    const cv = document.createElement('canvas')
+    cv.width = 40
+    cv.height = 40
+    const g = cv.getContext('2d')
+    const r = 6.5
+    const halo = g.createRadialGradient(20, 20, 0, 20, 20, 19.5)
+    halo.addColorStop(0, halo0)
+    halo.addColorStop(1, halo1)
+    g.fillStyle = halo
+    g.beginPath()
+    g.arc(20, 20, 19.5, 0, Math.PI * 2)
+    g.fill()
+    const core = g.createLinearGradient(20, 20 - r, 20, 20 + r)
+    core.addColorStop(0, c0)
+    core.addColorStop(0.5, c1)
+    core.addColorStop(1, c2)
+    g.fillStyle = core
+    g.beginPath()
+    g.arc(20, 20, r, 0, Math.PI * 2)
+    g.fill()
+    g.lineWidth = 1.6
+    g.strokeStyle = stroke
+    g.stroke()
+    return cv
+  }
+  goldDotSprite = make('#ffce188c', '#ffc21b00', '#fffee3', '#ffe94e', '#ffb51a', '#feac14a3')
+  mintDotSprite = make('#28f5be80', '#28f5be00', '#e6fff7', '#5effc8', '#14c99e', '#14d4a8aa')
+}
+
 // Sample guide dots at equal screen distances so the portrait projection stays legible.
 export function aim(b, m, game, forecast, t, shotAngle) {
   const { c, oval, stroke, linear, radial } = b
@@ -58,13 +91,15 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     for (let i = 1; i < path.length; i++) c.lineTo(X(path[i].x), Y(path[i].y))
     c.setLineDash([9, 6])
     c.lineDashOffset = -t * 36
+    c.lineWidth = 6
+    c.strokeStyle = onTarget ? 'rgba(40,245,190,0.24)' : 'rgba(255,184,28,0.24)'
+    c.stroke()
     c.lineWidth = 2.6
     c.strokeStyle = onTarget ? '#45ffc8cc' : '#ffd24abb'
-    c.shadowColor = onTarget ? '#28f5be88' : '#ffb81c66'
-    c.shadowBlur = 8
     c.stroke()
     c.restore()
   }
+  dotSprites()
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1],
       z = path[i]
@@ -86,13 +121,9 @@ export function aim(b, m, game, forecast, t, shotAngle) {
       const x = X(a.x) + (dx * step) / length,
         y = Y(a.y) + (dy * step) / length
       const r = assisted ? radius * 0.85 : radius * (1 - 0.45 * along * along)
-      if (assisted && onTarget) {
-        oval(x, y, r * 2.6, r * 2.6, radial(x, y, 0, x, y, r * 2.6, '#28f5be80', '#28f5be00'))
-        oval(x, y, r, r, linear(x, y - r, x, y + r, '#e6fff7', '#5effc8', '#14c99e'), 0, '#14d4a8aa', 0.6)
-      } else {
-        oval(x, y, r * 3, r * 3, radial(x, y, 0, x, y, r * 3, '#ffce188c', '#ffc21b00'))
-        oval(x, y, r, r, linear(x, y - r, x, y + r, '#fffee3', '#ffe94e', '#ffb51a'), 0, '#feac14a3', 0.55)
-      }
+      const s = r * 3
+      const sprite = assisted && onTarget ? mintDotSprite : goldDotSprite
+      c.drawImage(sprite, x - s, y - s, s * 2, s * 2)
       step += gap
     }
     step -= length
@@ -134,9 +165,10 @@ export function aim(b, m, game, forecast, t, shotAngle) {
   c.save()
   c.translate(tx, ty - (0.71 + 0.055 * Math.sin(t * 3.8)) * u)
   c.scale(u / 100, u / 100)
-  c.shadowBlur = 4
-  c.shadowColor = '#39290580'
-  c.shadowOffsetY = 2
+  c.translate(0, 1.5)
+  stroke('M-10 0 L0 8 L10 0', '#24190488', 5.8)
+  stroke('M-10 -10 L0 -2 L10 -10', '#24190488', 4.8)
+  c.translate(0, -1.5)
   stroke('M-10 0 L0 8 L10 0', '#ffcb1a', 5.4)
   stroke('M-10 -10 L0 -2 L10 -10', '#ffea78', 4.3)
   c.restore()

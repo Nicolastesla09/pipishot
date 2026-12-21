@@ -554,7 +554,10 @@ export class Game {
     if (this.cooldown > 0) this.cooldown--
     if (this.firing) this.emit()
     stepLiquid(this)
-    const player = this.drops.length ? bodyCollider(this) : null
+    let collider = null
+    const player = this.drops.length
+      ? (x, y, dx, dy) => (collider || (collider = bodyCollider(this)))(x, y, dx, dy)
+      : null
     const windScale = this.activeWindShield
     this.drops = this.drops.filter((d) => {
       const hit = fly(d, this.level, this.time, player, windScale)

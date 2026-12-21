@@ -58,8 +58,10 @@ async function exercise(browser, touch) {
         break
       case '/api/rank':
         ++rankReads
-        assert.equal(request.headers()['x-pipi-account'], current.id)
-        assert.equal(new URL(request.url()).searchParams.has('pid'), false)
+        if (current) {
+          assert.equal(request.headers()['x-pipi-account'], current.id)
+          assert.equal(new URL(request.url()).searchParams.has('pid'), false)
+        }
         json = board()
         break
       case '/api/score':
@@ -81,11 +83,25 @@ async function exercise(browser, touch) {
   })
 
   await page.goto(process.env.GAME_URL || 'http://127.0.0.1:3104/')
-  if (!touch) await page.keyboard.press('Escape')
   const gate = page.locator('#accountGate')
+  await gate.locator('[data-auth="play"]').waitFor()
+  assert.equal(await gate.getAttribute('data-mode'), 'title')
+  assert.equal(await page.evaluate(() => document.body.classList.contains('on-title')), true)
+  assert.equal(await gate.locator('[data-auth="retry"]').isVisible(), false)
+  // Play-First: clicking Play Now enters live gameplay immediately as a Guest.
+  await action(gate.locator('[data-auth="play"]'))
+  await gate.waitFor({ state: 'hidden' })
+  assert.equal(await page.evaluate(() => document.body.classList.contains('on-title')), false)
+  // Guest can open Ranking and sees the Global Top 5 / Sign-In invite.
+  await action(page.locator('#runBadge'))
+  await page.locator('.guest-world-card').waitFor()
+  assert.ok(rankReads > 0)
+  await action(page.locator('.guest-world-card [data-action="sign-in"], .guest-world-card [data-action="sign-in-claim"]').first())
   await gate.locator('#googleButton button').waitFor()
+  assert.equal(await gate.locator('[data-auth="retry"]').isVisible(), false)
   await action(gate.locator('#googleButton button'))
   await gate.locator('#authError').filter({ hasText: /Try again|Inténtalo/ }).waitFor()
+  assert.equal(await gate.locator('[data-auth="retry"]').isVisible(), true)
   await action(gate.locator('[data-auth="retry"]'))
   await action(gate.locator('#googleButton button'))
   await gate.locator('#firstNickname').waitFor()
