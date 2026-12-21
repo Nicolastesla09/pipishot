@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, TOTAL_LEVELS } from '../src/levels.js'
+import { levelAt, TOTAL_LEVELS, calmGoalBonus } from '../src/levels.js'
 import { Game } from '../src/game.js'
 import { bodyCollider } from '../src/rig.js'
 import {
@@ -72,7 +72,7 @@ test('moving bowl is sampled at impact, not at launch', () => {
 })
 test('thresholds, hold, release, and final settling of the last drops', () => {
   const [g1, g2, g3] = levelAt(0).goals
-  assert.ok(g1 >= 50 && g1 <= 54, `Expected stage 1 goal in [50, 54], got ${g1}`)
+  assert.ok(g1 >= 72 && g1 <= 80, `Expected calm stage 1 goal in [72, 80], got ${g1}`)
   const d1 = Math.ceil((g1 * TANK) / 100)
   const d2 = Math.ceil((g2 * TANK) / 100)
   const d3 = Math.ceil((g3 * TANK) / 100)
@@ -136,17 +136,18 @@ test('360-degree angle launch handles negative angles (-180° to 180°)', () => 
   assert.ok(back.vx < -5 && Math.abs(back.vy) < 0.01)
 })
 
-test('retries match, location changes, guide gets shorter and goals stay randomized in 50-62%', () => {
+test('retries match, location changes, guide gets shorter and goals stay randomized in 56-80%', () => {
   let prev = levelAt(0)
   const seenGoals = new Set([prev.goals[0]])
   for (let i = 1; i < 1000; i++) {
     const l = levelAt(i)
     assert.deepEqual(l, levelAt(i))
-    assert.ok(l.guide < prev.guide && l.guide > 0.85, `guide ${l.guide} vs ${prev.guide} at ${i}`)
+    assert.ok(l.guide < prev.guide && l.guide > 0.6, `guide ${l.guide} vs ${prev.guide} at ${i}`)
     assert.notEqual(l.room, prev.room, `room repeat at ${i}`)
-    assert.ok(l.goals[0] >= 50 && l.goals[0] <= 62, `goal ${l.goals[0]} out of [50, 62] at ${i}`)
-    assert.equal(l.goals[1], Math.min(85, l.goals[0] + 15))
-    assert.equal(l.goals[2], Math.min(95, l.goals[0] + 28))
+    assert.ok(l.goals[0] >= 56 && l.goals[0] <= 80, `goal ${l.goals[0]} out of [56, 80] at ${i}`)
+    const bonus = calmGoalBonus(l)
+    assert.equal(l.goals[1], bonus > 0 ? Math.min(90, l.goals[0] + 10) : Math.min(88, l.goals[0] + 14))
+    assert.equal(l.goals[2], bonus > 0 ? Math.min(97, l.goals[0] + 17) : Math.min(96, l.goals[0] + 24))
     assert.ok(l.goals[0] < l.goals[1] && l.goals[1] < l.goals[2] && l.goals[2] <= 100)
     seenGoals.add(l.goals[0])
     prev = l
@@ -249,9 +250,11 @@ export function solve(index, seed = 0, orderVersion = 1) {
 }
 // Highest first-star goal a stage of this tier can be dealt (the shuffle only moves stages inside a
 // tier, so every stage must clear that, not just the goal of its own slot).
-const tierCap = (index) => {
+const tierCap = (index, level) => {
   const last = index === 0 ? 0 : Math.min(index <= 10 ? 10 : index <= 20 ? 20 : index <= 30 ? 30 : 39, TOTAL_LEVELS - 1)
-  return 50 + Math.round(8 * Math.min(1, last / 40)) + 4
+  const base = 56 + Math.round(7 * Math.min(1, last / 40)) + 3
+  const bonus = calmGoalBonus(level)
+  return bonus > 0 ? Math.min(80, base + bonus) : base
 }
 for (const index of [...Array(TOTAL_LEVELS).keys(), 45, 63, 99, 128, 177, 233]) {
   test('reachable with bursts, stage ' + (index + 1), () => {
@@ -261,7 +264,7 @@ for (const index of [...Array(TOTAL_LEVELS).keys(), 45, 63, 99, 128, 177, 233]) 
       g.rating >= 1,
       `Stage ${index + 1} failed: hits=${g.hits}/${TANK} (${g.accuracy}%), goal=${g.level.goals[0]}%, misses=${JSON.stringify(g.misses)}`,
     )
-    const cap = tierCap(index)
+    const cap = tierCap(index, g.level)
     assert.ok(
       index >= TOTAL_LEVELS || g.accuracy >= cap,
       `Stage ${index + 1} only reaches ${g.accuracy}%, below the ${cap}% a shuffled slot of its tier may ask`,

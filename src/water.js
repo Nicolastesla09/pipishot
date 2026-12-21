@@ -29,8 +29,8 @@ function dotSprites() {
     g.stroke()
     return cv
   }
-  goldDotSprite = make('#ffce188c', '#ffc21b00', '#fffee3', '#ffe94e', '#ffb51a', '#feac14a3')
-  mintDotSprite = make('#28f5be80', '#28f5be00', '#e6fff7', '#5effc8', '#14c99e', '#14d4a8aa')
+  goldDotSprite = make('#d9b44a66', '#d9b44a00', '#f5f0dd', '#e3c464', '#be9631', '#a67f22aa')
+  mintDotSprite = make('#5ec9a866', '#5ec9a800', '#e3f7f0', '#70d4b5', '#3ea688', '#3e9f82aa')
 }
 
 // Sample guide dots at equal screen distances so the portrait projection stays legible.
@@ -71,10 +71,10 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     c.setLineDash([9, 6])
     c.lineDashOffset = -t * 36
     c.lineWidth = 6
-    c.strokeStyle = onTarget ? 'rgba(40,245,190,0.24)' : 'rgba(255,184,28,0.24)'
+    c.strokeStyle = onTarget ? 'rgba(94,201,168,0.22)' : 'rgba(217,180,74,0.22)'
     c.stroke()
-    c.lineWidth = 2.6
-    c.strokeStyle = onTarget ? '#45ffc8cc' : '#ffd24abb'
+    c.lineWidth = 2.4
+    c.strokeStyle = onTarget ? '#5ec9a8cc' : '#d9b44abb'
     c.stroke()
     c.restore()
   }
@@ -116,8 +116,8 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     const pulse = 1 + Math.sin(t * 7) * 0.14
     const ringR = clamp(u * 0.14, 9, 17) * pulse
     c.globalAlpha = 0.96
-    const col = onTarget ? '#45ffc8' : '#ffd24a'
-    oval(ex, ey, ringR, ringR, onTarget ? '#22f0b530' : '#ffd24a24', 0, col, 2.2)
+    const col = onTarget ? '#5ec9a8' : '#d9b44a'
+    oval(ex, ey, ringR, ringR, onTarget ? '#5ec9a828' : '#d9b44a20', 0, col, 2)
     stroke(
       `M${ex - ringR * 1.45} ${ey} H${ex - ringR * 0.55} M${ex + ringR * 0.55} ${ey} H${ex + ringR * 1.45} M${ex} ${ey - ringR * 1.45} V${ey - ringR * 0.55} M${ex} ${ey + ringR * 0.55} V${ey + ringR * 1.45}`,
       col,
@@ -148,8 +148,8 @@ export function aim(b, m, game, forecast, t, shotAngle) {
   stroke('M-10 0 L0 8 L10 0', '#24190488', 5.8)
   stroke('M-10 -10 L0 -2 L10 -10', '#24190488', 4.8)
   c.translate(0, -1.5)
-  stroke('M-10 0 L0 8 L10 0', '#ffcb1a', 5.4)
-  stroke('M-10 -10 L0 -2 L10 -10', '#ffea78', 4.3)
+  stroke('M-10 0 L0 8 L10 0', '#c79b2e', 5)
+  stroke('M-10 -10 L0 -2 L10 -10', '#e5c465', 4)
   c.restore()
 }
 

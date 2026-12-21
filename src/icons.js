@@ -52,9 +52,10 @@ const shapes = {
 export const icon = (name) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`
 
-// Hand-drawn slanted logotype. Extrusion, bevel and glints share a single silhouette.
+// Clean modern slanted logotype for Pew Shot.
 const P = 'M0 0H24Q38 0 38 14Q38 29 22 30H14V42H0ZM14 10V20H19Q24 20 24 15Q24 10 19 10Z'
-const I = 'M0 0H14V42H0Z'
+const E = 'M0 0H36V11H14V16H32V26H14V31H36V42H0Z'
+const W = 'M0 0H14L19 26L25 6H33L39 26L44 0H58L47 42H34L29 22L24 42H11Z'
 const S =
   'M37 2 34 13Q26 10 20 10Q15 10 15 12.5Q15 14 23 16C34 18 37 21 37 28.5Q37 44 17 43Q7 43 -1 40L1 29Q8 32 17 32Q23 32 23 30Q23 28 15 26Q0 23 0 14Q0 -1 21 -1Q30 -1 37 2Z'
 const H = 'M0 0H14V15H26V0H40V42H26V27H14V42H0Z'
@@ -63,35 +64,27 @@ const O =
 const T = 'M0 0H38V12H26V42H12V12H0Z'
 const paths = [
   [0, P],
-  [40, I],
-  [58, P],
-  [98, I],
-  [122, S],
-  [162, H],
-  [205, O],
-  [247, T],
+  [41, E],
+  [80, W],
+  [152, S],
+  [193, H],
+  [236, O],
+  [279, T],
 ]
 const brand = paths.map(([x, d]) => `<path d="${d}" transform="translate(${x} 0)"/>`)
 export const logo =
   'data:image/svg+xml;charset=utf-8,' +
-  encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 86">
+  encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 364 82">
 <defs>
-  <linearGradient id="white" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".64" stop-color="#fff"/><stop offset="1" stop-color="#c8dde2"/></linearGradient>
-  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff888"/><stop offset=".19" stop-color="#ffdf30"/><stop offset=".6" stop-color="#ffc113"/><stop offset="1" stop-color="#ff8a0a"/></linearGradient>
+  <linearGradient id="white" x2="0" y2="1"><stop stop-color="#f7f8fa"/><stop offset="1" stop-color="#cfd6de"/></linearGradient>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#f0d478"/><stop offset=".55" stop-color="#d4a32e"/><stop offset="1" stop-color="#b28119"/></linearGradient>
   <g id="type">${brand.join('')}</g>
 </defs>
-<g transform="translate(20 22) rotate(-3.2 142 24) skewX(-13)" stroke-linejoin="round" fill-rule="evenodd">
-  <g fill="#081d24" stroke="#081d24" stroke-width="9"><use href="#type" y="5"/><use href="#type"/></g>
-  <use href="#type" fill="#823b10" y="3"/>
-  <g fill="url(#white)">${brand.slice(0, 4).join('')}</g>
-  <g fill="url(#sun)">${brand.slice(4).join('')}</g>
-  <path d="M91 56Q184 45 275 50Q172 52 113 60Z" fill="#ffb316"/>
-  <g fill="url(#sun)" stroke="#081d24" stroke-width="2.6">
-    <path d="M291 18C290 8 300-8 308-6C318-2 308 8 291 18Z"/>
-    <path d="M292 25C306 13 317 12 319 17C322 26 305 25 292 25Z"/>
-    <path d="M292 31C305 27 312 33 309 37Q305 43 292 31Z"/>
-  </g>
-  <path d="M304 -1q4 -3 5 0" fill="none" stroke="#fffdd3" stroke-width="2" stroke-linecap="round"/>
+<g transform="translate(26 20) skewX(-9)" stroke-linejoin="round" fill-rule="evenodd">
+  <g fill="#0c1015" stroke="#0c1015" stroke-width="6"><use href="#type" y="4"/><use href="#type"/></g>
+  <g fill="url(#white)">${brand.slice(0, 3).join('')}</g>
+  <g fill="url(#sun)">${brand.slice(3).join('')}</g>
+  <rect x="0" y="50" width="317" height="3" rx="1.5" fill="#d4a32e" opacity="0.82"/>
 </g></svg>`)
 const star =
   '<path d="M12 2 Q12.5 2 13 3l2.5 5.3 6 .85Q23 9.4 22 10.6L17.5 15l1 6Q18.7 22.5 17 21.7L12 19l-5 2.7Q5.3 22.5 5.5 21l1-6L2 10.6Q1 9.4 2.5 9.15l6-.85L11 3Q11.5 2 12 2Z"/>'

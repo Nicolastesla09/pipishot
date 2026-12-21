@@ -12,4 +12,4 @@ createServer((req, res) => {
       .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
       .end(html)
   })
-}).listen(port, '0.0.0.0', () => console.log(`Serving Pipi Shot on port ${port}`))
+}).listen(port, '0.0.0.0', () => console.log(`Serving Pew Shot on port ${port}`))

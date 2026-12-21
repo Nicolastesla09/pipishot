@@ -255,7 +255,7 @@ export const LOCALE = {
 
 export const UI = {
   en: {
-    pageTitle: 'Pipi Shot · Precision Aim Game',
+    pageTitle: 'Pew Shot · Precision Aim Game',
     stage: 'Stage',
     angle: 'Angle',
     power: 'Power',
@@ -472,7 +472,7 @@ export const UI = {
     loadingSignIn: 'Loading Google Sign-In…',
   },
   es: {
-    pageTitle: 'Pipi Shot · Juego de puntería',
+    pageTitle: 'Pew Shot · Juego de puntería',
     stage: 'Nivel',
     angle: 'Ángulo',
     power: 'Potencia',

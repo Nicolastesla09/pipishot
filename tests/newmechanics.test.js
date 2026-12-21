@@ -28,23 +28,23 @@ const landing = (level, angle = 45, power = 70) => {
   return { ...p.path.at(-1), type: p.type, age: p.age }
 }
 
-test('goals: first star >= 50% ramping to 62%, g2/g3 capped, same on retry', () => {
+test('goals: first star >= 56% ramping to 66%, g2/g3 capped, same on retry', () => {
   const early = [],
     late = []
   for (let i = 0; i < 400; i++) {
     for (const seed of [0, 7, 99]) {
       const [a, b, c] = randomGoals(i, seed)
-      assert.ok(a >= 50 && a <= 62, `g1 ${a} at ${i}`)
-      assert.equal(b, Math.min(85, a + 15))
-      assert.equal(c, Math.min(95, a + 28))
+      assert.ok(a >= 56 && a <= 66, `g1 ${a} at ${i}`)
+      assert.equal(b, Math.min(88, a + 14))
+      assert.equal(c, Math.min(96, a + 24))
       assert.deepEqual(randomGoals(i, seed), [a, b, c])
       if (i < 10) early.push(a)
       if (i >= 40) late.push(a)
     }
   }
   const avg = (l) => l.reduce((x, y) => x + y, 0) / l.length
-  assert.ok(Math.max(...early) <= 59 && avg(early) < avg(late) - 4, `${avg(early)} vs ${avg(late)}`)
-  assert.equal(Math.max(...late), 62)
+  assert.ok(Math.max(...early) <= 64 && avg(early) < avg(late) - 3, `${avg(early)} vs ${avg(late)}`)
+  assert.equal(Math.max(...late), 66)
 })
 
 test('every new climate has labels, effects and an icon in EN and ES', () => {

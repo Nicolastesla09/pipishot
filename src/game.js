@@ -407,8 +407,8 @@ export class Game {
     }
   }
   celebrate(d) {
-    const confetti = ['#ff536b', '#22ecff', '#ffd530', '#fff', '#b0fc52']
-    for (let i = 0; i < 28; i++) {
+    const confetti = ['#f2f4f7', '#d9b44a', '#a8b4c0', '#e6cf8b']
+    for (let i = 0; i < 24; i++) {
       const a = Math.random() * Math.PI,
         v = 2 + Math.random() * 2
       this.fx.push({
@@ -418,8 +418,8 @@ export class Game {
         vy: 1.3 + Math.sin(a) * v,
         confetti: true,
         color: confetti[i % confetti.length],
-        life: 0.55 + Math.random() * 0.46,
-        size: 1.5 + Math.random(),
+        life: 0.5 + Math.random() * 0.42,
+        size: 1.2 + Math.random() * 0.9,
       })
     }
   }
@@ -461,19 +461,21 @@ export class Game {
     }
     if (!wet) this.cleanHits = 0
     if (hit.type === 'self') {
-      if (this.reaction < 0.25 || this.zone !== hit.zone) {
+      if (this.reaction < 0.35) {
         if (this.time - (this.lastReaction ?? -1) > 0.22) {
           this.feedback(hit.zone)
           this.lastReaction = this.time
         }
-        this.reaction = 1.04
-      } else this.reaction = Math.max(this.reaction, 0.83)
-      this.zone = hit.zone
+        this.zone = hit.zone
+        this.reaction = 1.45
+      } else {
+        this.reaction = Math.max(this.reaction, 1.05)
+      }
       this.selfHits++
-      this.say(hit.zone === 'head' ? 'selfHead' : hit.zone === 'leg' ? 'selfLeg' : 'selfBody', {
+      this.say(this.zone === 'head' ? 'selfHead' : this.zone === 'leg' ? 'selfLeg' : 'selfBody', {
         priority: 3,
-        duration: 3,
-        cool: 2.2,
+        duration: 3.2,
+        cool: 1.4,
       })
     } else if (!wet) {
       const why =

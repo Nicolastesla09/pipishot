@@ -133,7 +133,7 @@ test('obstacle geometry stays inside the playfield and moving parts never touch 
   }
 })
 
-test('stage 0 is the fixed calm tutorial and goals ramp inside 50-62', () => {
+test('stage 0 is the fixed calm tutorial and goals ramp inside 56-66', () => {
   for (const seed of [0, 1, 7, 99, 123456]) {
     const l = levelAt(0, seed)
     assert.equal(l.room, 0)
@@ -141,10 +141,11 @@ test('stage 0 is the fixed calm tutorial and goals ramp inside 50-62', () => {
     assert.equal(l.bumpers, undefined)
     assert.equal(l.rope, undefined)
     assert.equal(l.wall, undefined)
+    assert.ok(l.goals[0] >= 72 && l.goals[0] <= 80, `calm tutorial goal ${l.goals[0]}`)
   }
   for (let i = 0; i < 150; i++) {
     const [a, b, c] = randomGoals(i, 5)
-    assert.ok(a >= 50 && a <= 62 && b === Math.min(85, a + 15) && c === Math.min(95, a + 28))
+    assert.ok(a >= 56 && a <= 66 && b === Math.min(88, a + 14) && c === Math.min(96, a + 24))
   }
 })
 
@@ -217,7 +218,7 @@ test('endless stages use the original room pool and climate, mix static and movi
       }
       assert.ok(l.room >= 0 && l.room < 20)
       assert.ok(l.x > 8.7 && l.x < 9.8)
-      assert.ok(l.goals[0] >= 58 && l.goals[0] <= 62)
+      assert.ok(l.goals[0] >= 63 && l.goals[0] <= 80)
       if (l.weather === 'lowgrav') assert.ok(Math.abs(l.wind) <= 6)
     }
   }

@@ -154,7 +154,7 @@ test('endless career persists non-refilling drinks/supports, bonus gifts, and re
   assert.equal(g.supports, 2)
   g.began = 0
   g.time = 8
-  g.hits = 125
+  g.hits = 148
   g.excellent = false
   const score = recordWin(saved, g, 'en')
   assert.equal(score.gain, score.points)
@@ -216,12 +216,27 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     const goals = new Set()
     for (let i = 1; i < seq.length; i++) {
       assert.notEqual(seq[i].room, seq[i - 1].room)
-      assert.ok(seq[i].goals[0] >= 50 && seq[i].goals[0] <= 62)
+      assert.ok(seq[i].goals[0] >= 56 && seq[i].goals[0] <= 80)
       assert.ok(seq[i].guide < seq[i - 1].guide)
       goals.add(seq[i].goals[0])
     }
     assert.ok(goals.size >= 5)
   }
+  assert.ok(seqA[0].goals[0] >= 72, `calm stage 0 should require >=72%, got ${seqA[0].goals[0]}`)
+  assert.ok(levelAt(5, 0).goals[0] >= 72, `calm stage 5 should require >=72%, got ${levelAt(5, 0).goals[0]}`)
+})
+
+test('self-hit triggers wild flailing (both feet hop & far hand waves) without touching normal pose', () => {
+  const g = new Game(0, true)
+  const calm = pose(g, 1.2)
+  assert.deepEqual(calm.backFoot, [-41, -10])
+  assert.deepEqual(calm.frontFoot, [9, -10])
+  g.zone = 'head'
+  g.reaction = 1.0
+  const flail = pose(g, 1.2)
+  assert.ok(flail.backFoot[1] < -13, `backFoot should hop up: ${flail.backFoot[1]}`)
+  assert.ok(flail.frontFoot[1] < -13, `frontFoot should hop up: ${flail.frontFoot[1]}`)
+  assert.ok(flail.farHand[1] < calm.farHand[1] - 25, 'farHand should flail up')
 })
 
 test('random win/lose moods, English speech, and non-repeating random toilets', () => {
@@ -474,7 +489,7 @@ test('retried flag persists, is validated, and clears on a win or a new run', ()
   const g = new Game(2, false, 'smart', { seed: saved.seed, bottles: 2, supports: 2 })
   g.began = 0
   g.time = 8
-  g.hits = 125
+  g.hits = 148
   recordWin(saved, g, 'en')
   assert.equal(saved.run.round, 3)
   assert.equal(saved.run.retried, false)
@@ -518,7 +533,7 @@ test('active flag: validated, cleared by a win, retry and new run', () => {
   const w = new Game(2, false, 'smart', { seed: won.seed })
   w.began = 0
   w.time = 8
-  w.hits = 125
+  w.hits = 148
   recordWin(won, w, 'en')
   assert.equal(won.run.active, false)
 })

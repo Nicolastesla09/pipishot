@@ -35,8 +35,11 @@ export function pose(g, t) {
   // Tightrope: the whole body counter-leans against the wire's wobble (visible balance).
   const rope = g.level.rope && g.motion ? ropeBalance(g.level, t) : null
   const balance = rope ? rope.osc * Math.min(1, (g.level.rope.sway || 0) / 6) : 0
-  const flinch =
-    zone && g.motion ? clamp(g.reaction * 3, 0, 1) * (1 - Math.exp((g.reaction - 1.04) * 26)) : 0
+  const panic =
+    zone && g.motion ? clamp(g.reaction * 2.2, 0, 1) * (1 - Math.exp((g.reaction - 1.45) * 28)) : 0
+  const wiggle = panic ? Math.sin(t * 36) : 0
+  const hopA = panic ? Math.abs(Math.sin(t * 21)) : 0
+  const hopB = panic ? Math.abs(Math.cos(t * 21)) : 0
   // Drunk (level.drunk 0.3..1): the whole body reels, head lolling in slow circles.
   const drunk = g.level.drunk || 0
   const reel = drunk && g.motion ? drunk * (0.07 * Math.sin(t * 1.35 + 0.6) + 0.035 * Math.sin(t * 3.1)) : 0
@@ -44,7 +47,10 @@ export function pose(g, t) {
   const fear = g.bossState?.looking ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
   const recoil = g.motion ? g.kick : 0
   const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
-  const hip = [-14 - aim * 2, -81 + 3 * recoil + aim]
+  const hip = [
+    -14 - aim * 2 + panic * wiggle * 5.5,
+    -81 + 3 * recoil + aim - panic * (7 + 9 * hopA),
+  ]
   const lean = clamp(
     0.29 +
       aim * 0.45 +
@@ -54,15 +60,19 @@ export function pose(g, t) {
       windSway +
       reel +
       balance * 0.13 +
-      flinch * (zone === 'body' ? -0.32 : zone === 'leg' ? 0.15 : 0.23),
-    -0.15,
-    0.99,
+      panic * ((zone === 'body' ? -0.34 : zone === 'leg' ? 0.18 : 0.24) + 0.16 * Math.sin(t * 32)),
+    -0.22,
+    1.02,
   )
   const shoulders = [hip[0] - Math.sin(lean) * 55, hip[1] - Math.cos(lean) * 55 + breath]
   const head = [shoulders[0] - 6 * Math.sin(lean) + 1, shoulders[1] - 35]
   const grip = [-4.5, -ORIGIN.y * 100 + 1.5]
-  const backFoot = [-41, -10],
-    frontFoot = zone === 'leg' ? [9 + 15 * flinch, -10 - 23 * flinch] : [9 + balance * 1.6, -10]
+  const backFoot = panic
+      ? [-41 + panic * (wiggle * 11 - 3), -10 - panic * (4 + 22 * hopB)]
+      : [-41, -10],
+    frontFoot = panic
+      ? [9 + balance * 1.6 + panic * (11 - wiggle * 11), -10 - panic * (6 + 24 * hopA)]
+      : [9 + balance * 1.6, -10]
   const drinking =
     g.drinkAnim > 0 && g.motion
       ? Math.sin(clamp((0.9 - g.drinkAnim) / 0.9, 0, 1) * Math.PI)
@@ -77,6 +87,14 @@ export function pose(g, t) {
     // Free arm held out behind and up like a balance pole, flapping with the wobble.
     const out = [farShoulderOf(shoulders)[0] - 54 + balance * 6, farShoulderOf(shoulders)[1] - 20 - balance * 14]
     farHand = [farHand[0] + (out[0] - farHand[0]) * (1 - drinking), farHand[1] + (out[1] - farHand[1]) * (1 - drinking)]
+  }
+  if (panic) {
+    const flailHand = [
+      shoulders[0] + 22 + 16 * Math.sin(t * 34),
+      shoulders[1] - 28 + 14 * Math.cos(t * 29),
+    ]
+    const k = panic * (1 - drinking)
+    farHand = [farHand[0] + (flailHand[0] - farHand[0]) * k, farHand[1] + (flailHand[1] - farHand[1]) * k]
   }
   const elbow = joint(shoulders, grip, 34, 33, -1)
   const farShoulder = farShoulderOf(shoulders)
@@ -118,7 +136,7 @@ export function pose(g, t) {
     drunk,
     nod:
       loll +
-      flinch * (zone === 'head' ? -0.27 : 0.3) -
+      panic * ((zone === 'head' ? -0.27 : 0.24) + 0.22 * Math.sin(t * 42)) -
       aim * 0.1 +
       breath * 0.009 +
       recoil * 0.055 +

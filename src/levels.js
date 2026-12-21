@@ -404,24 +404,37 @@ function cloneLevel(def, lang = 'en') {
   }
 }
 
-// Star goals (% of the 200-drop tank that must land in the bowl). The first star is never
-// below 50% and ramps up with the stage number: ~50-54 early, 58-62 from stage 40 on.
+// Star goals (% of the 200-drop tank that must land in the bowl). Higher baseline difficulty:
+// ~56-59 early, ~63-66 from stage 40 on; calm/low-effect stages add calmGoalBonus() up to 80%.
 export function randomGoals(index, seed = 0) {
   const rng = makeRng(((Math.imul(index + 17, 2654435761) ^ Math.imul(seed | 0, 1597334677)) ^ 0x517cc1b7) | 0)
   const ramp = Math.min(1, Math.max(0, index) / 40)
-  const g1 = 50 + Math.round(8 * ramp) + Math.floor(rng() * 5)
-  const g2 = Math.min(85, g1 + 15)
-  const g3 = Math.min(95, g1 + 28)
+  const g1 = 56 + Math.round(7 * ramp) + Math.floor(rng() * 4)
+  const g2 = Math.min(88, g1 + 14)
+  const g3 = Math.min(96, g1 + 24)
   return [g1, g2, g3]
 }
 
-// Preview length shrinks every stage: 2.9 m on the tutorial down to ~0.96 at stage 39, then slowly
-// toward 0.87 in the endless run.
+// Extra clear % required when a stage has no major moving hazard, timer, or heavy weather.
+export function calmGoalBonus(level) {
+  if (!level) return 0
+  const movingBumper = (level.bumpers || []).some((b) =>
+    b.kind === 'pendulum' || b.kind === 'fan' || b.kind === 'slider',
+  )
+  if (level.dog || level.boss || level.drunk || level.rope || level.move || movingBumper) return 0
+  const wind = Math.abs(level.wind || 0)
+  if ((!level.weather || level.weather === 'calm') && wind < 1.0) return 16
+  if (!['storm', 'sandstorm', 'snow', 'cold'].includes(level.weather) && wind <= 2.0) return 10
+  return 0
+}
+
+// Tighter preview length shrinks every stage: 1.75 m on the tutorial down to 0.72 m at stage 39,
+// then slowly toward 0.62 m in the endless run.
 function guideFor(index) {
   const last = CAMPAIGN.length - 1
-  if (index <= last) return Math.round((0.96 + 1.94 * Math.pow(1 - index / last, 1.6)) * 1000) / 1000
+  if (index <= last) return Math.round((0.72 + 1.03 * Math.pow(1 - index / last, 1.5)) * 1000) / 1000
   const extra = index - last
-  return 0.96 - 0.09 * (extra / (extra + 30))
+  return 0.72 - 0.1 * (extra / (extra + 30))
 }
 
 // ---- Endless generator (stage 40+) -------------------------------------------------------------
@@ -566,6 +579,11 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
   // A guard-dog stage already has the clock against you: it never stacks with a drunk stickman.
   const drunk = level.dog ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
   if (drunk) level.drunk = drunk
+  const bonus = calmGoalBonus(level)
+  if (bonus > 0) {
+    const g1 = Math.min(80, level.goals[0] + bonus)
+    level.goals = [g1, Math.min(90, g1 + 10), Math.min(97, g1 + 17)]
+  }
   return level
 }
 

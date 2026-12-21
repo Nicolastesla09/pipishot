@@ -1274,19 +1274,19 @@ if (accountGate) {
 }
 const accountCopy = {
   en: {
-    login: 'Sign in to Pipi Shot', name: 'Name your stickman', retry: 'Retry',
+    login: 'Sign in to Pew Shot', name: 'Name your stickman', retry: 'Retry',
     publicName: 'This nickname can appear on the world leaderboard.',
     retryError: 'Could not complete the request. Try again.',
-    checking: 'Checking your session…', logout: 'Sign out', delete: 'Delete Pipi Shot account',
-    deleteHelp: 'This deletes your Pipi Shot profile, sessions and posted scores. Your Google account and this device’s game progress stay intact.',
+    checking: 'Checking your session…', logout: 'Sign out', delete: 'Delete Pew Shot account',
+    deleteHelp: 'This deletes your Pew Shot profile, sessions and posted scores. Your Google account and this device’s game progress stay intact.',
     verifyDelete: 'Verify with Google to delete', cancel: 'Cancel',
   },
   es: {
-    login: 'Inicia sesión en Pipi Shot', name: 'Ponle nombre a tu personaje', retry: 'Reintentar',
+    login: 'Inicia sesión en Pew Shot', name: 'Ponle nombre a tu personaje', retry: 'Reintentar',
     publicName: 'Este apodo puede aparecer en la clasificación mundial.',
     retryError: 'No se pudo completar la solicitud. Inténtalo de nuevo.',
-    checking: 'Comprobando tu sesión…', logout: 'Cerrar sesión', delete: 'Eliminar cuenta de Pipi Shot',
-    deleteHelp: 'Se eliminarán tu perfil, tus sesiones y tus puntuaciones publicadas en Pipi Shot. Conservarás tu cuenta de Google y tu progreso en este dispositivo.',
+    checking: 'Comprobando tu sesión…', logout: 'Cerrar sesión', delete: 'Eliminar cuenta de Pew Shot',
+    deleteHelp: 'Se eliminarán tu perfil, tus sesiones y tus puntuaciones publicadas en Pew Shot. Conservarás tu cuenta de Google y tu progreso en este dispositivo.',
     verifyDelete: 'Verificar con Google para eliminar', cancel: 'Cancelar',
   },
 }
@@ -1326,8 +1326,8 @@ function showAccountGate(mode, error = false) {
     : ''
   const content = {
     title:
-      '<img class="gate-logo" src="' + logo + '" alt="Pipi Shot">' +
-      '<h2 id="authTitle" class="gate-title-hidden">Pipi Shot</h2>' +
+      '<img class="gate-logo" src="' + logo + '" alt="Pew Shot">' +
+      '<h2 id="authTitle" class="gate-title-hidden">Pew Shot</h2>' +
       '<p class="gate-sub">' + t(lang, 'titleTagline') + '</p>' +
       '<button type="button" class="stepped big gate-play" data-auth="play">' + t(lang, 'playNow') + '</button>' +
       '<div class="gate-divider"><span>' + t(lang, 'orSaveRank') + '</span></div>' +
