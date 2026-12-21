@@ -174,7 +174,7 @@ function deckArt(len, u, sx) {
   }
 }
 
-export function drawRope(b, m, g, t) {
+export function drawRope(b, m, g, t, actorY = standY(g.level)) {
   const { c } = b
   const { X, Y, sx, sy } = m
   const level = g.level
@@ -190,7 +190,7 @@ export function drawRope(b, m, g, t) {
   // Live wire. The wire is lowest exactly under the stickman and anchored a few cm higher on the poles.
   const o = originOf(level, g.time)
   const xf = X(o.x - 0.12)
-  const yf = Y(stand) + 1.2
+  const yf = Y(stand) + (actorY >= stand - 0.05 ? 1.2 : -1.4)
   const xa = X(POLE_L + 0.06),
     ya = Y(stand) - sy * 0.035
   const xb = X(POLE_R - 0.06),

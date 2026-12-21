@@ -1,4 +1,5 @@
 import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX } from './physics.js'
+import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopSpots, mopSweep } from './mop.js'
 import { bodyCollider, stepPose } from './rig.js'
 import { spill, stepLiquid } from './liquid.js'
 import { levelAt } from './levels.js'
@@ -18,8 +19,7 @@ export const SUPPORTS = START_ITEMS
 export const MIN_BURST = 10
 export const MAX_SHIFTS = 2 // the bowl/wind may jump at most twice per stage (3rd and 6th burst)
 export const MAX_LEAKS = 16 // rim splash-back can add at most 8% of the tank
-export const MOP_PASSES = 3
-export const MOP_PASS_TIME = 1.1 // seconds per cleaning pass
+export { MOP_PASSES, MOP_PASS_TIME } from './mop.js'
 export { MAX_ITEMS }
 
 export class Game {
@@ -130,30 +130,24 @@ export class Game {
   }
   // ---- Cleaning phase after a revive: three passes with the mop, then the stage restarts ----------
   startMop(done = 0) {
-    this.mop = { done, cleaning: false, t: 0, complete: false, hold: 0, spots: 0 }
-    const spots = []
-    for (let i = 0; i < 6; i++)
-      spots.push({
-        x: this.level.x - 2.4 + i * 0.55 + ((i * 37) % 7) * 0.03,
-        volume: 2 + (i % 3),
-        last: -9,
-        radius: 0.16 + (i % 3) * 0.05,
-      })
-    this.wetSpots = spots.slice(0, 6 - 2 * done)
-    this.mop.spots = spots.length
+    const entranceTime = mopEntranceTime(this.level)
+    const spots = mopSpots(this.level)
+    this.mop = { done, cleaning: false, t: 0, complete: false, hold: 0, spots,
+      entranceTime, entrance: this.motion && !done ? 0 : entranceTime }
+    this.wetSpots = spots.slice(done * 2)
     this.say('mop', { priority: 4, duration: 3.4 })
+  }
+  get mopReady() {
+    const m = this.mop
+    return !!m && m.entrance >= m.entranceTime && !m.cleaning && m.done < MOP_PASSES
   }
   mopPress() {
     const m = this.mop
-    if (!m || m.cleaning || m.done >= MOP_PASSES || m.complete) return false
+    if (!this.mopReady) return false
     m.cleaning = true
     m.t = 0
     this.feedback('mop')
     return true
-  }
-  // Progress 0..1 of the pass in progress (0 when idle).
-  get mopProgress() {
-    return this.mop?.cleaning ? clamp(this.mop.t / MOP_PASS_TIME, 0, 1) : 0
   }
   endMop() {
     if (!this.mop?.complete) return
@@ -169,18 +163,31 @@ export class Game {
   }
   stepMop() {
     const m = this.mop
+    if (m.entrance < m.entranceTime) {
+      m.entrance = Math.min(m.entranceTime, m.entrance + STEP)
+      return
+    }
     if (m.cleaning) {
+      const before = mopSweep(m)
       m.t += STEP
+      const sweep = mopSweep(m)
+      if (sweep !== null) {
+        if (before === null) this.feedback('scrub')
+        for (const spot of m.spots.slice(m.done * 2, m.done * 2 + 2)) {
+          // The leading bristles remove the part of the puddle they cross.
+          spot.cleaned = Math.max(spot.cleaned,
+            clamp((sweep + 0.09 - (spot.x - spot.radius)) / (2 * spot.radius), 0, 1))
+        }
+        this.wetSpots = this.wetSpots.filter((spot) => spot.cleaned < 1)
+      }
       if (m.t >= MOP_PASS_TIME) {
         m.cleaning = false
         m.done++
-        const keep = Math.ceil((m.spots * (MOP_PASSES - m.done)) / MOP_PASSES)
-        this.wetSpots.length = Math.min(this.wetSpots.length, keep)
         this.feedback('wipe')
       }
     } else if (m.done >= MOP_PASSES && !m.complete) {
       m.hold += STEP
-      if (m.hold > 0.45) m.complete = true
+      if (m.hold >= MOP_RETURN_TIME) m.complete = true
     }
   }
   get rating() {

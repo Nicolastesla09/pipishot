@@ -16,7 +16,7 @@ import {
   attemptSnapshot,
   reviveRun,
 } from './ranking.js'
-import { Game, MOP_PASSES } from './game.js'
+import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet } from './toilets.js'
 import { TANK, clamp, STEP, telemetry, windAt } from './physics.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
@@ -349,14 +349,14 @@ function updateStageHUD() {
     lastDrunk = drunkText
   }
   const mop = game.mop
-  const key = mop ? lang + mop.done + (mop.cleaning ? 'b' : 'i') : ''
+  const key = mop ? lang + mop.done + (!game.mopReady ? 'b' : 'i') : ''
   if (key !== lastMop) {
     for (const id of ['angle', 'power', 'drink', 'support']) $(id).disabled = !!mop
     $('fire').hidden = !!mop
     $('mop').hidden = !mop
     if (mop) {
-      $('mopText').textContent = mop.cleaning ? t(lang, 'mopBusy') : t(lang, 'mopBtn', { n: mop.done })
-      $('mop').disabled = mop.cleaning || mop.done >= MOP_PASSES
+      $('mopText').textContent = !game.mopReady ? t(lang, 'mopBusy') : t(lang, 'mopBtn', { n: mop.done })
+      $('mop').disabled = !game.mopReady
       $('mop').title = t(lang, 'mopHint')
       $('mop').setAttribute('aria-label', t(lang, 'mopHint'))
     }
@@ -568,6 +568,7 @@ let publishing = false
 let proposal
 let publishOrigin
 let nameError = false
+let editingNickname = false
 
 function rememberCompletedRun() {
   const { score, streak } = data.run
@@ -584,8 +585,11 @@ function acceptBoard(board) {
   save()
 }
 
-function rankView() {
-  return { cache: boardCache, nameError, candidate: manualCandidate(), busy: publishing }
+function rankView(deviceOpen) {
+  return {
+    cache: boardCache, nameError, editingName: editingNickname, deviceOpen,
+    candidate: manualCandidate(), busy: publishing,
+  }
 }
 
 function manualCandidate() {
@@ -679,6 +683,7 @@ function show(mode, keep = false) {
   // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
   if (!keep) disarmNewRun()
   const scroll = keep ? modal.scrollTop : 0
+  const deviceOpen = keep && !!modal.querySelector('.device-fold[open]')
   const oldName = keep && mode === 'ranking' ? $('nameInput') : null
   const draft = oldName?.value
   const editingName = !!oldName && document.activeElement === oldName
@@ -692,7 +697,7 @@ function show(mode, keep = false) {
   currentDialog = mode
   const screen = {
     pause: () => pauseMenu(game, audio.haptics, lang, data, audio.on, newRunArmed, { zoom: getZoom() }),
-    ranking: () => ranking(data, canSave, lang, world, rankView()),
+    ranking: () => ranking(data, canSave, lang, world, rankView(deviceOpen)),
     result: () => results(game, data, lang),
     publish: () => publishDialog(proposal, publishing, lang),
   }
@@ -700,13 +705,21 @@ function show(mode, keep = false) {
   modal.dataset.mode = mode
   if (!modal.open) modal.showModal()
   const again = focused && [...$('panel').querySelectorAll('[data-action]')].find((el) => el.dataset.action === focused)
-  if (oldName) $('nameInput').value = draft
-  if (selection) {
+  const newName = $('nameInput')
+  if (oldName && newName) newName.value = draft
+  if (selection && newName) {
     $('nameInput').focus({ preventScroll: true })
     $('nameInput').setSelectionRange(...selection)
   } else if (again) again.focus({ preventScroll: true })
   else $('panel').querySelector('.big').focus({ preventScroll: true })
   modal.scrollTop = scroll
+}
+
+function closeNameEditor() {
+  editingNickname = false
+  nameError = false
+  show('ranking', true)
+  modal.querySelector('[data-action="open-name"]').focus()
 }
 
 function resume() {
@@ -720,7 +733,6 @@ function resume() {
   }
   disarmNewRun()
   modal.close()
-  document.activeElement?.blur()
   paused = false
   currentDialog = null
   updateEnvHUD(true)
@@ -763,10 +775,19 @@ function action(name) {
     case 'edit-name':
       proposal = null
       nameError = false
+      editingNickname = name === 'edit-name'
       world = undefined
       show('ranking')
-      if (name === 'edit-name') $('nameInput').focus()
+      if (editingNickname) $('nameInput').focus()
       refreshWorld()
+      break
+    case 'open-name':
+      editingNickname = true
+      show('ranking', true)
+      $('nameInput').focus()
+      break
+    case 'cancel-name':
+      closeNameEditor()
       break
     case 'refresh-rank':
       refreshWorld()
@@ -838,7 +859,8 @@ $('runBadge').onclick = () => action('ranking')
 $('srBadge').onclick = () => action('ranking')
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()
-  resume()
+  if (currentDialog === 'ranking' && editingNickname) closeNameEditor()
+  else resume()
 })
 modal.addEventListener('submit', (e) => {
   if (e.target.id !== 'nameForm') return
@@ -851,10 +873,8 @@ modal.addEventListener('submit', (e) => {
     return
   }
   data.name = name
-  nameError = false
-  $('nameInput').value = name
   save()
-  show('ranking', true)
+  closeNameEditor()
 })
 modal.onclick = (e) => {
   if (e.target === modal) resume()

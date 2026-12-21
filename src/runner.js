@@ -692,26 +692,16 @@ function head(b, p, t) {
   c.restore()
 }
 
-// Cleaning phase: a wooden mop held out in front that swishes while a pass is running, shedding bubbles.
-function mopProp(b, p, t) {
-  const { c, fill, stroke, oval } = b
-  const [gx, gy] = p.grip
-  const active = p.mop.progress >= 0.34 && p.mop.progress <= 0.66
-  c.save()
-  c.translate(gx, gy)
-  c.rotate(0.95 + (active ? p.mop.swing * 0.42 : 0.04 * Math.sin(t * 2)))
-  stroke('M0 0 L58 0', '#2a1a0a', 5)
-  stroke('M0 0 L58 0', '#b57a3c', 3.2)
-  fill('M52 -7 L74 -9 L78 0 L74 9 L52 7 Z', '#5a6b7a', '#1c2630', 1.4)
-  for (let i = 0; i < 6; i++) stroke(`M${56 + i * 4} ${-8 + (i % 2)} l2 ${14 - (i % 2)}`, '#b8c9d6', 1.6)
-  c.restore()
-  if (active) {
-    for (let i = 0; i < 5; i++) {
-      const k = (t * 1.6 + i * 0.21) % 1
-      const bx = gx + 42 + i * 9 + Math.sin(t * 9 + i) * 4,
-        by = gy + 54 - k * 34
-      oval(bx, by, 3 + (i % 3), 3 + (i % 3), 'rgba(210,245,255,' + (0.7 * (1 - k)).toFixed(2) + ')', 0, '#ffffffaa', 0.9)
-    }
+// Hands and prop share the same rigid shaft in the cleaning rig.
+function mopProp(b, { mop }) {
+  const [x, y] = mop.brush
+  const [hx, hy] = mop.handle
+  const shaft = 'M' + hx + ' ' + hy + ' L' + x + ' ' + y
+  b.stroke(shaft, '#2a1a0a', 5)
+  b.stroke(shaft, '#b57a3c', 3.2)
+  b.box(x - 11, y - 4, 22, 7, 3, '#b8c9d6', '#1c2630', 1.1)
+  for (let i = -8; i <= 8; i += 4) {
+    b.stroke('M' + (x + i) + ' ' + (y - 1) + ' v3', '#647b88', 1)
   }
 }
 
@@ -958,8 +948,11 @@ export function runner(b, pose, t) {
     }
     c.restore()
   }
+  if (p.mop) {
+    mopProp(b, p)
+    glove(b, farHand, true)
+  }
   glove(b, grip, false)
-  if (p.mop) mopProp(b, p, t)
   head(b, p, t)
   if (p.drinking > 0.08) {
     // Character-specific signature drink vessel lifted toward mouth.

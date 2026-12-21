@@ -379,6 +379,50 @@ async function reviveAndTimer(browser) {
   await page.close()
   console.log('Touch scrub, reload, held key, pause and boss timeout OK')
 }
+async function scrubFrames(browser) {
+  const fixtures = [
+    [930, 650, 9], [320, 568, 58], [390, 844, 145], [568, 320, 21],
+    [1440, 900, 10], [390, 844, 4, 'reduce'],
+  ]
+  for (const [width, height, seed, reducedMotion = 'no-preference'] of fixtures) {
+    const page = await load(browser, { viewport: { width, height }, hasTouch: width <= 568, reducedMotion })
+    const label = 'scrub-' + width + 'x' + height + '-' + seed
+    const mop = page.locator('#mop')
+    await page.clock.install({ time: new Date('2025-01-01T10:00:00Z') })
+    await page.clock.pauseAt(new Date('2025-01-01T10:00:01Z'))
+    await setSave(page, { seed, sound: false, run: {
+      orderVersion: 2, round: 0, bottles: 0, revived: true, cleaning: { round: 0, done: 0, toilet: 'classic' },
+    } })
+    const take = async (ms, phase) => {
+      await page.clock.runFor(ms)
+      await capture(page, label + '-' + phase)
+    }
+    await take(70, '00-start')
+    await take(205, '01-descent')
+    await take(305, '02-landing')
+    await take(428, '03-approach')
+    await take(845, '04-ready')
+    assert.equal(await mop.isVisible(), true)
+    assert.equal(await mop.isEnabled(), true)
+    for (let pass = 1; pass <= 3; pass++) {
+      assert.equal(await mop.isEnabled(), true)
+      await mop.evaluate(button => button.click())
+      await take(260, pass + '0-step')
+      await take(200, pass + '1-plant')
+      await take(180, pass + '2-contact')
+      await take(185, pass + '3-wipe')
+      await take(340, pass + '4-recover')
+      assert.equal(await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('pipi-duck-1')).run.cleaning?.done), pass)
+    }
+    await take(215, '90-cut')
+    await take(350, '91-playing')
+    assert.equal(await page.locator('#fire').isVisible(), true)
+    assert.equal(await page.locator('#tank').getAttribute('aria-valuenow'), '100')
+    await page.close()
+    console.log(label + ' three-pass frame sequence OK')
+  }
+}
 async function shuffledSway(browser) {
   for (const mobile of [false, true]) {
     const page = await load(browser, {
@@ -463,10 +507,11 @@ async function compactHUD(browser) {
     assert.equal(await page.locator('#physics small').count(), 0)
     assert.equal(await sign.isVisible(), timed)
     if (mobile) {
-      assert.equal(await page.locator('#zoom').isVisible(), false)
-      for (const id of ['pause', 'drink', 'support', 'fire', 'angle', 'power']) {
-        const size = await page.locator('#' + id).boundingBox()
-        assert.ok(size.height >= 44 && size.width >= 44, label + ' ' + id + ' touch target')
+      for (const selector of ['#pause', '#drink', '#support', '#fire', '#angle', '#power',
+        '#lang [data-lang=en]', '#lang [data-lang=es]',
+        '#zoom [data-zoom=out]', '#zoom [data-zoom=fit]', '#zoom [data-zoom=in]']) {
+        const size = await page.locator(selector).boundingBox()
+        assert.ok(size.height >= 44 && size.width >= 44, label + ' ' + selector + ' touch target')
       }
     }
     assert.ok(await fire.evaluate(el => [...el.children].every(child => {
@@ -475,6 +520,21 @@ async function compactHUD(browser) {
       return inside.left >= button.left && inside.right <= button.right
     })), label + ' Fire label fits')
     await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded')
+    const physics = await page.locator('#physics').boundingBox()
+    const water = await tank.boundingBox()
+    assert.ok(physics.y + physics.height <= water.y, label + ' telemetry above water')
+    if (mobile) {
+      const toggle = page.locator('#lang [data-lang=' + (lang === 'es' ? 'en' : 'es') + ']')
+      await toggle.tap()
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
+      await page.locator('#lang [data-lang=' + lang + ']').tap()
+      const fit = page.locator('#zoom [data-zoom=fit]')
+      await page.locator('#zoom [data-zoom=in]').tap()
+      assert.match(await fit.innerText(), /115%/)
+      await fit.tap()
+      assert.equal(await fit.getAttribute('aria-pressed'), 'true')
+      assert.equal(await page.locator('dialog').isVisible(), false)
+    }
     await page.waitForTimeout(1000)
     await capture(page, label + (timed ? '-clear' : ''))
     const footprint = await page.evaluate(() => ({
@@ -484,7 +544,7 @@ async function compactHUD(browser) {
     }))
     console.log(label, footprint)
     if (height > width && mobile) {
-      assert.ok(footprint.hudBottom <= 120)
+      assert.ok(footprint.hudBottom <= 146, label + ' upper HUD stays clear of play')
       assert.ok(footprint.deckHeight <= (width === 320 ? 210 : 230))
     }
     if (timed) {
@@ -593,7 +653,16 @@ async function globalRank(browser) {
   await page.locator('.world-top tr').first().waitFor()
   assert.equal(await page.locator('.world-top tr').count(), 5)
   assert.match(await page.locator('.world').innerText(), /no posted rank/)
+  await page.locator('[data-action=open-name]').tap()
+  await page.locator('#nameInput').fill('Draft')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#nameInput').count(), 0)
+  assert.equal(await page.locator('[data-action=open-name]').evaluate(el => el === document.activeElement), true)
+  await page.locator('[data-action=open-name]').tap()
   await page.locator('#nameInput').fill('Pipí')
+  await page.locator('[data-action=refresh-rank]').tap()
+  assert.equal(await page.locator('#nameInput').inputValue(), 'Pipí')
+  await capture(page, 'global-rank-edit')
   await page.locator('#nameInput').press('Enter')
   assert.equal(posts, 0)
   async function lose() {
@@ -616,6 +685,7 @@ async function globalRank(browser) {
   assert.match(await page.locator('.world-rank').innerText(), /#6/)
   assert.equal(posts, 1)
   assert.equal(savedScore, 500)
+  assert.equal(await page.locator('.device-fold').getAttribute('open'), null)
   await capture(page, 'global-rank-confirmed')
   offline = true
   await page.reload()
@@ -655,7 +725,7 @@ async function globalRank(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, shuffledSway, compactHUD, runnerLook, globalRank }
+    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, globalRank }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])
