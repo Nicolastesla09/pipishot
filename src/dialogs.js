@@ -12,6 +12,9 @@ import {
 } from './ranking.js'
 import { toiletName } from './toilets.js'
 import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName } from './i18n.js'
+import { standing, titleIndex } from './titles.js'
+import { st, titleName } from './share-i18n.js'
+import { shareTargets, shareText } from './share.js'
 
 const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
@@ -311,7 +314,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     '<div class="profile-row"><dl class="pause-profile">' +
     cell(t(lang, 'worldName'), esc(view.guestAuth ? t(lang, 'guestLabel') : (data?.name || t(lang, 'worldNoName')))) +
     cell(t(lang, 'worldRank'), '<div id="pauseWorldRank" role="status">' +
-      pauseWorldRank(view.board, view.cache, lang) + '</div>') +
+      pauseWorldRank(view.board, view.cache, lang, data?.bestScore || 0) + '</div>') +
     '</dl>' +
     editName +
     '</div>' +
@@ -337,7 +340,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
-export function pauseWorldRank(world, cache, lang) {
+export function pauseWorldRank(world, cache, lang, score = 0) {
   const live = world && !world.error
   const board = live ? world : cache?.board
   const status = world === undefined ? t(lang, 'worldLoading')
@@ -350,7 +353,11 @@ export function pauseWorldRank(world, cache, lang) {
       date: new Date(cache.at).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     })
     : ''
+  const ranked = board?.rank > 0
+  const honour = world === undefined && !board ? '' : titleName(
+    titleIndex(ranked ? { rank: board.rank, total: board.total } : { score }), lang)
   return (rank ? '<strong>' + rank + '</strong>' : '') +
+    (honour ? '<em class="rank-title">' + honour + '</em>' : '') +
     (status ? '<small>' + status + '</small>' : '') +
     (date ? '<small>' + date + '</small>' : '')
 }
@@ -382,6 +389,8 @@ function worldSection(data, world, lang, view) {
         ? '<p class="world-status">' + t(lang, 'worldUnranked') + '</p>'
         : ''
   let legacyRank = 0
+  const rowTitle = (rank, score) => '<small class="rank-title">' +
+    titleName(titleIndex({ rank, total: board.total, score }), lang) + '</small>'
   const topList = (board?.top || []).slice(0, 20)
   const rowsArr = topList.map((row, i, top) => {
     if (i === 0 || row.score !== top[i - 1].score) legacyRank = i + 1
@@ -389,13 +398,13 @@ function worldSection(data, world, lang, view) {
     const medal = r <= 3 ? ' r' + r : ''
     return '<tr class="' + (row.me ? 'me' : '') + medal + '"><td>' + formatNumber(r, lang) +
       '</td><td title="' + esc(row.name) + '">' + esc(row.name) + (row.me ? ' (' + t(lang, 'worldYou') + ')' : '') +
-      '</td><td>' + formatNumber(row.score, lang) + '</td></tr>'
+      rowTitle(r, row.score) + '</td><td>' + formatNumber(row.score, lang) + '</td></tr>'
   })
   if (board?.rank > 20 && !topList.some((row) => row.me)) {
     rowsArr.push(
       '<tr class="me pinned"><td>#' + formatNumber(board.rank, lang) +
       '</td><td title="' + esc(data.name || t(lang, 'worldYou')) + '">' +
-      esc(data.name || t(lang, 'worldYou')) + ' (' + t(lang, 'worldYou') + ')</td><td>' +
+      esc(data.name || t(lang, 'worldYou')) + ' (' + t(lang, 'worldYou') + ')' + rowTitle(board.rank, board.myScore) + '</td><td>' +
       formatNumber(board.myScore || 0, lang) + '</td></tr>',
     )
   }
@@ -442,32 +451,67 @@ function worldSection(data, world, lang, view) {
     '</div></section>'
 }
 
-export function publishDialog(proposal, busy, lang) {
-  const { score, name, estimate, error } = proposal || {}
-  const feedback = error === undefined ? '' : '<p class="auth-error" role="alert">' +
-    t(lang, error === 429 ? 'worldSlow' : 'worldUnconfirmed') + '</p>'
+// Title, "Top x%" and the distance to the next title.
+function titleBadge(info, lang) {
+  const place = info.rank === 1 ? st(lang, 'worldFirst')
+    : info.percent !== null ? st(lang, 'topPercent', { p: formatNumber(info.percent, lang) }) : ''
+  return '<div class="title-badge"><strong>' + titleName(info.index, lang) + '</strong>' +
+    (place ? '<em>' + place + '</em>' : '') +
+    (info.next ? '<small>' + st(lang, 'toNext', {
+      n: formatNumber(info.next.points, lang), title: titleName(info.next.index, lang),
+    }) + '</small>' : '') + '</div>'
+}
+
+function shareSection(info, lang, view) {
+  const link = view.link || ''
+  const tile = (id, label, extra) => '<' + extra + ' class="share-tile share-' + id + '">' +
+    icon(id) + '<span>' + label + '</span></' + extra.split(' ')[0] + '>'
+  const intents = shareTargets(shareText(info, lang), link).map((s) =>
+    tile(s.id, s.label, 'a href="' + esc(s.href) + '" target="_blank" rel="noopener noreferrer"'))
+  const act = (id, action, label) => tile(id, label, 'button type="button" data-action="' + action + '"')
+  return '<section class="share" aria-label="' + st(lang, 'share') + '"><h3>' + st(lang, 'share') + '</h3>' +
+    '<div class="share-grid">' + intents.join('') +
+    act('instagram', 'share-instagram', 'Instagram') +
+    act('link', 'share-copy', st(lang, 'copy')) +
+    (view.canShare ? act('more', 'share-more', st(lang, 'more')) : '') +
+    '</div><p class="share-toast" role="status"></p></section>'
+}
+
+// proposal: { score, name, standing, error, saved }; view: { link, canShare }
+export function publishDialog(proposal, busy, lang, view = {}) {
+  const { score = 0, name, estimate, error, saved } = proposal || {}
+  const info = proposal?.standing ||
+    { ...standing(null, score), rank: estimate || 0 }
+  const feedback = error === undefined || busy || saved ? '' : '<p class="auth-error" role="alert">' +
+    (error === 429 ? t(lang, 'worldSlow') : st(lang, error === 'timeout' ? 'timeout' : 'failed')) + '</p>'
+  const primary = saved
+    ? '<p class="saved-note" role="status">' + icon('check') + st(lang, 'saved') + '</p>' +
+      button('view-ranking', st(lang, 'seeTop'), 'big')
+    : busy
+      ? '<button class="stepped big" data-action="confirm-score" disabled aria-busy="true">' +
+        '<span class="spinner" aria-hidden="true"></span>' + st(lang, 'saving') + '</button>'
+      : name
+        ? button('confirm-score', st(lang, error === undefined ? 'save' : 'retry'), 'big')
+        : button('edit-name', t(lang, 'worldName'), 'big')
   return (
     '<div class="publish-head">' + icon('trophy') + title(t(lang, 'worldConsent')) + '</div>' +
+    '<div class="publish-body"><div class="publish-main">' +
     '<div class="publish-card">' +
-    (estimate
+    (info.rank
       ? '<div class="publish-rank"><small>' + t(lang, 'worldRank') + '</small><strong>#' +
-        formatNumber(estimate, lang) + '</strong></div>'
+        formatNumber(info.rank, lang) + '</strong></div>'
       : '') +
     '<div class="publish-meta"><span class="publish-name">' +
     esc(name || t(lang, 'worldNoName')) +
     '</span><strong class="publish-score">' +
-    formatNumber(score || 0, lang) +
+    formatNumber(score, lang) +
     ' <small>PTS</small></strong></div></div>' +
+    titleBadge(info, lang) +
     feedback +
-    (busy ? '<p class="world-status" role="status">' + t(lang, 'worldSending') + '</p>' : '') +
-    '<div class="publish-actions">' +
-    (busy
-      ? ''
-      : name
-        ? button('confirm-score', t(lang, 'worldConfirm'), 'big')
-        : button('edit-name', t(lang, 'worldName'), 'big')) +
-    button('cancel-score', t(lang, 'worldSkip'), 'gate-ghost') +
-    '</div>'
+    '<div class="publish-actions">' + primary + '</div></div>' +
+    '<div class="publish-side">' + shareSection({ ...info, score }, lang, view) +
+    button('cancel-score', saved ? st(lang, 'close') : t(lang, 'worldSkip'), 'gate-ghost') +
+    '</div></div>'
   )
 }
 

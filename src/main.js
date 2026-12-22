@@ -2,6 +2,9 @@ import { TOTAL_LEVELS } from './levels.js'
 import { AUTH_REQUIRED, disableGoogleAutoSelect, googleButton, logout, preloadGoogle, session, setNickname } from './auth.js'
 import { pauseMenu, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
+import { standing } from './titles.js'
+import { st } from './share-i18n.js'
+import { cardFile, copyText, downloadFile, gameLink, shareText } from './share.js'
 import { Sounds } from './audio.js'
 import {
   career,
@@ -736,16 +739,26 @@ async function loadPauseRank() {
   const rank = $('pauseWorldRank')
   if (rank) {
     const scroll = modal.scrollTop
-    rank.innerHTML = pauseWorldRank(pauseBoard, rankCache(), lang)
+    rank.innerHTML = pauseWorldRank(pauseBoard, rankCache(), lang, data.bestScore)
     modal.scrollTop = scroll
   }
 }
 
-function offerScore(candidate, origin) {
+function offerScore(candidate, origin, board = world && !world.error ? world : rankCache()?.board) {
   if (publishing || !candidate) return
-  proposal = { ...candidate, name: displayData().name }
+  const offer = { ...candidate, name: displayData().name, standing: standing(board, candidate.score) }
+  proposal = offer
   publishOrigin = origin
+  cardCache = null
   show('publish')
+  if (offer.standing.rank) return
+  // No rank for this score yet (cached board): fill it in when it arrives, without blocking.
+  fetchRank(data.pid, offer.score, account?.id).then((fresh) => {
+    if (proposal !== offer || offer.saved || !fresh || fresh.error) return
+    offer.standing = standing(fresh, offer.score)
+    cardCache = null
+    if (currentDialog === 'publish') show('publish', true)
+  })
 }
 
 function closeOffer() {
@@ -755,30 +768,74 @@ function closeOffer() {
 }
 
 async function confirmPublish() {
-  if (currentDialog !== 'publish' || publishing || !proposal?.name) return
+  if (currentDialog !== 'publish' || publishing || !proposal?.name || proposal.saved) return
   const candidate = proposal
-  publishing = true
-  show('publish', true)
   const accountId = account?.id
-  const board = await submitScore({ pid: data.pid, ...candidate }, accountId)
+  publishing = true
+  candidate.error = undefined
+  // Send first: nothing about rendering the busy state may stop the request.
+  const { pid } = data
+  const pending = submitScore({ pid, ...candidate }, accountId)
+  show('publish', true)
+  const board = await pending
   if (accountId !== account?.id) return
   publishing = false
   if (AUTH_REQUIRED && board?.error === 401) return checkSession()
+  const open = proposal === candidate && currentDialog === 'publish'
   if (board && !board.error) {
     ++worldSeq
     world = board
     acceptBoard(board)
-    if (proposal === candidate && currentDialog === 'publish') {
-      proposal = null
-      if (publishOrigin === 'newrun') startNewRun()
-      show('ranking')
+    candidate.saved = true
+    candidate.standing = standing(board, candidate.score)
+    cardCache = null
+  } else candidate.error = board?.error || 0
+  if (open) show('publish', true)
+  else if (currentDialog === 'ranking') show('ranking', true)
+}
+
+// ---- Sharing the open offer (never touches the save request) ----
+let cardCache = null
+const shareInfo = () => ({ ...proposal.standing, score: proposal.score })
+// Built only when the player reaches for Instagram, then reused.
+function scoreCard() {
+  cardCache ||= cardFile(shareInfo(), lang, gameLink())
+  cardCache.catch(() => (cardCache = null))
+  return cardCache
+}
+function shareToast(text) {
+  const el = $('panel').querySelector('.share-toast')
+  if (el) el.textContent = text
+}
+async function nativeShare(payload) {
+  try {
+    await navigator.share(payload)
+    return true
+  } catch (error) {
+    // Closing the share sheet is not a failure.
+    return error?.name === 'AbortError'
+  }
+}
+async function shareAction(name) {
+  if (!proposal) return
+  const url = gameLink()
+  const text = shareText(shareInfo(), lang)
+  if (name === 'share-copy') {
+    const ok = await copyText(url)
+    shareToast(st(lang, ok ? 'copied' : 'copyFailed', { url }))
+  } else if (name === 'share-more') {
+    if (!(await nativeShare({ title: 'Pew Shot', text, url }))) shareToast(st(lang, 'shareFailed'))
+  } else {
+    shareToast(st(lang, 'preparing'))
+    try {
+      const file = await scoreCard()
+      const payload = { files: [file], text: text + ' ' + url }
+      if (navigator.canShare?.(payload) && (await nativeShare(payload))) return shareToast('')
+      downloadFile(file)
+      shareToast(st(lang, 'imageSaved'))
+    } catch {
+      shareToast(st(lang, 'shareFailed'))
     }
-    await refreshWorld()
-  } else if (proposal === candidate && currentDialog === 'publish') {
-    proposal.error = board?.error || 0
-    show('publish', true)
-  } else if (currentDialog === 'ranking') {
-    show('ranking', true)
   }
 }
 
@@ -795,7 +852,7 @@ async function offerFinishedRun(gameAtFinish) {
     return
   }
   if (shouldOfferScore(board, score)) {
-    offerScore({ score, streak, estimate: board.projectedRank }, 'result')
+    offerScore({ score, streak }, 'result', board)
   }
 }
 let checkingNewRun = false
@@ -816,7 +873,7 @@ async function endOrRestart() {
     checkingNewRun = false
     if (game !== oldGame || currentDialog !== 'result') return
     if (shouldOfferScore(board, score)) {
-      offerScore({ score, streak, estimate: board.projectedRank }, 'newrun')
+      offerScore({ score, streak }, 'newrun', board)
       return
     }
   }
@@ -854,7 +911,7 @@ function show(mode, keep = false) {
     }),
     ranking: () => ranking(displayData(), canSave, lang, world, rankView(false)),
     result: () => results(game, data, lang, { guestOffer: AUTH_REQUIRED && !account ? guestOffer : null }),
-    publish: () => publishDialog(proposal, publishing, lang),
+    publish: () => publishDialog(proposal, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
   }
   const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
@@ -862,14 +919,16 @@ function show(mode, keep = false) {
   modal.dataset.mode = mode
   if (!modal.open) modal.showModal()
   syncModalClasses()
-  const again = focused && [...$('panel').querySelectorAll('[data-action]')].find((el) => el.dataset.action === focused)
+  const again = focused && [...$('panel').querySelectorAll('[data-action]:not(:disabled)')].find((el) => el.dataset.action === focused)
   const newName = $('nameInput')
   if (oldName && newName) newName.value = draft
   if (selection && newName) {
     $('nameInput').focus({ preventScroll: true })
     $('nameInput').setSelectionRange(...selection)
   } else if (again) again.focus({ preventScroll: true })
-  else $('panel').querySelector('.big').focus({ preventScroll: true })
+  // Not every state has an enabled primary button (saving, for one): never assume it does.
+  else ($('panel').querySelector('.big:not(:disabled)') ||
+    $('panel').querySelector('[data-action]:not(:disabled)'))?.focus({ preventScroll: true })
   modal.scrollTop = scroll
   if (mode === 'pause' && !keep) loadPauseRank()
   if (mode === 'result' && !keep) countUp()
@@ -984,6 +1043,17 @@ function action(name) {
       break
     case 'cancel-score':
       closeOffer()
+      break
+    case 'view-ranking':
+      proposal = null
+      if (publishOrigin === 'newrun') startNewRun()
+      show('ranking')
+      refreshWorld()
+      break
+    case 'share-copy':
+    case 'share-more':
+    case 'share-instagram':
+      shareAction(name)
       break
     case 'sign-in':
       pendingClaim = false
@@ -1619,7 +1689,7 @@ function enterAccount(next, { silent = false } = {}) {
       refreshWorld(candidate.score).then(board => {
         if (!account?.name || accountGate?.open) return
         if (candidate.score > (board?.myScore || 0)) {
-          offerScore({ ...candidate, estimate: board?.projectedRank }, returnTo || 'ranking')
+          offerScore(candidate, returnTo || 'ranking', board)
         } else {
           show('ranking')
         }

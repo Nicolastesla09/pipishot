@@ -24,6 +24,7 @@ const shapes = {
     '<rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor" stroke="none"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor" stroke="none"/>',
   menu: '<path stroke-width="2.6" d="M4 7h16M4 12h16M4 17h16"/>',
   again: '<path stroke-width="2.6" d="M4 10a8.2 8.2 0 1 1 .5 6M4 4v6h6"/>',
+  check: '<path stroke-width="3" d="m4 13 5 5L20 6"/>',
   close: '<path d="M5 5l14 14m0-14L5 19"/>',
   play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" fill="currentColor" stroke="none"/>',
   flag: '<path d="M5 22V3"/><path d="M5 4h13l-2.5 4.5L18 13H5Z" fill="currentColor" stroke-width="1.6"/>',
@@ -50,6 +51,14 @@ const shapes = {
   lowgrav: '<circle cx="12" cy="12" r="3.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)"/><path d="M12 3v3M12 18v3" stroke-width="1.8"/>',
   humid: '<path d="M12 2.5c-2 3.7-6.5 8-6.5 12a6.5 6.5 0 0 0 13 0c0-4-4.5-8.3-6.5-12Z"/><path d="M9 15q0 3 3 3.6" stroke-width="1.8"/>',
   vibrate: '<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 8v8M21 8v8"/>',
+  x: '<path d="M4 4l16 16M20 4 4 20" stroke-width="2.8"/>',
+  facebook: '<path d="M15 4h-1.5Q10 4 10 8v13M7 12h8" stroke-width="3"/>',
+  threads: '<path d="M17 8q-1.5-4-5.5-4Q5 4 5 12t7 8q6 0 6-4.5 0-3.5-5-3.5-4 0-4 3t3 2.500q4 0 3.5-6Q15 8.5 12 8.500q-2 0-3 1.5"/>',
+  reddit: '<ellipse cx="12" cy="14.5" rx="8.5" ry="6"/><circle cx="8.8" cy="13.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.2" cy="13.5" r="1.4" fill="currentColor" stroke="none"/><path d="M9 17q3 1.8 6 0M12 8.500l1.2-5 4.3 1" stroke-width="1.7"/><circle cx="19" cy="4.8" r="1.5"/>',
+  telegram: '<path d="M21 3 2.5 10.500l6 2.5 2 6.5 3.5-4 5 3.500ZM8.5 13 17 7" stroke-width="1.9"/>',
+  instagram: '<rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor" stroke="none"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.400l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.400l1-1"/>',
+  more: '<circle cx="18" cy="5" r="2.8"/><circle cx="6" cy="12" r="2.8"/><circle cx="18" cy="19" r="2.8"/><path d="m8.5 10.6 7-4.100M8.5 13.400l7 4.1"/>',
   support:
     '<circle cx="12" cy="12" r="8"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>',
 }

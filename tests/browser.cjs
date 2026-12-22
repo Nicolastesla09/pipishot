@@ -896,7 +896,7 @@ async function globalRank(browser) {
   await page.locator('#runBadge').tap()
   await page.locator('.world-top tr').first().waitFor()
   assert.equal(await page.locator('.world-top tr').count(), 5)
-  assert.match(await page.locator('.world').innerText(), /no posted rank/)
+  assert.match(await page.locator('.world').innerText(), /Not ranked yet/)
   await page.locator('[data-action=open-name]').tap()
   await page.locator('#nameInput').fill('Draft')
   await page.keyboard.press('Escape')
@@ -925,17 +925,18 @@ async function globalRank(browser) {
   await page.getByRole('button', { name: 'Ranking', exact: true }).tap()
   await page.locator('[data-action=offer-score]').tap()
   await page.locator('[data-action=confirm-score]').tap()
+  await page.locator('[data-action=view-ranking]').tap()
   await page.locator('.world-rank').waitFor()
   assert.match(await page.locator('.world-rank').innerText(), /#6/)
   assert.equal(posts, 1)
   assert.equal(savedScore, 500)
-  assert.equal(await page.locator('.device-fold').getAttribute('open'), null)
+  assert.equal(await page.locator('.device-fold').count(), 0)
   await capture(page, 'global-rank-confirmed')
   offline = true
   await page.reload()
   await page.locator('#runBadge').tap()
   await page.getByText(/ranking unavailable/).waitFor()
-  assert.match(await page.locator('.world').innerText(), /Last confirmed/)
+  assert.match(await page.locator('.world').innerText(), /last synced/)
   assert.equal(posts, 1)
   offline = false
   await setSave(page, { ...fixture, name: 'Pipí', run: { ...fixture.run, score: 550 } })
@@ -951,7 +952,7 @@ async function globalRank(browser) {
   await setSave(page, { ...fixture, name: 'Pipí', run: { ...fixture.run, score: 600 } })
   await lose()
   await page.locator('dialog[data-mode=publish]').waitFor()
-  assert.match(await page.locator('dialog').innerText(), /Estimated rank #5/)
+  assert.match(await page.locator('dialog').innerText(), /WORLD RANK\s+#5/i)
   assert.equal(posts, 1)
   await page.locator('[data-action=confirm-score]').tap()
   await page.getByText(/Too many requests/).waitFor()
@@ -964,12 +965,72 @@ async function globalRank(browser) {
   console.log('Global guest, nickname, consent, one confirmed POST, offline reopen, ties and 429 OK')
 }
 
+// Save/share dialog: a server that never answers ends in an error with Retry, then saving works,
+// and sharing never depends on saving.
+async function publishShare(browser) {
+  const page = await load(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  let posts = 0, hang = true, saved = 0
+  await page.route('**/api/**', route => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      posts++
+      if (hang) return // never answered
+      saved = req.postDataJSON().score
+    }
+    const top = [9000, 4200, 4100].map((score, i) => ({ score, name: ['Ana', 'Bo', 'Mei'][i], rank: i + 1 }))
+    return route.fulfill({ json: { rank: saved ? 2 : 0, total: saved ? 41 : 40, myScore: saved, myName: saved ? 'Nico' : '',
+      projectedRank: new URL(req.url()).searchParams.get('candidate') ? 2 : null, top } })
+  })
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setSave(page, { seed: 145, sound: false, name: 'Nico', bestScore: 4761, run: { orderVersion: 2, score: 0 } })
+  const open = async () => {
+    await page.locator('#runBadge').tap()
+    await page.locator('[data-action=offer-score]').tap()
+    await page.locator('dialog[data-mode=publish]').waitFor()
+  }
+  await open()
+  const dialog = page.locator('dialog')
+  assert.match(await dialog.innerText(), /#2[\s\S]*4,761[\s\S]*Heir to the Golden Throne[\s\S]*Top 4\.9%/i)
+  const started = Date.now()
+  await page.locator('[data-action=confirm-score]').tap()
+  await page.locator('[data-action=confirm-score][aria-busy=true]').waitFor()
+  assert.equal(posts, 1, 'the request leaves before the busy state renders')
+  // While saving, the player can still share.
+  await page.locator('[data-action=share-copy]').tap()
+  await page.getByText('Link copied').waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), new URL(url).origin + '/')
+  await page.locator('[data-action=confirm-score]', { hasText: 'Retry' }).waitFor({ timeout: 11000 })
+  const waited = Date.now() - started
+  assert.ok(waited >= 7500 && waited < 10500, 'timed out after ' + waited + ' ms')
+  assert.match(await dialog.innerText(), /No answer from the server after 8 seconds/)
+  assert.equal(await page.locator('[data-action=confirm-score]').isEnabled(), true)
+  await capture(page, 'share-error')
+  // Skip, reopen: nothing is left stuck.
+  await page.locator('[data-action=cancel-score]').tap()
+  await page.locator('dialog[data-mode=ranking] [data-action=offer-score]').tap()
+  hang = false
+  await page.locator('[data-action=confirm-score]').tap()
+  await page.getByText('Saved to the ranking').waitFor()
+  assert.equal(posts, 2)
+  assert.equal(saved, 4761)
+  assert.match(await page.locator('.share-x').getAttribute('href'), /^https:\/\/x\.com\/intent\/post\?text=/)
+  const download = page.waitForEvent('download')
+  await page.locator('[data-action=share-instagram]').tap()
+  assert.equal((await download).suggestedFilename(), 'pew-shot-score.png')
+  await page.getByText(/Open Instagram/).waitFor()
+  await page.locator('[data-action=view-ranking]').tap()
+  await page.locator('.world-top .rank-title').first().waitFor()
+  assert.equal(await page.locator('.world-top .rank-title').first().innerText(), 'The One Who Never Misses')
+  await page.close()
+  console.log('Save timeout, Retry, share while saving, clipboard, card download and titled Top 20 OK')
+}
+
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards }
+    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

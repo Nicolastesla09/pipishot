@@ -1,5 +1,6 @@
 import { accountSession, authRequired, authRoute, privateJson, sameOriginJson } from './auth.js'
 import { cleanName } from '../src/nickname.js'
+import { nextTitle } from '../src/titles.js'
 export { cleanName }
 
 // Pew Shot world leaderboard: Cloudflare Worker + D1. Static game files are served by the
@@ -44,8 +45,17 @@ async function board(db, pid, candidate, accounts = false) {
     myScore > 0 ? aheadOf(myScore) : null,
     candidate > myScore ? aheadOf(candidate) : null,
   ])
+  // Points still needed for the next title, for the score this response ranks (candidate or posted).
+  const place = projected
+    ? { score: candidate, rank: projected.n + 1, total: count.n + (myScore > 0 ? 0 : 1) }
+    : ahead ? { score: myScore, rank: ahead.n + 1, total: count.n } : null
+  const step = place && nextTitle(place.rank, place.total)
+  const holder = step && await db
+    .prepare('SELECT score FROM ' + rows + ' WHERE score > 0 ORDER BY score DESC LIMIT 1 OFFSET ?')
+    .bind(step.rank - 1).first()
   let rank = 0
   return {
+    next: holder ? { score: place.score, index: step.index, points: holder.score - place.score } : null,
     rank: ahead ? ahead.n + 1 : 0,
     total: count.n,
     myScore,

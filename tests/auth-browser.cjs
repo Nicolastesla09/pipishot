@@ -134,6 +134,7 @@ async function exercise(browser, touch) {
   assert.equal(scorePosted, 0)
   await action(page.locator('[data-action="offer-score"]'))
   await action(page.locator('[data-action="confirm-score"]'))
+  await action(page.locator('[data-action="view-ranking"]'))
   await page.locator('.world-profile').waitFor()
   assert.equal(scorePosted, 1)
   await page.reload()
