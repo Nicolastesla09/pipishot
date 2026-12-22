@@ -27,7 +27,7 @@ import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet, toiletForRoom } from './toilets.js'
 import { levelAt } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
-import { exitSpeedMps, gravityMps2, toMps } from './units.js'
+import { gravityMps2, toMps, physicsReadout } from './units.js'
 import { quakeState } from './hazards.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
@@ -444,6 +444,7 @@ function drink() {
 }
 
 function updateEnvHUD(force = false) {
+  updatePhysicsHUD(force)
   const now = performance.now()
   if (!force && now - lastWindAt < 75) return
   lastWindAt = now
@@ -457,6 +458,7 @@ function updateEnvHUD(force = false) {
   const showEnv = hasWind || weather !== 'calm'
   const windEl = $('wind')
   windEl.hidden = !showEnv
+  windEl.classList.toggle('grav-only', weather === 'lowgrav' && !hasWind)
   if (showEnv) {
     const absW = Math.abs(wSpeed)
     const dir = wSpeed >= 0 ? 'right' : 'left'
@@ -478,6 +480,8 @@ function updateEnvHUD(force = false) {
         ? '<span class="wind-bars" data-lvl="' + lvl + '" aria-hidden="true"><i></i><i></i><i></i></span>'
         : ''
       windEl.innerHTML = '<i>' + icon(wMeta.icon) + '</i>' + vane + '<span>' + text + '</span>' + bars
+      windEl.title = text
+      windEl.setAttribute('aria-label', text)
       lastWindText = key
     }
   } else {
@@ -485,7 +489,6 @@ function updateEnvHUD(force = false) {
   }
   audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
   updateQuakeHUD()
-  updatePhysicsHUD()
 }
 
 // Numbers on screen are SI, from the single unit system in units.js.
@@ -498,12 +501,40 @@ function chip(id, html, label) {
   el.title = label
   el.setAttribute('aria-label', label)
 }
-function updatePhysicsHUD() {
-  // Live while firing (bladder pressure fades), otherwise what the current aim and power would give.
-  const speed = decimal(exitSpeedMps(game)) + THIN + 'm/s'
+// Signed component: + is right / up.
+const signed = (n) => {
+  const s = decimal(Math.abs(n))
+  return (Math.abs(n) < 0.05 ? '' : n < 0 ? '\u2212' : '+') + s
+}
+const pair = (x, y) => '(' + signed(x) + (lang === 'es' ? '; ' : ', ') + signed(y) + ')'
+
+let lastPhysAt = 0
+let lastPhys = ''
+// Called every frame; the DOM is written at about 15 Hz and only when the text changes.
+function updatePhysicsHUD(force = false) {
+  const now = performance.now()
+  if (!force && now - lastPhysAt < 64) return
+  lastPhysAt = now
   $('speed').hidden = !!game.mop
-  $('speed').classList.toggle('live', game.firing)
-  chip('speed', '<span>v\u2080 ' + speed + '</span>', t(lang, 'exitSpeed') + ' ' + speed)
+  const r = physicsReadout(game)
+  $('speed').classList.toggle('live', game.firing || r.live)
+  const v0 = 'v\u2080 ' + decimal(r.v0)
+  // The components belong to whichever speed stands next to them: v in flight, else v0.
+  const speed = (r.live ? v0 + ' \u00b7 v ' + decimal(r.v) : v0) + THIN + 'm/s ' + pair(r.vx, r.vy)
+  const acc = 'a ' + decimal(r.a) + THIN + 'm/s\u00b2 ' + pair(r.ax, r.ay)
+  const text = speed + '|' + acc + lang
+  if (text !== lastPhys) {
+    lastPhys = text
+    const el = $('speed')
+    el.innerHTML = '<span>' + speed + '</span><span>' + acc + '</span>'
+    const label = [t(lang, 'exitSpeed') + ' ' + decimal(r.v0) + THIN + 'm/s',
+      r.live && t(lang, 'velocityLabel') + ' ' + decimal(r.v) + THIN + 'm/s',
+      t(lang, 'componentsLabel') + ' ' + pair(r.vx, r.vy),
+      t(lang, 'accelLabel') + ' ' + decimal(r.a) + THIN + 'm/s\u00b2 ' + pair(r.ax, r.ay)]
+      .filter(Boolean).join('. ')
+    el.title = label
+    el.setAttribute('aria-label', label)
+  }
   const low = game.level.weather === 'lowgrav'
   $('grav').hidden = !low
   if (low) {

@@ -833,14 +833,25 @@ export function predict(
   return { path, type: 'out', age: d.age, bounces: d.bounces || 0 }
 }
 
+// The drop the read-out follows: one drop from launch until it leaves game.drops, then the newest
+// one, so the numbers keep sweeping launch -> apex -> impact. (The oldest airborne drop of a steady
+// stream is always about to land, so reading that one would sit at the impact speed.)
+export function followedDrop(game) {
+  if (!game.drops.length) game.followed = null
+  else if (!game.drops.includes(game.followed))
+    game.followed = game.followed ? game.drops.at(-1) : game.drops[0]
+  return game.followed
+}
+
 export function telemetry(game) {
-  const live = game.drops.length > 0
+  const followed = followedDrop(game)
+  const live = !!followed
   const buffActive = game.time < (game.buffUntil || 0)
   const swayScale = (game.evolution?.swayScale ?? 1) * (buffActive ? game.swayBuff || 1 : 1)
   const speedScaleBonus = buffActive ? game.speedBuff || 1 : 1
   const windScale = buffActive ? game.windShield || 1 : 1
   const d = live
-    ? game.drops[0]
+    ? followed
     : launch(
         game.angle,
         game.power,

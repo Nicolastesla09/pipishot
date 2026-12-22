@@ -145,12 +145,24 @@ async function hazards(browser) {
   const idle = await p.locator('#speed').innerText()
   await p.keyboard.down('Space')
   await p.clock.runFor(900)
-  assert.match(await p.locator('#speed').innerText(), /^v₀ \d+\.\d\u2009m\/s$/)
+  assert.match(await p.locator('#speed').innerText(), /^v₀ \d+\.\d · v \d+\.\d\u2009m\/s \(.+\)\na \d+\.\d\u2009m\/s² \(.+\)$/)
   assert.match(await p.locator('#grav').innerText(), /^g 5\.4\u2009m\/s²$/)
   assert.match(await p.locator('#wind').innerText(), /Wind|Low/i)
-  assert.notEqual(await p.locator('#speed').innerText(), '')
   await capture(p, 'new_velocity_firing')
   await p.keyboard.up('Space')
+  // The velocity is live: sampled over a 2.5 s hold, it keeps changing, not just in the first flight.
+  await p.clock.runFor(2500)
+  assert.match(await p.locator('#speed').innerText(), /^v₀ \d+\.\d\u2009m\/s \(/)
+  await p.keyboard.down('Space')
+  const seen = []
+  for (let i = 0; i < 10; i++) {
+    await p.clock.runFor(250)
+    seen.push((await p.locator('#speed').innerText()).match(/ v (\d+\.\d)/)[1])
+  }
+  await p.keyboard.up('Space')
+  assert.ok(new Set(seen).size >= 3, 'live velocity ' + seen.join(' '))
+  assert.ok(new Set(seen.slice(4)).size >= 3, 'live velocity after the first second ' + seen.join(' '))
+  console.log('live v ' + seen.join(' '))
   console.log('exit speed idle ' + idle)
 
   const calm = find((l) => !l.weather || l.weather === 'calm')

@@ -4184,6 +4184,15 @@ dialog .big.guest-cta {
   box-shadow: var(--shadow);
   white-space: nowrap;
 }
+/* Two rows at a steady size: a width that follows the digits would re-measure the stage. */
+#speed {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 17.5em;
+  border-radius: 12px;
+  line-height: 1.2;
+}
 #speed[hidden],
 #grav[hidden] {
   display: none;
@@ -4203,6 +4212,14 @@ dialog .big.guest-cta {
   #speed,
   #grav {
     font-size: 9.5px;
+  }
+}
+
+@media (max-width: 359px) and (orientation: portrait) {
+  /* Low gravity without wind: the g chip says it, so the badge keeps only its icon and the
+     read-outs stay on one row. */
+  #wind.grav-only span {
+    display: none;
   }
 }
 
