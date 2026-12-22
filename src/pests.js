@@ -4,6 +4,7 @@
 // can shoot again — all under a 15-second countdown timer.
 import { prng } from './paint.js'
 import { windAt } from './physics.js'
+import { sheet, ready } from './restroomart.js'
 
 export const PEST_ROOMS = {
   9: 'cellar',
@@ -100,80 +101,27 @@ export function pestState(pest, time) {
   return { level, active: level > 0.15, warning, phase }
 }
 
+// A roach seen from above (tools/critters.py): four frames of crawling, then four in flight.
+const ROACH = { w: 180, h: 161, x: 1.3, y: 1.3, perUnit: 62 }
+const FLAP = [4, 5, 6, 7, 6, 5]
 function drawRoach(c, x, y, angle, scale, t, flying, seed) {
+  const img = sheet('roach')
+  if (!ready(img)) return
+  const beat = Math.floor(t * (flying ? 40 : 16) + seed * 7)
+  const i = flying ? FLAP[beat % FLAP.length] : beat % 4
+  const k = 23 * scale // pixels per unit; the body is about 1.3 units long
   c.save()
   c.translate(x, y)
-  c.rotate(angle)
-  c.scale(scale, scale)
-
-  // Six animated legs
-  c.strokeStyle = '#241208'
-  c.lineWidth = 1.4
-  const gait = Math.sin(t * (flying ? 26 : 38) + seed * 9)
-  for (const side of [-1, 1]) {
-    for (let i = -1; i <= 1; i++) {
-      const swing = gait * (i % 2 ? 1 : -1) * side * 2.8
-      const bx = i * 4.5
-      c.beginPath()
-      c.moveTo(bx, side * 3.5)
-      c.lineTo(bx + swing * 0.5, side * 8.5)
-      c.lineTo(bx + i * 2 + swing, side * 12)
-      c.stroke()
-    }
-  }
-
-  // Fluttering translucent wings while airborne
-  if (flying) {
-    const flap = Math.sin(t * 62 + seed * 17)
-    for (const side of [-1, 1]) {
-      c.save()
-      c.translate(2, side * 1.5)
-      c.rotate(side * (0.45 + flap * 0.42))
-      c.fillStyle = 'rgba(220, 195, 160, 0.48)'
-      c.strokeStyle = 'rgba(90, 52, 24, 0.58)'
-      c.lineWidth = 0.8
-      c.beginPath()
-      c.ellipse(-6, side * 3.2, 10.5, 4, side * -0.18, 0, Math.PI * 2)
-      c.fill()
-      c.stroke()
-      c.restore()
-    }
-  }
-
-  // Glossy dark-chestnut abdomen & segmented thorax
-  c.fillStyle = '#3d1c0c'
-  c.strokeStyle = '#140803'
-  c.lineWidth = 1.1
-  c.beginPath()
-  c.ellipse(-2.5, 0, 9.5, 4.6, 0, 0, Math.PI * 2)
-  c.fill()
-  c.stroke()
-  // Gloss highlight along carapace
-  c.fillStyle = 'rgba(255, 200, 145, 0.34)'
-  c.beginPath()
-  c.ellipse(-1.5, -1.6, 6.2, 1.5, -0.05, 0, Math.PI * 2)
-  c.fill()
-  // Thorax shield & head
-  c.fillStyle = '#522610'
-  c.beginPath()
-  c.ellipse(5.5, 0, 4.1, 3.6, 0, 0, Math.PI * 2)
-  c.fill()
-  c.stroke()
-  c.fillStyle = '#241006'
-  c.beginPath()
-  c.arc(9, 0, 2.2, 0, Math.PI * 2)
-  c.fill()
-
-  // Long curved antennae twitching
-  const twitch = Math.sin(t * 14 + seed * 5) * 1.8
-  c.strokeStyle = '#2b1409'
-  c.lineWidth = 0.9
-  for (const side of [-1, 1]) {
+  if (!flying) {
+    // On the wall it casts a small shadow.
+    c.fillStyle = 'rgba(0, 0, 0, 0.28)'
     c.beginPath()
-    c.moveTo(10, side * 1)
-    c.quadraticCurveTo(16, side * (4 + twitch * 0.6), 21, side * (8 + twitch))
-    c.stroke()
+    c.ellipse(k * 0.06, k * 0.12, k * 0.62, k * 0.3, angle, 0, Math.PI * 2)
+    c.fill()
   }
+  c.rotate(angle)
+  const size = k / ROACH.perUnit
+  c.drawImage(img, i * ROACH.w, 0, ROACH.w, ROACH.h, -ROACH.x * k, -ROACH.y * k, ROACH.w * size, ROACH.h * size)
   c.restore()
 }
 
@@ -332,34 +280,40 @@ export function drawPests(b, m, g, t) {
 
   if (st.level <= 0.01) return
 
-  // 2-3 flying cockroaches swooping in from the sides and looping around the room.
-  const roachCount = g.level.room === 12 || g.level.room === 29 || g.level.room === 38 ? 3 : 2
-  for (let i = 0; i < roachCount; i++) {
+  // The swarm: some fly in from the sides and loop round the room, others scuttle over the wall.
+  const big = g.level.room === 12 || g.level.room === 29 || g.level.room === 38
+  for (let i = 0; i < (big ? 6 : 4); i++) {
     const seed = rnd() * 10 + i * 3.7
+    const left = (i + g.level.room) % 2 === 0
+    const hx = 0.55 + rnd() * 0.45,
+      hy = 0.6 + rnd() * 0.5
+    const home = ground * (0.2 + rnd() * 0.42)
+    const px = t * hx + seed,
+      py = t * hy + seed * 1.3
+    const tx = w * (0.5 + 0.42 * Math.sin(px)),
+      ty = home + ground * 0.09 * Math.cos(py)
+    const sx = left ? -30 : w + 30
+    const x = sx + (tx - sx) * st.level
+    const vx = st.phase === 'swarm' ? 0.42 * w * hx * Math.cos(px) : (tx - sx) * (st.phase === 'exiting' ? -1 : 1)
+    const vy = st.phase === 'swarm' ? -0.09 * ground * hy * Math.sin(py) : 0
+    drawRoach(c, x, ty, Math.atan2(vy, vx), scale * (0.72 + rnd() * 0.3), t, false, seed)
+  }
+  for (let i = 0; i < (big ? 7 : 5); i++) {
+    const seed = rnd() * 10 + i * 3.7
+    const fx = 2.1 + (i % 3) * 0.45,
+      fy = 2.7 + (i % 3) * 0.38
     const fromLeft = (i + g.level.room) % 2 === 0
     const startX = fromLeft ? -36 : w + 36
-    const startY = ground * (0.2 + i * 0.14)
-    const targetX = w * (0.2 + 0.56 * (0.5 + 0.5 * Math.sin(t * (2.1 + i * 0.45) + seed)))
-    const targetY = ground * (0.2 + 0.4 * (0.5 + 0.5 * Math.cos(t * (2.7 + i * 0.38) + seed * 1.3)))
+    const startY = ground * (0.2 + (i % 3) * 0.14)
+    const targetX = w * (0.2 + 0.56 * (0.5 + 0.5 * Math.sin(t * fx + seed)))
+    const targetY = ground * (0.2 + 0.4 * (0.5 + 0.5 * Math.cos(t * fy + seed * 1.3)))
     const rx = startX + (targetX - startX) * st.level
     const ry = startY + (targetY - startY) * st.level
-    const vx = Math.cos(t * (2.1 + i * 0.45) + seed) * (2.1 + i * 0.45) * 40
-    const vy = -Math.sin(t * (2.7 + i * 0.38) + seed * 1.3) * (2.7 + i * 0.38) * 30
+    const vx = Math.cos(t * fx + seed) * fx * 40
+    const vy = -Math.sin(t * fy + seed * 1.3) * fy * 30
     const enterVx = (targetX - startX) * (st.phase === 'exiting' ? -1 : 1)
     const ang = st.phase === 'swarm' ? Math.atan2(vy, vx) : Math.atan2(targetY - startY, enterVx)
-    drawRoach(c, rx, ry, ang, scale * 1.02, t, true, seed)
-    // Crisp minimalist buzz motion arcs around each flying roach
-    if (st.level > 0.45) {
-      c.save()
-      c.strokeStyle = 'rgba(240, 244, 248, 0.35)'
-      c.lineWidth = 1.2
-      const br = 18 * scale
-      const wob = Math.sin(t * 24 + seed) * 0.25
-      c.beginPath()
-      c.arc(rx, ry, br, ang + Math.PI - 0.65 + wob, ang + Math.PI + 0.65 + wob)
-      c.stroke()
-      c.restore()
-    }
+    drawRoach(c, rx, ry, ang, scale * (0.95 + (i % 3) * 0.16), t, true, seed)
   }
 
   // Spider drops down swiftly on its wind-curved silk thread during the invasion, then retracts.

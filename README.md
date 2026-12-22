@@ -86,7 +86,8 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 ## Assets
 
 - Bathroom backgrounds (`art/bath.webp`, `art/portrait.webp`, `art/rooms.webp`) are bundled directly into `dist/index.html`.
-- `art/porcelain.png` was rendered from Blender 4.3 (`tools/porcelain.py`). Rebuild with `blender -b -t 2 -P tools/porcelain.py` followed by `npm run build`.
+- `art/porcelain.webp` was rendered from Blender 4.3 (`tools/porcelain.py`): run `blender -b -t 2 -P tools/porcelain.py`, convert the PNG to WebP, then `npm run build`.
+- `art/wc-*.webp` (the men's room, its seven urinals, the boss, the guard dog and the roaches) were rendered with Blender's Python package (`pip install bpy pillow`): `tools/restroom.py` and `tools/critters.py` render the pictures, `tools/pack_restroom.py` and `tools/pack_critters.py` pack them, and `src/restroomart.js` knows where each one sits. The urinals are modelled from the outlines in `src/urinal.js`, so what is drawn is what the stream strikes.
 - Embedded `Be Vietnam Pro` webfonts (via Fontsource) support English and Spanish (latin subset); the font license is appended to the HTML build comment.
 
 

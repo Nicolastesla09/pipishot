@@ -147,7 +147,7 @@ function scheduleResize(repaint = false) {
 }
 const observer = new ResizeObserver(() => scheduleResize())
 for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
-for (const el of [room, atlas, upright, bowl]) el.addEventListener('load', () => scheduleResize(true))
+for (const el of [room, atlas, upright, bowl, ...document.querySelectorAll('img[id^="wc-"]')]) el.addEventListener('load', () => scheduleResize(true))
 document.fonts.ready.then(() => resize())
 resize()
 // Lower the pixel-density ceiling (never raised again) when the device cannot keep up.
@@ -214,8 +214,7 @@ function restroom(m, g) {
   const { rest } = m
   const key = [g.level.boss.variant, g.level.urinal, g.level.x, g.level.drain, g.level.scale, w, h, dpr, ground, rest.sx, rest.sy].join()
   if (key !== paintedRoom) {
-    paintedRoom = key
-    paintRestroom(background, rest, g.level)
+    paintedRoom = paintRestroom(background, rest, g.level) ? key : ''
   }
   const transform = m.push > 1
     ? `matrix(${m.push}, 0, 0, ${m.push}, ${w / 2 - (w / 2) * m.push - m.shift}, ${ground * (1 - m.push)})`

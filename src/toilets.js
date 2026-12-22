@@ -1,7 +1,7 @@
 import { TOILET_NAMES, normalizeLang } from './i18n.js'
 
 // 7 distinct toilet structures spanning Past -> Present -> Speculative Future.
-// Every sprite is calibrated identically to porcelain.png (640x640):
+// Every sprite is calibrated identically to porcelain.webp (640x640):
 // Opening center: (260, 342), rim water radius: 132px, floor contact y: 590.
 
 export const TOILETS = [

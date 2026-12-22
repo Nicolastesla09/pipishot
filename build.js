@@ -13,6 +13,10 @@ for (const weight of [500, 700, 900]) {
 if (process.env.AUTH_REQUIRED === 'true' && process.env.PIPI_API) {
   throw new Error('Account sign-in requires the same-origin Pages API')
 }
+// The men's room, the boss, the dog and the roaches, rendered by tools/restroom.py and tools/critters.py.
+const sheets = ['room0', 'room1', 'room2', 'fixtures', 'boss0', 'boss1', 'boss2', 'heads', 'dog', 'roach']
+  .map((name) => '<img id="wc-' + name + '" hidden src="' + url('art/wc-' + name + '.webp', 'image/webp') + '" alt="">')
+  .join('\n      ')
 const result = await build({
   entryPoints: ['src/main.js'],
   bundle: true,
@@ -30,7 +34,8 @@ const html = read('src/index.html')
   .replace('ROOMS_DATA', url('art/rooms.webp', 'image/webp'))
   .replace('SKY_DATA', url('art/bath.webp', 'image/webp'))
   .replace('PORTRAIT_DATA', url('art/portrait.webp', 'image/webp'))
-  .replace('BOWL_DATA', url('art/porcelain.png', 'image/png'))
+  .replace('BOWL_DATA', url('art/porcelain.webp', 'image/webp'))
+  .replace('<!-- WC_SHEETS -->', sheets)
   .replace('/* STYLES */', () => fonts + read('src/ui.css'))
   .replace('/* CODE */', () => result.outputFiles[0].text)
   .replace('</html>', '<!--\n' + licenses.replaceAll('--', '- -') + '-->\n</html>')
