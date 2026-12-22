@@ -393,18 +393,20 @@ function drawGoalTag(m, g, tx) {
     // Until something lands it spells the goal out, larger and in gold.
     const fresh = !done && !g.accuracy
     text = fresh ? t(g.lang, 'goalTag', { goal }) : (done ? '✓ ' : '') + g.accuracy + ' / ' + goal + '%'
-    const size = Math.round(clamp(m.u * (fresh ? 0.16 : 0.13), fresh ? 12 : 11, fresh ? 17 : 14))
+    const tight = g.level.urinal && m.w < 700 // phones: the stickman stands right beside the urinal
+    const size = tight ? 11 : Math.round(clamp(m.u * (fresh ? 0.16 : 0.13), fresh ? 12 : 11, fresh ? 17 : 14))
     c.save()
     c.font = `900 ${size}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
-    const bw = Math.max(64, Math.ceil(c.measureText(text).width) + 18),
+    const bw = Math.max(tight ? 56 : 64, Math.ceil(c.measureText(text).width) + (tight ? 12 : 18)),
       bh = size + 15
     // Above the highest porcelain of the urinal, or above the tank of the toilet.
     const top = g.level.urinal
       ? m.Y(Math.max(...urinalOf(g.level.urinal).back.map((p) => p[1])) / REAL_M)
       : m.Y((g.level.lift || 0) + dimsOf(g.level).rim * 2.1)
-    // On a men's-room stage it sits toward the wall, clear of the stickman's head.
+    // On a men's-room stage it starts at the wall, clear of the stickman's head.
     const at = g.level.urinal ? tx + (urinalOf(g.level.urinal).wall / REAL_M) * g.level.scale : tx
-    const x = Math.round(clamp(m.X(at) - bw / 2, 8, m.w - bw - 8))
+    const edge = tight ? 2 : 8
+    const x = Math.round(clamp(m.X(at) - (g.level.urinal ? 0 : bw / 2), edge, m.w - bw - edge))
     let y = Math.round(clamp(top - bh - 8, safeTop, m.ground - bh))
     for (const [left, above, right, below] of bubbles)
       if (x < right && x + bw > left && y < below && y + bh > above) y = Math.round(below + 4)
