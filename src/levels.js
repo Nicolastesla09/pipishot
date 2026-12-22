@@ -1,6 +1,7 @@
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS } from './dog.js'
 import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
+import { hashUnit } from './hazards.js'
 
 // Boss/office stages keep the short 15 s clock; dog stages get 25 s (see DOG_TIME_LIMIT).
 export const BOSS_TIME_LIMIT = 15
@@ -70,7 +71,7 @@ export const BOSS_TIME_LIMIT = 15
  * ================================================================================================= */
 
 // Levels are a deterministic function of (stage index, career seed), including on retry.
-export const TOTAL_LEVELS = 40
+export const TOTAL_LEVELS = 43
 export const FULL_CAMPAIGN_ORDER = 2
 export const ROOM_COUNT = ROOM_NAMES.en.length
 
@@ -322,10 +323,29 @@ const CAMPAIGN = [
     wall: [5.8, 2.5],
     bumpers: [ceil(4.3), back(4.3, 11.15), cush(9.6, 4.3, 11.15, 3.3), pend(7.9, 4.3, 1.6, 0.5, 2.0)],
   },
+  // ---- Classic homes and the haunted restroom (40-42) ----------------------------------------
+  { room: 40, weather: 'wind', x: 9.3, wind: -2.2, gust: 0.8, gustRate: 1.5, bumpers: [cush(6.2, 4.0, 9.6, 3.7)] },
+  { room: 41, weather: 'calm', x: 9.3, wall: [6.0, 2.2] },
+  { room: 42, weather: 'calm', x: 9.25, wall: [6.0, 2.0] },
 ]
 
 // Keep the original twenty room IDs and the layout/physics of every campaign slot.
 for (let slot = 20; slot < CAMPAIGN.length; slot++) CAMPAIGN[slot].room = slot
+
+// Hazard stages, by campaign slot. All are slots above 20, which the shuffle never deals to stages
+// 1-7, none is a boss room, and no slot gets both.
+const QUAKES = {
+  21: { period: 6.2, duration: 1.1, amp: 3.6, phase: 1.0 },
+  22: { period: 5.4, duration: 1.2, amp: 4.2, phase: 0.4 },
+  30: { period: 4.8, duration: 0.9, amp: 4.6, phase: 0.2 },
+  39: { period: 6.8, duration: 1.4, amp: 3.6, phase: 1.6 },
+  41: { period: 5.5, duration: 1.3, amp: 4.4, phase: 1.2 },
+}
+const LIDS = { 24: { seed: 23 }, 31: { seed: 37 }, 34: { seed: 11 }, 40: { seed: 41 }, 42: { seed: 7 } }
+for (const [slot, quake] of Object.entries(QUAKES)) CAMPAIGN[slot].quake = quake
+for (const [slot, lid] of Object.entries(LIDS)) CAMPAIGN[slot].lid = lid
+export const HAUNTED_ROOM = 42
+const GHOST_SEED = 13
 
 // Layouts of the boss stages, gentlest first: the n-th boss of a campaign plays the n-th layout in
 // whichever boss room the seed picks. The curated CAMPAIGN entries of the boss rooms are not played in
@@ -362,7 +382,7 @@ const TIERS = [
   [1, 10],
   [11, 20],
   [21, 30],
-  [31, 39],
+  [31, 42],
 ]
 const FILL_STAGES = CAMPAIGN.map((_, i) => i).filter((i) => !BOSS_STAGES.includes(i))
 
@@ -478,6 +498,9 @@ function cloneLevel(def, lang = 'en') {
     wall: def.wall ? [...def.wall] : undefined,
     rope: def.rope ? { ...def.rope } : undefined,
     space: SPACE_ROOMS.has(def.room) || def.space ? true : undefined,
+    ...(def.quake && { quake: { ...def.quake } }),
+    ...(def.lid && { lid: { ...def.lid, ...(def.room === HAUNTED_ROOM && { ghost: GHOST_SEED }) } }),
+    ...(def.room === HAUNTED_ROOM && { ghost: { seed: GHOST_SEED } }),
   }
 }
 
@@ -501,6 +524,7 @@ export const calmBonusShare = (index) => Math.min(1, Math.max(0, (index - 5) / 1
 export function calmGoalBonus(level) {
   if (!level) return 0
   const moving = (level.bumpers || []).some(movingBumper)
+  if (level.quake || level.lid) return 0
   if (level.dog || level.boss || level.pest || level.drunk || level.rope || level.move || moving) return 0
   const wind = Math.abs(level.wind || 0)
   if ((!level.weather || level.weather === 'calm') && wind < 1.0) return 16
@@ -537,16 +561,16 @@ const COMPAT = {
   lowgrav: ['lowgrav'],
 }
 const ROOMS_FOR = {
-  calm: [0, 3, 9, 10, 11, 12, 17, 18],
-  wind: [2, 4, 5, 8, 11, 12, 16, 9],
-  rain: [1, 2, 15, 16, 11, 3],
-  fog: [1, 3, 5, 6, 14, 18, 15],
-  heat: [0, 4, 7, 10, 17, 18],
+  calm: [0, 3, 9, 10, 11, 12, 17, 18, 41, 42],
+  wind: [2, 4, 5, 8, 11, 12, 16, 9, 40],
+  rain: [1, 2, 15, 16, 11, 3, 40, 41],
+  fog: [1, 3, 5, 6, 14, 18, 15, 42],
+  heat: [0, 4, 7, 10, 17, 18, 40],
   cold: [6, 14, 5, 12],
-  snow: [5, 6, 14, 1],
+  snow: [5, 6, 14, 1, 41],
   sandstorm: [4, 18, 7],
   storm: [8, 16, 1, 11],
-  humid: [7, 15, 3, 0, 17],
+  humid: [7, 15, 3, 0, 17, 40, 42],
   lowgrav: [13, 19, 3, 14],
 }
 const ENDLESS_BASES = []
@@ -613,7 +637,7 @@ function makeEndless(index, seed, prev) {
   const base = CAMPAIGN[from]
   // Climate from the layout's family, then a room that suits it; never the previous room or climate.
   const weather = pickFrom(COMPAT[base.weather].filter((w) => w !== prev.weather))
-  const allRooms = [...Array(20).keys()]
+  const allRooms = [...Array(20).keys(), 40, 41, 42]
   const roomPool = roped ? ROPE_ROOMS : random() < 0.75 ? ROOMS_FOR[weather] : allRooms
   const room = pickFrom(roomPool.filter((r) => r !== prev.room))
   const jitter = (v, k) => Math.round((v + (random() - 0.5) * 2 * k) * 100) / 100
@@ -654,6 +678,16 @@ function makeEndless(index, seed, prev) {
       return copy
     })
   }
+  // Now and then the ground shakes or the lid misbehaves (never both, never in space).
+  const hazard = hashUnit(index, seed)
+  if (hazard < 0.09 && !SPACE_ROOMS.has(room)) {
+    def.quake = {
+      period: Math.round((4.8 + 2 * random()) * 10) / 10,
+      duration: Math.round((0.8 + 0.6 * random()) * 10) / 10,
+      amp: Math.round((3 + 1.4 * random()) * 10) / 10,
+      phase: Math.round(2 * random() * 10) / 10,
+    }
+  } else if (hazard >= 0.09 && hazard < 0.18) def.lid = { seed: 1 + Math.floor(random() * 1e6) }
   def.guide = guideFor(index)
   def.goals = randomGoals(index, seed)
   return def

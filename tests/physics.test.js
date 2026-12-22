@@ -257,7 +257,7 @@ const tierCap = (index, level) => {
   let last = Math.min(index, TOTAL_LEVELS - 1)
   if (index && index < TOTAL_LEVELS && !level.boss) {
     const slot = campaignSlot(index)
-    const tierEnd = slot <= 10 ? 10 : slot <= 20 ? 20 : slot <= 30 ? 30 : 39
+    const tierEnd = slot <= 10 ? 10 : slot <= 20 ? 20 : slot <= 30 ? 30 : 42
     last = Math.max(...FILL.filter((i) => campaignSlot(i) <= tierEnd))
   }
   const base = 56 + Math.round(7 * Math.min(1, last / 40)) + 3

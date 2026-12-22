@@ -5,7 +5,7 @@ import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, fly, RI
 import { bodyCollider, cleaningPose, pose } from '../src/rig.js'
 import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
 import { results } from '../src/dialogs.js'
-import { levelAt, BOSS_TIME_LIMIT } from '../src/levels.js'
+import { levelAt, BOSS_TIME_LIMIT, TOTAL_LEVELS } from '../src/levels.js'
 import { hasDog, dogPosition, dogBlocks, DOG_TIME_LIMIT, DOG_ROOMS, drunkOf, DOG_SHARE } from '../src/dog.js'
 import { CHATTER, CHATTER_CATEGORIES, pickChatter } from '../src/character.js'
 import { materialOfRoom } from '../src/bumpers.js'
@@ -397,7 +397,7 @@ test('drunk stickman: from stage 7, 0.3..1, sways the stream and the preview ide
   assert.ok(Math.abs(deg(d) - deg(drunkDrop)) < 1e-9)
 })
 test('dogs never appear in space rooms or any non home/restroom room, across seeds and both campaign orders', () => {
-  assert.deepEqual([...DOG_ROOMS].sort((a, b) => a - b), [0, 1, 2, 9, 12, 17, 23])
+  assert.deepEqual([...DOG_ROOMS].sort((a, b) => a - b), [0, 1, 2, 9, 12, 17, 23, 40, 41])
   const SPACE = [13, 19, 34, 36]
   for (const orderVersion of [1, 2])
     for (let seed = 0; seed <= 1000; seed++)
@@ -460,21 +460,17 @@ test('chatter: every category exists in EN and ES with several lines; self-hits 
       assert.ok(CHATTER[lang][cat].length >= 2, `${lang}.${cat}`)
       assert.ok(pickChatter(cat, lang).length > 0)
     }
-    for (const cat of ['selfHead', 'selfBody', 'selfLeg', 'hard', 'drunk', 'dog']) assert.ok(CHATTER[lang][cat].length >= 4)
+    for (const cat of ['tauntAim', 'tauntSelf', 'hard', 'drunk', 'dog']) assert.ok(CHATTER[lang][cat].length >= 4)
   }
   // never the same line twice in a row
   for (let i = 0; i < 60; i++) {
-    const a = pickChatter('selfLeg', 'en')
-    assert.notEqual(pickChatter('selfLeg', 'en'), a)
+    const a = pickChatter('tauntSelf', 'en')
+    assert.notEqual(pickChatter('tauntSelf', 'en'), a)
   }
-  for (const [zone, cat] of [
-    ['head', 'selfHead'],
-    ['body', 'selfBody'],
-    ['leg', 'selfLeg'],
-  ]) {
+  for (const zone of ['head', 'body', 'leg']) {
     const g = new Game(0, false, null, { lang: 'en' })
     g.splash({ x: 2.7, y: 1, vx: 0, vy: -2, id: 1, age: 0.3 }, { type: 'self', zone, nx: 0, ny: 1 })
-    assert.ok(CHATTER.en[cat].includes(g.speech.text), `${zone}: ${g.speech.text}`)
+    assert.ok(CHATTER.en.tauntSelf.includes(g.speech.text), `${zone}: ${g.speech.text}`)
     assert.equal(g.selfHits, 1)
   }
   // Rate-limited: a second self hit right away stays quiet; a win quote is never replaced by chatter
@@ -496,15 +492,15 @@ test('chatter: every category exists in EN and ES with several lines; self-hits 
 
 test('every room has a surface material; the campaign visits each room exactly once', () => {
   const kinds = new Set()
-  for (let room = 0; room < 40; room++) kinds.add(materialOfRoom(room))
+  for (let room = 0; room < TOTAL_LEVELS; room++) kinds.add(materialOfRoom(room))
   for (const k of ['tile', 'metal', 'ice', 'wood', 'neon', 'circus'])
     assert.ok(kinds.has(k), 'material ' + k + ' is used')
   assert.equal(materialOfRoom(13), 'metal', 'spaceship lab')
   assert.equal(materialOfRoom(14), 'ice', 'ice cave')
   assert.equal(materialOfRoom(16), 'wood', 'ship deck')
-  const counts = new Array(40).fill(0)
-  for (let i = 0; i < 40; i++) counts[levelAt(i).room]++
-  assert.deepEqual(counts, new Array(40).fill(1))
+  const counts = new Array(TOTAL_LEVELS).fill(0)
+  for (let i = 0; i < TOTAL_LEVELS; i++) counts[levelAt(i).room]++
+  assert.deepEqual(counts, new Array(TOTAL_LEVELS).fill(1))
 })
 
 test('new UI strings exist in EN and ES', () => {
@@ -517,10 +513,10 @@ test('new UI strings exist in EN and ES', () => {
   assert.equal(DOG_SHARE > 0.1 && DOG_SHARE < 0.3, true)
 })
 
-test('every campaign has 40 distinct rooms, seven bosses, and a dog from room 15', () => {
+test('every campaign has 43 distinct rooms, seven bosses, and a dog from room 15', () => {
   for (let seed = 0; seed <= 1000; seed++) {
-    const levels = Array.from({ length: 40 }, (_, index) => levelAt(index, seed))
-    assert.equal(new Set(levels.map(l => l.room)).size, 40)
+    const levels = Array.from({ length: TOTAL_LEVELS }, (_, index) => levelAt(index, seed))
+    assert.equal(new Set(levels.map(l => l.room)).size, TOTAL_LEVELS)
     assert.equal(levels.filter(l => l.boss).length, 7)
     assert.ok(levels.slice(14).some(l => l.dog))
     levels.forEach((level, index) => {
@@ -559,7 +555,7 @@ test('a paid scrub survives save/load and rejects other actions', () => {
 })
 
 test('a boss cuts a held stream and the deadline is exactly 1800 ticks', () => {
-  const index = Array.from({length: 40}, (_, i) => i).find(i => levelAt(i).boss)
+  const index = Array.from({length: TOTAL_LEVELS}, (_, i) => i).find(i => levelAt(i).boss)
   const game = new Game(index, false)
   while (!game.bossState.looking) game.step()
   game.tap(true)
@@ -619,9 +615,9 @@ test('tankless and low toilets do not shatter drops in mid-air above their rear'
     assert.equal(TOILET_MATERIALS[tl.id].fxColors.length, 3, tl.id + ' fx colors')
     assert.ok(ceramicFor(tl.id).pts.length >= 8, tl.id + ' collider')
   }
-  for (let room = 0; room < 40; room++) {
+  for (let room = 0; room < TOTAL_LEVELS; room++) {
     const id = toiletForRoom(room, null)
-    assert.ok(TOILETS.some((t) => t.id === id), `room ${room} -> ${id}`)
+    assert.ok(TOILETS.some((t) => t.id === id) || (room === 42 && id === 'haunted'), `room ${room} -> ${id}`)
   }
 
   // A drop flying straight across y = 1.45 m behind the bowl (x = 9.3 + 0.65 = 9.95)
@@ -661,7 +657,7 @@ test('flying pests scare the stickman (blocking stream), run on a 15s timer, and
   assert.ok(flips >= 2, 'bugs enter and leave several times')
 
   // Gameplay rule: the subway (room 12) has pest + 15s timer, blocks shooting during swarm, cuts held stream
-  const subway = Array.from({ length: 40 }, (_, i) => i).find((i) => levelAt(i, 0).room === 12)
+  const subway = Array.from({ length: TOTAL_LEVELS }, (_, i) => i).find((i) => levelAt(i, 0).room === 12)
   const g = new Game(subway, false, null, { seed: 0 })
   assert.ok(g.level.pest && g.timeLeft === 15 && !g.level.drunk)
   while (!g.pestBlocked) g.step()
@@ -687,7 +683,7 @@ test('flying pests scare the stickman (blocking stream), run on a 15s timer, and
 
   // Winnability check on representative pest rooms (room 12, room 9, room 23)
   for (const room of [12, 9, 23]) {
-    const index = Array.from({ length: 40 }, (_, i) => i).find((i) => levelAt(i, 0).room === room)
+    const index = Array.from({ length: TOTAL_LEVELS }, (_, i) => i).find((i) => levelAt(i, 0).room === room)
     const run = new Game(index, false, null, { seed: 0 })
     run.aspect = 1
     const l = run.level

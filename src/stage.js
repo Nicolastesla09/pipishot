@@ -12,6 +12,8 @@ import { toiletSprite } from './toilets.js'
 import { drawBoss } from './bossart.js'
 import { drawDog } from './dogart.js'
 import { drawPests } from './pests.js'
+import { quakeState, lidState, gloomAlpha } from './hazards.js'
+import { shakeOffset, drawLid, drawGhost, drawQuakeProps, paintGloom } from './hazardart.js'
 
 const canvas = document.querySelector('#scene')
 const atlas = document.querySelector('#rooms')
@@ -23,6 +25,7 @@ const deck = document.querySelector('.deck')
 const banner = document.querySelector('header')
 const envHud = document.querySelector('#env-hud') || document.querySelector('#wind')
 const backdrop = document.querySelector('#backdrop')
+const gloom = document.querySelector('#gloom')
 // The scene canvas is transparent: the static room lives on its own layer beneath it,
 // so no full-screen background blit happens per frame.
 const c = canvas.getContext('2d')
@@ -34,6 +37,7 @@ function layer(w, h) {
   return el.getContext('2d')
 }
 const background = backdrop.getContext('2d')
+const darkness = gloom.getContext('2d')
 const body = layer(620, 600)
 const mopBody = layer(1000, 650)
 const projection = layer(160, 160)
@@ -81,6 +85,14 @@ function changeRoom(index, level = lastGame?.level) {
   paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, ground, baseY, index)
   // Rain, snow, storm and humidity darken or veil the room once, on the static layer.
   if (!level?.space) weatherTint(background, w, h, level?.weather)
+  gloom.hidden = !level?.ghost
+  if (level?.ghost) {
+    // Soft darkness needs no detail: a third of the CSS size is plenty.
+    gloom.width = Math.max(1, Math.round(w / 3))
+    gloom.height = Math.max(1, Math.round(h / 3))
+    darkness.setTransform(gloom.width / w, 0, 0, gloom.height / h, 0, 0)
+    paintGloom(darkness, w, h, Math.round(ground - baseY * 0.6))
+  }
 }
 // Re-measure the stage. The backing stores are only reallocated when the pixel size
 // changes, and the room is only repainted when its inputs (size, dpr, ground) change.
@@ -343,8 +355,10 @@ function drawCachedFloorLight(sprite, x, y, width, height, foot, light, shade) {
   c.drawImage(cached.mirrorCv, 0, y - foot, width, height)
   c.restore()
 }
-function drawBowl(m, t, tx, lift, toiletId) {
-  const sprite = toiletSprite(toiletId, bowl)
+function drawBowl(m, g, t, tx, lift) {
+  const level = g.level,
+    toiletId = g.toilet
+  const sprite = toiletSprite(toiletId, bowl, !!level.lid)
   if (!sprite || !(sprite.naturalWidth || sprite.width)) return
   const { X, Y, u, sx } = m
   const rimY = Y(lift + RIM),
@@ -359,6 +373,20 @@ function drawBowl(m, t, tx, lift, toiletId) {
   contact(b, X(tx) + 86 * xfactor, foot - 5 * k, 256 * xfactor, 47 * k, 0.56)
   contact(b, X(tx) + 88 * xfactor, foot - 7 * k, 190 * xfactor, 21 * k, 0.92)
   c.drawImage(...img.slice(0, 5))
+  // Anything attached to the bowl is drawn in the sprite's own 640 px space.
+  const inSprite = (paint) => {
+    c.save()
+    c.translate(img[1], img[2])
+    c.scale(xfactor, k)
+    paint()
+    c.restore()
+  }
+  if (level.ghost) inSprite(() => drawGhost(c, level, g.time))
+  if (level.lid) {
+    inSprite(() => drawLid(c, toiletId, level, g.time, g.motion))
+    if (lidState(level, g.time).shut > 0.5) return
+  }
+  if (level.ghost) return
   // Specular light on the surface stays inside the porcelain lip.
   const waterX = X(tx)
   const highlightX = waterX + sx * (0.16 * Math.sin(t * 2) - 0.1)
@@ -400,6 +428,8 @@ export function draw(g) {
       !level.gust &&
       !level.rope &&
       !level.drunk &&
+      !level.quake &&
+      !level.lid &&
       !w.swayAmp &&
       !w.gustAdd &&
       !(level.bumpers?.some(isMoving))
@@ -428,7 +458,12 @@ export function draw(g) {
   const t = g.motion ? g.time : 0
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.clearRect(0, 0, canvas.width, canvas.height)
-  c.setTransform(dpr, 0, 0, dpr, 0, 0)
+  // A quake shakes the whole scene, backdrop included (slightly enlarged so no edge shows).
+  const [qx, qy] = level.quake ? shakeOffset(level, g.time, g.motion) : [0, 0]
+  const shake = qx || qy ? `translate(${qx}px, ${qy}px) scale(1.025)` : ''
+  if (backdrop.style.transform !== shake) backdrop.style.transform = gloom.style.transform = shake
+  if (level.ghost) gloom.style.opacity = gloomAlpha(g.time, !g.motion).toFixed(2)
+  c.setTransform(dpr, 0, 0, dpr, qx * dpr, qy * dpr)
   c.lineJoin = 'round'
   c.lineCap = 'round'
   sunlight(b, m, t, level.room, level)
@@ -442,7 +477,8 @@ export function draw(g) {
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
   if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false, level.room)
-  drawBowl(m, t, tx, lift, g.toilet)
+  drawBowl(m, g, t, tx, lift)
+  if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
   if (!g.mop) drawDog(b, m, g, t)
   drawBoss(b, m, g)
   drawActor(m, g, t, p, actorTime)

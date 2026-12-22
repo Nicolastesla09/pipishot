@@ -37,8 +37,8 @@ export const DRINKS = {
     swayBuff: 0.25,
     windShield: 0.85,
     scoreBuff: 1.0,
-    color: '#7c4dff',
-    accent: '#78f6ff',
+    color: '#6f9e3f',
+    accent: '#d6eaa0',
     vessel: 'gourd',
   },
   paladin: {

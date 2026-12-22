@@ -41,6 +41,7 @@ const shapes = {
   sandstorm:
     '<path d="M2 8h12a2.5 2.5 0 1 0-2-4M2 12h15a2.5 2.5 0 1 1-2 4"/><circle cx="19" cy="7" r="1.2" fill="currentColor"/><circle cx="21" cy="14" r="1.2" fill="currentColor"/><circle cx="16" cy="19" r="1.2" fill="currentColor"/>',
   fog: '<path d="M4 9h16M2 13h18M5 17h14"/>',
+  quake: '<path d="M2 12h4l2-6 3 13 3-11 2 7 2-3h4"/>',
   cold: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19M9 4l3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3" stroke-width="1.8"/>',
   heat: '<path d="M12 2c2 4-2 6 0 10a4 4 0 0 0 4-4c3 3 3 10-4 13-7-3-7-10-4-13 0 2 1 3 2 3 0-3 0-5 2-9Z" fill="currentColor" stroke-width="1.2"/>',
   rain: '<path d="M6 14a4.5 4.5 0 1 1 1.5-8.7A5.5 5.5 0 0 1 18 7.5a3.6 3.6 0 0 1-.5 6.5H6Z"/><path d="M8 17.5l-1 3M12 17.5l-1 3M16 17.5l-1 3"/>',

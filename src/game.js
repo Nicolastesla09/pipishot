@@ -3,10 +3,12 @@ import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopSpots, 
 import { bodyCollider, stepPose } from './rig.js'
 import { spill, stepLiquid } from './liquid.js'
 import { levelAt } from './levels.js'
+import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
 import { pickMood, pickSpeech, pickChatter } from './character.js'
 import { bossState } from './boss.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
+import { quakeState, lidState, ghostAlpha } from './hazards.js'
 import { defaultToilet, toiletMaterial } from './toilets.js'
 import { normalizeLang, roomName } from './i18n.js'
 import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
@@ -91,6 +93,9 @@ export class Game {
     this.leaks = 0
     this.lastSay = -99
     this.said = {}
+    this.lastTaunt = -99
+    this.aimBad = 0
+    this.selfStains = []
     this.dogOut = false
     this.pestOut = false
     this.mop = null
@@ -148,6 +153,16 @@ export class Game {
     this.lastSay = this.time
     return true
   }
+  // A jibe at the player's skill: once per kind per stage, well spaced, and (at priority 2) never
+  // over the boss, hurry-up or intro lines.
+  taunt(kind) {
+    if (this.said[kind] || this.time - this.lastTaunt < TAUNT_COOLDOWN) return
+    // The boss has not been announced yet: let him be.
+    if (this.level.boss && !this.said.intro) return
+    if (!this.say(kind, { duration: 3.2, cool: 1.4 })) return
+    this.said[kind] = true
+    this.lastTaunt = this.time
+  }
   // ---- Cleaning phase after a revive: three passes with the mop, then the stage restarts ----------
   startMop(done = 0) {
     const entranceTime = mopEntranceTime(this.level)
@@ -174,6 +189,8 @@ export class Game {
     this.ticks = 0
     this.mop = null
     this.wetSpots = []
+    this.selfStains = []
+    this.lastTaunt = -99
     this.beads = []
     this.time = 0
     this.began = undefined
@@ -366,6 +383,8 @@ export class Game {
         this.bursts++
         this.burstLock = MIN_BURST
         if (this.bursts >= 2) this.triggerAntiProbe()
+        // Turned right round: say so before the stream reaches his own legs.
+        if (Math.abs(this.angle) > BACKWARD_DEG && !this.said.tauntAim && absurdAim(this)) this.taunt('tauntAim')
       }
       this.firing = true
       this.releasing = false
@@ -520,11 +539,9 @@ export class Game {
         this.reaction = Math.max(this.reaction, 1.05)
       }
       this.selfHits++
-      this.say(this.zone === 'head' ? 'selfHead' : this.zone === 'leg' ? 'selfLeg' : 'selfBody', {
-        priority: 3,
-        duration: 3.2,
-        cool: 1.4,
-      })
+      // A wet patch stays on his clothes (or in his hair) for the rest of the stage.
+      if (this.selfStains.filter((z) => z === hit.zone).length < 4) this.selfStains.push(hit.zone)
+      this.taunt('tauntSelf')
     } else if (!wet) {
       const why =
         hit.type === 'wall' ? 'wall' : hit.type === 'lid' || hit.type === 'out' ? 'far' : 'short'
@@ -638,6 +655,28 @@ export class Game {
       this.denyShot()
     }
     const lvl = this.level
+    if (lvl.quake) {
+      const shaking = quakeState(lvl, this.time).phase === 'burst'
+      if (shaking && !this.quaking) {
+        this.feedback('quake')
+        if (!this.said.quake) this.said.quake = this.say('quake', { cool: 2.5 })
+      }
+      this.quaking = shaking
+    }
+    if (lvl.lid) {
+      const { closed } = lidState(lvl, this.time)
+      if (closed !== !!this.lidShut) {
+        this.feedback('lid')
+        if (closed && !this.said.lid) this.said.lid = this.say('lid', { cool: 2.5 })
+      }
+      this.lidShut = closed
+    }
+    if (lvl.ghost && !this.said.ghost && ghostAlpha(lvl.ghost, this.time) > 0.7) this.said.ghost = this.say('ghost', { cool: 2.5 })
+    // Hopeless aim held for about a third of a second while firing.
+    if (this.firing && !this.said.tauntAim && this.ticks % 12 === 0) {
+      this.aimBad = absurdAim(this) ? this.aimBad + 1 : 0
+      if (this.aimBad >= 3) this.taunt('tauntAim')
+    } else if (!this.firing) this.aimBad = 0
     if (!this.said.intro && this.time > 0.6) {
       this.said.intro = true
       const hard =

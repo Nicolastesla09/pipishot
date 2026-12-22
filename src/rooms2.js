@@ -6,6 +6,7 @@
 import { brushes, prng } from './paint.js'
 import { additionalRooms } from './office-and-rooms.js'
 import { EARLY_ROOMS } from './rooms1.js'
+import { HOME_ROOMS } from './rooms3.js'
 import { occlude, grain, mottle, masonry, block, cylinder, shade, pool } from './materials.js'
 import { ROOM_DETAIL } from './roomdetail.js'
 
@@ -1767,7 +1768,7 @@ export const NEW_ROOMS = [
 // Paint a code-painted room (4 and up) into context `c` (CSS pixel coordinates). `F` is the ground line the
 // stickman stands on, `S` the wall/floor seam above it.
 export function drawNewRoom(c, w, h, S, F, room) {
-  const spec = room < 10 ? EARLY_ROOMS[room - 4] : NEW_ROOMS[room - 10]
+  const spec = room >= 40 ? HOME_ROOMS[room - 40] : room < 10 ? EARLY_ROOMS[room - 4] : NEW_ROOMS[room - 10]
   if (!spec) return
   const rnd = prng(room * 7919 + 1234)
   const u = Math.max(120, Math.min(S, w * 0.55))

@@ -59,6 +59,9 @@ export const ROOM_NAMES = {
     'Tropical Conservatory',
     'Turbine Hall',
     'Polar Research Station',
+    'Bamboo Stilt House',
+    'Japanese House',
+    'Haunted Restroom',
   ],
   es: [
     'Jardín Tropical',
@@ -101,6 +104,9 @@ export const ROOM_NAMES = {
     'Jardín botánico tropical',
     'Sala de turbinas',
     'Estación de investigación polar',
+    'Casa de bambú',
+    'Casa japonesa',
+    'Baño embrujado',
   ],
 }
 
@@ -135,6 +141,7 @@ export const WEATHER_I18N = {
 
 export const TOILET_NAMES = {
   en: {
+    haunted: 'Abandoned Porcelain',
     stone: 'Prehistoric Stone',
     roman: 'Roman Marble Bench',
     medieval: 'Medieval Castle Garderobe',
@@ -148,6 +155,7 @@ export const TOILET_NAMES = {
     portal: 'Quantum Wormhole 3000',
   },
   es: {
+    haunted: 'Porcelana abandonada',
     stone: 'Piedra Prehistórica',
     roman: 'Mármol Romano',
     medieval: 'Letrina Medieval de Castillo',
@@ -183,20 +191,20 @@ export const EVOLUTION_NAMES = {
 
 export const DRINK_NAMES = {
   en: {
-    rookie: 'Mineral Water',
-    brawler: 'Electrolyte Sports Drink',
-    ninja: 'Matcha Shinobi Elixir',
-    paladin: 'Royal Golden Mead',
-    warlord: 'Thunder Plasma Volt',
-    prehistoric: 'Primal Mammoth Brew',
+    rookie: 'Water',
+    brawler: 'Sports drink',
+    ninja: 'Green tea',
+    paladin: 'Apple juice',
+    warlord: 'Energy drink',
+    prehistoric: 'Beer',
   },
   es: {
-    rookie: 'Agua mineral',
-    brawler: 'Bebida electrolítica',
-    ninja: 'Elixir Matcha Shinobi',
-    paladin: 'Hidromiel dorado real',
-    warlord: 'Plasma Trueno Volt',
-    prehistoric: 'Brebaje de Mamut',
+    rookie: 'Agua',
+    brawler: 'Bebida isotónica',
+    ninja: 'Té verde',
+    paladin: 'Zumo de manzana',
+    warlord: 'Bebida energética',
+    prehistoric: 'Cerveza',
   },
 }
 
@@ -204,23 +212,24 @@ export const DRINK_EFFECTS = {
   en: {
     rookie: '+35% water refill',
     brawler: '+38% water · +6% jet speed',
-    ninja: '+35% water · Steady Zen aim',
+    ninja: '+35% water · Steady aim',
     paladin: '+42% water · Wind shield',
     warlord: '+40% water · +10% speed & +15% score',
-    prehistoric: '+50% water · Apex power, Zen aim & +25% score',
+    prehistoric: '+50% water · Apex power, steady aim & +25% score',
   },
   es: {
     rookie: '+35% agua',
     brawler: '+38% agua · +6% velocidad del chorro',
-    ninja: '+35% agua · Mira Zen estable',
+    ninja: '+35% agua · Mira estable',
     paladin: '+42% agua · Escudo antiviento',
     warlord: '+40% agua · +10% velocidad y +15% pts',
-    prehistoric: '+50% agua · Poder total, Zen y +25% pts',
+    prehistoric: '+50% agua · Poder total, mira estable y +25% pts',
   },
 }
 
 export const MATERIAL_NAMES = {
   en: {
+    haunted: 'Cracked Old Porcelain',
     stone: 'Rough Stone (Absorbs)',
     roman: 'Marble (Medium Bounce)',
     medieval: 'Castle Stone & Oak',
@@ -234,6 +243,7 @@ export const MATERIAL_NAMES = {
     portal: 'Quantum Field (Wild Scatter)',
   },
   es: {
+    haunted: 'Porcelana vieja agrietada',
     stone: 'Piedra rugosa (Absorbe)',
     roman: 'Mármol (Rebote medio)',
     medieval: 'Piedra de castillo y roble',
@@ -303,9 +313,8 @@ export const UI = {
     drinkAria: '{name}, {n} left ({effect})',
     drinkTitle: '{name} (B) · {effect} · {n} left (no refill)',
     drinkGain: '{name}! {effect}',
-    bottleClassic: 'Classic',
-    bottleXL: 'XL',
-    bottleZen: 'Zen',
+    bottleXL: 'Orange juice',
+    bottleZen: 'Lavender tea',
     nextBottleShort: '{name} · +{n}%',
     bottleXLEffect: '+{n}% water',
     bottleZenEffect: '+{n}% water · 45% less weather sway for 5.5 s',
@@ -452,6 +461,12 @@ export const UI = {
     mopHint: 'Tap Scrub 3 times to clean the floor',
     mopReady: 'Squeaky clean! Back to the stage.',
     clockLabel: 'Time left',
+    windLabel: 'Wind',
+    exitSpeed: 'Stream exit speed',
+    gravityLabel: 'Gravity',
+    quakeCalm: 'Quake zone',
+    quakeWarn: 'Rumbling…',
+    quakeNow: 'Earthquake!',
     dogNote: 'A guard dog! You only have {n}s.',
     bossWait: 'Wait until the boss looks away',
     bossNote: 'The boss is here. Shoot while he looks away. 15 seconds.',
@@ -526,9 +541,8 @@ export const UI = {
     drinkAria: '{name}, quedan {n} ({effect})',
     drinkTitle: '{name} (B) · {effect} · Quedan {n} (sin recarga)',
     drinkGain: '¡{name}! {effect}',
-    bottleClassic: 'Clásica',
-    bottleXL: 'XL',
-    bottleZen: 'Zen',
+    bottleXL: 'Zumo de naranja',
+    bottleZen: 'Té de lavanda',
     nextBottleShort: '{name} · +{n}%',
     bottleXLEffect: '+{n}% agua',
     bottleZenEffect: '+{n}% agua · 45% menos oscilación por el clima durante 5,5 s',
@@ -675,6 +689,12 @@ export const UI = {
     mopHint: 'Toca Fregar 3 veces para limpiar el suelo',
     mopReady: '¡Reluciente! Volvemos al nivel.',
     clockLabel: 'Tiempo restante',
+    windLabel: 'Viento',
+    exitSpeed: 'Velocidad de salida del chorro',
+    gravityLabel: 'Gravedad',
+    quakeCalm: 'Zona sísmica',
+    quakeWarn: 'Retumba…',
+    quakeNow: '¡Terremoto!',
     dogNote: '¡Un perro guardián! Solo tienes {n} s.',
     bossWait: 'Espera a que el jefe mire hacia otro lado',
     bossNote: 'Llegó el jefe. Dispara cuando mire hacia otro lado. 15 segundos.',

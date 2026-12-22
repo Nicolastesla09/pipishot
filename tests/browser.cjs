@@ -35,23 +35,7 @@ async function load(browser, opts = {}, offline = false, mockedErrors = []) {
   await p.evaluate(() => document.fonts.ready)
   return p
 }
-async function layout(browser) {
-  const p = await load(browser)
-  for (const [width, height] of [
-    [320, 568],
-    [390, 844],
-    [412, 915],
-    [768, 1024],
-    [1024, 768],
-    [1440, 900],
-    [1280, 720],
-    [844, 390],
-    [667, 375],
-    [568, 320],
-  ]) {
-    await p.setViewportSize({ width, height })
-    await p.waitForTimeout(180)
-    const issues = await p.evaluate(() => {
+const overlaps = (p) => p.evaluate(() => {
       const ids = [
         '#logo',
         '#srBadge',
@@ -68,6 +52,9 @@ async function layout(browser) {
         '#fire',
         '#clock',
         '#wind',
+        '#speed',
+        '#grav',
+        '#quake',
         '#drunkTag',
         '#notice',
         '#wcSign',
@@ -89,6 +76,23 @@ async function layout(browser) {
         )
       })
     })
+async function layout(browser) {
+  const p = await load(browser)
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [412, 915],
+    [768, 1024],
+    [1024, 768],
+    [1440, 900],
+    [1280, 720],
+    [844, 390],
+    [667, 375],
+    [568, 320],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(180)
+    const issues = await overlaps(p)
     await capture(p, width + 'x' + height)
     assert.deepEqual(
       issues,
@@ -97,6 +101,89 @@ async function layout(browser) {
     )
   }
   console.log('10 responsive sizes OK')
+  await p.close()
+}
+// Quake, lid, low-gravity and haunted stages: they load cleanly, their read-outs fit every
+// screen, and each new feature is captured at the moment it is on show.
+async function hazards(browser) {
+  const { levelAt } = await import('../src/levels.js')
+  const { quakeState, lidState, ghostAlpha } = await import('../src/hazards.js')
+  const find = (test) => {
+    for (let seed = 1; seed < 4000; seed++)
+      for (let round = 0; round < 43; round++) {
+        const l = levelAt(round, seed, 'en', 2)
+        if (!l.dog && !l.drunk && !l.boss && !l.pest && test(l)) return { seed, round, l }
+      }
+    throw new Error('no such stage')
+  }
+  const moment = (l, test) => {
+    for (let t = 1.5; t < 60; t += 0.05) if (test(l, t)) return t
+    throw new Error('it never happens')
+  }
+  const p = await load(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  await p.clock.install()
+  const open = async (stage) => {
+    await setSave(p, { seed: stage.seed, sound: false, run: { orderVersion: 2, round: stage.round } })
+    await p.evaluate(() => document.fonts.ready)
+  }
+  const shot = async (name, match, at = () => 2) => {
+    const stage = find(match)
+    await open(stage)
+    await p.clock.runFor(Math.round(moment(stage.l, at) * 1000))
+    await capture(p, 'new_' + name)
+  }
+  const later = (l, t) => t >= 2
+  await shot('bamboo', (l) => l.room === 40, later)
+  await shot('japanese', (l) => l.room === 41, later)
+  await shot('haunted', (l) => l.room === 42, (l, t) => t > 2 && !ghostAlpha(l.ghost, t) && !lidState(l, t).shut)
+  await shot('haunted_eye', (l) => l.room === 42, (l, t) => ghostAlpha(l.ghost, t) === 1 && ghostAlpha(l.ghost, t - 0.6) > 0)
+  await shot('quake', (l) => !!l.quake, (l, t) => quakeState(l, t - 0.4).phase === 'burst' && quakeState(l, t).phase === 'burst')
+  await shot('lid_closed', (l) => !!l.lid && !l.ghost && !l.space, (l, t) => lidState(l, t).closed && lidState(l, t - 0.3).closed)
+
+  await open(find((l) => l.weather === 'lowgrav'))
+  await p.clock.runFor(1500)
+  const idle = await p.locator('#speed').innerText()
+  await p.keyboard.down('Space')
+  await p.clock.runFor(900)
+  assert.match(await p.locator('#speed').innerText(), /^v₀ \d+\.\d\u2009m\/s$/)
+  assert.match(await p.locator('#grav').innerText(), /^g 5\.4\u2009m\/s²$/)
+  assert.match(await p.locator('#wind').innerText(), /Wind|Low/i)
+  assert.notEqual(await p.locator('#speed').innerText(), '')
+  await capture(p, 'new_velocity_firing')
+  await p.keyboard.up('Space')
+  console.log('exit speed idle ' + idle)
+
+  const calm = find((l) => !l.weather || l.weather === 'calm')
+  await setSave(p, { seed: calm.seed, sound: false, run: { orderVersion: 2, round: calm.round,
+    bottles: 3, bottleTypes: ['classic', 'zen', 'xl'] } })
+  await p.keyboard.down('Space')
+  await p.clock.runFor(1200)
+  await p.keyboard.up('Space')
+  await p.clock.runFor(1500)
+  await p.keyboard.press('b')
+  await p.clock.runFor(150)
+  assert.match(await p.locator('#drink').innerText(), /Lavender tea/)
+  await capture(p, 'new_drinks')
+
+  await open(find((l) => !l.weather || l.weather === 'calm'))
+  await p.clock.runFor(300)
+  await p.locator('#angle').fill('-160')
+  await p.keyboard.down('Space')
+  await p.clock.runFor(700)
+  await capture(p, 'new_taunt')
+  await p.keyboard.up('Space')
+
+  for (const stage of [find((l) => !!l.quake && !!l.weather && l.weather !== 'calm'),
+    find((l) => l.weather === 'lowgrav')]) {
+    await open(stage)
+    for (const [width, height] of [[320, 568], [390, 844], [844, 390], [568, 320], [1280, 720]]) {
+      await p.setViewportSize({ width, height })
+      await p.clock.runFor(400)
+      await capture(p, 'hud_' + (stage.l.quake ? 'quake_' : 'lowgrav_') + width)
+      assert.deepEqual(await overlaps(p), [], stage.l.name + ' at ' + width)
+    }
+  }
+  console.log('Quake, lid, low-gravity and haunted stages OK')
   await p.close()
 }
 async function win(p) {
@@ -389,10 +476,10 @@ async function savedLevels(browser) {
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
   assert.deepEqual((await saved()).best, best.slice(0, 9))
   const { levelAt } = await import('../src/levels.js')
-  const raised = Array.from({length: 40}, (_, i) => i).find(i => levelAt(i, 1).lift && !levelAt(i, 1).timeLimit)
+  const raised = Array.from({length: 43}, (_, i) => i).find(i => levelAt(i, 1).lift && !levelAt(i, 1).timeLimit)
   await setSave(page, { best, seed: 1, sound: false, run: { round: raised } })
   await capture(page, 'raised')
-  const moving = Array.from({length: 40}, (_, i) => i).find(i => levelAt(i, 1).move && !levelAt(i, 1).timeLimit)
+  const moving = Array.from({length: 43}, (_, i) => i).find(i => levelAt(i, 1).move && !levelAt(i, 1).timeLimit)
   await page.setViewportSize({ width: 390, height: 844 })
   await setSave(page, { best, seed: 1, sound: false, run: { round: moving } })
   await page.locator('#angle').press('End')
@@ -751,9 +838,9 @@ async function bottleRewardsAndPauseRank(browser) {
     await page.keyboard.up('Space')
     if (mobile) await button.tap()
     else await page.keyboard.press('b')
-    assert.match(await button.innerText(), /Zen/)
+    assert.match(await button.innerText(), /Lavender tea/)
     await page.reload()
-    assert.match(await button.innerText(), /Zen/)
+    assert.match(await button.innerText(), /Lavender tea/)
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).run.bottleTypes), types.slice(1))
     await page.close()
     console.log(width + 'x' + height + ' mixed bottles, consumption, Pause rank and offline cache OK')
@@ -768,12 +855,12 @@ async function bottleRewardsAndPauseRank(browser) {
   await page.keyboard.down('Space')
   await page.locator('dialog[data-mode=result]').waitFor()
   await page.keyboard.up('Space')
-  await page.locator('.gift-banner').getByText(/XL/).waitFor()
+  await page.locator('.gift-banner').getByText(/Orange juice/).waitFor()
   await capture(page, 'xl-clear-reward')
   const inventory = () => page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).run.bottleTypes)
   assert.deepEqual(await inventory(), ['xl', 'classic', 'classic'])
   await page.reload()
-  assert.match(await page.locator('#drink').innerText(), /XL/)
+  assert.match(await page.locator('#drink').innerText(), /Orange juice/)
   assert.deepEqual(await inventory(), ['xl', 'classic', 'classic'])
   await page.close()
   console.log('Excellent clear grants one XL and reload keeps the exact reward')
@@ -880,7 +967,7 @@ async function globalRank(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank }
+    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

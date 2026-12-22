@@ -145,6 +145,7 @@ export function pose(g, t) {
     drinking,
     evolution: g.evolution || { level: 1, id: 'rookie', bulk: 0.86 },
     drinkInfo: g.lastDrink || null,
+    stains: g.selfStains,
     drunk,
     nod:
       loll +

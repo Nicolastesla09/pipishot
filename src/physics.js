@@ -1,4 +1,5 @@
 // World coordinates in metres, with positive Y pointing up from the floor.
+import { quakeAccel, quakeJiggle, lidClosed } from './hazards.js'
 export const STEP = 1 / 120
 export const G = 9.81
 export const TANK = 200
@@ -16,6 +17,7 @@ export function targetX(level, time) {
   return (
     level.x +
     (level.xShift || 0) +
+    quakeJiggle(level, time) +
     (level.move || 0) * Math.sin(time * (level.rate || 0) + (level.phase || 0))
   )
 }
@@ -205,7 +207,8 @@ export function launch(
 }
 
 export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale = 1) {
-  let wind, drag, thermal, down
+  let wind, drag, thermal, down,
+    shake = 0
   if (typeof windOrLevel === 'number') {
     wind = windOrLevel * windScale
     drag = dragOverride ?? 0.115
@@ -217,9 +220,10 @@ export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale =
     drag = dragOverride ?? w.drag
     thermal = w.thermal
     down = G * (w.gravity || 1) + (w.push || 0)
+    shake = quakeAccel(windOrLevel, time)
   }
   return {
-    ax: (wind - d.vx) * drag,
+    ax: (wind - d.vx) * drag + shake,
     ay: -down + thermal - d.vy * drag,
   }
 }
@@ -246,6 +250,11 @@ function box(x, y, dx, dy, left, right, top, type) {
   if (entry > Math.min(1, Math.max(u1, u2), dy >= 0 ? v : 1)) return null
   return { t: entry, type, nx: entry === v ? 0 : -Math.sign(dx), ny: entry === v ? 1 : 0 }
 }
+
+// A shut lid: a flat cover just above the rim, from its front edge to the hinge.
+export const LID_Y = RIM + 0.045
+export const LID_FRONT = -0.57
+export const LID_BACK = 0.5
 
 // Outer porcelain in metres relative to the water centre. The sides slope
 // inward below the rim, leaving free space under the front of the bowl.
@@ -754,6 +763,12 @@ export function fly(d, level, time, player, windScale = 1) {
   const h = RIM + (level.lift || 0)
   const profile = ceramicFor(level.toilet)
   if (rel > -0.95 && rel < 1.3) {
+    const top = LID_Y + (level.lift || 0)
+    if (dy < 0 && y >= top && d.y <= top && lidClosed(level, time)) {
+      const t = (top - y) / dy
+      const at = rel + mx * t
+      if (at > LID_FRONT && at < LID_BACK) add({ t, nx: 0, ny: 1, type: 'lid', shut: true })
+    }
     if (dy < 0 && y >= h && d.y <= h) {
       const t = (h - y) / dy
       if (Math.abs(rel + mx * t) < HALF) add({ t, nx: 0, ny: 1, type: 'water' })

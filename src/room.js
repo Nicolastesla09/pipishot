@@ -109,7 +109,7 @@ export function sunlight(b, m, t, room, level) {
       b.c.arc(x, y, 1.3, 0, Math.PI * 2)
     }
     b.c.fill()
-  } else if (weather === 'calm' && !level?.space) {
+  } else if (weather === 'calm' && !level?.space && !level?.ghost) {
     b.c.fillStyle = '#fff3b868'
     b.c.beginPath()
     for (let i = 1; i < 32; i++) {
@@ -275,7 +275,7 @@ export function sunlight(b, m, t, room, level) {
     }
 
     // Layer 3: Tumbling windborne particles (leaves in outdoor rooms, sand in desert, lint indoors)
-    const outdoorFoliage = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32]).has(room)
+    const outdoorFoliage = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32, 40]).has(room)
     const desert = room === 4 || weather === 'sandstorm'
     const debrisCount = Math.min(10, Math.max(5, Math.round(4 + absWind * 1.1)))
     for (let i = 0; i < debrisCount; i++) {

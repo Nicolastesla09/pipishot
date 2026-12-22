@@ -120,7 +120,7 @@ test('a floor hit bounces, rolls horizontally, merges and stops, without scoring
 })
 test('ceramic runoff attaches to the moving rim and lid and spawns material-deflected splashes', () => {
   for (const off of [-0.51, 0.58]) {
-    const index = Array.from({ length: 40 }, (_, i) => i).find((i) => levelAt(i).room === 9 || (levelAt(i).move && !levelAt(i).boss))
+    const index = Array.from({ length: 43 }, (_, i) => i).find((i) => levelAt(i).room === 9 || (levelAt(i).move && !levelAt(i).boss))
     const g = new Game(index, true, 'classic', { rand: () => 0.999 })
     const d = {
       x: targetX(g.level, 0) + off,
@@ -243,7 +243,7 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     assert.ok(goals.size >= 5)
   }
   assert.ok(seqA[0].goals[0] <= 60, `stage 1 carries no calm bonus, got ${seqA[0].goals[0]}`)
-  const subway = Array.from({ length: 40 }, (_, i) => levelAt(i, 0)).find((l) => l.room === 12)
+  const subway = Array.from({ length: 43 }, (_, i) => levelAt(i, 0)).find((l) => l.room === 12)
   assert.ok(subway.pest && subway.timeLimit === 15, 'the enclosed subway WC (room 12) should be a 15s pest stage')
 })
 
@@ -671,8 +671,8 @@ test('typed bottles retain character effects, respect the tank cap and record th
   g.spent = 120
   assert.equal(g.drink(), true)
   assert.equal(g.spent, 34)
-  assert.equal(g.lastDrink.name, 'XL')
-  assert.equal(g.drinkInfo.name, 'Zen')
+  assert.equal(g.lastDrink.name, 'Orange juice')
+  assert.equal(g.drinkInfo.name, 'Lavender tea')
   g.spent = 100
   assert.equal(g.drink(), true)
   assert.equal(g.spent, 42)

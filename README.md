@@ -6,7 +6,7 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 
 ## Features
 
-- **Mysterious Shuffled Stages**: 40 handcrafted stages in four tiers (tutorial, easy, medium, hard, expert) across 40 distinct rooms and 11 climates, with tightrope, moving-obstacle and bank-shot layouts, plus endless procedural stages beyond. New runs shuffle the 33 non-boss stages together and the boss rooms among the boss stages. Stages 1 and 2 are always gentle warm-ups (no moving parts, storm, dog, pest or drunk), and stages 4–7 are easy or medium. Retry, revive and reload keep the same room order. Existing runs keep their legacy shuffle until New Run.
+- **Mysterious Shuffled Stages**: 43 handcrafted stages in four tiers (tutorial, easy, medium, hard, expert) across 43 distinct rooms and 11 climates, with tightrope, moving-obstacle and bank-shot layouts, plus endless procedural stages beyond. New runs shuffle the 36 non-boss stages together and the boss rooms among the boss stages. Stages 1 and 2 are always gentle warm-ups (no moving parts, storm, dog, pest or drunk), and stages 4–7 are easy or medium. Retry, revive and reload keep the same room order. Existing runs keep their legacy shuffle until New Run.
 - **Live Physics Telemetry**: Real-time velocity (`v` / `v₀`, `vₓ`, `vᵧ`) and acceleration (`a`, `aₓ`, `aᵧ`) readout in the HUD alongside launch vectors drawn directly on the canvas.
 - **10 Environments & 5 Active Weather Effects**: Tropical Garden, Rainy Tokyo Night, Autumn Maple Dusk, Aquarium Hall, Sandstorm Desert, Misty Alpine Peak, Arctic Ice Chamber, Volcanic Sauna, Gale Rooftop, and Underground Pool Hall. Weather dynamically alters drag, launch speed, upward thermals, aim sway/shivering, stamina drain, and ambient visuals.
 - **Billiards Bank-Shot Obstacles**: Ceilings, backwalls, and angled reflective cushions let players ricochet the stream around barriers like pool bank shots, complete with impact flash sparks, bounce path markers, and clack audio.
@@ -17,15 +17,17 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 - **Boss stages**: stage 3 is always a boss, then stages 8, 14, 20, 26, 32 and 38, and about every sixth stage in endless. They play in offices and other indoor workplaces (Factory Floor, Clock Workshop, Cold Storage, Turbine Hall) with a 15-second clock. Fire while the boss looks away; later bosses look longer and more often.
 - **Drunk stickman**: from stage 3 on in a new campaign, about a third of stages (never together with the dog or boss) have a tipsy-to-hammered stickman (stars circle his head, body reels) and the outlet, stream and preview arc sway together around the selected angle.
 - **Splash-back**: a drop that lands on the inner lip of the bowl rim sometimes falls in (chance rises near the lip, capped at 8% of the tank). The bowl and crosswind now jump at most twice per stage (3rd and 6th burst).
-- **Chatty stickman**: British/Australian/American slang remarks on hard stages, drunk or dog stages, low water, lucky splash-back, scrubbing, and telling-offs when you hit his head, body or feet (EN/ES).
+- **Chatty stickman**: British/Australian/American slang remarks on hard stages, drunk or dog stages, low water, lucky splash-back, scrubbing, and cheeky jibes when you aim hopelessly or hit him (once each per stage, at least 6 s apart; EN/ES).
 - **Room materials**: obstacles are drawn in the surface of their room (steel, ice, planks, basalt, moss, sandstone, neon, circus boards, tile); each campaign room appears once.
 - **Audio & Mobile Haptics**: Synthesized Web Audio for spray, surface splashes, billiards bounces, weather ambience, flush chimes, and win/lose fanfares, plus `navigator.vibrate` haptic patterns with a toggle in the Pause menu.
+- **Earthquake and lid stages**: on some stages the room shakes in bursts (rumble first), pushing the stream sideways, or the toilet lid shuts by itself for a few seconds (it wobbles first). Both follow a fixed schedule that the aim guide also uses, and neither raises the goal. The Haunted Restroom has a pale eye that now and then looks out of the bowl.
+- **Real units**: the HUD shows the stream's exit speed (v₀), the wind and, on low-gravity stages, g. The scale is a 1.75 m stickman (0.875 m per world unit) with calm gravity at exactly 9.81 m/s², so one game second lasts 0.935 s. Exit speeds run from about 3.9 to 10.7 m/s on a full bladder, well above a real person's 1–3 m/s.
 
 ## How to Play
 
 - **Aim**: Drag vertically on the canvas for angle (`0°–180°`) and horizontally for power (`10%–100%`), or use the sliders / arrow keys. Only the initial arc is hinted; wind, drag, and weather curve the rest.
 - **Fire**: Hold the Fire button or `Space` to shoot, release to stop. Adjust angle and power mid-stream.
-- **Water & Bottles**: The yellow bar tracks a 200-unit tank. Press B or tap the bottle row to use the highlighted bottle. Excellent clears can award Classic, XL, or Zen bottles, or aim support. XL adds more water and Zen trades some water for steadier aim in changing weather. A run starts with three bottles and carries up to five.
+- **Water & Bottles**: The yellow bar tracks a 200-unit tank. Press B or tap the bottle row to use the highlighted bottle. Excellent clears can award your own drink, orange juice or lavender tea, or aim support. Orange juice adds more water and lavender tea trades some water for steadier aim in changing weather. A run starts with three bottles and carries up to five.
 - **Scoring**: Wait for the last drop to settle. Hit the 1-star goal percentage to advance. Pause (`Esc` / `P`) to view 2- and 3-star targets, active weather effects, toilet skin, vibration toggle, and language selector.
 - **Shortcuts**: `Esc` / `P` pause, `R` retry stage (once per stage, resets streak), `B` drink bottle, `M` toggle sound, `Space` fire.
 - **Language**: Use the **`EN | ES`** pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
@@ -55,7 +57,7 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 ## Architecture
 
 - `src/physics.js` — 2D ballistic model (`g = 9.81 m/s²`, `1/120 s` fixed step), weather physics (`drag`, `speedScale`, `sway`, `thermal`, `staminaRate`), gusting wind, swept ceramic/wall/bumper collisions, billiards reflections, `predict()`, and `telemetry()`.
-- `src/levels.js` — 40 curated stages (4 tiers of ten after the tutorial), endless generator that re-rolls proven layouts into new rooms and climates, seeded full-campaign shuffling plus legacy save compatibility, level data reference, and monotonic preview/goal scaling.
+- `src/levels.js` — 43 curated stages, endless generator that re-rolls proven layouts into new rooms and climates, seeded full-campaign shuffling plus legacy save compatibility, level data reference, and monotonic preview/goal scaling.
 - `src/game.js` — Stage state, 200-unit water tank, stamina/bottle mechanics, bounce tracking, random win/lose moods, and the end-of-stage quote.
 - `src/liquid.js` — Secondary splash runoff, ceramic adhesion, coalescence, floor bounces, rolling, and puddles (never double-counted for scoring).
 - `src/rig.js` — 2D inverse-kinematics stickman pose, recoil spring, weather shiver/sway, and capsule self-collision zones.
@@ -64,6 +66,8 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 - `src/toilets.js` — Classic porcelain sprite plus 6 cached procedural 640×640 toilet skins calibrated to the physics collider.
 - `src/room.js` — 4 photographic rooms, 6 procedural architectural rooms, climate overlays (sand, snow, rain, storm lightning, haze, low-gravity dust) and the room dispatcher.
 - `src/rooms2.js` — 10 more painted backdrops (Circus Big Top, Rooftop at Night, Subway Station, Spaceship Lab, Ice Cave, Jungle Temple, Ship Deck in a Storm, Neon Arcade, Factory Floor, Moon Base), each painted once with a mirrored floor reflection.
+- `src/rooms3.js`, `src/hazards.js`, `src/hazardart.js` — the Bamboo Stilt House, Japanese House and Haunted Restroom; quake, lid and ghost schedules (pure functions of time) and their drawing.
+- `src/units.js`, `src/taunt.js` — the unit system behind the HUD numbers; when to mock the aim.
 - `src/stage.js` — DPR-aware canvas composition, floor reflections, dynamic zoom fitting, speech bubble renderer, and frame orchestration.
 - `src/water.js` — Velocity-based stream ribbon rendering, guide dots, bounce markers, launch velocity/acceleration vectors, ripples, and splashes.
 - `src/boss.js` / `src/bossart.js` — boss glance schedule per variant and level, and the three boss outfits.

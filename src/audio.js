@@ -9,6 +9,28 @@ export class Sounds {
     this.lastFlowVibe = 0
     this.ambient = null
     this.ambientWeatherType = 'calm'
+    this.quake = null
+  }
+  // Low rumble under an earthquake burst; `amount` 0..1, 0 stops it.
+  rumble(amount) {
+    const live = this.on && this.output && this.ctx?.state === 'running'
+    if (!live || amount <= 0) {
+      if (!this.quake) return
+      try {
+        this.quake.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08)
+        this.quake.source.stop(this.ctx.currentTime + 0.4)
+      } catch {}
+      this.quake = null
+      return
+    }
+    if (!this.quake) {
+      this.quake = this.filtered(90, 0.9)
+      this.quake.filter.type = 'lowpass'
+      this.quake.gain.value = 0
+      this.quake.source.loop = true
+      this.quake.source.start()
+    }
+    this.quake.gain.setTargetAtTime(0.3 * amount, this.ctx.currentTime, 0.06)
   }
   unlock() {
     if (!this.on) return
@@ -211,6 +233,7 @@ export class Sounds {
     else if (event === 'bark') this.vibrate([40, 30, 40], 300)
     else if (event === 'deny') this.vibrate([20], 300)
     else if (event === 'mop') this.vibrate([10], 0)
+    else if (event === 'quake') this.vibrate([50, 40, 70, 40, 50], 500)
 
     if (!this.on || this.ctx?.state !== 'running') return
     if (event === 'splash' || event === 'miss') this.surface(event === 'splash')
@@ -248,6 +271,7 @@ export class Sounds {
         this.tone(210, 0.15, 120, 0.06, d, 'square')
       }
     }
+    if (event === 'lid') this.tone(150, 0.09, 70, 0.08, 0, 'triangle')
     if (event === 'deny') this.tone(180, 0.16, 120, 0.07, 0, 'square')
     if (event === 'scrub' || event === 'wipe') {
       // Soapy scrub: a few rising hissy swishes.

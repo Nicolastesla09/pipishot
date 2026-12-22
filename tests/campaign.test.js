@@ -10,7 +10,7 @@ const TIERS = [
   [1, 10],
   [11, 20],
   [21, 30],
-  [31, 39],
+  [31, 42],
 ]
 const plain = () => Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i))
 const kindsOf = (l) => {
@@ -22,12 +22,12 @@ const kindsOf = (l) => {
   return k
 }
 
-test('the campaign has 40 stages over 40 rooms with 40 names in English and Spanish', () => {
-  assert.equal(TOTAL_LEVELS, 40)
-  assert.equal(LOCATIONS.length, 40)
-  assert.equal(ROOM_NAMES.es.length, 40)
-  assert.equal(new Set(ROOM_NAMES.en).size, 40)
-  assert.equal(new Set(ROOM_NAMES.es).size, 40)
+test('the campaign has 43 stages over 43 rooms with 43 names in English and Spanish', () => {
+  assert.equal(TOTAL_LEVELS, 43)
+  assert.equal(LOCATIONS.length, 43)
+  assert.equal(ROOM_NAMES.es.length, 43)
+  assert.equal(new Set(ROOM_NAMES.en).size, 43)
+  assert.equal(new Set(ROOM_NAMES.es).size, 43)
   for (const name of ['Circus Big Top', 'Rooftop at Night', 'Subway Station', 'Spaceship Lab', 'Ice Cave', 'Jungle Temple', 'Ship Deck in a Storm', 'Neon Arcade', 'Factory Floor', 'Moon Base'])
     assert.ok(ROOM_NAMES.en.includes(name), name)
   assert.equal(roomName(13, 'es'), ROOM_NAMES.es[13])
@@ -43,7 +43,7 @@ test('stages cover every room, climate and obstacle kind, with at least five tig
     weathers.set(l.weather, (weathers.get(l.weather) || 0) + 1)
     for (const k of kindsOf(l)) kinds.set(k, (kinds.get(k) || 0) + 1)
   }
-  assert.equal(rooms.size, 40)
+  assert.equal(rooms.size, 43)
   // Every room hosts one campaign stage.
   for (const [room, n] of rooms) assert.equal(n, 1, `room ${room} appears ${n} times`)
   assert.equal(weathers.size, WEATHER_KINDS.length)
@@ -192,7 +192,7 @@ test('no two consecutive stages share a room or a climate, for 200 random seeds 
 
 test('retrying a stage with the same seed returns the identical stage', () => {
   for (const seed of [0, 5, 424242]) {
-    for (const i of [0, 1, 12, 25, 39, 40, 41, 77, 150]) {
+    for (const i of [0, 1, 12, 25, 39, 42, 43, 44, 77, 150]) {
       assert.deepEqual(levelAt(i, seed), levelAt(i, seed))
       assert.deepEqual(levelAt(i, seed, 'es').bumpers, levelAt(i, seed, 'en').bumpers)
     }
@@ -209,7 +209,7 @@ test('endless stages use the original room pool and climate, mix static and movi
   const kinds = new Set()
   let ropes = 0
   for (const seed of [1, 2, 3, 4, 5, 6]) {
-    for (let i = 40; i < 240; i++) {
+    for (let i = TOTAL_LEVELS; i < 243; i++) {
       const l = levelAt(i, seed)
       rooms.add(l.room)
       weathers.add(l.weather)
@@ -218,13 +218,13 @@ test('endless stages use the original room pool and climate, mix static and movi
         ropes++
         assert.ok([8, 10, 11, 15].includes(l.room), 'wires hang where wires make sense')
       }
-      assert.ok(l.boss ? BOSS_ROOMS.has(l.room) : l.room >= 0 && l.room < 20)
+      assert.ok(l.boss ? BOSS_ROOMS.has(l.room) : (l.room >= 0 && l.room < 20) || (l.room >= 40 && l.room <= 42))
       assert.ok(l.x > 8.7 && l.x < 9.8)
       assert.ok(l.goals[0] >= 63 && l.goals[0] <= 80)
       if (l.weather === 'lowgrav') assert.ok(Math.abs(l.wind) <= 6)
     }
   }
-  assert.ok([...Array(20).keys()].every((r) => rooms.has(r)))
+  assert.ok([...Array(20).keys(), 40, 41, 42].every((r) => rooms.has(r)))
   assert.equal(weathers.size, 11)
   for (const k of ['ceiling', 'backwall', 'cushion', 'wall', 'lift', 'move', 'pendulum', 'fan', 'slider', 'pad', 'rope']) assert.ok(kinds.has(k), k)
   assert.ok(ropes > 10)
@@ -234,8 +234,8 @@ test('full campaign opens in any gentle room across seeds', () => {
   const firstRooms = new Set()
   const challenges = new Set()
   for (let seed = 0; seed < 1024; seed++) {
-    const levels = Array.from({ length: 40 }, (_, i) => levelAt(i, seed, 'en', 2))
-    assert.equal(new Set(levels.map(l => l.room)).size, 40)
+    const levels = Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i, seed, 'en', 2))
+    assert.equal(new Set(levels.map(l => l.room)).size, TOTAL_LEVELS)
     assert.equal(levels.filter(l => l.boss && l.timeLimit === 15).length, 7)
     assert.ok(levels.some(l => l.dog && l.timeLimit === 25))
     assert.ok(levels.every(l => !((l.dog || l.boss) && l.drunk) && !(l.dog && l.boss)))
@@ -245,7 +245,7 @@ test('full campaign opens in any gentle room across seeds', () => {
     if (first.dog) challenges.add('dog')
     if (first.boss) challenges.add('boss')
     if (first.drunk) challenges.add('drunk')
-    assert.deepEqual(levelAt(40, seed, 'en', 2), levelAt(40, seed), 'endless order stays compatible')
+    assert.deepEqual(levelAt(TOTAL_LEVELS, seed, 'en', 2), levelAt(TOTAL_LEVELS, seed), 'endless order stays compatible')
   }
   assert.equal(firstRooms.size, GENTLE_SLOTS.size)
   assert.deepEqual(challenges, new Set())
@@ -291,7 +291,7 @@ test('boss stages: stage 3 first, seven in the campaign, never adjacent, on ever
 test('endless brings a boss about every sixth stage, deterministically, never two in a row', () => {
   for (let seed = 0; seed < 500; seed++) {
     const at = []
-    for (let i = TOTAL_LEVELS; i < 160; i++) {
+    for (let i = TOTAL_LEVELS; i < 163; i++) {
       const l = levelAt(i, seed)
       if (!l.boss) continue
       at.push(i)
@@ -300,13 +300,13 @@ test('endless brings a boss about every sixth stage, deterministically, never tw
       assert.ok(!l.dog && !l.pest && !l.drunk)
       assert.equal(l.boss.level, MAX_BOSS_LEVEL)
     }
-    assert.ok(at[0] >= 42 && at[0] <= 44, `first endless boss at ${at[0]}`)
+    assert.ok(at[0] >= 45 && at[0] <= 47, `first endless boss at ${at[0]}`)
     for (let k = 1; k < at.length; k++) assert.ok(at[k] - at[k - 1] >= 4 && at[k] - at[k - 1] <= 8, `gap ${at[k - 1]}-${at[k]}`)
     assert.ok(at.length >= 19 && at.length <= 21, `${at.length} bosses in 120 endless stages`)
   }
   assert.deepEqual(levelAt(at43(), 9), levelAt(at43(), 9))
 })
-const at43 = () => [42, 43, 44].find((i) => levelAt(i, 9).boss)
+const at43 = () => [45, 46, 47].find((i) => levelAt(i, 9).boss)
 
 test('later bosses glance longer and more often but always leave most of the clock', () => {
   for (const variant of [0, 1, 2]) {

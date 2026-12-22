@@ -24,6 +24,8 @@ import { Game } from './game.js'
 import { pickRandomToilet, defaultToilet, toiletForRoom } from './toilets.js'
 import { levelAt } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
+import { exitSpeedMps, gravityMps2, toMps } from './units.js'
+import { quakeState } from './hazards.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
@@ -276,7 +278,7 @@ function updateHUD() {
           '" style="--drink-color:' + color + '">' + icon(glyph) + '</i>'
       }).join('') + '</span>' +
       (dInfo ? '<small aria-hidden="true">' + t(lang, 'nextBottleShort', {
-        name: t(lang, { classic: 'bottleClassic', xl: 'bottleXL', zen: 'bottleZen' }[game.bottleTypes[0]]),
+        name: dInfo.name,
         n: formatNumber(dInfo.waterRefill * 100 / TANK, lang),
       }) + '</small>' : '')
     drinkEl.style.setProperty('--drink-color', dInfo?.color || '#4fc3f7')
@@ -459,7 +461,8 @@ function updateEnvHUD(force = false) {
     windEl.classList.toggle('wind-strong', hasWind && lvl === 2)
     windEl.classList.toggle('wind-gale', hasWind && lvl === 3)
     const text = hasWind
-      ? (weather !== 'calm' && weather !== 'wind' ? wMeta.label + ' ' : '') + absW.toFixed(1) + ' m/s'
+      ? (weather === 'calm' || weather === 'wind' || weather === 'lowgrav' ? '' : wMeta.label + ' · ') +
+        t(lang, 'windLabel') + ' ' + decimal(toMps(absW)) + THIN + 'm/s'
       : wMeta.label
     const key = `${text}|${hasWind && lvl ? dir : ''}|${lvl}`
     if (force || key !== lastWindText) {
@@ -477,6 +480,50 @@ function updateEnvHUD(force = false) {
     windEl.classList.remove('wind-mild', 'wind-strong', 'wind-gale')
   }
   audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
+  updateQuakeHUD()
+  updatePhysicsHUD()
+}
+
+// Numbers on screen are SI, from the single unit system in units.js.
+const THIN = '\u2009'
+const decimal = (n) => (lang === 'es' ? n.toFixed(1).replace('.', ',') : n.toFixed(1))
+function chip(id, html, label) {
+  const el = $(id)
+  if (el.innerHTML === html && el.title === label) return
+  el.innerHTML = html
+  el.title = label
+  el.setAttribute('aria-label', label)
+}
+function updatePhysicsHUD() {
+  // Live while firing (bladder pressure fades), otherwise what the current aim and power would give.
+  const speed = decimal(exitSpeedMps(game)) + THIN + 'm/s'
+  $('speed').hidden = !!game.mop
+  $('speed').classList.toggle('live', game.firing)
+  chip('speed', '<span>v\u2080 ' + speed + '</span>', t(lang, 'exitSpeed') + ' ' + speed)
+  const low = game.level.weather === 'lowgrav'
+  $('grav').hidden = !low
+  if (low) {
+    const g = decimal(gravityMps2(game.level)) + THIN + 'm/s\u00b2'
+    chip('grav', '<span>g ' + g + '</span>', t(lang, 'gravityLabel') + ' ' + g)
+  }
+}
+
+let lastQuake = null
+function updateQuakeHUD() {
+  const q = game.level.quake
+  const state = q ? quakeState(game.level, game.time) : null
+  audio.rumble(state && !paused && !game.ended ? state.env : 0)
+  const key = q ? state.phase + lang : ''
+  if (key === lastQuake) return
+  lastQuake = key
+  const el = $('quake')
+  el.hidden = !q
+  if (!q) return
+  el.dataset.phase = state.phase
+  const label = t(lang, state.phase === 'burst' ? 'quakeNow' : state.phase === 'warn' ? 'quakeWarn' : 'quakeCalm')
+  el.title = label
+  el.setAttribute('aria-label', label)
+  el.innerHTML = '<i>' + icon('quake') + '</i><span>' + label + '</span>'
 }
 
 function start(index, keepToilet = false, mop = false, startPaused = false) {
@@ -591,6 +638,7 @@ function stop() {
   releaseToFire = false
   game?.tap(false)
   audio.flow(0)
+  audio.rumble(0)
   fire.classList.remove('held')
 }
 

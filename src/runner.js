@@ -564,6 +564,24 @@ export function runnerAppearance(evolution) {
     : evolution
 }
 
+// Wet patches where the stream caught him, pinned to the joints so they move with him.
+const STAIN_SPOTS = [[0.3, 0, 7, 9], [0.62, 3, 6, 7], [0.48, -4, 5, 6], [0.8, 1, 6, 6]]
+function stains(b, p, zones) {
+  const seen = { head: 0, body: 0, leg: 0 }
+  for (const zone of p.stains || []) {
+    const [k, dx, rx, ry] = STAIN_SPOTS[seen[zone]++ % STAIN_SPOTS.length]
+    if (!zones.includes(zone)) continue
+    let from = p.shoulders,
+      to = p.hip
+    if (zone === 'leg') [from, to] = seen[zone] % 2 ? [p.frontKnee, p.frontFoot] : [p.backKnee, p.backFoot]
+    if (zone === 'head') from = to = [p.head[0] + 6, p.head[1] - 20]
+    const x = from[0] + (to[0] - from[0]) * k + dx,
+      y = from[1] + (to[1] - from[1]) * k
+    b.oval(x, y, rx * 0.9, ry, 'rgba(150,130,40,0.5)')
+    b.oval(x - 1, y - 1.5, rx * 0.45, ry * 0.4, 'rgba(215,235,120,0.45)')
+  }
+}
+
 export function runner(b, pose, t) {
   const p = { ...pose, appearance: runnerAppearance(pose.evolution) }
   const { c, fill, stroke, oval, linear, radial } = b
@@ -713,7 +731,9 @@ export function runner(b, pose, t) {
     glove(b, farHand, true)
   }
   glove(b, grip, false)
+  stains(b, p, ['body', 'leg'])
   head(b, p, t)
+  stains(b, p, ['head'])
 
   if (p.drinking > 0.08) {
     const d = p.drinkInfo || { vessel: 'bottle', color: '#7cb7c9', accent: '#c9e4ec' }

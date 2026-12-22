@@ -18,8 +18,20 @@ export const TOILETS = [
   { id: 'portal', name: 'Quantum Wormhole 3000' },
 ]
 
+// Used only by the Haunted Restroom; kept out of TOILETS so it never turns up anywhere else.
+export const HAUNTED_TOILET = 'haunted'
+
 // Surface material response for random splash deflection & particle bursts.
 export const TOILET_MATERIALS = {
+  haunted: {
+    id: 'haunted',
+    restitution: 0.42,
+    scatter: 0.52,
+    absorb: 0.24,
+    fxCount: 10,
+    bounceCount: 2,
+    fxColors: ['#cfc9b4', '#8d7b55', '#e8e6da'],
+  },
   stone: {
     id: 'stone',
     restitution: 0.24,
@@ -176,6 +188,9 @@ const ROOM_TOILET_POOLS = {
   37: ['outhouse', 'squat', 'gold'],
   38: ['classic', 'victorian', 'smart'],
   39: ['smart', 'hover', 'classic'],
+  40: ['outhouse', 'squat', 'classic'],
+  41: ['smart', 'squat', 'classic'],
+  42: [HAUNTED_TOILET],
 }
 
 export function toiletForRoom(room, prevId, rand = Math.random) {
@@ -191,6 +206,8 @@ export function toiletName(id, lang = 'en') {
 }
 
 const cache = new Map()
+// Set while a skin is painted without its raised lid (lid stages draw a moving one instead).
+let lidless = false
 
 function makeCanvas() {
   if (typeof document === 'undefined') return null
@@ -493,13 +510,15 @@ function drawVictorian(c) {
   c.stroke()
 
   // Raised wooden oval lid
-  c.beginPath()
-  c.ellipse(398, 224, 32, 122, -0.14, 0, Math.PI * 2)
-  c.fillStyle = grad(c, 366, 102, 430, 346, ['#9c5d32', '#6b3918', '#381b0a'])
-  c.fill()
-  c.lineWidth = 4.5
-  c.strokeStyle = '#291408'
-  c.stroke()
+  if (!lidless) {
+    c.beginPath()
+    c.ellipse(398, 224, 32, 122, -0.14, 0, Math.PI * 2)
+    c.fillStyle = grad(c, 366, 102, 430, 346, ['#9c5d32', '#6b3918', '#381b0a'])
+    c.fill()
+    c.lineWidth = 4.5
+    c.strokeStyle = '#291408'
+    c.stroke()
+  }
 
   // Water basin
   c.beginPath()
@@ -1010,13 +1029,15 @@ function drawGold(c) {
   c.strokeStyle = '#472c02'
   c.stroke()
   // Raised gleaming golden lid
-  c.beginPath()
-  c.ellipse(394, 224, 30, 122, -0.14, 0, Math.PI * 2)
-  c.fillStyle = grad(c, 364, 102, 424, 346, ['#fff5b0', '#e8b322', '#8a5906'])
-  c.fill()
-  c.lineWidth = 4.5
-  c.strokeStyle = '#472c02'
-  c.stroke()
+  if (!lidless) {
+    c.beginPath()
+    c.ellipse(394, 224, 30, 122, -0.14, 0, Math.PI * 2)
+    c.fillStyle = grad(c, 364, 102, 424, 346, ['#fff5b0', '#e8b322', '#8a5906'])
+    c.fill()
+    c.lineWidth = 4.5
+    c.strokeStyle = '#472c02'
+    c.stroke()
+  }
   // Rim & sparkling royal blue basin
   c.beginPath()
   c.ellipse(260, 342, 168, 32, 0, 0, Math.PI * 2)
@@ -1034,7 +1055,117 @@ function drawGold(c) {
   c.stroke()
 }
 
+// The porcelain photo sprite without its raised lid: cut the lid away, then fill the hole behind
+// it with the tank it was hiding.
+function drawOpenClassic(c, img) {
+  c.drawImage(img, 0, 0, 640, 640)
+  c.globalCompositeOperation = 'destination-out'
+  c.beginPath()
+  c.moveTo(398, 42)
+  c.bezierCurveTo(372, 46, 358, 90, 362, 140)
+  c.bezierCurveTo(368, 222, 394, 304, 434, 328)
+  c.bezierCurveTo(462, 340, 472, 312, 468, 260)
+  c.bezierCurveTo(464, 190, 444, 100, 420, 58)
+  c.bezierCurveTo(414, 48, 406, 42, 398, 42)
+  c.fill()
+  c.globalCompositeOperation = 'destination-over'
+  // Tank lid (drawn first, so it stays in front of the body with destination-over).
+  c.beginPath()
+  c.moveTo(402, 46)
+  c.lineTo(512, 35)
+  c.lineTo(592, 110)
+  c.quadraticCurveTo(597, 126, 584, 129)
+  c.lineTo(474, 137)
+  c.quadraticCurveTo(462, 130, 454, 116)
+  c.closePath()
+  c.fillStyle = grad(c, 410, 36, 560, 137, ['#eef2ee', '#dde2dd', '#b9bfba'])
+  c.fill()
+  c.beginPath()
+  c.roundRect(420, 112, 163, 240, 20)
+  c.fillStyle = grad(c, 420, 0, 583, 0, ['#8f9791', '#c9cfc9', '#e8ebe6', '#d3d8d2'])
+  c.fill()
+  c.globalCompositeOperation = 'source-over'
+}
+
+// A long-neglected washroom fixture: yellowed, crazed porcelain, limescale and a rusted pipe.
+function drawHaunted(c) {
+  const ink = '#2b261c'
+  const piece = (path, fill, lw = 4.5) => {
+    c.beginPath()
+    path()
+    c.closePath()
+    c.fillStyle = fill
+    c.fill()
+    c.lineWidth = lw
+    c.strokeStyle = ink
+    c.stroke()
+  }
+  // Tank and its chipped lid.
+  piece(() => c.roundRect(436, 112, 142, 250, 14), grad(c, 436, 112, 578, 362, ['#cfc8ac', '#a89f80', '#6f664c']))
+  piece(() => {
+    c.moveTo(424, 88)
+    c.lineTo(588, 80)
+    c.lineTo(592, 118)
+    c.lineTo(540, 122)
+    c.lineTo(528, 112)
+    c.lineTo(514, 124)
+    c.lineTo(426, 124)
+  }, grad(c, 424, 80, 590, 124, ['#d8d2b8', '#9d9576']))
+  // Rusty supply pipe and handle.
+  piece(() => c.roundRect(586, 300, 16, 290, 5), grad(c, 586, 0, 602, 0, ['#4a2c18', '#a9683a', '#3a2214']), 3)
+  piece(() => c.roundRect(566, 300, 32, 14, 5), '#6e4224', 3)
+  piece(() => c.roundRect(418, 150, 30, 11, 5), '#7d6a4a', 3)
+  // Pedestal and bowl.
+  piece(() => {
+    c.moveTo(196, 448)
+    c.quadraticCurveTo(206, 520, 176, 590)
+    c.lineTo(452, 590)
+    c.quadraticCurveTo(424, 520, 430, 436)
+  }, grad(c, 180, 440, 450, 590, ['#c9c1a3', '#988f70', '#575039']))
+  piece(() => {
+    c.moveTo(92, 342)
+    c.quadraticCurveTo(100, 440, 196, 470)
+    c.quadraticCurveTo(300, 488, 398, 452)
+    c.lineTo(470, 396)
+    c.lineTo(520, 366)
+    c.lineTo(520, 340)
+    c.lineTo(428, 342)
+  }, grad(c, 92, 342, 470, 486, ['#ded7bc', '#b3aa89', '#6d654b']))
+  // Rust and water stains running down.
+  for (const [x, y, w, h] of [[150, 372, 14, 74], [214, 380, 7, 52], [352, 374, 18, 66], [468, 210, 10, 120], [512, 130, 6, 90], [300, 500, 26, 70]]) {
+    c.fillStyle = grad(c, x, y, x, y + h, ['rgba(120,82,32,0.6)', 'rgba(120,82,32,0.25)', 'rgba(120,82,32,0)'])
+    c.beginPath()
+    c.ellipse(x, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2)
+    c.fill()
+  }
+  // Hairline cracks.
+  c.strokeStyle = '#37301f'
+  c.lineWidth = 2.6
+  for (const line of [
+    [[122, 382], [142, 402], [138, 416], [160, 436], [158, 448]],
+    [[142, 402], [170, 406]],
+    [[486, 130], [500, 176], [490, 204], [512, 252], [508, 270]],
+    [[500, 176], [524, 190]],
+    [[268, 484], [280, 520], [268, 544], [286, 590]],
+    [[398, 376], [382, 404], [396, 424]],
+  ]) {
+    c.beginPath()
+    for (const [x, y] of line) c.lineTo(x, y)
+    c.stroke()
+  }
+  // Grimy rim and dark, murky water.
+  piece(() => c.ellipse(260, 342, 168, 32, 0, 0, Math.PI * 2), grad(c, 92, 314, 428, 370, ['#e6e0c6', '#bab190', '#6f664a']), 5)
+  c.beginPath()
+  c.ellipse(260, 344, 132, 22, 0, 0, Math.PI * 2)
+  c.fillStyle = grad(c, 260, 322, 260, 366, ['#0b120f', '#22332b', '#4d6150'])
+  c.fill()
+  c.lineWidth = 4
+  c.strokeStyle = '#5b4a2a'
+  c.stroke()
+}
+
 const RENDERERS = {
+  haunted: drawHaunted,
   stone: drawStone,
   roman: drawRoman,
   medieval: drawMedieval,
@@ -1047,10 +1178,9 @@ const RENDERERS = {
   portal: drawPortal,
 }
 
-function renderSkin(id) {
+function renderSkin(id, fn = RENDERERS[id]) {
   const canvas = makeCanvas()
   if (!canvas) return null
-  const fn = RENDERERS[id]
   if (!fn) return null
   const c = canvas.getContext('2d')
   c.lineJoin = 'round'
@@ -1059,11 +1189,15 @@ function renderSkin(id) {
   return canvas
 }
 
-export function toiletSprite(id, classicImg) {
-  if (!id || id === 'classic') return classicImg
-  if (cache.has(id)) return cache.get(id)
-  const sprite = renderSkin(id)
+export function toiletSprite(id, classicImg, noLid = false) {
+  const classic = !id || id === 'classic'
+  if (classic && (!noLid || !(classicImg?.naturalWidth || classicImg?.width))) return classicImg
+  const key = (classic ? 'classic' : id) + (noLid ? ':open' : '')
+  if (cache.has(key)) return cache.get(key)
+  lidless = noLid
+  const sprite = classic ? renderSkin(id, (c) => drawOpenClassic(c, classicImg)) : renderSkin(id)
+  lidless = false
   if (!sprite) return classicImg
-  cache.set(id, sprite)
+  cache.set(key, sprite)
   return sprite
 }

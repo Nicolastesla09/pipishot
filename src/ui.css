@@ -100,6 +100,7 @@ button.held:not(:disabled) {
 }
 #field,
 #backdrop,
+#gloom,
 #scene {
   position: absolute;
   inset: 0;
@@ -107,8 +108,12 @@ button.held:not(:disabled) {
   height: 100%;
   contain: layout style paint;
 }
-#backdrop {
+#backdrop,
+#gloom {
   pointer-events: none;
+}
+#gloom[hidden] {
+  display: none;
 }
 #scene {
   cursor: crosshair;
@@ -3953,5 +3958,68 @@ dialog .big.guest-cta {
   }
   .gate-lang {
     margin-top: 10px;
+  }
+}
+
+/* ---- Earthquake badge ---- */
+#quake {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.36em 0.8em;
+  border-radius: 99px;
+  background: var(--glass);
+  border: var(--outline);
+  box-shadow: var(--shadow);
+  font-size: clamp(12px, 1vw, 16px);
+  white-space: nowrap;
+}
+#quake[hidden] {
+  display: none;
+}
+#quake[data-phase='warn'] {
+  color: var(--gold);
+}
+#quake[data-phase='burst'] {
+  color: #fff;
+  background: #8f3a22e6;
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  #quake span {
+    display: none;
+  }
+}
+
+/* ---- Stream speed and gravity read-outs ---- */
+#speed,
+#grav {
+  font-size: clamp(13px, 1.05vw, 17px);
+  font-variant-numeric: tabular-nums;
+  padding: 0.44em 0.9em;
+  border-radius: 99px;
+  background: var(--glass);
+  border: var(--outline);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+#speed[hidden],
+#grav[hidden] {
+  display: none;
+}
+#speed.live {
+  color: #cfe4ec;
+  border-color: rgba(124, 183, 201, 0.6);
+}
+@media (max-width: 740px), (max-aspect-ratio: 4/5), (max-height: 560px) and (orientation: landscape) {
+  #speed,
+  #grav {
+    font-size: 10px;
+    padding: 0.26em 0.56em;
+  }
+}
+@media (max-width: 359px) and (orientation: portrait) {
+  #speed,
+  #grav {
+    font-size: 9.5px;
   }
 }
