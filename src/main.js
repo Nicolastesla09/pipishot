@@ -31,7 +31,7 @@ import { gravityMps2, toMps } from './units.js'
 import { bandOf, speedColor } from './bio.js'
 import { quakeState } from './hazards.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
-import { clampZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
+import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
 import { pickChatter } from './character.js'
 import { langMenu } from './langmenu.js'
@@ -1286,6 +1286,24 @@ scene.onpointermove = (e) => {
 scene.onpointerup = scene.onpointercancel = scene.onlostpointercapture = releaseScene
 // iOS Safari still raises its own page-zoom gesture despite touch-action: none.
 scene.addEventListener('gesturestart', (e) => e.preventDefault())
+// Small trackpad deltas add up here, or whole-percent rounding would drop them.
+let wheelDelta = 0
+scene.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.ctrlKey || e.metaKey || !e.deltaY) return // leave browser page zoom alone
+    e.preventDefault()
+    if (paused || drag || touches.size) return // zoom would shift a drag's aim scale
+    const delta = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1)
+    wheelDelta = delta * wheelDelta < 0 ? delta : wheelDelta + delta
+    const current = getZoom().factor
+    const factor = wheelZoom(current, wheelDelta)
+    if (factor === current) return
+    applyZoom({ factor })
+    wheelDelta = 0
+  },
+  { passive: false },
+)
 fire.onpointerdown = (e) => {
   if (e.button !== 0 || paused) return
   e.preventDefault()

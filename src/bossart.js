@@ -1,4 +1,4 @@
-// The boss, as tall as the stickman: an adult in a suit who walks in through the door, takes the
+// The boss, a short, stocky, bald adult in a suit who walks in through the door, takes the
 // urinal behind the stickman's back and keeps turning round to ask about work.
 import { ORIGIN, REAL_M, clamp } from './physics.js'
 import { urinalOf, scene } from './urinal.js'
@@ -7,14 +7,18 @@ import { seamOf } from './bossroom.js'
 
 // One outfit per boss variant, so the recurring bosses read as different people.
 const OUTFITS = [
-  { suit: ['#33456a', '#25334f', '#172034'], tie: ['#d1343e', '#9e1c26', '#690f16'], hair: ['#8d96a2', '#525963', '#2e333b'] }, // navy, greying
-  { suit: ['#565c66', '#40444c', '#2a2e35'], tie: ['#e0a526', '#b27d12', '#76500a'], hair: ['#6b4a35', '#43301f', '#291d14'] }, // charcoal, brown
-  { suit: ['#663d4b', '#4a2b36', '#2f1a22'], tie: ['#2f9d8f', '#1f7268', '#124a43'], hair: ['#e4e8ec', '#b9c0c8', '#878f98'] }, // burgundy, white
+  { suit: ['#33456a', '#25334f', '#172034'], tie: ['#d1343e', '#9e1c26', '#690f16'] }, // navy
+  { suit: ['#565c66', '#40444c', '#2a2e35'], tie: ['#e0a526', '#b27d12', '#76500a'] }, // charcoal
+  { suit: ['#663d4b', '#4a2b36', '#2f1a22'], tie: ['#2f9d8f', '#1f7268', '#124a43'] }, // burgundy
 ]
 const ink = '#10141c'
 const skin = '#e8b891'
 const skinShade = '#bd855f'
 const ease = (k) => k * k * (3 - 2 * k)
+// Body squashed and widened about his feet; NECK brings the full-size head down to meet it.
+const SQUAT = 0.72
+const STOUT = 1.1
+const NECK = 158 * (1 - SQUAT)
 
 // Where his feet are now, how far round he is, and which way he faces.
 function stance(m, g) {
@@ -34,7 +38,7 @@ function stance(m, g) {
 }
 export function bossHead(m, g) {
   const s = stance(m, g)
-  return [s.x, s.y - 178 * (m.u / 100)]
+  return [s.x, s.y - (178 - NECK) * (m.u / 100)]
 }
 
 // Facing -1 (left, at his urinal) to 1 (right, toward the stickman).
@@ -124,12 +128,12 @@ function frontBody(b, outfit, o) {
 function glasses(b, x, y) {
   b.box(x - 5.5, y - 4, 11, 8, 1.8, 'rgba(205,240,255,0.25)', '#1e242b', 1.6)
 }
-function profileHead(b, outfit, o) {
+function profileHead(b, o) {
   const { talking, watching, warning } = o
   b.box(-7, -167, 13, 12, 3, skinShade)
   b.oval(1, -178, 18, 20, b.radial(5, -185, 2, 0, -178, 23, '#f7d2b2', skin, skinShade), 0, '#3b261d', 1.8)
   b.fill('M17 -181 L25 -172 Q22 -169 16 -170 Z', skin, '#3b261d', 1.4) // nose
-  b.fill('M17 -189 Q14 -201 -1 -200 Q-20 -199 -19 -179 Q-19 -168 -11 -165 L-9 -178 Q-5 -188 7 -188 Z', b.linear(-18, -200, 14, -178, ...outfit.hair), '#1b1f26', 1.4)
+  b.stroke('M-6 -193 Q1 -196 8 -192', 'rgba(255,255,255,0.55)', 2.6) // scalp shine
   b.oval(-4, -176, 4.2, 5.8, skin, 0, '#5a3728', 1.3)
   b.stroke('M0 -179 L5 -180', '#1e242b', 1.5)
   glasses(b, 11, -180)
@@ -138,12 +142,12 @@ function profileHead(b, outfit, o) {
   if (talking) b.fill('M8 -168 Q13 -170 18 -167 Q14 -159 8 -168 Z', '#611920', '#2b1815', 1.2)
   else b.stroke(watching ? 'M9 -165 L17 -166' : 'M9 -166 Q13 -164 17 -167', '#4a3028', 2)
 }
-function frontHead(b, outfit, o) {
+function frontHead(b, o) {
   const { talking } = o
   b.box(-7, -167, 14, 12, 3, skinShade)
   for (const s of [-1, 1]) b.oval(s * 18, -176, 3.6, 5.6, skin, 0, '#5a3728', 1.3)
   b.oval(0, -178, 18, 20.5, b.radial(-5, -186, 2, 0, -178, 23, '#f7d2b2', skin, skinShade), 0, '#3b261d', 1.8)
-  b.fill('M-18 -181 Q-20 -201 0 -200 Q20 -201 18 -181 Q13 -192 2 -190 Q-10 -189 -18 -181 Z', b.linear(-18, -200, 18, -184, ...outfit.hair), '#1b1f26', 1.4)
+  b.stroke('M-10 -192 Q-5 -196 1 -196', 'rgba(255,255,255,0.55)', 2.6) // scalp shine
   for (const s of [-1, 1]) {
     glasses(b, s * 7.5, -180)
     b.oval(s * 7.5, -180, 1.9, 2.2, '#171a24')
@@ -177,8 +181,8 @@ export function drawBoss(b, m, g) {
   // Facing his urinal: the same business as the stickman, quietly.
   if (e === 1 && turn === 0) {
     const urinal = urinalOf(g.level.urinal)
-    const fromX = s.x - 19 * (u / 100),
-      fromY = Y(0) - 97 * (u / 100),
+    const fromX = s.x - 19 * STOUT * (u / 100),
+      fromY = Y(0) - 97 * SQUAT * (u / 100),
       toX = X(s.room.bossDrain),
       toY = Y((urinal.drainY + 0.02) / REAL_M)
     c.save()
@@ -203,6 +207,7 @@ export function drawBoss(b, m, g) {
   const body = walking ? -1 : facingOf(turn)
   const side = Math.abs(body) >= 0.55
   c.save()
+  c.scale(STOUT, SQUAT)
   if (!side) frontBody(b, outfit, o)
   else {
     c.scale(body, 1)
@@ -217,17 +222,18 @@ export function drawBoss(b, m, g) {
 
   const head = walking ? -1 : facingOf(look)
   c.save()
-  if (Math.abs(head) < 0.55) frontHead(b, outfit, o)
+  c.translate(0, NECK)
+  if (Math.abs(head) < 0.55) frontHead(b, o)
   else {
     c.scale(head, 1)
-    profileHead(b, outfit, o)
+    profileHead(b, o)
   }
   c.restore()
 
   // He is about to turn: a warning mark.
   if (state.warning) {
     const pulse = 1 + Math.sin(t * 14) * 0.14
-    c.translate(0, -228)
+    c.translate(0, -228 + NECK)
     c.scale(pulse, pulse)
     oval(0, 0, 14, 14, '#ffcb34', 0, '#1f1210', 2)
     c.font = '900 19px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'

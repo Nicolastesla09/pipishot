@@ -31,6 +31,7 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 - **Fire**: Hold the Fire button or `Space` to shoot, release to stop. Adjust angle and power mid-stream.
 - **Water & Bottles**: The yellow bar tracks a 200-unit tank. Press B or tap the bottle row to use the highlighted bottle. Excellent clears can award your own drink, orange juice or lavender tea, or aim support. Orange juice adds more water and lavender tea trades some water for steadier aim in changing weather. A run starts with three bottles and carries up to five.
 - **Scoring**: Wait for the last drop to settle. Hit the 1-star goal percentage to advance. Pause (`Esc` / `P`) to view 2- and 3-star targets, active weather effects, toilet skin, vibration toggle, and language selector.
+- **Zoom**: Roll the mouse wheel over the scene, pinch on touch screens, or use the zoom pill or `+` / `-` / `0` (60–150%).
 - **Shortcuts**: `Esc` / `P` pause, `R` retry stage (once per stage, resets streak), `B` drink bottle, `M` toggle sound, `Space` fire.
 - **Language**: Use the **`EN | ES`** pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
 

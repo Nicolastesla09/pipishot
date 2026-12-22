@@ -294,6 +294,50 @@ async function pinch(browser) {
   await p.close()
   console.log('Pinch zoom, aim restore, 60-150% clamp and one-finger aim OK')
 }
+async function wheel(browser) {
+  const p = await load(browser, { viewport: { width: 1280, height: 760 } })
+  const label = p.locator('#zoom [data-zoom=fit]')
+  const aim = () => p.evaluate(() => [
+    document.querySelector('#degrees').textContent, document.querySelector('#percent').textContent])
+  const frames = () => p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const zoom = async () => parseInt(await label.innerText())
+  const fitText = await label.innerText()
+  const before = await aim()
+  const x = 640
+  const y = 300
+  assert.equal(await p.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [x, y]), 'scene')
+  await p.mouse.move(x, y)
+  async function roll(delta, times = 1) {
+    for (let i = 0; i < times; i++) {
+      await p.mouse.wheel(0, delta)
+      await frames()
+    }
+  }
+  await roll(-100)
+  await p.waitForFunction(() => parseInt(document.querySelector('#zoom [data-zoom=fit]').textContent) > 100)
+  await roll(100, 2)
+  assert.ok(await zoom() < 100, 'wheel down zooms out')
+  await label.click()
+  assert.equal(await label.innerText(), fitText)
+  await p.mouse.move(x, y)
+  await roll(-5, 10)
+  assert.ok(await zoom() > 100, 'small trackpad deltas add up')
+  await roll(-2000)
+  assert.equal(await label.innerText(), '150%')
+  await roll(2000)
+  assert.equal(await label.innerText(), '60%')
+  assert.deepEqual(await aim(), before, 'the wheel never changes the aim')
+  await p.locator('#pause').click()
+  await p.mouse.move(x, y)
+  await roll(-100, 3)
+  assert.equal(await label.innerText(), '60%', 'no zoom while paused')
+  assert.deepEqual(await aim(), before)
+  await p.keyboard.press('Escape')
+  await label.click()
+  assert.equal(await label.innerText(), fitText)
+  await p.close()
+  console.log('Wheel zoom, trackpad deltas, 60-150% clamp, unchanged aim and pause guard OK')
+}
 async function desktop(browser) {
   const p = await load(browser, { viewport: { width: 1280, height: 760 } })
   const meter = p.locator('#tank')
@@ -1345,7 +1389,7 @@ async function publishShare(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])
