@@ -990,6 +990,8 @@ async function publishShare(browser) {
   }
   await open()
   const dialog = page.locator('dialog')
+  // The rank is filled in asynchronously after the dialog opens.
+  await dialog.getByText('Heir to the Golden Throne').waitFor()
   assert.match(await dialog.innerText(), /#2[\s\S]*4,761[\s\S]*Heir to the Golden Throne[\s\S]*Top 4\.9%/i)
   const started = Date.now()
   await page.locator('[data-action=confirm-score]').tap()
