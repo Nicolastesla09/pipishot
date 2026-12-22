@@ -130,6 +130,76 @@ async function win(p) {
   await p.keyboard.up('Space')
   assert.match(await p.locator('dialog').innerText(), /NEXT CHALLENGE/i)
 }
+async function pinch(browser) {
+  const p = await load(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const cdp = await p.context().newCDPSession(p)
+  // Chromium aligns touch moves to frames: let each one land before reading the HUD.
+  async function touch(type, points = []) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touch' + type,
+      touchPoints: points.map(([x, y, id]) => ({ x, y, id })),
+    })
+    await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  }
+  const label = p.locator('#zoom [data-zoom=fit]')
+  const aim = () => p.evaluate(() => [
+    document.querySelector('#degrees').textContent, document.querySelector('#percent').textContent])
+  const fitText = await label.innerText()
+  const y = 360
+  const pair = (gap) => [[195 - gap / 2, y, 1], [195 + gap / 2, y, 2]]
+  // The first finger drifts before the second lands; the aim must snap back.
+  async function gesture(from, to) {
+    const before = await aim()
+    const [first, second] = pair(from)
+    await touch('Start', [first])
+    await touch('Move', [[first[0] + 24, first[1] + 24, 1]])
+    assert.notDeepEqual(await aim(), before)
+    await touch('Move', [first])
+    await touch('Move', [[first[0] + 12, first[1] + 12, 1]])
+    await touch('Start', [[first[0] + 12, first[1] + 12, 1], second])
+    assert.deepEqual(await aim(), before, 'second finger restores the aim')
+    for (let i = 1; i <= 5; i++) await touch('Move', pair(from + ((to - from) * i) / 5))
+    assert.deepEqual(await aim(), before, 'pinching keeps the aim')
+    return before
+  }
+  let before = await gesture(100, 130)
+  const zoomedIn = parseInt(await label.innerText())
+  assert.ok(zoomedIn > 100 && zoomedIn < 150, 'pinch out zooms in: ' + zoomedIn)
+  // Lift one finger (CDP: touchEnd lists the points that lift) and drag the other.
+  await touch('End', [pair(130)[1]])
+  await touch('Move', [[60, 440, 1]])
+  await touch('Move', [[260, 250, 1]])
+  assert.deepEqual(await aim(), before, 'a leftover finger does not aim')
+  await touch('End')
+  assert.equal(await label.innerText(), zoomedIn + '%')
+  await gesture(60, 300)
+  assert.equal(await label.innerText(), '150%')
+  await touch('End')
+  await gesture(300, 40)
+  assert.equal(await label.innerText(), '60%')
+  await touch('End')
+  // One finger still aims and never zooms.
+  before = await aim()
+  await touch('Start', [[150, y, 1]])
+  await touch('Move', [[190, y + 30, 1]])
+  await touch('End')
+  assert.notDeepEqual(await aim(), before)
+  assert.equal(await label.innerText(), '60%')
+  // A finger held on Fire is not a scene touch: the scene finger aims.
+  const f = await p.locator('#fire').boundingBox()
+  const fire = [f.x + f.width / 2, f.y + f.height / 2, 3]
+  before = await aim()
+  await touch('Start', [fire])
+  await touch('Start', [fire, [150, y, 4]])
+  await touch('Move', [fire, [110, y - 30, 4]])
+  await touch('End')
+  assert.notDeepEqual(await aim(), before)
+  assert.equal(await label.innerText(), '60%')
+  await label.tap()
+  assert.equal(await label.innerText(), fitText)
+  await p.close()
+  console.log('Pinch zoom, aim restore, 60-150% clamp and one-finger aim OK')
+}
 async function desktop(browser) {
   const p = await load(browser, { viewport: { width: 1280, height: 760 } })
   const meter = p.locator('#tank')
@@ -810,7 +880,7 @@ async function globalRank(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank }
+    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

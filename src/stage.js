@@ -2,6 +2,7 @@ import { TANK, WIDTH, RIM, targetX, predict, clamp, bowlScale, originOf, standY,
 import { MOP_RETURN_TIME, MOP_PASSES } from './mop.js'
 import { brushes, stops } from './paint.js'
 import { runner } from './runner.js'
+import { clampZoom } from './zoom.js'
 import { pose, cleaningPose, bodyCollider } from './rig.js'
 import { paintRoom, sunlight, foregroundWeather, contact, weatherTint } from './room.js'
 import { drawBumpers, obstruction } from './bumpers.js'
@@ -65,6 +66,11 @@ export function setZoom(action) {
   } else if (action === 'out') {
     userZoom = clamp(Math.round((userZoom - 0.15) * 100) / 100, 0.6, 1.5)
     zoomMode = 'manual'
+  } else if (typeof action === 'object') {
+    if (Number.isFinite(action?.factor)) {
+      userZoom = clampZoom(action.factor)
+      zoomMode = 'manual'
+    }
   } else {
     userZoom = 1
     zoomMode = 'fit'

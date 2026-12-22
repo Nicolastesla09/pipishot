@@ -25,6 +25,7 @@ import { pickRandomToilet, defaultToilet, toiletForRoom } from './toilets.js'
 import { levelAt } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
+import { clampZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
 import { LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
@@ -1034,21 +1035,72 @@ modal.onclick = (e) => {
 for (const id of ['angle', 'power']) {
   $(id).oninput = () => adjust($('angle').value, $('power').value)
 }
+// Fingers on the scene only: one aims, two pinch the zoom.
+const touches = new Map()
+let pinch = null,
+  pinched = false // stays set until every finger lifts, so a leftover finger never aims
+function startPinch() {
+  const [a, b] = touches.values()
+  pinch = b ? { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom: getZoom().factor } : null
+}
+function resetTouches() {
+  touches.clear()
+  pinch = null
+  pinched = false
+}
+function releaseScene(e) {
+  if (touches.delete(e.pointerId)) {
+    if (touches.size) startPinch()
+    else resetTouches()
+  }
+  if (drag?.id !== e.pointerId) return
+  drag = null
+  scene.style.cursor = ''
+}
 scene.onpointerdown = (e) => {
+  if (e.pointerType === 'touch') {
+    // A primary touch means no other finger is down: drop anything stale.
+    if (e.isPrimary) resetTouches()
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (touches.size > 1) {
+      scene.setPointerCapture(e.pointerId)
+      pinched = true
+      if (drag && touches.has(drag.id)) {
+        adjust(drag.angle, drag.power) // starting a pinch never changes the aim
+        drag = null
+        scene.style.cursor = ''
+      }
+      startPinch()
+      return
+    }
+    if (pinched) return
+  }
   if (paused || game.mop || drag || e.button !== 0) return
   scene.setPointerCapture(e.pointerId)
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: game.angle, power: game.power }
   scene.style.cursor = 'grabbing'
 }
 scene.onpointermove = (e) => {
+  const touch = touches.get(e.pointerId)
+  if (touch) {
+    touch.x = e.clientX
+    touch.y = e.clientY
+    if (pinch && !paused) {
+      const [a, b] = touches.values()
+      const current = getZoom().factor
+      const factor = clampZoom((pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / (pinch.distance || 1))
+      // Ignore jitter under 2%, but always let the gesture reach the limits.
+      if (factor !== current && (Math.abs(factor / current - 1) >= 0.02 || factor === ZOOM_MIN || factor === ZOOM_MAX))
+        applyZoom({ factor })
+    }
+  }
   if (!drag || e.pointerId !== drag.id) return
   const s = clamp(worldScale() * 0.033, 2.45, 5)
   adjust(drag.angle - (e.clientY - drag.y) / s, drag.power + (e.clientX - drag.x) / s)
 }
-scene.onlostpointercapture = () => {
-  drag = null
-  scene.style.cursor = ''
-}
+scene.onpointerup = scene.onpointercancel = scene.onlostpointercapture = releaseScene
+// iOS Safari still raises its own page-zoom gesture despite touch-action: none.
+scene.addEventListener('gesturestart', (e) => e.preventDefault())
 fire.onpointerdown = (e) => {
   if (e.button !== 0 || paused) return
   e.preventDefault()
@@ -1119,6 +1171,7 @@ function loseFocus() {
   game.interruptStream()
   stop()
   drag = null
+  resetTouches()
 }
 window.addEventListener('blur', loseFocus)
 document.addEventListener('visibilitychange', () => {
