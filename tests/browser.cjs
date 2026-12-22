@@ -344,6 +344,10 @@ async function desktop(browser) {
   const remaining = async () => Number(await meter.getAttribute('aria-valuenow'))
   const dialog = p.locator('dialog')
   const click = (name) => p.getByRole('button', { name, exact: true }).click()
+  // The dialog only lists the global top, so give it one row (later routes win).
+  await p.route('**/api/**', route => route.fulfill({
+    json: { rank: 0, total: 1, myScore: 0, top: [{ name: 'Ana', score: 900, rank: 1 }] },
+  }))
   await click('Sound')
   assert.equal(await p.locator('#sound').getAttribute('aria-pressed'), 'false')
   await p.keyboard.press('ArrowUp')
@@ -386,6 +390,7 @@ async function desktop(browser) {
   await win(p)
   await capture(p, 'win')
   await dialog.getByRole('button', { name: 'Ranking' }).click()
+  await p.locator('tbody tr').first().waitFor()
   await capture(p, 'ranking')
   assert.equal(await p.locator('tbody tr').count(), 1)
   await p.keyboard.press('Escape')
@@ -394,6 +399,7 @@ async function desktop(browser) {
   await p.reload()
   assert.equal(await p.locator('#sound').getAttribute('aria-pressed'), 'false')
   await p.locator('#ranking').click()
+  await p.locator('tbody tr').first().waitFor()
   assert.equal(await p.locator('tbody tr').count(), 1)
   await p.keyboard.press('Escape')
   await p.locator('#power').press('Home')
@@ -946,31 +952,28 @@ async function shuffledSway(browser) {
       hasTouch: mobile,
     })
     await page.addInitScript(() => {
-      // Observe the actual rendered outline without adding a public game hook.
+      // Observe the rendered aim guide without adding a public game hook: the direction from its
+      // first dot to its second, frame by frame.
       const ctx = CanvasRenderingContext2D.prototype
-      const move = ctx.moveTo
-      const line = ctx.lineTo
-      const stroke = ctx.stroke
-      const paths = new WeakMap()
+      const clear = ctx.clearRect
+      const draw = ctx.drawImage
+      let dots = []
       window.swayAngles = []
-      ctx.moveTo = function(x, y) {
-        if (this.canvas.id === 'scene') paths.set(this, [x, y])
-        return move.call(this, x, y)
+      ctx.clearRect = function(...args) {
+        if (this.canvas.id === 'scene') dots = []
+        return clear.apply(this, args)
       }
-      ctx.lineTo = function(x, y) {
-        const path = paths.get(this)
-        if (path) path.splice(2, 2, x, y)
-        return line.call(this, x, y)
-      }
-      ctx.stroke = function(...args) {
-        const path = paths.get(this)
-        if (this.strokeStyle === '#fff3bb' && path?.length === 4) {
-          window.swayAngles.push(Math.atan2(path[1] - path[3], path[2] - path[0]))
+      ctx.drawImage = function(source, x, y, w, h, ...rest) {
+        if (this.canvas.id === 'scene' && source.width === 40 && source.height === 40 && dots.length < 2) {
+          dots.push([x + w / 2, y + h / 2])
+          if (dots.length === 2)
+            window.swayAngles.push(Math.atan2(dots[0][1] - dots[1][1], dots[1][0] - dots[0][0]))
         }
-        return stroke.apply(this, args)
+        return draw.apply(this, arguments)
       }
     })
-    await setSave(page, { seed: 23, sound: false, run: { orderVersion: 2 } })
+    // A drunk stage: nobody is drunk before the first boss.
+    await setSave(page, { seed: 2, sound: false, run: { orderVersion: 2, round: 3, day: DAY } })
     await page.locator('#drunkTag').waitFor()
     await page.waitForFunction(() => Math.max(...window.swayAngles) - Math.min(...window.swayAngles) > 0.08)
     assert.equal(await page.locator('#angle').inputValue(), '48')
@@ -992,31 +995,35 @@ async function shuffledSway(browser) {
     await page.reload()
     await page.locator('#drunkTag').waitFor()
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
-    assert.equal(saved.seed, 23)
-    assert.equal(saved.run.round, 0)
+    assert.equal(saved.seed, 2)
+    assert.equal(saved.run.round, 3)
     assert.equal(saved.run.orderVersion, 2)
     await page.close()
   }
   console.log('Opening drunk room sways before launch and survives reload on desktop and touch')
 }
 async function compactHUD(browser) {
-  for (const [width, height, seed, lang] of [
-    [320, 568, 4, 'es'], [390, 844, 4, 'en'], [568, 320, 21, 'es'],
-    [844, 390, 4, 'es'], [1440, 900, 4, 'en'],
-    [320, 568, 145, 'en'], [390, 844, 23, 'es'],
+  // Guard-dog stages give a timed shot lock, released by key or by touch.
+  const keyDog = { seed: 1, round: 4, release: 'key' }
+  const touchDog = { seed: 2, round: 5, release: 'touch' }
+  for (const [width, height, stage, lang] of [
+    [320, 568, keyDog, 'es'], [390, 844, keyDog, 'en'], [568, 320, touchDog, 'es'],
+    [844, 390, keyDog, 'es'], [1440, 900, keyDog, 'en'],
+    [320, 568, { seed: 145, round: 0 }, 'en'], [390, 844, { seed: 23, round: 0 }, 'es'],
   ]) {
+    const { seed, round, release: releaseBy } = stage
     const mobile = width < 1000
     const page = await load(browser, {
       viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
     })
-    await setSave(page, { seed, sound: false, lang, run: { orderVersion: 2 } })
+    await setSave(page, { seed, sound: false, lang, run: { orderVersion: 2, round, day: DAY } })
     const label = width + 'x' + height + '-' + seed + '-' + lang
     const clock = page.locator('#clock')
     const sign = page.locator('#wcSign')
     const fire = page.locator('#fire')
     const tank = page.locator('#tank')
     const remaining = async () => Number(await tank.getAttribute('aria-valuenow'))
-    const timed = seed === 4 || seed === 21
+    const timed = !!releaseBy
     assert.equal(await page.locator('#physics').count(), 0)
     assert.equal(await page.locator('.meter-stack').count(), 0)
     assert.equal(await sign.isVisible(), timed)
@@ -1067,7 +1074,7 @@ async function compactHUD(browser) {
       assert.equal(await fire.getAttribute('aria-disabled'), 'true')
       await capture(page, label + '-wait')
       let release
-      if (seed === 21) {
+      if (releaseBy === 'touch') {
         const touch = await page.context().newCDPSession(page)
         const b = await fire.boundingBox()
         await touch.send('Input.dispatchTouchEvent', {
@@ -1088,7 +1095,7 @@ async function compactHUD(browser) {
       await page.waitForFunction(() => +document.querySelector('#tank').getAttribute('aria-valuenow') < 100)
       await page.keyboard.up('Space')
     }
-    if (width === 320 && seed === 4) {
+    if (width === 320 && releaseBy === 'key') {
       await page.locator('#pause').tap()
       const paused = await clock.innerText()
       assert.equal(await page.locator('[data-action="physics"]').count(), 0)
@@ -1183,12 +1190,12 @@ async function bottleRewardsAndPauseRank(browser) {
     await page.locator('#pause').click()
     await summary.getByText(/unavailable|no disponible/i).waitFor()
     assert.match(await summary.innerText(), /#7/)
-    assert.match(await summary.innerText(), /Last confirmed|Última confirmación/)
+    assert.match(await summary.innerText(), /last synced|Sin conexión/)
     await resume.click()
     offline = false
     rank = 0
     await page.locator('#pause').click()
-    await summary.getByText(/no posted rank|no tienes un puesto/i).waitFor()
+    await summary.getByText(/Not ranked yet|Sin puesto aún/i).waitFor()
     assert.doesNotMatch(await summary.innerText(), /#7/)
     await resume.click()
     await page.locator('#angle').press('Home')
@@ -1197,9 +1204,10 @@ async function bottleRewardsAndPauseRank(browser) {
     await page.keyboard.up('Space')
     if (mobile) await button.tap()
     else await page.keyboard.press('b')
-    assert.match(await button.innerText(), /Lavender tea/)
+    const tea = lang === 'es' ? /Té de lavanda/ : /Lavender tea/
+    assert.match(await button.innerText(), tea)
     await page.reload()
-    assert.match(await button.innerText(), /Lavender tea/)
+    assert.match(await button.innerText(), tea)
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).run.bottleTypes), types.slice(1))
     await page.close()
     console.log(width + 'x' + height + ' mixed bottles, consumption, Pause rank and offline cache OK')
