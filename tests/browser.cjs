@@ -433,8 +433,8 @@ async function reviveAndTimer(browser) {
   await mop.tap()
   await page.locator('#fire').waitFor()
   assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
-  // This seed opens with a boss under the new shuffle rules.
-  await setSave(page, { seed: 4, sound: false, run: { orderVersion: 2 } })
+  // Stage 3 is always the first boss stage.
+  await setSave(page, { seed: 4, sound: false, run: { orderVersion: 2, round: 2 } })
   const clock = page.locator('#clock')
   await clock.waitFor()
   await page.locator('#pause').tap()

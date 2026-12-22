@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, TOTAL_LEVELS, calmGoalBonus } from '../src/levels.js'
+import { levelAt, TOTAL_LEVELS, calmGoalBonus, campaignSlot, BOSS_STAGES, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
 import { Game } from '../src/game.js'
 import { bodyCollider } from '../src/rig.js'
 import {
@@ -55,11 +55,12 @@ test('swept contact catches the rim, lid, floor and barriers without awarding si
   assert.equal(down(5), 'floor')
   const d = { x: level.x - 0.72, y: 0.52, vx: 90, vy: 0, age: 0 }
   assert.equal(fly(d, level, 0).type, 'rim')
-  assert.equal(predict(levelAt(11), 0, 45, 70, 100).type, 'wall')
+  const walled = Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i)).find((l) => l.wall?.[1] >= 2.6 && !l.boss)
+  assert.equal(predict(walled, 0, 45, 70, 100).type, 'wall')
   assert.equal(predict(levelAt(0), 0, 8, 10, 100).type, 'floor')
 })
 test('moving bowl is sampled at impact, not at launch', () => {
-  const level = levelAt(9),
+  const level = Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i)).find((l) => l.move && !l.boss),
     time = 0.13
   const d = launch(47, 72, 100, 0, level, time)
   const path = predict(level, time, 47, 72, 100)
@@ -249,10 +250,16 @@ export function solve(index, seed = 0, orderVersion = 1) {
   }
   return g
 }
-// Highest first-star goal a stage of this tier can be dealt (the shuffle only moves stages inside a
-// tier, so every stage must clear that, not just the goal of its own slot).
+// Highest first-star goal a curated layout can be dealt: the shuffle moves it anywhere inside the
+// stages its tier fills. Boss stages have fixed layouts, so only their own stage number counts.
+const FILL = [...Array(TOTAL_LEVELS).keys()].filter((i) => !BOSS_STAGES.includes(i))
 const tierCap = (index, level) => {
-  const last = index === 0 ? 0 : Math.min(index <= 10 ? 10 : index <= 20 ? 20 : index <= 30 ? 30 : 39, TOTAL_LEVELS - 1)
+  let last = Math.min(index, TOTAL_LEVELS - 1)
+  if (index && index < TOTAL_LEVELS && !level.boss) {
+    const slot = campaignSlot(index)
+    const tierEnd = slot <= 10 ? 10 : slot <= 20 ? 20 : slot <= 30 ? 30 : 39
+    last = Math.max(...FILL.filter((i) => campaignSlot(i) <= tierEnd))
+  }
   const base = 56 + Math.round(7 * Math.min(1, last / 40)) + 3
   const bonus = calmGoalBonus(level)
   return bonus > 0 ? Math.min(80, base + bonus) : base
@@ -274,11 +281,52 @@ for (const index of [...Array(TOTAL_LEVELS).keys(), 45, 63, 99, 128, 177, 233]) 
 }
 
 for (const [index, seed, label] of [
-  [0, 4, 'office boss'], [0, 10, 'former expert layout'], [0, 21, 'dog on a tightrope'],
+  [2, 4, 'first office boss'], [0, 10, 'former expert layout'], [0, 21, 'dog on a tightrope'],
   [0, 23, 'heavy sway'], [2, 145, 'shuffled room 3'],
 ]) {
   test(`full shuffle is winnable at room ${index + 1}, seed ${seed} (${label})`, () => {
     const g = solve(index, seed, 2)
     assert.ok(g.ended && g.rating >= 1, `${g.level.name}: ${g.accuracy}% vs ${g.level.goals[0]}%`)
+  })
+}
+
+// Boss layouts are fixed per boss number; seeds change the room and the goals.
+for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
+  BOSS_STAGES.forEach((index, ordinal) => {
+    test(`boss ${ordinal + 1} (stage ${index + 1}, order ${orderVersion}) is winnable between glances`, () => {
+      for (const seed of [1, 4, 23, 145]) {
+        const g = solve(index, seed, orderVersion)
+        assert.ok(g.level.boss && g.ended && g.rating >= 1, `seed ${seed}: ${g.accuracy}% vs ${g.level.goals[0]}%`)
+        const cap = tierCap(index, g.level)
+        assert.ok(g.accuracy >= cap + (ordinal ? 0 : 15), `seed ${seed}: only ${g.accuracy}% (cap ${cap}%)`)
+      }
+    })
+  })
+}
+
+test('endless boss stages are winnable', () => {
+  for (const seed of [0, 1, 4, 23, 145, 999]) {
+    let met = 0
+    for (let index = TOTAL_LEVELS; met < 8; index++) {
+      if (!levelAt(index, seed).boss) continue
+      met++
+      const g = solve(index, seed)
+      assert.ok(g.ended && g.rating >= 1, `seed ${seed} stage ${index + 1} (${g.level.weather}): ${g.accuracy}% vs ${g.level.goals[0]}%`)
+    }
+  }
+})
+
+for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
+  test(`every warm-up layout before the first boss is winnable (order ${orderVersion})`, () => {
+    for (const index of [0, 1]) {
+      const seen = new Set()
+      for (let seed = 1; seed <= 200; seed++) {
+        const slot = campaignSlot(index, seed, orderVersion)
+        if (seen.has(slot)) continue
+        seen.add(slot)
+        const g = solve(index, seed, orderVersion)
+        assert.ok(g.ended && g.rating >= 1, `seed ${seed} stage ${index + 1}: ${g.accuracy}% vs ${g.level.goals[0]}%`)
+      }
+    }
   })
 }

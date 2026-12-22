@@ -1,9 +1,17 @@
 // Lifelike Office Boss stepping out from an adjacent WC stall on the right edge: tailored navy
 // suit, lapels, crimson power tie, ID lanyard, wristwatch, graying hair, glinting rectangular
 // glasses, and three vivid states (checking watch / suspicious side-glance warning / furious catch).
+// One outfit per boss variant, so the recurring bosses read as different people.
+const OUTFITS = [
+  { suit: ['#2b3952', '#1f2b40', '#131b2b'], tie: ['#d1343e', '#9e1c26', '#690f16'], hair: ['#8d96a2', '#525963', '#2e333b'] }, // navy, greying
+  { suit: ['#4a4f57', '#373b42', '#24272c'], tie: ['#e0a526', '#b27d12', '#76500a'], hair: ['#6b4a35', '#43301f', '#291d14'] }, // charcoal, brown
+  { suit: ['#4d2f3a', '#3b222c', '#27151c'], tie: ['#2f9d8f', '#1f7268', '#124a43'], hair: ['#e4e8ec', '#b9c0c8', '#878f98'] }, // burgundy, white
+]
+
 export function drawBoss(b, m, game) {
   const state = game.bossState
   if (!state) return
+  const outfit = OUTFITS[game.level.boss.variant]
   const { c, oval, fill, stroke, linear, radial } = b
   const { X, Y, u } = m
   const t = game.motion ? game.time : 0
@@ -47,7 +55,7 @@ export function drawBoss(b, m, game) {
   const torsoY = breath
   fill(
     `M-23 ${-80 + torsoY} Q0 ${-93 + torsoY} 23 ${-80 + torsoY} L19 ${-38 + torsoY} H-19 Z`,
-    linear(-22, -88, 22, -38, '#2b3952', '#1f2b40', '#131b2b'),
+    linear(-22, -88, 22, -38, ...outfit.suit),
     '#0d121d',
     1.8,
   )
@@ -57,7 +65,7 @@ export function drawBoss(b, m, game) {
   fill(`M-9 ${-83 + torsoY} L-16 ${-70 + torsoY} L-3 ${-56 + torsoY} Z`, '#192234', '#0d121d', 0.9)
   fill(`M9 ${-83 + torsoY} L16 ${-70 + torsoY} L3 ${-56 + torsoY} Z`, '#192234', '#0d121d', 0.9)
   // Crimson silk power tie + gold tie clip
-  fill(`M-2.6 ${-80 + torsoY} H2.6 L4.6 ${-60 + torsoY} L0 ${-53 + torsoY} L-4.6 ${-60 + torsoY} Z`, linear(-4, -80, 4, -53, '#d1343e', '#9e1c26', '#690f16'))
+  fill(`M-2.6 ${-80 + torsoY} H2.6 L4.6 ${-60 + torsoY} L0 ${-53 + torsoY} L-4.6 ${-60 + torsoY} Z`, linear(-4, -80, 4, -53, ...outfit.tie))
   c.fillStyle = '#ffd452'
   c.fillRect(-3.6, -66 + torsoY, 7.2, 1.8)
   // Pocket square + ID badge lanyard
@@ -102,10 +110,10 @@ export function drawBoss(b, m, game) {
   oval(-14, 2, 4.5, 5.5, '#d9a47e', 0, '#422c20', 1.2)
   oval(0, 0, 16.8, 19.5, radial(-5, -7, 2, 1, 0, 21, '#f7d2b2', '#e6b28a', '#ba825e'), 0, '#3b261d', 1.8)
 
-  // Slicked-back graying executive hair
+  // Slicked-back executive hair
   fill(
     'M-17 -3 Q-18 -21 -2 -22 Q14 -22 17 -6 Q10 -14 -4 -13 Q-12 -12 -14 0 Z',
-    linear(-16, -22, 16, -4, '#8d96a2', '#525963', '#2e333b'),
+    linear(-16, -22, 16, -4, ...outfit.hair),
     '#1b1f26',
     1.3,
   )

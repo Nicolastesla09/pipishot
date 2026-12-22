@@ -120,7 +120,8 @@ test('a floor hit bounces, rolls horizontally, merges and stops, without scoring
 })
 test('ceramic runoff attaches to the moving rim and lid and spawns material-deflected splashes', () => {
   for (const off of [-0.51, 0.58]) {
-    const g = new Game(9, true, 'classic', { rand: () => 0.999 })
+    const index = Array.from({ length: 40 }, (_, i) => i).find((i) => levelAt(i).room === 9 || (levelAt(i).move && !levelAt(i).boss))
+    const g = new Game(index, true, 'classic', { rand: () => 0.999 })
     const d = {
       x: targetX(g.level, 0) + off,
       y: 2,
@@ -242,8 +243,8 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     assert.ok(goals.size >= 5)
   }
   assert.ok(seqA[0].goals[0] >= 72, `calm stage 0 should require >=72%, got ${seqA[0].goals[0]}`)
-  const stage5 = levelAt(5, 0)
-  assert.ok(stage5.pest && stage5.timeLimit === 15, 'enclosed WC stage 5 (room 12) should be a 15s pest stage')
+  const subway = Array.from({ length: 40 }, (_, i) => levelAt(i, 0)).find((l) => l.room === 12)
+  assert.ok(subway.pest && subway.timeLimit === 15, 'the enclosed subway WC (room 12) should be a 15s pest stage')
 })
 
 test('billiards bank/trick shots boost score, ranking shows Top 20 without device fold, and publish dialog puts Post first', async () => {

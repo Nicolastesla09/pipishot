@@ -517,11 +517,11 @@ test('new UI strings exist in EN and ES', () => {
   assert.equal(DOG_SHARE > 0.1 && DOG_SHARE < 0.3, true)
 })
 
-test('every campaign has 40 distinct rooms, three bosses, and a dog from room 15', () => {
+test('every campaign has 40 distinct rooms, seven bosses, and a dog from room 15', () => {
   for (let seed = 0; seed <= 1000; seed++) {
     const levels = Array.from({ length: 40 }, (_, index) => levelAt(index, seed))
     assert.equal(new Set(levels.map(l => l.room)).size, 40)
-    assert.equal(levels.filter(l => l.boss).length, 3)
+    assert.equal(levels.filter(l => l.boss).length, 7)
     assert.ok(levels.slice(14).some(l => l.dog))
     levels.forEach((level, index) => {
       if (index < 6) assert.ok(!level.drunk)
@@ -660,8 +660,9 @@ test('flying pests scare the stickman (blocking stream), run on a 15s timer, and
   assert.ok(blocked > 1.2 && blocked < 6.0, `pest blocks ${blocked.toFixed(1)}s of 15s`)
   assert.ok(flips >= 2, 'bugs enter and leave several times')
 
-  // Gameplay rule: stage 5 (room 12) has pest + 15s timer, blocks shooting during swarm, cuts held stream
-  const g = new Game(5, false, null, { seed: 0 })
+  // Gameplay rule: the subway (room 12) has pest + 15s timer, blocks shooting during swarm, cuts held stream
+  const subway = Array.from({ length: 40 }, (_, i) => i).find((i) => levelAt(i, 0).room === 12)
+  const g = new Game(subway, false, null, { seed: 0 })
   assert.ok(g.level.pest && g.timeLeft === 15 && !g.level.drunk)
   while (!g.pestBlocked) g.step()
   g.tap(true)
@@ -678,7 +679,7 @@ test('flying pests scare the stickman (blocking stream), run on a 15s timer, and
   assert.equal(g.firing, false, 'active stream cuts immediately when bugs fly in')
 
   // Timer expires cleanly at 1800 ticks (15.0 s)
-  const idle = new Game(5, false, null, { seed: 0 })
+  const idle = new Game(subway, false, null, { seed: 0 })
   advance(idle, 1799)
   assert.equal(idle.timeUp, false)
   idle.step()

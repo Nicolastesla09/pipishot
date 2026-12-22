@@ -59,10 +59,14 @@ export const BOSS_TIME_LIMIT = 15
  *   The camera, self-collision capsules, pose (arms out, body counter-lean), poles, platform and wire
  *   all follow from this one field.
  *
- * Campaign  40 curated stages in tiers of 10: stage 0 is the calm tutorial, 1-10 easy, 11-20 medium,
- *           21-30 hard, 31-39 expert. Per career seed the stages are shuffled inside each tier (stage 0
- *           stays), re-arranged so that no two neighbours share a room or a climate. Beyond stage 39 the
- *           endless generator (rawLevel) mixes rooms, climates and obstacle sets with the same constraint.
+ * Campaign  40 stages. 33 curated layouts in tiers (easy to expert) plus 7 boss stages at fixed stage
+ *           numbers (BOSS_STAGES). Legacy orders shuffle inside each tier (stage 0 stays), full-campaign
+ *           orders shuffle all 33 curated layouts, except that stages 1-2 are gentle tier-1 layouts and
+ *           stages 4-7 are easy or medium; neighbours never share a room or a climate. Beyond
+ *           stage 39 the endless generator (rawLevel) mixes rooms, climates and obstacle sets with the
+ *           same constraint and brings a boss about every sixth stage.
+ *
+ * Boss      level.boss = { variant: 0-2 (glance schedule and outfit), level: 1-5 (glance intensity) }
  * ================================================================================================= */
 
 // Levels are a deterministic function of (stage index, career seed), including on retry.
@@ -89,7 +93,16 @@ export const WEATHER_KINDS = Object.keys(WEATHER_META)
 
 // Star-field rooms: no floating dust and no climate tint over the sky.
 const SPACE_ROOMS = new Set([13, 19, 34, 36])
-const OFFICE_ROOMS = [20, 25, 26]
+
+// ---- Boss stages ---------------------------------------------------------------------------------
+// Bosses only visit indoor workplaces: the three office washrooms, plus Factory Floor, Clock Workshop,
+// Cold Storage and Turbine Hall. In the campaign these seven rooms are reserved for the seven fixed
+// boss slots (stages 3, 8, 14, 20, 26, 32, 38), one each, so every room still appears exactly once.
+export const OFFICE_ROOMS = [20, 25, 26]
+export const BOSS_ROOMS = new Set([...OFFICE_ROOMS, 18, 33, 35, 38])
+export const BOSS_STAGES = [2, 7, 13, 19, 25, 31, 37]
+const BOSS_VARIANTS = 3
+export const MAX_BOSS_LEVEL = 5
 
 // Compact builders for obstacle entries (the output is the plain data documented above).
 const ceil = (y = 4.15, x1 = 4.6, x2 = 11.1, bounce = 0.85) => ({ kind: 'ceiling', x1, y1: y, x2, y2: y, bounce })
@@ -314,6 +327,21 @@ const CAMPAIGN = [
 // Keep the original twenty room IDs and the layout/physics of every campaign slot.
 for (let slot = 20; slot < CAMPAIGN.length; slot++) CAMPAIGN[slot].room = slot
 
+// Layouts of the boss stages, gentlest first: the n-th boss of a campaign plays the n-th layout in
+// whichever boss room the seed picks. The curated CAMPAIGN entries of the boss rooms are not played in
+// the campaign (their slot only supplies the room); some of them still feed the endless generator.
+const BOSS_LAYOUTS = [
+  { weather: 'calm', x: 9.3 }, // the first meeting: nothing in the way
+  { weather: 'heat', x: 9.3, wind: 1.5, bumpers: [ceil(4.2), back(4.2)] },
+  { weather: 'humid', x: 9.3, bumpers: [ceil(4.2), fan(6.7, 3.0, 0.9, 3, 2.2)] },
+  { weather: 'cold', x: 9.3, bumpers: [slide(6.6, 0.14, 2.4, 0.9, 1.4)] },
+  { weather: 'wind', x: 9.3, wind: -2.5, gust: 0.8, gustRate: 1.5, bumpers: [ceil(4.3, 4.5, 11.1), pend(6.9, 4.3, 2.1, 0.45, 1.6, 0.4)] },
+  { weather: 'humid', x: 9.3, wind: 1.5, wall: [5.9, 2.4], bumpers: [ceil(4.25), back(4.25)] },
+  { weather: 'heat', x: 9.2, wind: -2.0, move: 0.6, rate: 1.1, bumpers: [ceil(4.2), back(4.2), pad(5.9, 7.4)] },
+]
+const bossOf = (ordinal) => ({ variant: ordinal % BOSS_VARIANTS, level: Math.min(MAX_BOSS_LEVEL, ordinal + 1) })
+const BOSS_SLOTS = CAMPAIGN.map((_, slot) => slot).filter((slot) => BOSS_ROOMS.has(CAMPAIGN[slot].room))
+
 const WEATHER_CYCLE = ['wind', 'sandstorm', 'fog', 'cold', 'heat', 'rain', 'snow', 'storm', 'lowgrav', 'humid']
 
 function makeRng(seed) {
@@ -325,48 +353,103 @@ function makeRng(seed) {
 }
 
 // ---- Shuffle ------------------------------------------------------------------------------------
-// Stage 0 is fixed. Each tier of ten is permuted per career seed; inside a tier a randomized
-// depth-first search picks the order so that no two neighbours (also across a tier boundary) share a
-// room or a climate. The result only depends on the seed, so a retry always meets the same stage.
+// An order is a permutation of the 40 campaign slots. The boss stages hold the boss-room slots; the
+// other 33 stages hold the remaining slots. Legacy (version 1) orders keep stage 0 fixed and permute
+// inside each tier of ten; full-campaign (version 2) orders permute all 33 together. A randomized
+// depth-first search makes sure no two neighbours (boss stages included) share a room or a climate.
+// The result only depends on the seed, so a retry always meets the same stage.
 const TIERS = [
   [1, 10],
   [11, 20],
   [21, 30],
   [31, 39],
 ]
-const clash = (a, b) => CAMPAIGN[a].room === CAMPAIGN[b].room || CAMPAIGN[a].weather === CAMPAIGN[b].weather
+const FILL_STAGES = CAMPAIGN.map((_, i) => i).filter((i) => !BOSS_STAGES.includes(i))
 
-function arrangeTier(ids, prev, rng) {
-  const pool = [...ids]
+function shuffled(list, rng) {
+  const pool = [...list]
+  if (!rng) return pool
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
     ;[pool[i], pool[j]] = [pool[j], pool[i]]
   }
-  const out = []
+  return pool
+}
+
+// The stages before the first boss are a warm-up on the gentlest tier-1 layouts (nothing that moves,
+// no storm or sandstorm; levelAt also keeps dogs, pests and drunks away), and the four stages after it
+// stay within the easy and medium tiers, in every order version.
+const movingBumper = (b) => b.kind === 'pendulum' || b.kind === 'fan' || b.kind === 'slider'
+export const GENTLE_SLOTS = new Set(
+  CAMPAIGN.map((_, slot) => slot).filter((slot) => {
+    const l = CAMPAIGN[slot]
+    return slot <= TIERS[0][1] && !BOSS_ROOMS.has(l.room) && !l.rope && !l.move &&
+      !l.bumpers?.some(movingBumper) && l.weather !== 'storm' && l.weather !== 'sandstorm'
+  }),
+)
+export const EARLY_STAGES = 7 // stages 1-7 never draw from the hard or expert tiers
+
+// Whether slot `id` may be served at stage `index`, given the stages already placed before it.
+function fits(order, index, id) {
+  if (index < BOSS_STAGES[0] && !GENTLE_SLOTS.has(id)) return false
+  if (index < EARLY_STAGES && id > TIERS[1][1]) return false
+  const { room, weather } = CAMPAIGN[id]
+  const next = BOSS_STAGES.indexOf(index + 1)
+  if (next !== -1 && BOSS_LAYOUTS[next].weather === weather) return false
+  if (!index) return true
+  const prevBoss = BOSS_STAGES.indexOf(index - 1)
+  if (prevBoss !== -1) return BOSS_LAYOUTS[prevBoss].weather !== weather
+  const prev = CAMPAIGN[order[index - 1]]
+  return prev.room !== room && prev.weather !== weather
+}
+
+// Fill the stages `at` (ascending) of `order` with the slots `ids`. A search that runs out of budget
+// starts over from another shuffle of the same seeded stream.
+function arrange(order, at, ids, rng, tries = 8) {
+  const pool = shuffled(ids, rng)
   const used = new Array(pool.length).fill(false)
   let budget = 20000
-  const dfs = (last) => {
-    if (out.length === pool.length) return true
+  const dfs = (n) => {
+    if (n === at.length) return true
     for (let i = 0; i < pool.length; i++) {
-      if (used[i] || clash(last, pool[i]) || --budget < 0) continue
+      if (used[i] || !fits(order, at[n], pool[i]) || --budget < 0) continue
       used[i] = true
-      out.push(pool[i])
-      if (dfs(pool[i])) return true
-      out.pop()
+      order[at[n]] = pool[i]
+      if (dfs(n + 1)) return true
       used[i] = false
     }
     return false
   }
-  return dfs(prev) ? out : pool
+  if (dfs(0)) return
+  if (rng && tries > 1) return arrange(order, at, ids, rng, tries - 1)
+  at.forEach((index, n) => (order[index] = pool[n]))
 }
 
-export function shuffleOrder(seed) {
-  const rng = makeRng((seed ^ 0x9e3779b9) | 0)
-  const order = [0]
+// Boss rooms in boss order: always an office first, the other six in any order.
+function bossSlots(rng) {
+  const offices = BOSS_SLOTS.filter((slot) => OFFICE_ROOMS.includes(CAMPAIGN[slot].room))
+  const first = shuffled(offices, rng)[0]
+  return [first, ...shuffled(BOSS_SLOTS.filter((slot) => slot !== first), rng)]
+}
+
+function buildOrder(seed, orderVersion) {
+  const full = orderVersion === FULL_CAMPAIGN_ORDER
+  // Version 1 with seed 0 is the plain, unshuffled order.
+  const rng = full ? makeRng(seed ^ 0x531bd34f) : seed ? makeRng((seed ^ 0x9e3779b9) | 0) : null
+  const order = new Array(TOTAL_LEVELS)
+  // The room pick hashes the seed: neighbouring seeds give the LCG nearly identical first draws.
+  bossSlots(rng && makeRng(Math.imul((seed | 0) + orderVersion, 2654435761) ^ 0x2b05517)).forEach((slot, k) => (order[BOSS_STAGES[k]] = slot))
+  const fill = CAMPAIGN.map((_, slot) => slot).filter((slot) => !BOSS_SLOTS.includes(slot))
+  if (full) {
+    arrange(order, FILL_STAGES, fill, rng)
+    return order
+  }
+  order[0] = 0
+  let done = 1
   for (const [a, b] of TIERS) {
-    const ids = []
-    for (let i = a; i <= b; i++) ids.push(i)
-    order.push(...arrangeTier(ids, order[order.length - 1], rng))
+    const ids = fill.filter((slot) => slot >= a && slot <= b)
+    arrange(order, FILL_STAGES.slice(done, done + ids.length), ids, rng)
+    done += ids.length
   }
   return order
 }
@@ -376,23 +459,13 @@ function getOrder(seed, orderVersion) {
   const key = `${orderVersion}:${seed}`
   if (!orderCache.has(key)) {
     if (orderCache.size > 32) orderCache.clear()
-    orderCache.set(key, orderVersion === FULL_CAMPAIGN_ORDER ? shuffleCampaign(seed) : shuffleOrder(seed))
+    orderCache.set(key, buildOrder(seed, orderVersion))
   }
   return orderCache.get(key)
 }
-
-function shuffleCampaign(seed) {
-  const rng = makeRng(seed ^ 0x531bd34f)
-  const slots = Array.from({ length: TOTAL_LEVELS }, (_, slot) => slot)
-  for (let i = slots.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[slots[i], slots[j]] = [slots[j], slots[i]]
-  }
-  return slots
-}
-// Which curated stage (0-39) the career `seed` serves at stage `index`. Seed 0 is the plain order.
+export const shuffleOrder = (seed) => [...getOrder(seed, 1)]
+// Which campaign slot (0-39) the career `seed` serves at stage `index`.
 export function campaignSlot(index, seed = 0, orderVersion = 1) {
-  if (orderVersion === 1 && !seed) return index
   return getOrder(seed, orderVersion)[index]
 }
 
@@ -422,10 +495,8 @@ export function randomGoals(index, seed = 0) {
 // Extra clear % required when a stage has no major moving hazard, timer, or heavy weather.
 export function calmGoalBonus(level) {
   if (!level) return 0
-  const movingBumper = (level.bumpers || []).some((b) =>
-    b.kind === 'pendulum' || b.kind === 'fan' || b.kind === 'slider',
-  )
-  if (level.dog || level.boss || level.pest || level.drunk || level.rope || level.move || movingBumper) return 0
+  const moving = (level.bumpers || []).some(movingBumper)
+  if (level.dog || level.boss || level.pest || level.drunk || level.rope || level.move || moving) return 0
   const wind = Math.abs(level.wind || 0)
   if ((!level.weather || level.weather === 'calm') && wind < 1.0) return 16
   if (!['storm', 'sandstorm', 'snow', 'cold'].includes(level.weather) && wind <= 2.0) return 10
@@ -496,8 +567,37 @@ function endlessChain(seed, index) {
   return chain[index - first]
 }
 
+// Endless bosses come about every six stages (gaps of 4 to 8), counted on from the campaign's last one.
+const ENDLESS_BOSS_FIRST = TOTAL_LEVELS + 3
+const ENDLESS_BOSS_EVERY = 6
+// The boss number (0 = first of the career) met at endless stage `index`, or -1.
+function endlessBoss(index, seed) {
+  const k = Math.round((index - ENDLESS_BOSS_FIRST) / ENDLESS_BOSS_EVERY)
+  if (k < 0) return -1
+  const jitter = Math.floor(makeRng(Math.imul(k + 11, 2246822519) ^ Math.imul(seed | 0, 3266489917))() * 3) - 1
+  return index === ENDLESS_BOSS_FIRST + k * ENDLESS_BOSS_EVERY + jitter ? BOSS_STAGES.length + k : -1
+}
+
+// A boss stage re-uses a boss layout (never the previous climate), mostly in an office.
+function makeEndlessBoss(index, seed, prev, ordinal, random) {
+  let at = ordinal % BOSS_LAYOUTS.length
+  while (BOSS_LAYOUTS[at].weather === prev.weather) at = (at + 1) % BOSS_LAYOUTS.length
+  const rooms = (random() < 0.75 ? OFFICE_ROOMS : [...BOSS_ROOMS]).filter((r) => r !== prev.room)
+  const layout = BOSS_LAYOUTS[at]
+  return {
+    ...layout,
+    room: rooms[Math.floor(random() * rooms.length)],
+    bumpers: layout.bumpers?.map((b) => ({ ...b })),
+    boss: bossOf(ordinal),
+    guide: guideFor(index),
+    goals: randomGoals(index, seed),
+  }
+}
+
 function makeEndless(index, seed, prev) {
   const random = makeRng(((index + 73) ^ 0xc43b92 ^ Math.imul(seed | 0, 2654435761)) | 0)
+  const ordinal = endlessBoss(index, seed)
+  if (ordinal !== -1) return makeEndlessBoss(index, seed, prev, ordinal, random)
   const roped = random() < 0.12
   const pickFrom = (list) => list[Math.floor(random() * list.length)]
   // A low-gravity layout cannot be re-rolled into another climate: if the previous stage was
@@ -557,7 +657,9 @@ function makeEndless(index, seed, prev) {
 function rawLevel(index, seed = 0, orderVersion = 1) {
   const goals = randomGoals(index, seed)
   if (index < CAMPAIGN.length) {
-    const picked = CAMPAIGN[campaignSlot(index, seed, orderVersion)]
+    let picked = CAMPAIGN[campaignSlot(index, seed, orderVersion)]
+    const ordinal = BOSS_STAGES.indexOf(index)
+    if (ordinal !== -1) picked = { ...BOSS_LAYOUTS[ordinal], room: picked.room, boss: bossOf(ordinal) }
     return { ...picked, goals, guide: guideFor(index) }
   }
   return endlessChain(seed, index)
@@ -568,15 +670,15 @@ function rawLevel(index, seed = 0, orderVersion = 1) {
 export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
   const level = cloneLevel(rawLevel(index, seed, orderVersion), lang)
   const fullCampaign = index < TOTAL_LEVELS && orderVersion === FULL_CAMPAIGN_ORDER
-  if (index < TOTAL_LEVELS) {
-    const variant = OFFICE_ROOMS.indexOf(level.room)
-    if (variant !== -1) {
-      level.boss = { variant }
-      level.timeLimit = BOSS_TIME_LIMIT
-      return level
-    }
+  if (level.boss) {
+    level.boss = { ...level.boss }
+    level.timeLimit = BOSS_TIME_LIMIT
+    return level
   }
-  if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : DOG_ROOMS.has(level.room) && hasDog(index, seed)) {
+  const warmUp = index < BOSS_STAGES[0]
+  if (warmUp) {
+    // No dog, pest or drunk before the first boss.
+  } else if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : DOG_ROOMS.has(level.room) && hasDog(index, seed)) {
     level.dog = dogOf(index, seed)
     level.timeLimit = DOG_TIME_LIMIT
   } else if (PEST_ROOMS[level.room]) {
@@ -584,7 +686,7 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
     level.timeLimit = PEST_TIME_LIMIT
   }
   // Timed dog/boss/pest stages already have the clock against you: they never stack with a drunk stickman.
-  const drunk = level.dog || level.pest ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
+  const drunk = warmUp || level.dog || level.pest ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
   if (drunk) level.drunk = drunk
   const bonus = calmGoalBonus(level)
   if (bonus > 0) {
@@ -680,7 +782,7 @@ function campaignDogs(seed, orderVersion) {
   if (dogOrders.size > 32) dogOrders.clear()
   const fullCampaign = orderVersion === FULL_CAMPAIGN_ORDER
   const eligible = []
-  for (let index = fullCampaign ? 0 : 14; index < TOTAL_LEVELS; index++) {
+  for (let index = fullCampaign ? BOSS_STAGES[0] : 14; index < TOTAL_LEVELS; index++) {
     if (DOG_ROOMS.has(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)) eligible.push(index)
   }
   const dogs = new Set(eligible.filter((index) => hasDog(index, seed, fullCampaign ? 0 : undefined)))

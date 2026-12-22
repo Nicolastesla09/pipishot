@@ -936,7 +936,7 @@ function drawSquat(c) {
   c.strokeStyle = '#2c485c'
   c.stroke()
   // Chrome flush valve stem
-  c.fillStyle = grad(c, 456, 232, 476, 282, '#5c6e78', '#f0f7fa', '#7f94a0')
+  c.fillStyle = grad(c, 456, 232, 476, 282, ['#5c6e78', '#f0f7fa', '#7f94a0'])
   c.fillRect(458, 236, 16, 46)
   // Cobalt-trimmed oval ceramic rim
   c.beginPath()

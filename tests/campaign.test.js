@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, TOTAL_LEVELS, LOCATIONS, WEATHER_KINDS, shuffleOrder, campaignSlot, randomGoals } from '../src/levels.js'
+import { levelAt, TOTAL_LEVELS, LOCATIONS, WEATHER_KINDS, shuffleOrder, campaignSlot, randomGoals, calmGoalBonus,
+  BOSS_ROOMS, BOSS_STAGES, OFFICE_ROOMS, GENTLE_SLOTS, EARLY_STAGES, BOSS_TIME_LIMIT, MAX_BOSS_LEVEL, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
+import { bossSchedule } from '../src/boss.js'
 import { ROOM_NAMES, roomName } from '../src/i18n.js'
 import { bumperSegments } from '../src/physics.js'
 
@@ -155,10 +157,10 @@ test('shuffle is a permutation inside each tier and varies across seeds', () => 
     const order = shuffleOrder(seed)
     assert.equal(order.length, TOTAL_LEVELS)
     assert.equal(order[0], 0, 'tutorial stays first')
-    for (const [a, b] of TIERS) {
-      const tier = order.slice(a, b + 1).sort((x, y) => x - y)
-      assert.deepEqual(tier, Array.from({ length: b - a + 1 }, (_, k) => a + k), `seed ${seed} mixes tiers`)
-    }
+    // Outside the boss stages (which hold the boss-room slots) the tiers never mix.
+    const tiers = order.filter((_, i) => !BOSS_STAGES.includes(i)).slice(1)
+      .map((slot) => TIERS.findIndex(([a, b]) => slot >= a && slot <= b))
+    assert.deepEqual(tiers, [...tiers].sort(), `seed ${seed} mixes tiers`)
     assert.deepEqual([...order].sort((x, y) => x - y), [...Array(TOTAL_LEVELS).keys()])
     seen.add(order.join(','))
   }
@@ -171,7 +173,7 @@ test('shuffle is a permutation inside each tier and varies across seeds', () => 
       assert.ok(levelAt(i, seed).guide < levelAt(i - 1, seed).guide)
     }
   }
-  assert.equal(campaignSlot(7, 0), 7)
+  assert.equal(campaignSlot(1, 0), 1)
 })
 
 test('no two consecutive stages share a room or a climate, for 200 random seeds and into endless', () => {
@@ -216,25 +218,25 @@ test('endless stages use the original room pool and climate, mix static and movi
         ropes++
         assert.ok([8, 10, 11, 15].includes(l.room), 'wires hang where wires make sense')
       }
-      assert.ok(l.room >= 0 && l.room < 20)
+      assert.ok(l.boss ? BOSS_ROOMS.has(l.room) : l.room >= 0 && l.room < 20)
       assert.ok(l.x > 8.7 && l.x < 9.8)
       assert.ok(l.goals[0] >= 63 && l.goals[0] <= 80)
       if (l.weather === 'lowgrav') assert.ok(Math.abs(l.wind) <= 6)
     }
   }
-  assert.equal(rooms.size, 20)
+  assert.ok([...Array(20).keys()].every((r) => rooms.has(r)))
   assert.equal(weathers.size, 11)
   for (const k of ['ceiling', 'backwall', 'cushion', 'wall', 'lift', 'move', 'pendulum', 'fan', 'slider', 'pad', 'rope']) assert.ok(kinds.has(k), k)
   assert.ok(ropes > 10)
 })
 
-test('full campaign puts all 40 rooms in the opening slot across seeds', () => {
+test('full campaign opens in any gentle room across seeds', () => {
   const firstRooms = new Set()
   const challenges = new Set()
   for (let seed = 0; seed < 1024; seed++) {
     const levels = Array.from({ length: 40 }, (_, i) => levelAt(i, seed, 'en', 2))
     assert.equal(new Set(levels.map(l => l.room)).size, 40)
-    assert.equal(levels.filter(l => l.boss && l.timeLimit === 15).length, 3)
+    assert.equal(levels.filter(l => l.boss && l.timeLimit === 15).length, 7)
     assert.ok(levels.some(l => l.dog && l.timeLimit === 25))
     assert.ok(levels.every(l => !((l.dog || l.boss) && l.drunk) && !(l.dog && l.boss)))
     const first = levels[0]
@@ -245,6 +247,98 @@ test('full campaign puts all 40 rooms in the opening slot across seeds', () => {
     if (first.drunk) challenges.add('drunk')
     assert.deepEqual(levelAt(40, seed, 'en', 2), levelAt(40, seed), 'endless order stays compatible')
   }
-  assert.equal(firstRooms.size, 40)
-  assert.deepEqual(challenges, new Set(['dog', 'boss', 'drunk']))
+  assert.equal(firstRooms.size, GENTLE_SLOTS.size)
+  assert.deepEqual(challenges, new Set())
+})
+
+test('boss stages: stage 3 first, seven in the campaign, never adjacent, on every seed and order', () => {
+  assert.equal(BOSS_STAGES[0], 2)
+  assert.ok(BOSS_STAGES[1] >= 5 && BOSS_STAGES[1] <= 7, 'second boss at stage 6-8')
+  BOSS_STAGES.slice(1).forEach((s, i) => assert.ok(s - BOSS_STAGES[i] >= 5 && s - BOSS_STAGES[i] <= 7))
+  for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
+    const variants = new Set()
+    const firstRooms = new Set()
+    for (let seed = 0; seed < 500; seed++) {
+      const levels = Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i, seed, 'en', orderVersion))
+      const bosses = levels.flatMap((l, i) => (l.boss ? [i] : []))
+      assert.deepEqual(bosses, BOSS_STAGES, `seed ${seed} order ${orderVersion}`)
+      assert.equal(new Set(levels.map((l) => l.room)).size, TOTAL_LEVELS)
+      bosses.forEach((i, k) => {
+        const l = levels[i]
+        assert.ok(BOSS_ROOMS.has(l.room))
+        assert.equal(l.timeLimit, BOSS_TIME_LIMIT)
+        assert.ok(!l.dog && !l.pest && !l.drunk)
+        assert.equal(calmGoalBonus(l), 0)
+        assert.deepEqual(l.boss, { variant: k % 3, level: Math.min(MAX_BOSS_LEVEL, k + 1) })
+        variants.add(l.boss.variant)
+      })
+      const first = levels[2]
+      assert.ok(OFFICE_ROOMS.includes(first.room), 'the first boss is met in an office')
+      assert.ok(!first.bumpers && !first.wall && !first.rope && !first.move && !first.wind && first.weather === 'calm')
+      assert.ok(first.goals[0] <= 62)
+      firstRooms.add(first.room)
+      // Neighbouring stages never share a room or climate (the layouts are fixed, the order works around them).
+      for (let i = 1; i < TOTAL_LEVELS; i++) {
+        assert.notEqual(levels[i].room, levels[i - 1].room)
+        assert.notEqual(levels[i].weather, levels[i - 1].weather, `climate repeat, seed ${seed} order ${orderVersion} stage ${i}`)
+      }
+    }
+    assert.equal(variants.size, 3)
+    assert.equal(firstRooms.size, OFFICE_ROOMS.length)
+  }
+})
+
+test('endless brings a boss about every sixth stage, deterministically, never two in a row', () => {
+  for (let seed = 0; seed < 500; seed++) {
+    const at = []
+    for (let i = TOTAL_LEVELS; i < 160; i++) {
+      const l = levelAt(i, seed)
+      if (!l.boss) continue
+      at.push(i)
+      assert.ok(BOSS_ROOMS.has(l.room))
+      assert.equal(l.timeLimit, BOSS_TIME_LIMIT)
+      assert.ok(!l.dog && !l.pest && !l.drunk)
+      assert.equal(l.boss.level, MAX_BOSS_LEVEL)
+    }
+    assert.ok(at[0] >= 42 && at[0] <= 44, `first endless boss at ${at[0]}`)
+    for (let k = 1; k < at.length; k++) assert.ok(at[k] - at[k - 1] >= 4 && at[k] - at[k - 1] <= 8, `gap ${at[k - 1]}-${at[k]}`)
+    assert.ok(at.length >= 19 && at.length <= 21, `${at.length} bosses in 120 endless stages`)
+  }
+  assert.deepEqual(levelAt(at43(), 9), levelAt(at43(), 9))
+})
+const at43 = () => [42, 43, 44].find((i) => levelAt(i, 9).boss)
+
+test('later bosses glance longer and more often but always leave most of the clock', () => {
+  for (const variant of [0, 1, 2]) {
+    let prev = 0
+    for (let level = 1; level <= MAX_BOSS_LEVEL; level++) {
+      const list = bossSchedule({ variant, level }).sort((a, b) => a[0] - b[0])
+      for (let i = 0; i < list.length; i++) {
+        assert.ok(list[i][1] <= BOSS_TIME_LIMIT && (!i || list[i][0] - list[i - 1][1] > 0.35), 'glances never merge')
+      }
+      const blocked = list.reduce((sum, [a, b]) => sum + b - a, 0)
+      assert.ok(blocked > prev && blocked < BOSS_TIME_LIMIT * 0.4, `variant ${variant} level ${level}: ${blocked}s`)
+      prev = blocked
+    }
+  }
+})
+
+test('stages before the first boss are gentle and stages 4-7 stay easy or medium, on every seed and order', () => {
+  assert.ok(GENTLE_SLOTS.size >= 6 && [...GENTLE_SLOTS].every((slot) => slot <= 10))
+  for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
+    for (let seed = 0; seed < 500; seed++) {
+      for (let i = 0; i < EARLY_STAGES; i++) {
+        if (BOSS_STAGES.includes(i)) continue
+        const slot = campaignSlot(i, seed, orderVersion)
+        const l = levelAt(i, seed, 'en', orderVersion)
+        const at = `seed ${seed} order ${orderVersion} stage ${i + 1} slot ${slot}`
+        assert.ok(slot <= 20, at)
+        if (i >= BOSS_STAGES[0]) continue
+        assert.ok(GENTLE_SLOTS.has(slot) && slot <= 10, at)
+        assert.ok(!l.rope && !l.move && !['storm', 'sandstorm'].includes(l.weather), at)
+        assert.ok(!(l.bumpers || []).some((b) => ['pendulum', 'fan', 'slider'].includes(b.kind)), at)
+        assert.ok(!l.dog && !l.pest && !l.drunk && !l.timeLimit, at)
+      }
+    }
+  }
 })
