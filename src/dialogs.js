@@ -11,7 +11,7 @@ import {
   canRevive,
 } from './ranking.js'
 import { toiletName } from './toilets.js'
-import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName, materialName } from './i18n.js'
+import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName } from './i18n.js'
 
 const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
@@ -240,11 +240,11 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     cell(t(lang, 'roomLabel'), game.level.name) +
     cell(
       t(lang, 'weatherLabel'),
-      icon(wMeta.icon) + wMeta.label + '<small>' + wMeta.effect + '</small>',
+      icon(wMeta.icon) + wMeta.label,
     ) +
     cell(
       t(lang, 'toiletLabel'),
-      toiletName(game.toilet, lang) + '<small>' + materialName(game.toilet, lang) + '</small>',
+      toiletName(game.toilet, lang),
     ) +
     cell(
       t(lang, 'drinkBuff'),
@@ -271,18 +271,6 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
         '</button>',
     ).join('') +
     '</div></div>'
-  const zoom = view.zoom
-  const zoomControls = zoom
-    ? '<div class="set-row menu-zoom"><span class="set-label">' + t(lang, 'zoomAria') +
-      '</span><div class="seg" role="group" aria-label="' + t(lang, 'zoomAria') + '">' +
-      ['out', 'fit', 'in'].map((mode, i) => {
-        const label = t(lang, ['zoomOut', 'zoomFit', 'zoomIn'][i])
-        const text = ['−', zoom.mode === 'fit' ? label : zoom.percent + '%', '+'][i]
-        const pressed = mode === 'fit' ? ' aria-pressed="' + (zoom.mode === 'fit') + '"' : ''
-        return '<button type="button" data-action="zoom:' + mode +
-          '" aria-label="' + label + '"' + pressed + '>' + text + '</button>'
-      }).join('') + '</div></div>'
-    : ''
   return (
     '<div class="menu-col">' +
     '<div class="menu-head">' +
@@ -314,7 +302,6 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     langSwitch +
     toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
     toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
-    zoomControls +
     '</section></div><div class="menu-col">' +
     info +
     '<details class="howto"><summary>' +

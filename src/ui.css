@@ -2648,13 +2648,6 @@ dialog .big.revive {
   margin: 0;
   line-height: 1.25;
 }
-.menu-zoom .seg {
-  display: flex;
-}
-.menu-zoom button {
-  min-width: 44px;
-  min-height: 44px;
-}
 
 @media (max-width: 740px), (max-height: 560px) and (orientation: landscape) {
   :root {

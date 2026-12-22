@@ -220,6 +220,7 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     assert.match(pauseHtml, /lang:en/)
     assert.doesNotMatch(pauseHtml, /lang:vi/)
     assert.match(pauseHtml, /lang:es/)
+    assert.doesNotMatch(pauseHtml, /data-action="zoom:/)
   }
 
   // Different seeds shuffle stages 1..19 while preserving intro, room separation, and monotonic goals/guide

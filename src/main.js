@@ -791,7 +791,7 @@ function show(mode, keep = false) {
   currentDialog = mode
   const screen = {
     pause: () => pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
-      zoom: getZoom(), board: pauseBoard, cache: rankCache(),
+      board: pauseBoard, cache: rankCache(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
