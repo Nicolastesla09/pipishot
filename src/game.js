@@ -10,7 +10,7 @@ import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
 import { quakeState, lidState, ghostAlpha } from './hazards.js'
 import { defaultToilet, toiletMaterial } from './toilets.js'
-import { normalizeLang, roomName } from './i18n.js'
+import { normalizeLang, roomName, t } from './i18n.js'
 import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
 
 export const BOOST = 35
@@ -89,6 +89,9 @@ export class Game {
     this.cooldown = 0
     this.feedback = () => {}
     this.rand = typeof opts.rand === 'function' ? opts.rand : Math.random
+    this.lineRand = typeof opts.lineRand === 'function' ? opts.lineRand : Math.random
+    this.streak = opts.streak || 0
+    this.endKind = ''
     this.shifts = 0
     this.leaks = 0
     this.lastSay = -99
@@ -147,7 +150,7 @@ export class Game {
     if (this.ended || this.cleared || this.endQuote) return false
     if (this.time - this.lastSay < cool && priority < 4) return false
     if (this.speech.text && this.time < this.speech.until && this.speech.priority > priority) return false
-    const text = pickChatter(category, this.lang)
+    const text = pickChatter(category, this.lang, this.lineRand)
     if (!text) return false
     this.speech = { text, until: this.time + duration, priority, started: this.time }
     this.lastSay = this.time
@@ -269,8 +272,20 @@ export class Game {
   // The stickman only speaks at the end of a stage (the win/lose quote); everything else is
   // conveyed by emotes and expressions, never by text bubbles.
   endSpeech(category) {
-    this.endQuote = pickSpeech(category, this.lang)
+    this.endKind = category
+    this.endQuote = pickSpeech(category, this.lang, this.lineRand)
     this.speech = { text: this.endQuote, until: this.time + 6, priority: 5, started: this.time }
+  }
+  // Which pool the end-of-stage quote comes from. It is still one quote per stage.
+  get winKind() {
+    if (this.level.boss) return 'bossBeaten'
+    if (this.bankHits > 0) return 'bank'
+    if (this.bursts <= 1 && this.wetSpots.length <= 2) return 'perfect'
+    if (this.streak >= 2) return 'streak'
+    return this.spent >= TANK * 0.75 ? 'barely' : 'win'
+  }
+  get loseKind() {
+    return this.accuracy >= this.level.goals[0] * 0.8 ? 'nearMiss' : 'lose'
   }
   flashEmote(name, duration = 1.3) {
     this.emote = name
@@ -496,14 +511,14 @@ export class Game {
       if (hit.leaked) {
         this.scoredLeaks++
         if (!this.trickPop || this.time - this.trickPop.started > 0.8) {
-          this.trickPop = { text: 'RIM IN!', x: d.x, y: d.y + 0.3, started: this.time, until: this.time + 0.85 }
+          this.trickPop = { text: t(this.lang, 'popRimIn'), x: d.x, y: d.y + 0.3, started: this.time, until: this.time + 0.85 }
         }
       }
       if ((d.bounces || 0) >= 1) {
         this.scoredBankHits++
         this.maxBouncesScored = Math.max(this.maxBouncesScored, d.bounces)
         if (!this.trickPop || this.time - this.trickPop.started > 0.5) {
-          const label = d.bounces >= 2 ? `BANK ×${d.bounces}!` : 'BANK!'
+          const label = d.bounces >= 2 ? t(this.lang, 'popBankN', { n: d.bounces }) : t(this.lang, 'popBank')
           this.trickPop = { text: label, x: d.x, y: d.y + 0.36, started: this.time, until: this.time + 1.0 }
         }
       }
@@ -526,7 +541,7 @@ export class Game {
           (this.bursts <= 1 && this.wetSpots.length <= 2) ||
           this.time - (this.began || 0) < 4.5
         this.endMood = pickMood(true)
-        this.endSpeech('win')
+        this.endSpeech(this.winKind)
         if (this.motion) this.celebrate(d)
       }
     }
@@ -747,11 +762,13 @@ export class Game {
       this.settle = (this.settle || 0) + STEP
       if ((!this.drops.length && this.settle > 0.72) || this.settle > 1.25) {
         this.ended = true
+        // Stars earned by the drops still in flight: the result card gets a flawless-clear quote.
+        if (this.rating === 3 && this.endKind !== 'perfect' && this.endKind !== 'bossBeaten') this.endSpeech('perfect')
       }
     } else if ((this.spent === TANK || this.timeUp) && !this.drops.length) {
       if (!this.endMood) {
         this.endMood = pickMood(false)
-        this.endSpeech('lose')
+        this.endSpeech(this.loseKind)
       }
       this.settle = (this.settle || 0) + STEP
       this.ended = this.settle > 0.88

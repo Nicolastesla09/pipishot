@@ -85,7 +85,7 @@ export async function googleButton(element, lang, onResult, deleteAccountId) {
       width,
       logo_alignment: 'left',
       text: deleteAccountId ? 'signin_with' : 'continue_with',
-      locale: lang,
+      locale: lang === 'zh' ? 'zh-CN' : lang,
     })
   } catch {
     if (element.isConnected) onResult({ error: 0 })

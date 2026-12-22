@@ -29,7 +29,8 @@ import { quakeState } from './hazards.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
-import { LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
+import { pickChatter } from './character.js'
+import { LANGS, LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -117,7 +118,7 @@ function updateSrBadge() {
 function applyLangUI() {
   syncLangPills()
   updateSrBadge()
-  document.documentElement.lang = lang
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
   document.title = t(lang, 'pageTitle')
   $('field').setAttribute('aria-label', t(lang, 'fieldAria'))
   $('scene').setAttribute('aria-label', t(lang, 'sceneAria'))
@@ -292,7 +293,7 @@ function updateHUD() {
   const supActive = game.supportActive
   if (game.supports !== lastSupports || supActive !== lastSupportActive) {
     const sup = $('support')
-    sup.querySelector('span').textContent = supActive ? 'ON' : String(game.supports)
+    sup.querySelector('span').textContent = supActive ? t(lang, 'supportOn') : String(game.supports)
     sup.classList.toggle('active', supActive)
     sup.classList.toggle('empty', game.supports <= 0 && !supActive)
     sup.setAttribute('aria-label', t(lang, 'supportAria', { n: game.supports }))
@@ -425,7 +426,7 @@ function drink() {
   const dInfo = game.lastDrink
   const notice = $('notice')
   notice.textContent = used
-    ? t(lang, 'drinkGain', { name: dInfo.name, effect: dInfo.effect })
+    ? '“' + pickChatter('drink', lang) + '” ' + dInfo.effect
     : game.bottles
       ? t(lang, 'drinkFull')
       : t(lang, 'drinkEmpty')
@@ -547,6 +548,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false) {
     bottles: data.run.bottles,
     bottleTypes: data.run.bottleTypes,
     supports: data.run.supports,
+    streak: data.run.streak,
     mop,
   })
   game.feedback = (event) => {
@@ -820,11 +822,16 @@ async function endOrRestart() {
   }
   startNewRun()
 }
+// The stickman's one-liner on the pause card: one per opening, re-picked only if the language changes.
+let idle = { lang: '', text: '' }
 function show(mode, keep = false) {
   // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
   if (!keep) {
     disarmNewRun()
-    if (mode === 'pause') pauseBoard = undefined
+    if (mode === 'pause') {
+      pauseBoard = undefined
+      idle = { lang: '', text: '' }
+    }
   }
   const scroll = keep ? modal.scrollTop : 0
   const oldName = keep && mode === 'ranking' ? $('nameInput') : null
@@ -840,6 +847,7 @@ function show(mode, keep = false) {
   currentDialog = mode
   const screen = {
     pause: () => pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
+      quip: idle.lang === lang ? idle.text : (idle = { lang, text: pickChatter('idle', lang) }).text,
       board: pauseBoard, cache: rankCache(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
@@ -1418,6 +1426,14 @@ const accountCopy = {
     deleteHelp: 'Se eliminarán tu perfil, tus sesiones y tus puntuaciones publicadas en Pew Shot. Conservarás tu cuenta de Google y tu progreso en este dispositivo.',
     verifyDelete: 'Verificar con Google para eliminar', cancel: 'Cancelar',
   },
+  zh: {
+    login: '登录 Pew Shot', name: '给你的火柴人起个名', retry: '重试',
+    publicName: '这个昵称可能会出现在世界排行榜上。',
+    retryError: '请求未完成，请重试。',
+    checking: '正在检查登录状态…', logout: '退出登录', delete: '删除 Pew Shot 账号',
+    deleteHelp: '将删除你在 Pew Shot 的资料、登录状态和已发布的成绩。你的 Google 账号和本机游戏进度不受影响。',
+    verifyDelete: '通过 Google 验证后删除', cancel: '取消',
+  },
 }
 const authText = key => accountCopy[lang][key]
 let accountMode
@@ -1442,7 +1458,8 @@ function showAccountGate(mode, error = false) {
   const closeX = '<button type="button" class="stepped tool" data-auth="cancel" aria-label="' + t(lang, 'close') + '">' + icon('close') + '</button>'
   const langPill = '<div class="seg-pill gate-lang" role="group" aria-label="' + t(lang, 'language') + '">' +
     '<button type="button" data-auth="en" aria-pressed="' + (lang === 'en') + '" title="English">EN</button>' +
-    '<button type="button" data-auth="es" aria-pressed="' + (lang === 'es') + '" title="Español">ES</button></div>'
+    '<button type="button" data-auth="es" aria-pressed="' + (lang === 'es') + '" title="Español">ES</button>' +
+    '<button type="button" data-auth="zh" lang="zh-CN" aria-pressed="' + (lang === 'zh') + '" title="中文">中文</button></div>'
   const googleSlot = '<div class="google-slot"><div id="googleButton"><span class="google-loading">' + t(lang, 'loadingSignIn') + '</span></div></div>'
   const errorText = '<p id="authError" class="auth-error" role="alert">' + (error ? authText('retryError') : '') + '</p>'
   const retryBtn = '<button type="button" class="stepped gate-retry" data-auth="retry"' + (error ? '' : ' hidden') + '>' + authText('retry') + '</button>'
@@ -1700,7 +1717,7 @@ accountGate?.addEventListener('click', e => {
     if (accountMode === 'unavailable') checkSession()
     else showAccountGate(accountMode)
   }
-  if (authAction === 'en' || authAction === 'es') {
+  if (LANGS.includes(authAction)) {
     setLanguage(authAction)
     showAccountGate(accountMode)
   }

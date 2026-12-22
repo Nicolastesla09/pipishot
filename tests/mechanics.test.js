@@ -447,7 +447,7 @@ test('anti-probe enforces minimum burst lock and shifts wind/bowl on repeated bu
   assert.equal(g.probed, true)
   assert.ok(g.level.windShift !== 0 || g.level.xShift !== 0)
   for (const lang of ['en', 'es']) {
-    assert.deepEqual(Object.keys(SPEECH[lang]).sort(), ['lose', 'win'])
+    assert.ok(SPEECH[lang].lose.length && SPEECH[lang].win.length)
   }
 })
 

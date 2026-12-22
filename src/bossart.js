@@ -154,7 +154,7 @@ export function drawBoss(b, m, game) {
     c.translate(0, -138 + torsoY)
     c.scale(pulse, pulse)
     oval(0, 0, 12.5, 12.5, isCatch ? '#e63344' : '#ffcb34', 0, '#1f1210', 2)
-    c.font = '900 17px "Be Vietnam Pro", sans-serif'
+    c.font = '900 17px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = isCatch ? '#fff' : '#241604'

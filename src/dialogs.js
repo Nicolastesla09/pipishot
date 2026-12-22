@@ -265,7 +265,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
         '" aria-pressed="' +
         (code === lang) +
         '">' +
-        code.toUpperCase() +
+        (code === 'zh' ? '中文' : code.toUpperCase()) +
         '</button>',
     ).join('') +
     '</div>'
@@ -287,6 +287,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     closeBtn(lang) +
     '</div>' +
     '<div class="menu-col">' +
+    (view.quip && !game.ended ? '<p class="idle-line">“' + view.quip + '”</p>' : '') +
     strip +
     button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
     '<div class="menu-actions">' +

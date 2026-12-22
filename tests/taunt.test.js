@@ -87,10 +87,10 @@ test('taunt: a shared cooldown, and boss or hurry lines are never replaced', () 
   }
 })
 
-test('taunt: eight lines of each kind in both languages', () => {
-  for (const lang of ['en', 'es'])
+test('taunt: plenty of lines of each kind in every language', () => {
+  for (const lang of ['en', 'es', 'zh'])
     for (const kind of ['tauntAim', 'tauntSelf']) {
-      assert.equal(new Set(CHATTER[lang][kind]).size, 8, `${lang}.${kind}`)
+      assert.ok(new Set(CHATTER[lang][kind]).size >= 20, `${lang}.${kind}`)
       assert.ok(pickChatter(kind, lang))
     }
 })

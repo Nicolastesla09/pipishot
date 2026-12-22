@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { RIM, clamp, effectiveShot, targetX, originOf } from './physics.js'
 
 let goldDotSprite, mintDotSprite
@@ -125,9 +126,11 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     )
     oval(ex, ey, 2.6, 2.6, '#fff')
     if (forecast.bounces > 0 || onTarget) {
-      const label = forecast.bounces > 0 ? `BANK ×${forecast.bounces}` : 'LOCKED'
+      const label = forecast.bounces > 0
+        ? t(game.lang, 'aimBank', { n: forecast.bounces })
+        : t(game.lang, 'aimLocked')
       c.save()
-      c.font = '800 10px "Be Vietnam Pro", sans-serif'
+      c.font = '800 10px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
       c.textAlign = 'center'
       c.strokeStyle = '#071d22dd'
       c.lineWidth = 3

@@ -1,3 +1,4 @@
+import { wrapSpeech } from './wrap.js'
 import { TANK, WIDTH, RIM, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving } from './physics.js'
 import { MOP_RETURN_TIME, MOP_PASSES } from './mop.js'
 import { brushes, stops } from './paint.js'
@@ -266,12 +267,13 @@ function drawSpeech(b, m, g, p) {
   const fontSize = Math.round(clamp(u * 0.135, 11, 14))
   c.save()
   c.globalAlpha = alpha
-  c.font = `800 ${fontSize}px "Be Vietnam Pro", sans-serif`
+  c.font = `800 ${fontSize}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
   const padX = 11,
     padY = 7
-  const tw = c.measureText(text).width
-  const bw = Math.min(w - 20, tw + padX * 2)
-  const bh = fontSize + padY * 2
+  const rows = wrapSpeech(text, Math.min(w - 20, 270) - padX * 2, (s) => c.measureText(s).width)
+  const lineH = fontSize + 4
+  const bw = Math.min(w - 20, Math.max(...rows.map((r) => c.measureText(r).width)) + padX * 2)
+  const bh = fontSize + padY * 2 + (rows.length - 1) * lineH
   const above = anchorY - bh - 12
   const sideX = Math.min(anchorX + 54, w - bw - 10)
   const beside = m.h <= 560 && m.w > m.h && g.level.rope &&
@@ -308,7 +310,8 @@ function drawSpeech(b, m, g, p) {
   // Text
   c.fillStyle = '#10242c'
   c.textBaseline = 'middle'
-  c.fillText(text, bx + padX, by + bh * 0.5 + 0.5, bw - padX * 2)
+  rows.forEach((row, i) =>
+    c.fillText(row, bx + padX, by + padY + fontSize * 0.5 + i * lineH + 0.5, bw - padX * 2))
   c.restore()
 }
 const bowlLightCache = new WeakMap()
@@ -496,7 +499,7 @@ export function draw(g) {
     const ty = m.Y(tp.y) - life * 32
     c.save()
     c.globalAlpha = life < 0.2 ? life / 0.2 : 1 - (life - 0.2) / 0.8
-    c.font = `900 ${Math.round(clamp(m.u * 0.16, 13, 18))}px "Be Vietnam Pro", sans-serif`
+    c.font = `900 ${Math.round(clamp(m.u * 0.16, 13, 18))}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
     c.textAlign = 'center'
     c.strokeStyle = '#0e1116dd'
     c.lineWidth = 4
