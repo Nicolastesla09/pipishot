@@ -3,187 +3,7 @@ export { contact }
 import { windAt } from './physics.js'
 import { prng } from './paint.js'
 import { drawNewRoom } from './rooms2.js'
-
-function drawProceduralRoom(c, b, w, h, seam, room) {
-  const { linear, radial, fill, stroke, box } = b
-  if (room === 4) {
-    // Desert sandstorm spa — sandstone arches, sunset dunes & ochre floor
-    c.fillStyle = linear(0, 0, 0, seam, '#592912', '#c86a2d', '#f2b163', '#f7cf86')
-    c.fillRect(0, 0, w, seam)
-    // Distant dunes
-    fill(
-      `M0 ${seam} L0 ${seam * 0.66} Q${w * 0.2} ${seam * 0.48} ${w * 0.46} ${seam * 0.64} Q${w * 0.72} ${seam * 0.44} ${w} ${seam * 0.62} L${w} ${seam} Z`,
-      linear(0, seam * 0.44, 0, seam, '#d8823c', '#9c4e1c'),
-    )
-    fill(
-      `M0 ${seam} L0 ${seam * 0.77} Q${w * 0.34} ${seam * 0.61} ${w * 0.66} ${seam * 0.78} Q${w * 0.88} ${seam * 0.68} ${w} ${seam * 0.74} L${w} ${seam} Z`,
-      linear(0, seam * 0.62, 0, seam, '#b96426', '#753712'),
-    )
-    // Glowing sun disc behind dust haze
-    c.fillStyle = radial(w * 0.66, seam * 0.34, 8, w * 0.66, seam * 0.34, w * 0.22, '#fff7ccbb', '#ffb14d38', '#ffb14d00')
-    c.fillRect(0, 0, w, seam)
-    // Sandstone side pilasters & upper frieze
-    const pillar = linear(0, 0, w * 0.08, 0, '#5a321a', '#a3673c', '#744221')
-    box(0, 0, w * 0.065, seam, 0, pillar)
-    box(w * 0.935, 0, w * 0.065, seam, 0, pillar)
-    c.fillStyle = '#6b3c1f'
-    c.fillRect(0, seam - 12, w, 12)
-    // Reflective terracotta sandstone floor
-    c.fillStyle = linear(0, seam, 0, h, '#8c532b', '#693c1d', '#3b2110')
-    c.fillRect(0, seam, w, h - seam)
-  } else if (room === 5) {
-    // Misty alpine mountain bathhouse
-    c.fillStyle = linear(0, 0, 0, seam, '#1d3242', '#4a6b7d', '#92aebd', '#c5d6dc')
-    c.fillRect(0, 0, w, seam)
-    // Layered mountain ridges
-    fill(
-      `M0 ${seam} L0 ${seam * 0.62} L${w * 0.16} ${seam * 0.38} L${w * 0.34} ${seam * 0.6} L${w * 0.56} ${seam * 0.3} L${w * 0.78} ${seam * 0.56} L${w * 0.93} ${seam * 0.35} L${w} ${seam * 0.54} L${w} ${seam} Z`,
-      linear(0, seam * 0.3, 0, seam, '#567587', '#354f5f'),
-    )
-    fill(
-      `M0 ${seam} L0 ${seam * 0.74} L${w * 0.24} ${seam * 0.56} L${w * 0.45} ${seam * 0.72} L${w * 0.7} ${seam * 0.52} L${w} ${seam * 0.7} L${w} ${seam} Z`,
-      linear(0, seam * 0.52, 0, seam, '#2f4958', '#1d323e'),
-    )
-    // Tall timber window mullions
-    c.fillStyle = '#1b2c36'
-    for (const fx of [0.22, 0.5, 0.78]) c.fillRect(w * fx - 4, 0, 8, seam)
-    c.fillRect(0, seam - 10, w, 10)
-    // Wet slate floor
-    c.fillStyle = linear(0, seam, 0, h, '#3a4e57', '#263740', '#162127')
-    c.fillRect(0, seam, w, h - seam)
-  } else if (room === 6) {
-    // Arctic ice chamber with glowing aurora borealis
-    c.fillStyle = linear(0, 0, 0, seam, '#041226', '#0a2946', '#164d6e', '#287a96')
-    c.fillRect(0, 0, w, seam)
-    // Aurora ribbons
-    const a1 = `M0 ${seam * 0.42} Q${w * 0.25} ${seam * 0.14} ${w * 0.52} ${seam * 0.32} T${w} ${seam * 0.22} L${w} ${seam * 0.46} Q${w * 0.65} ${seam * 0.52} ${w * 0.32} ${seam * 0.38} T0 ${seam * 0.58} Z`
-    fill(a1, linear(0, seam * 0.1, 0, seam * 0.58, '#4fffc800', '#4fffc878', '#22d4ff33', '#22d4ff00'))
-    // Distant glacial peaks
-    fill(
-      `M0 ${seam} L0 ${seam * 0.7} L${w * 0.14} ${seam * 0.5} L${w * 0.3} ${seam * 0.68} L${w * 0.48} ${seam * 0.46} L${w * 0.68} ${seam * 0.66} L${w * 0.85} ${seam * 0.44} L${w} ${seam * 0.65} L${w} ${seam} Z`,
-      linear(0, seam * 0.44, 0, seam, '#c9f3ff', '#5bb1cf', '#256c8f'),
-    )
-    // Frosted ice wall trim
-    c.fillStyle = '#89d7eb55'
-    c.fillRect(0, seam - 12, w, 12)
-    // Mirror ice floor
-    c.fillStyle = linear(0, seam, 0, h, '#78c9e0', '#3887ab', '#164a69')
-    c.fillRect(0, seam, w, h - seam)
-  } else if (room === 7) {
-    // Volcanic sauna — warm cedar slats & glowing basalt ember hearth
-    c.fillStyle = linear(0, 0, 0, seam, '#2b140d', '#4f2414', '#6b2e16', '#3d190f')
-    c.fillRect(0, 0, w, seam)
-    // Vertical warm cedar planks
-    c.fillStyle = '#0000001e'
-    const plank = Math.max(22, w / 28)
-    for (let x = 0; x < w; x += plank) c.fillRect(x, 0, 2, seam)
-    // Glowing lava-stone hearth glow near base of wall
-    c.fillStyle = radial(w * 0.5, seam * 0.92, 20, w * 0.5, seam * 0.88, w * 0.48, '#ff772266', '#ff441122', '#ff220000')
-    c.fillRect(0, seam * 0.3, w, seam * 0.7)
-    // Volcanic basalt lower dado band
-    c.fillStyle = linear(0, seam - 56, 0, seam, '#2d1c19', '#1e1210')
-    c.fillRect(0, seam - 56, w, 56)
-    c.fillStyle = '#ff6b2b66'
-    c.fillRect(0, seam - 58, w, 3)
-    // Heated dark slate floor
-    c.fillStyle = linear(0, seam, 0, h, '#3d241c', '#261510', '#160b08')
-    c.fillRect(0, seam, w, h - seam)
-  } else if (room === 8) {
-    // Windy rooftop terrace — twilight storm clouds & city skyline
-    c.fillStyle = linear(0, 0, 0, seam, '#0c192d', '#1d3556', '#3d5e80', '#69889e')
-    c.fillRect(0, 0, w, seam)
-    // Distant skyscrapers
-    const buildings = [
-      [0.02, 0.08, 0.44],
-      [0.11, 0.07, 0.56],
-      [0.2, 0.09, 0.38],
-      [0.31, 0.06, 0.5],
-      [0.4, 0.08, 0.62],
-      [0.52, 0.07, 0.42],
-      [0.62, 0.1, 0.54],
-      [0.75, 0.07, 0.4],
-      [0.84, 0.09, 0.52],
-      [0.93, 0.08, 0.46],
-    ]
-    for (const [fx, fw, fh] of buildings) {
-      const bx = w * fx,
-        bw = w * fw,
-        by = seam * fh
-      c.fillStyle = '#14263b'
-      c.fillRect(bx, by, bw, seam - by)
-      c.fillStyle = '#ffd98455'
-      for (let wy = by + 12; wy < seam - 20; wy += 16) {
-        for (let wx = bx + 7; wx < bx + bw - 9; wx += 11) {
-          if (((wx * 13 + wy * 7) | 0) % 5 > 1) c.fillRect(wx, wy, 4, 6)
-        }
-      }
-    }
-    // Glass parapet railing
-    c.fillStyle = '#9fd3f028'
-    c.fillRect(0, seam - 46, w, 46)
-    c.fillStyle = '#c4e6f899'
-    c.fillRect(0, seam - 48, w, 4)
-    // Wet concrete rooftop floor
-    c.fillStyle = linear(0, seam, 0, h, '#394a59', '#25323e', '#141d26')
-    c.fillRect(0, seam, w, h - seam)
-  } else if (room === 9) {
-    // Underground Billiards Hall — emerald felt panels, mahogany trim & brass pendant lamps
-    c.fillStyle = linear(0, 0, 0, seam, '#0c2820', '#123e31', '#0e3328', '#09221b')
-    c.fillRect(0, 0, w, seam)
-    // Framed emerald felt acoustic panels
-    const panelW = w * 0.28
-    for (let i = 0; i < 3; i++) {
-      const px = w * (0.06 + i * 0.3),
-        py = seam * 0.22,
-        ph = seam * 0.56
-      box(px, py, panelW, ph, 10, '#164d3c', '#5e3c1e', 4)
-    }
-    // Warm pendant lamp cones
-    for (const fx of [0.22, 0.5, 0.78]) {
-      const lx = w * fx
-      c.fillStyle = linear(lx, seam * 0.14, lx, seam, '#ffd87844', '#ffd87810', '#ffd87800')
-      c.beginPath()
-      c.moveTo(lx - 26, seam * 0.16)
-      c.lineTo(lx + 26, seam * 0.16)
-      c.lineTo(lx + w * 0.16, seam)
-      c.lineTo(lx - w * 0.16, seam)
-      c.closePath()
-      c.fill()
-      // Brass shade
-      stroke(`M${lx} 0 V${seam * 0.13}`, '#1a1410', 3)
-      fill(`M${lx - 32} ${seam * 0.17} Q${lx} ${seam * 0.08} ${lx + 32} ${seam * 0.17} Z`, '#c99732', '#47300d', 2)
-      fill(`M${lx - 24} ${seam * 0.17} h48 l-4 4 h-40 Z`, '#fff0b3')
-    }
-    // Mahogany wainscoting baseboard
-    c.fillStyle = linear(0, seam - 60, 0, seam, '#4d2b16', '#2e180c')
-    c.fillRect(0, seam - 60, w, 60)
-    c.fillStyle = '#c49238'
-    c.fillRect(0, seam - 62, w, 3)
-    // Glossy dark marble floor
-    c.fillStyle = linear(0, seam, 0, h, '#1d302a', '#121f1c', '#09100e')
-    c.fillRect(0, seam, w, h - seam)
-  }
-
-  // Subtle floor tile grid perspective lines on procedural rooms
-  c.save()
-  c.strokeStyle = room === 6 ? '#ffffff28' : '#ffffff12'
-  c.lineWidth = 1
-  for (let i = 1; i <= 4; i++) {
-    const fy = seam + (h - seam) * (i / 5)
-    c.beginPath()
-    c.moveTo(0, fy)
-    c.lineTo(w, fy)
-    c.stroke()
-  }
-  const vanishX = w * 0.5
-  for (let i = -5; i <= 5; i++) {
-    c.beginPath()
-    c.moveTo(vanishX + i * w * 0.09, seam)
-    c.lineTo(vanishX + i * w * 0.23, h)
-    c.stroke()
-  }
-  c.restore()
-}
+import { filmGrain } from './materials.js'
 
 // Each background has its own wall-floor junction.
 // Use the same vanishing line at every window size.
@@ -192,10 +12,8 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
   b.c.fillStyle = '#245f5c'
   b.c.fillRect(0, 0, w, h)
   const seam = Math.round(floor - scale * 0.6)
-  if (room >= 10) {
+  if (room >= 4) {
     drawNewRoom(c, w, h, seam, floor, room)
-  } else if (room >= 4) {
-    drawProceduralRoom(c, b, w, h, seam, room)
   } else {
     if (!img.naturalWidth) return
     const upright = !room && img.naturalHeight > img.naturalWidth
@@ -216,17 +34,17 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
       c.fillRect(0, 0, w, h)
     }
   }
+  // HUD scrim and vignette. Photographic rooms keep their teal grade; code-painted rooms get a
+  // neutral, lighter one so their own colour temperature survives.
+  const painted = room < 4
   c.fillStyle = b.linear(
     0,
     0,
     0,
     h,
-    [0, '#04181ac2'],
-    [0.19, '#071c1f10'],
-    [0.44, '#071c1f00'],
-    [floor / h, '#031b2005'],
-    [Math.max(floor / h, 0.82), '#051f2a59'],
-    [1, '#031117ed'],
+    ...(painted
+      ? [[0, '#04181ac2'], [0.19, '#071c1f10'], [0.44, '#071c1f00'], [floor / h, '#031b2005'], [Math.max(floor / h, 0.82), '#051f2a59'], [1, '#031117ed']]
+      : [[0, '#080b10b8'], [0.19, '#080b1010'], [0.44, '#080b1000'], [floor / h, '#080b1000'], [Math.max(floor / h, 0.82), '#080b104d'], [1, '#07090de0']]),
   )
   c.fillRect(0, 0, w, h)
   c.fillStyle = b.radial(
@@ -236,10 +54,12 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
     w * 0.5,
     h * 0.51,
     Math.max(w, h) * 0.65,
-    '#00182000',
-    '#00101f40',
+    painted ? '#00182000' : '#06080c00',
+    painted ? '#00101f40' : '#06080c58',
   )
   c.fillRect(0, 0, w, h)
+  // Very light film grain ties painted and code-painted rooms together.
+  filmGrain(c, painted ? 0.016 : 0.022)
 }
 
 export function sunlight(b, m, t, room, level) {

@@ -370,6 +370,17 @@ function ceilingArt(bm, sx, sy, reach, seed, ctx) {
         c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.38)' : 'rgba(86,70,50,0.2)'
         c.fillRect(rnd() * L, -reach + rnd() * (reach - lower), 1, 1)
       }
+      // Uneven wear, then shade toward the ceiling so the slab sits in the room's light.
+      for (let i = Math.min(60, Math.round((L * reach) / 2600)); i > 0; i--) {
+        const x = rnd() * L,
+          y = -reach + rnd() * (reach - lower),
+          r = u * (0.12 + rnd() * 0.35)
+        const tone = rnd() < 0.5 ? '70,52,34' : '255,246,228'
+        c.fillStyle = radial(x, y, 0, x, y, r, `rgba(${tone},0.1)`, `rgba(${tone},0)`)
+        c.fillRect(x - r, Math.max(-reach, y - r), r * 2, Math.min(r * 2, -lower - y + r))
+      }
+      c.fillStyle = linear(0, -reach, 0, -lower, 'rgba(9,10,14,0.78)', 'rgba(9,10,14,0.5)', 'rgba(9,10,14,0.2)')
+      c.fillRect(0, -reach, L, reach - lower)
       c.fillStyle = 'rgba(40,28,14,0.55)'
       c.fillRect(0, -lower - 1.6, L, 1.6)
       c.fillStyle = 'rgba(255,255,255,0.45)'

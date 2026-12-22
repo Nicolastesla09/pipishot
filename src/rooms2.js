@@ -1,9 +1,12 @@
-// Ten more painted backdrops (rooms 10-19). Everything here is drawn once into the static backdrop
+// Code-painted backdrops: rooms 10-19 below, plus the shared compositor for every code-painted
+// room (4-39). Everything here is drawn once into the static backdrop
 // layer (zero per-frame cost). Each room paints its wall into an offscreen canvas first, so the same
 // bitmap can be mirrored into the floor as a soft reflection; all sizes derive from the wall height S
 // and a unit u (= min(S, 0.55 w)) so the same art reads in landscape and in tall portrait framing.
 import { brushes, prng } from './paint.js'
 import { additionalRooms } from './office-and-rooms.js'
+import { EARLY_ROOMS } from './rooms1.js'
+import { occlude, grain, mottle, masonry, block, cylinder, shade, pool } from './materials.js'
 import { ROOM_DETAIL } from './roomdetail.js'
 
 const TAU = Math.PI * 2
@@ -98,11 +101,21 @@ function circusWall(b, w, S, u, rnd) {
     c.lineTo(xa, S)
     c.lineTo(xb, S)
     c.closePath()
-    c.fillStyle = i % 2 ? '#f0e0b8' : '#c3252d'
+    c.fillStyle = i % 2 ? '#c4b498' : '#843034'
     c.fill()
     c.fillStyle = b.linear(xa, 0, xb, 0, '#00000040', '#00000000', '#ffffff1c')
     c.fill()
   }
+  mottle(b, rnd, 0, 0, w, S * 0.5, Math.round(w / 9), 12, u * 0.2, ['#2a1408', '#f0e0c0'], 0.16)
+  grain(c, 0, 0, w, S * 0.5, 0.22, 1.5)
+  c.strokeStyle = '#2a120c55'
+  c.lineWidth = 1.2
+  c.beginPath()
+  for (let i = 0; i <= n; i++) {
+    c.moveTo(ax, ay)
+    c.lineTo(x0 + i * step, S)
+  }
+  c.stroke()
   // Canvas lit from the ring below, dark up in the peak.
   c.fillStyle = b.linear(0, 0, 0, S, '#12040acc', '#12040a66', '#12040a00', '#ffcc7a22')
   c.fillRect(0, 0, w, S)
@@ -113,21 +126,22 @@ function circusWall(b, w, S, u, rnd) {
     tiers = 4
   c.fillStyle = b.linear(0, top - 6, 0, top + tier * tiers, '#2b0c14', '#14050b')
   c.fillRect(0, top - 6, w, tier * tiers + 8)
-  const skin = ['#e9b88e', '#c98d64', '#8d5c3c', '#f2cba6']
-  const shirt = ['#3f7ad8', '#e2b83c', '#34a86c', '#cb4a7e', '#7050c8', '#ebebf0', '#e0663a']
+  const skin = ['#a88064', '#8c6448', '#644430', '#b49078']
+  const shirt = ['#3c4c68', '#80703c', '#3c5c4c', '#6c3c4c', '#4c4060', '#8c8880', '#7c4830', '#2c2c34', '#2c2c34']
   for (let t = 0; t < tiers; t++) {
     const y = top + t * tier,
       sp = tier * 0.66
     for (let x = (t % 2) * sp * 0.5 + 4; x < w; x += sp) {
       if (rnd() < 0.08) continue
-      const jx = x + rnd() * 3
+      const jx = x + rnd() * 5
+      const lift = rnd() * tier * 0.12
       c.fillStyle = pick(rnd, shirt)
       c.beginPath()
-      c.roundRect(jx - tier * 0.2, y + tier * 0.34, tier * 0.4, tier * 0.5, tier * 0.14)
+      c.roundRect(jx - tier * 0.26, y + tier * 0.36 - lift, tier * 0.52, tier * 0.5 + lift, tier * 0.22)
       c.fill()
       c.fillStyle = pick(rnd, skin)
       c.beginPath()
-      c.arc(jx, y + tier * 0.25, tier * 0.15, 0, TAU)
+      c.arc(jx, y + tier * 0.25 - lift, tier * 0.14, 0, TAU)
       c.fill()
     }
     c.fillStyle = b.linear(0, y + tier * 0.55, 0, y + tier, '#80182233', '#7a1620', '#3c0a12')
@@ -137,6 +151,10 @@ function circusWall(b, w, S, u, rnd) {
   }
   c.fillStyle = b.linear(0, top, 0, top + tier * tiers, '#0000004a', '#00000010', '#00000038')
   c.fillRect(0, top, w, tier * tiers)
+  // Distance haze over the crowd: smoky light, low contrast.
+  c.fillStyle = '#4a2c2670'
+  c.fillRect(0, top - 6, w, tier * tiers + 6)
+  mottle(b, rnd, 0, top, w, tier * tiers, Math.round(w / 26), 16, u * 0.2, ['#140808', '#e0b080'], 0.2)
   // Performers' entrance: gold arch, velvet curtain drawn aside.
   const cx = w * 0.5,
     aw = Math.max(u * 0.44, 90),
@@ -174,7 +192,7 @@ function circusWall(b, w, S, u, rnd) {
     c.stroke()
   }
   c.restore()
-  c.strokeStyle = '#e8b64a'
+  c.strokeStyle = '#a8884c'
   c.lineWidth = 3.5
   c.beginPath()
   c.moveTo(cx - aw / 2, base)
@@ -200,10 +218,10 @@ function circusWall(b, w, S, u, rnd) {
       const t = i / bulbs
       const x = w * t,
         y = (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * (ym * 2 - y0) + t * t * y0
-      glow(b, x, y + 4, 13, '#ffd27a', 0.55)
+      glow(b, x, y + 4, 10, '#ffc878', 0.34)
       c.fillStyle = '#fff6c8'
       c.beginPath()
-      c.arc(x, y + 3, 2.1, 0, TAU)
+      c.arc(x, y + 3, 1.6, 0, TAU)
       c.fill()
     }
   }
@@ -211,13 +229,15 @@ function circusWall(b, w, S, u, rnd) {
   const ch = S * 0.1,
     cw = Math.max(14, u * 0.085)
   for (let x = 0, i = 0; x < w; x += cw, i++) {
-    c.fillStyle = i % 2 ? '#f6ecd4' : '#d02a34'
+    c.fillStyle = i % 2 ? '#b8ac94' : '#80282e'
     c.fillRect(x, S - ch, cw + 0.5, ch)
   }
   c.fillStyle = b.linear(0, S - ch, 0, S, '#ffffff44', '#00000000', '#00000066')
   c.fillRect(0, S - ch, w, ch)
-  c.fillStyle = '#ffe9a8'
+  c.fillStyle = '#c0a46c'
   c.fillRect(0, S - ch - 2, w, 2.5)
+  mottle(b, rnd, 0, S - ch, w, ch, Math.round(w / 14), 4, ch, ['#1c0c04'], 0.3)
+  grain(c, 0, S - ch, w, ch, 0.22)
   c.fillStyle = '#00000044'
   c.fillRect(0, S - ch - 5, w, 3)
   // Two crossing spotlights.
@@ -231,7 +251,7 @@ function circusWall(b, w, S, u, rnd) {
 }
 function circusFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  c.fillStyle = b.linear(0, S, 0, h, '#c9985c', '#a67845', '#6e4b29', '#3a2614')
+  c.fillStyle = b.linear(0, S, 0, h, '#9c7c5a', '#806244', '#584029', '#322416')
   c.fillRect(0, S, w, h - S)
   mid()
   speckle(c, rnd, 0, S, w, h - S, Math.min(2600, w * 2), ['#00000022', '#ffe9b822', '#7a53301f'], 1.5)
@@ -243,7 +263,7 @@ function circusFloor(b, w, h, S, F, u, rnd, mid) {
   c.stroke()
   c.save()
   c.globalCompositeOperation = 'lighter'
-  glow(b, w * 0.58, S + (F - S) * 0.6, u * 1.1, '#fff0b8', 0.28)
+  glow(b, w * 0.58, S + (F - S) * 0.6, u * 1.1, '#fff0c8', 0.16)
   glow(b, w * 0.36, S + (F - S) * 0.6, u * 0.8, '#bfe4ff', 0.18)
   c.restore()
 }
@@ -707,14 +727,14 @@ function spaceshipFloor(b, w, h, S, F, u, rnd, mid) {
   for (const k of [-3, 3]) {
     const x0 = w * 0.5 + k * w * 0.03,
       x1 = w * 0.5 + k * w * 0.2
-    c.strokeStyle = '#35e0ff55'
+    c.strokeStyle = '#35e0ff28'
     c.lineWidth = 7
     c.beginPath()
     c.moveTo(x0, S)
     c.lineTo(x1, h)
     c.stroke()
-    c.strokeStyle = '#c9f8ff'
-    c.lineWidth = 1.6
+    c.strokeStyle = '#c9f8ff70'
+    c.lineWidth = 1.4
     c.stroke()
   }
   beam(b, w * 0.5, S * 0.1, w * 0.5, F + 20, u * 0.2, u * 0.9, '#8ad8ff', 0.18)
@@ -727,7 +747,7 @@ function iceWall(b, w, S, u, rnd) {
   const { c } = b
   c.fillStyle = b.linear(0, 0, 0, S, '#051630', '#0c3a68', '#1c6c9c', '#6bc4e2')
   c.fillRect(0, 0, w, S)
-  glow(b, w * 0.55, S * 0.78, Math.max(w * 0.5, S), '#c9f6ff', 0.5)
+  glow(b, w * 0.55, S * 0.78, Math.max(w * 0.4, S * 0.8), '#c9f6ff', 0.3)
   // Cavern walls made of faceted translucent ice slabs.
   for (const side of [-1, 1]) {
     const edge = side < 0 ? 0 : w,
@@ -750,6 +770,21 @@ function iceWall(b, w, S, u, rnd) {
       c.stroke()
     }
   }
+  mottle(b, rnd, 0, 0, w, S, Math.round(w / 5), 10, u * 0.24, ['#04203c', '#e0f6ff', '#2c6c90'], 0.24)
+  for (let i = 0; i < w / 14; i++) {
+    const x = rnd() * w,
+      y = rnd() * S,
+      s = u * rr(rnd, 0.03, 0.12)
+    c.beginPath()
+    c.moveTo(x, y - s)
+    c.lineTo(x + s * 0.5, y + s * rr(rnd, -0.2, 0.3))
+    c.lineTo(x + s * 0.1, y + s)
+    c.lineTo(x - s * 0.45, y + s * 0.2)
+    c.closePath()
+    c.fillStyle = al(rnd() > 0.5 ? '#d8f4ff' : '#06284a', 0.13)
+    c.fill()
+  }
+  grain(c, 0, 0, w, S, 0.12, 2)
   // Frozen strata across the back wall.
   c.save()
   c.globalAlpha = 0.5
@@ -854,7 +889,7 @@ function iceFloor(b, w, h, S, F, u, rnd, mid) {
   c.fillRect(0, S, w, (h - S) * 0.35)
   c.save()
   c.globalCompositeOperation = 'lighter'
-  glow(b, w * 0.6, S + (F - S) * 0.5, u * 1.0, '#e8fcff', 0.3)
+  glow(b, w * 0.6, S + (F - S) * 0.5, u * 1.0, '#e8fcff', 0.16)
   c.restore()
 }
 
@@ -898,6 +933,8 @@ function jungleWall(b, w, S, u, rnd) {
       x += ww
     }
   }
+  mottle(b, rnd, 0, 0, w, S, Math.round(w / 5), 6, u * 0.16, ['#101810', '#a8a488', '#4c6434', '#6c5c3c'], 0.3)
+  grain(c, 0, 0, w, S, 0.24, 1.6)
   // Carved relief frieze: framed squares with spirals and stepped fret.
   const fy = S * 0.2,
     fh = rowH * 0.85
@@ -1218,136 +1255,147 @@ function neonStroke(b, draw, col, scale = 1) {
   c.save()
   c.lineCap = c.lineJoin = 'round'
   c.globalCompositeOperation = 'lighter'
-  for (const [lw, a] of [[16, 0.1], [9, 0.2], [4.5, 0.45]]) {
+  for (const [lw, a] of [[22, 0.04], [12, 0.08], [6, 0.18]]) {
     c.strokeStyle = al(col, a)
     c.lineWidth = lw * scale
     c.beginPath()
     draw()
     c.stroke()
   }
-  c.restore()
-  c.save()
-  c.lineCap = c.lineJoin = 'round'
-  c.strokeStyle = '#fff'
-  c.lineWidth = 1.8 * scale
+  c.globalCompositeOperation = 'source-over'
+  c.strokeStyle = col
+  c.lineWidth = 3 * scale
   c.beginPath()
   draw()
   c.stroke()
+  c.strokeStyle = '#fff6f0b0'
+  c.lineWidth = scale
+  c.stroke()
   c.restore()
+}
+function arcadeCabinet(b, rnd, x, S, cw, ch, col) {
+  const { c } = b
+  const y0 = S - ch
+  shade(b, x + cw * 0.62, S, cw * 0.85, cw * 0.14, 0.7)
+  // Side panel gives the box its depth.
+  const outline = (dx) => {
+    c.beginPath()
+    c.moveTo(x + dx + cw * 0.06, S)
+    c.lineTo(x + dx + cw * 0.04, y0 + ch * 0.14)
+    c.lineTo(x + dx + cw * 0.14, y0)
+    c.lineTo(x + dx + cw * 0.86, y0)
+    c.lineTo(x + dx + cw * 0.96, y0 + ch * 0.14)
+    c.lineTo(x + dx + cw * 0.94, S)
+    c.closePath()
+  }
+  outline(cw * 0.12)
+  c.fillStyle = '#08070b'
+  c.fill()
+  outline(0)
+  c.fillStyle = b.linear(x, 0, x + cw, 0, '#2c2832', '#1d1a22', '#121016')
+  c.fill()
+  c.strokeStyle = '#6a647855'
+  c.lineWidth = 1
+  c.stroke()
+  // Backlit marquee.
+  block(b, x + cw * 0.15, y0 + ch * 0.035, cw * 0.7, ch * 0.085, al(col, 0.75), { shadow: 0 })
+  c.fillStyle = '#f4ecdcb0'
+  c.fillRect(x + cw * 0.24, y0 + ch * 0.065, cw * 0.52 * rr(rnd, 0.6, 1), ch * 0.022)
+  // CRT in a recessed bezel: a horizon, a few sprites, scanlines and glass glare.
+  const sx = x + cw * 0.17,
+    sy = y0 + ch * 0.19,
+    sw = cw * 0.66,
+    sh = ch * 0.3
+  block(b, sx - cw * 0.06, sy - ch * 0.025, sw + cw * 0.12, sh + ch * 0.05, '#07060a', { r: 4, shadow: 0 })
+  c.fillStyle = b.linear(0, sy, 0, sy + sh, '#131c30', al(col, 0.45), '#14121c')
+  c.fillRect(sx, sy, sw, sh)
+  c.fillStyle = '#e8e4d0c0'
+  for (let k = 0; k < 6; k++) c.fillRect(sx + 3 + rnd() * (sw - 9), sy + 3 + rnd() * (sh * 0.55), 3 + rnd() * 3, 3)
+  c.fillStyle = al(col, 0.8)
+  c.fillRect(sx + sw * rr(rnd, 0.2, 0.7), sy + sh * 0.8, sw * 0.14, sh * 0.08)
+  c.fillStyle = '#00000038'
+  for (let yy = sy; yy < sy + sh; yy += 3) c.fillRect(sx, yy, sw, 1)
+  c.fillStyle = b.linear(sx, sy, sx + sw, sy + sh, '#ffffff30', '#ffffff00', '#ffffff00')
+  c.fillRect(sx, sy, sw, sh)
+  // Control deck, joystick, buttons, coin door.
+  block(b, x, y0 + ch * 0.56, cw, ch * 0.075, '#34303c', { r: 3, shadow: 0 })
+  c.strokeStyle = '#b8bcc4'
+  c.lineWidth = 2
+  c.beginPath()
+  c.moveTo(x + cw * 0.28, y0 + ch * 0.575)
+  c.lineTo(x + cw * 0.27, y0 + ch * 0.535)
+  c.stroke()
+  b.oval(x + cw * 0.27, y0 + ch * 0.53, cw * 0.04, cw * 0.04, '#a84848')
+  for (const [k, bc] of [[0.55, '#c4a458'], [0.67, '#5c8ca8'], [0.79, '#a85c78']]) b.oval(x + cw * k, y0 + ch * 0.59, cw * 0.035, cw * 0.022, bc)
+  block(b, x + cw * 0.33, y0 + ch * 0.72, cw * 0.34, ch * 0.18, '#26232c', { r: 2, shadow: 0 })
+  c.fillStyle = '#c89058'
+  c.fillRect(x + cw * 0.41, y0 + ch * 0.76, cw * 0.035, ch * 0.04)
+  c.fillRect(x + cw * 0.56, y0 + ch * 0.76, cw * 0.035, ch * 0.04)
+  glow(b, x + cw / 2, sy + sh * 0.7, cw * 0.95, col, 0.26)
 }
 function arcadeWall(b, w, S, u, rnd) {
   const { c } = b
-  c.fillStyle = b.linear(0, 0, 0, S, '#090512', '#160a2a', '#10061e')
+  masonry(b, rnd, 0, 0, w, S, u * 0.13, u * 0.05, ['#3a2c34', '#44323a', '#31262e', '#4a3840'], { grout: '#17121a', gap: 1.8, lit: 0.07 })
+  mottle(b, rnd, 0, 0, w, S, Math.round(w / 14), 14, u * 0.22, ['#000000', '#8c6c80'], 0.2)
+  grain(c, 0, 0, w, S, 0.16)
+  c.fillStyle = b.linear(0, 0, 0, S, '#05040a98', '#05040a10', '#05040a30')
   c.fillRect(0, 0, w, S)
-  // Faint brick pattern.
-  c.strokeStyle = '#ffffff0b'
-  c.lineWidth = 1
-  c.beginPath()
-  const bh = S * 0.05
-  for (let y = 0, r = 0; y < S; y += bh, r++) {
-    c.moveTo(0, y)
-    c.lineTo(w, y)
-    for (let x = (r % 2) * bh * 1.2; x < w; x += bh * 2.4) {
-      c.moveTo(x, y)
-      c.lineTo(x, y + bh)
-    }
-  }
-  c.stroke()
-  c.save()
-  c.globalCompositeOperation = 'lighter'
-  glow(b, w * 0.25, S * 0.25, u * 0.9, '#ff2fae', 0.2)
-  glow(b, w * 0.75, S * 0.3, u * 0.9, '#22d8ff', 0.2)
-  c.restore()
-  // Neon signs.
   const sc = Math.max(0.7, Math.min(1.3, u / 300))
-  const sx = (fx) => w * fx
   const signs = [
-    [0.15, 0.24, '#ff2fae', (x, y) => { c.moveTo(x + 36 * sc, y); c.arc(x, y, 36 * sc, 0, TAU); c.moveTo(x + 20 * sc, y); c.arc(x, y, 20 * sc, 0, TAU) }],
-    [0.34, 0.26, '#22d8ff', (x, y) => { const s = sc; c.moveTo(x - 6 * s, y - 36 * s); c.lineTo(x - 22 * s, y + 4 * s); c.lineTo(x - 2 * s, y + 4 * s); c.lineTo(x - 10 * s, y + 36 * s); c.lineTo(x + 22 * s, y - 8 * s); c.lineTo(x + 2 * s, y - 8 * s); c.closePath() }],
-    [0.66, 0.24, '#ffe84a', (x, y) => { const s = 34 * sc; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * 2 * TAU) / 5; i ? c.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s) : c.moveTo(x + Math.cos(a) * s, y + Math.sin(a) * s) } c.closePath() }],
-    [0.85, 0.27, '#5dff9a', (x, y) => { for (let i = 0; i <= 24; i++) { const px = x - 46 * sc + (92 * sc * i) / 24, py = y + Math.sin(i * 0.9) * 14 * sc; i ? c.lineTo(px, py) : c.moveTo(px, py) } }],
-    [0.5, 0.14, '#ff9a2a', (x, y) => { c.moveTo(x - u * 0.36, y); c.lineTo(x + u * 0.36, y); c.moveTo(x - u * 0.26, y + 8 * sc); c.lineTo(x + u * 0.26, y + 8 * sc) }],
+    [0.18, 0.25, '#c87098', (x, y) => { c.moveTo(x + 34 * sc, y); c.arc(x, y, 34 * sc, 0, TAU); c.moveTo(x + 18 * sc, y); c.arc(x, y, 18 * sc, 0, TAU) }],
+    [0.38, 0.27, '#70a8bc', (x, y) => { const s = sc; c.moveTo(x - 6 * s, y - 34 * s); c.lineTo(x - 20 * s, y + 4 * s); c.lineTo(x - 2 * s, y + 4 * s); c.lineTo(x - 10 * s, y + 34 * s); c.lineTo(x + 20 * s, y - 8 * s); c.lineTo(x + 2 * s, y - 8 * s); c.closePath() }],
+    [0.64, 0.25, '#c8a868', (x, y) => { const s = 32 * sc; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * 2 * TAU) / 5; i ? c.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s) : c.moveTo(x + Math.cos(a) * s, y + Math.sin(a) * s) } c.closePath() }],
+    [0.83, 0.28, '#78b098', (x, y) => { for (let i = 0; i <= 24; i++) { const px = x - 40 * sc + (80 * sc * i) / 24, py = y + Math.sin(i * 0.9) * 12 * sc; i ? c.lineTo(px, py) : c.moveTo(px, py) } }],
   ]
-  for (const [fx, fy, col, draw] of signs) neonStroke(b, () => draw(sx(fx), S * fy), col, sc)
-  // Cabinets lined up along the wall.
-  const cw = Math.max(u * 0.3, 64),
-    ch = S * 0.58,
-    gap = cw * 0.16
-  const cols = ['#ff2fae', '#22d8ff', '#ffe84a', '#5dff9a', '#b36bff']
-  let i = 0
-  for (let x = (w % (cw + gap)) / 2 + gap; x < w - cw * 0.5; x += cw + gap, i++) {
-    const col = cols[i % cols.length],
-      y0 = S - ch
-    c.beginPath()
-    c.moveTo(x + cw * 0.06, S)
-    c.lineTo(x + cw * 0.02, y0 + ch * 0.12)
-    c.lineTo(x + cw * 0.18, y0)
-    c.lineTo(x + cw * 0.82, y0)
-    c.lineTo(x + cw * 0.98, y0 + ch * 0.12)
-    c.lineTo(x + cw * 0.94, S)
-    c.closePath()
-    c.fillStyle = b.linear(x, 0, x + cw, 0, '#0a0614', '#241440', '#0a0614')
-    c.fill()
-    c.strokeStyle = al(col, 0.7)
-    c.lineWidth = 1.4
-    c.stroke()
-    // Marquee, screen and control deck.
-    c.fillStyle = al(col, 0.85)
-    c.fillRect(x + cw * 0.2, y0 + ch * 0.03, cw * 0.6, ch * 0.07)
-    const scx = x + cw * 0.12,
-      scy = y0 + ch * 0.16,
-      scw = cw * 0.76,
-      sch = ch * 0.34
-    c.fillStyle = b.linear(0, scy, 0, scy + sch, al(col, 0.55), al('#0a0614', 0.95))
-    c.fillRect(scx, scy, scw, sch)
-    c.fillStyle = al(col, 0.9)
-    for (let k = 0; k < 7; k++) {
-      const bx = scx + 4 + rnd() * (scw - 12),
-        by = scy + 4 + rnd() * (sch - 12)
-      c.fillRect(bx, by, 5, 5)
-    }
-    c.fillStyle = '#05030a'
-    c.beginPath()
-    c.moveTo(x + cw * 0.04, y0 + ch * 0.58)
-    c.lineTo(x + cw * 0.96, y0 + ch * 0.58)
-    c.lineTo(x + cw * 0.9, y0 + ch * 0.68)
-    c.lineTo(x + cw * 0.1, y0 + ch * 0.68)
-    c.fill()
-    c.fillStyle = col
-    c.beginPath()
-    c.arc(x + cw * 0.3, y0 + ch * 0.6, 3, 0, TAU)
-    c.arc(x + cw * 0.64, y0 + ch * 0.6, 2.4, 0, TAU)
-    c.arc(x + cw * 0.74, y0 + ch * 0.6, 2.4, 0, TAU)
-    c.fill()
-    c.save()
-    c.globalCompositeOperation = 'lighter'
-    glow(b, x + cw / 2, scy + sch * 0.5, cw * 0.9, col, 0.22)
-    c.restore()
-    c.fillStyle = al(col, 0.3)
-    c.fillRect(x + cw * 0.46, y0 + ch * 0.72, 2, ch * 0.28)
+  for (const [fx, fy, col, draw] of signs) {
+    glow(b, w * fx, S * fy, u * 0.48, col, 0.3)
+    neonStroke(b, () => draw(w * fx, S * fy), col, sc * 0.9)
   }
-  // Floor skirting lit in magenta.
-  c.fillStyle = '#ff2fae'
-  c.fillRect(0, S - 3, w, 3)
-  c.save()
-  c.globalCompositeOperation = 'lighter'
-  c.fillStyle = b.linear(0, S - 22, 0, S, '#ff2fae00', '#ff2fae55')
-  c.fillRect(0, S - 22, w, 22)
-  c.restore()
+  const cw = Math.max(u * 0.27, 60),
+    ch = S * 0.56,
+    gap = cw * 0.34
+  const cols = ['#c05a84', '#4896b4', '#c89c4c', '#60a874', '#8c6cb4']
+  let i = 0
+  for (let x = (w % (cw + gap)) / 2 + gap / 2; x < w - cw * 0.5; x += cw + gap, i++) {
+    arcadeCabinet(b, rnd, x, S, cw, ch * rr(rnd, 0.92, 1.04), cols[i % cols.length])
+  }
+  // Skirting board with a thin warm-pink strip light.
+  block(b, -4, S - 7, w + 8, 7, '#17131c', { shadow: 0 })
+  c.fillStyle = '#b86890'
+  c.fillRect(0, S - 8, w, 1.6)
 }
 function arcadeFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  c.fillStyle = b.linear(0, S, 0, h, '#1c0c34', '#0e0620', '#06020f')
+  c.fillStyle = b.linear(0, S, 0, h, '#2e2634', '#221c2a', '#100d16')
   c.fillRect(0, S, w, h - S)
   mid()
-  speckle(c, rnd, 0, S, w, h - S, Math.min(1400, w), ['#ff2fae26', '#22d8ff26', '#ffe84a1a'], 2)
-  c.save()
-  c.globalCompositeOperation = 'lighter'
-  floorGrid(c, w, h, S, 7, 10, w * 0.13, w * 0.5, '#ff2fae2c', 5, 1.7, 0.25)
-  floorGrid(c, w, h, S, 7, 10, w * 0.13, w * 0.5, '#ff7ad8b0', 1, 1.7, 0.25)
-  glow(b, w * 0.3, S + (F - S) * 0.4, u * 1.0, '#22d8ff', 0.2)
-  glow(b, w * 0.7, S + (F - S) * 0.5, u * 1.0, '#ff2fae', 0.2)
-  c.restore()
+  // Classic arcade carpet: small muted shapes, larger toward the camera.
+  const cols = ['#8c5474', '#54788c', '#a08454', '#5c7c68']
+  for (let i = 0; i < Math.min(900, w * 0.8); i++) {
+    const t = Math.pow(rnd(), 1.3),
+      y = S + (h - S) * t,
+      x = rnd() * w,
+      s = 1.6 + 8 * t
+    c.strokeStyle = al(pick(rnd, cols), 0.4)
+    c.lineWidth = 0.6 + 1.6 * t
+    c.beginPath()
+    if (i % 3 === 0) c.ellipse(x, y, s, s * 0.35, 0, 0, TAU)
+    else if (i % 3 === 1) {
+      c.moveTo(x - s, y)
+      c.lineTo(x - s * 0.3, y - s * 0.3)
+      c.lineTo(x + s * 0.3, y + s * 0.1)
+      c.lineTo(x + s, y - s * 0.2)
+    } else {
+      c.moveTo(x, y - s * 0.35)
+      c.lineTo(x + s * 0.8, y + s * 0.3)
+      c.lineTo(x - s * 0.8, y + s * 0.3)
+      c.closePath()
+    }
+    c.stroke()
+  }
+  grain(c, 0, S, w, h - S, 0.22, 1.5, 1)
+  pool(b, w * 0.3, S + (F - S) * 0.45, u * 1.0, u * 0.18, '#60b0d0', 0.24)
+  pool(b, w * 0.7, S + (F - S) * 0.5, u * 1.0, u * 0.18, '#d86c9c', 0.24)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1701,24 +1749,25 @@ function moonFloor(b, w, h, S, F, u, rnd, mid) {
   c.restore()
 }
 
+// `sat` cuts the saturation of the older, brighter palettes once the room is composed.
 export const NEW_ROOMS = [
-  { wall: circusWall, floor: circusFloor, refl: 0.2, rd: 0.5, fade: '#4a321a' },
-  { wall: rooftopWall, floor: rooftopFloor, refl: 0.32, rd: 0.55, fade: '#1a2034' },
-  { wall: subwayWall, floor: subwayFloor, refl: 0.24, rd: 0.55, fade: '#6a675e' },
-  { wall: spaceshipWall, floor: spaceshipFloor, refl: 0.42, rd: 0.6, fade: '#0f1626' },
-  { wall: iceWall, floor: iceFloor, refl: 0.5, rd: 0.62, fade: '#2a78a4' },
-  { wall: jungleWall, floor: jungleFloor, refl: 0.16, rd: 0.45, fade: '#2a3626' },
-  { wall: shipWall, floor: shipFloor, refl: 0.2, rd: 0.5, fade: '#3e2a18' },
-  { wall: arcadeWall, floor: arcadeFloor, refl: 0.4, rd: 0.6, fade: '#0a0418' },
-  { wall: factoryWall, floor: factoryFloor, refl: 0.16, rd: 0.5, fade: '#33383d' },
-  { wall: moonWall, floor: moonFloor, refl: 0, rd: 0.5, fade: '#4a4948' },
+  { wall: circusWall, floor: circusFloor, refl: 0.14, rd: 0.5, sat: 0.26 },
+  { wall: rooftopWall, floor: rooftopFloor, refl: 0.3, rd: 0.55, sat: 0.24 },
+  { wall: subwayWall, floor: subwayFloor, refl: 0.24, rd: 0.55, sat: 0.22 },
+  { wall: spaceshipWall, floor: spaceshipFloor, refl: 0.38, rd: 0.6, sat: 0.18 },
+  { wall: iceWall, floor: iceFloor, refl: 0.42, rd: 0.62, sat: 0.34 },
+  { wall: jungleWall, floor: jungleFloor, refl: 0.16, rd: 0.45, sat: 0.2 },
+  { wall: shipWall, floor: shipFloor, refl: 0.2, rd: 0.5, sat: 0.14 },
+  { wall: arcadeWall, floor: arcadeFloor, refl: 0.36, rd: 0.6, sat: 0.08 },
+  { wall: factoryWall, floor: factoryFloor, refl: 0.16, rd: 0.5, sat: 0.24 },
+  { wall: moonWall, floor: moonFloor, refl: 0, rd: 0.5, sat: 0.24 },
   ...additionalRooms,
 ]
 
-// Paint room 10-19 into context `c` (CSS pixel coordinates). `F` is the ground line the
+// Paint a code-painted room (4 and up) into context `c` (CSS pixel coordinates). `F` is the ground line the
 // stickman stands on, `S` the wall/floor seam above it.
 export function drawNewRoom(c, w, h, S, F, room) {
-  const spec = NEW_ROOMS[room - 10]
+  const spec = room < 10 ? EARLY_ROOMS[room - 4] : NEW_ROOMS[room - 10]
   if (!spec) return
   const rnd = prng(room * 7919 + 1234)
   const u = Math.max(120, Math.min(S, w * 0.55))
@@ -1733,6 +1782,8 @@ export function drawNewRoom(c, w, h, S, F, room) {
   spec.wall(ob, w, S, u, rnd)
   // Separate stream so the base art keeps its exact layout; the set dressing adds on top.
   ROOM_DETAIL[room - 10]?.(ob, w, S, u, prng(room * 104729 + 77))
+  // Common finish: corner occlusion, so props sit in the same light.
+  occlude(ob, w, S, room >= 20 || room < 10 ? 0.7 : 0.9)
   c.drawImage(off, 0, 0, w, S)
   const b = brushes(c)
   const mid = () => {
@@ -1760,4 +1811,11 @@ export function drawNewRoom(c, w, h, S, F, room) {
   // A soft contact shadow where the wall meets the floor.
   c.fillStyle = b.linear(0, S, 0, S + Math.max(10, S * 0.06), '#00000050', '#00000000')
   c.fillRect(0, S, w, Math.max(10, S * 0.06))
+  if (spec.sat) {
+    c.save()
+    c.globalCompositeOperation = 'saturation'
+    c.fillStyle = `rgba(128,128,128,${spec.sat})`
+    c.fillRect(0, 0, w, h)
+    c.restore()
+  }
 }

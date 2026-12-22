@@ -33,38 +33,51 @@ function glowDot(b, x, y, r, col) {
   c.fillRect(x - r, y - r, r * 2, r * 2)
 }
 
-// 10 Circus: popcorn cart, juggling pins and striped crates on the ring edge.
+// 10 Circus: ring-side equipment — spoked-wheel popcorn wagon, performers' pedestals, a trunk.
 function circus(b, w, S, u, rnd) {
   const { c } = b
-  for (const x of spread(rnd, w, 3)) {
-    const s = u * 0.11
-    shadow(c, x, S - 2, s * 1.2)
-    rrect(c, x - s, S - s * 1.3, s * 2, s * 1.3, 3, b.linear(x - s, 0, x + s, 0, '#c3252d', '#f4d9a0', '#c3252d'), '#4a0d12')
-    for (let i = 0; i < 4; i++) rrect(c, x - s + i * s * 0.5, S - s * 1.3, s * 0.25, s * 1.3, 0, '#fff6e6aa')
-    c.fillStyle = '#ffd44a'
+  const wagon = w * 0.13,
+    s = u * 0.1
+  shadow(c, wagon, S - 2, s * 1.6)
+  rrect(c, wagon - s, S - s * 2.3, s * 2, s * 1.1, 2, '#c8b89030', '#8c6c3c', 2)
+  for (let i = 0; i < 60; i++) {
+    c.fillStyle = pick(rnd, ['#d8c898', '#c4ac74', '#b49c68'])
     c.beginPath()
-    c.arc(x, S - s * 1.3, s * 0.9, Math.PI, 0)
+    c.arc(wagon - s * 0.85 + rnd() * s * 1.7, S - s * 1.3 - rnd() * rnd() * s * 0.55, s * 0.07, 0, TAU)
     c.fill()
-    for (let i = 0; i < 9; i++) {
-      c.fillStyle = pick(rnd, ['#fff6d6', '#ffe9a8', '#f5d27a'])
-      c.beginPath()
-      c.arc(x - s * 0.8 + rnd() * s * 1.6, S - s * 1.5 - rnd() * s * 0.5, s * 0.16, 0, TAU)
-      c.fill()
-    }
   }
-  for (const x of spread(rnd, w, 2, 0.2)) {
-    for (let k = -1; k <= 1; k++) {
-      const px = x + k * u * 0.06,
-        py = S - u * 0.34 - Math.abs(k) * u * 0.04
-      c.save()
-      c.translate(px, py)
-      c.rotate(k * 0.35)
-      c.fillStyle = pick(rnd, ['#ff5a5a', '#4aa8ff', '#ffd44a'])
-      c.beginPath()
-      c.ellipse(0, 0, u * 0.014, u * 0.045, 0, 0, TAU)
-      c.fill()
-      c.restore()
+  rrect(c, wagon - s * 1.15, S - s * 2.55, s * 2.3, s * 0.28, 3, '#6c2428')
+  rrect(c, wagon - s * 1.05, S - s * 1.2, s * 2.1, s * 0.7, 3, b.linear(wagon - s, 0, wagon + s, 0, '#4c161a', '#842c30', '#3c1014'), '#a8884c', 1.2)
+  for (const k of [-0.62, 0.62]) {
+    const x = wagon + k * s,
+      y = S - s * 0.42
+    c.strokeStyle = '#2c1c10'
+    c.lineWidth = s * 0.11
+    c.beginPath()
+    c.arc(x, y, s * 0.4, 0, TAU)
+    c.stroke()
+    c.lineWidth = 1.2
+    c.beginPath()
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4
+      c.moveTo(x - Math.cos(a) * s * 0.4, y - Math.sin(a) * s * 0.4)
+      c.lineTo(x + Math.cos(a) * s * 0.4, y + Math.sin(a) * s * 0.4)
     }
+    c.stroke()
+  }
+  for (const [x, r, hh] of [[w * 0.84, u * 0.085, u * 0.12], [w * 0.92, u * 0.06, u * 0.08]]) {
+    shadow(c, x, S - 2, r * 1.4)
+    c.fillStyle = b.linear(x - r, 0, x + r, 0, '#1c2c38', '#4c6474', '#141e28')
+    c.beginPath()
+    c.moveTo(x - r, S - 2)
+    c.lineTo(x - r * 0.72, S - hh)
+    c.lineTo(x + r * 0.72, S - hh)
+    c.lineTo(x + r, S - 2)
+    c.fill()
+    c.fillStyle = '#a89870'
+    c.beginPath()
+    c.ellipse(x, S - hh, r * 0.72, r * 0.16, 0, 0, TAU)
+    c.fill()
   }
 }
 
@@ -332,10 +345,10 @@ function arcade(b, w, S, u, rnd) {
     const mw = u * 0.2,
       mh = u * 0.3
     shadow(c, x, S - 1, mw * 0.7)
-    rrect(c, x - mw / 2, S - mh, mw, mh, 5, b.linear(0, S - mh, 0, S, '#4a2a8a', '#1a1038'), '#ff3df0', 1.6)
-    rrect(c, x - mw * 0.4, S - mh * 0.92, mw * 0.8, mh * 0.56, 3, '#0c0820cc', '#35f0ff', 1.2)
+    rrect(c, x - mw / 2, S - mh, mw, mh, 5, b.linear(0, S - mh, 0, S, '#3c2c48', '#18141e'), '#8c5c78', 1.4)
+    rrect(c, x - mw * 0.4, S - mh * 0.92, mw * 0.8, mh * 0.56, 3, '#0c0820cc', '#5c8c9c', 1.2)
     for (let i = 0; i < 9; i++) {
-      c.fillStyle = pick(rnd, ['#ff5a9a', '#ffd04a', '#5ae8ff', '#8aff7a'])
+      c.fillStyle = pick(rnd, ['#a85c78', '#b89858', '#5c90a0', '#70986c'])
       c.beginPath()
       c.arc(x - mw * 0.3 + rnd() * mw * 0.6, S - mh * 0.45 - rnd() * mh * 0.16, u * 0.016, 0, TAU)
       c.fill()
@@ -346,11 +359,11 @@ function arcade(b, w, S, u, rnd) {
     c.moveTo(x, S - mh * 0.92)
     c.lineTo(x, S - mh * 0.7)
     c.stroke()
-    glowDot(b, x, S - mh * 0.12, mw * 0.5, '#ff3df0')
+    glowDot(b, x, S - mh * 0.12, mw * 0.5, '#70385c')
   }
   c.save()
   c.globalCompositeOperation = 'lighter'
-  for (const [x, col] of [[w * 0.18, '#35f0ff'], [w * 0.5, '#ff3df0'], [w * 0.82, '#ffd04a']]) glowDot(b, x, S * 0.1, u * 0.18, col)
+  for (const [x, col] of [[w * 0.18, '#24505c'], [w * 0.5, '#54284c'], [w * 0.82, '#584828']]) glowDot(b, x, S * 0.1, u * 0.18, col)
   c.restore()
 }
 
@@ -412,7 +425,7 @@ function factory(b, w, S, u, rnd) {
     c.restore()
   }
   for (const x of [w * 0.3, w * 0.7]) {
-    for (let i = 0; i < 5; i++) glowDot(b, x + Math.sin(i) * u * 0.03, pipeY - u * 0.1 - i * u * 0.05, u * (0.05 + i * 0.012), '#ffffff')
+    for (let i = 0; i < 5; i++) glowDot(b, x + Math.sin(i) * u * 0.03, pipeY - u * 0.1 - i * u * 0.05, u * (0.05 + i * 0.012), '#8c969c')
   }
 }
 
