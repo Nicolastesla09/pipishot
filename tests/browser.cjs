@@ -324,7 +324,7 @@ async function desktop(browser) {
   // New Run wipes the score: the first tap only arms it, the second one confirms.
   await p.keyboard.press('Escape')
   await dialog.waitFor()
-  await click('New Run (3/3)')
+  await click('New Run')
   assert.ok(await dialog.isVisible())
   await p.getByRole('button', { name: 'Tap again to confirm' }).click()
   await dialog.waitFor({ state: 'hidden' })
@@ -361,7 +361,7 @@ async function desktop(browser) {
   await p.mouse.up()
   await capture(p, 'loss')
   assert.match(await dialog.innerText(), /RUN OVER/i)
-  await dialog.getByText('New Run (3/3)', { exact: true }).click()
+  await dialog.getByText('New Run', { exact: true }).click()
   assert.equal(await remaining(), 100)
   assert.equal(await p.inputValue('#power'), '68')
   console.log('Desktop aim, key hold, pause, win, unlock, saved audio, mouse hold, loss and replay OK')
