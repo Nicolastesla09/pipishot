@@ -22,7 +22,7 @@ const closeBtn = (lang) =>
   icon('close') +
   '</button>'
 const retryBtn = (lang, used) =>
-  '<button class="stepped retry" data-action="retry"' +
+  '<button class="stepped tile retry" data-action="retry"' +
   (used ? ' disabled' : '') +
   '>' +
   icon('again') +
@@ -33,17 +33,19 @@ const retryBtn = (lang, used) =>
 const title = (str) => '<h2 id="dialog-title">' + str + '</h2>'
 const backBtn = (lang) => button('resume', t(lang, 'back'), 'big')
 
-const toggle = (action, label, on, iconName = '') =>
-  '<div class="set-row"><span class="set-label">' +
-  (iconName ? icon(iconName) : '') +
-  label +
-  '</span><button type="button" class="switch" role="switch" aria-checked="' +
+// Icon switch with a caption: on/off reads from the lit face and the icon.
+const toggle = (action, label, on, iconName) =>
+  '<button type="button" class="opt" role="switch" aria-checked="' +
   on +
   '" aria-label="' +
   label +
   '" data-action="' +
   action +
-  '"><span class="knob"></span></button></div>'
+  '">' +
+  icon(iconName) +
+  '<span aria-hidden="true">' +
+  label +
+  '</span></button>'
 const cell = (key, value, wide = false) =>
   '<div class="kv' +
   (wide ? ' wide' : '') +
@@ -219,43 +221,37 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
   const drink = game.drinkInfo
   const runScore = data?.run?.score || 0
   const streak = data?.run?.streak || 0
+  const sr = data?.sr ?? SR_START
   const bankNote = game.level.bumpers?.length
     ? '<p class="env-note">' + t(lang, 'bankNote') + '</p>'
     : ''
-  const info =
-    '<dl class="menu-info" aria-label="' +
+  const strip =
+    '<dl class="stat-strip" aria-label="' +
     t(lang, 'endlessMode') +
     '">' +
     cell(t(lang, 'score'), '<strong>' + formatNumber(runScore, lang) + '</strong>') +
     cell(t(lang, 'streak'), '<strong>×' + streak + '</strong>') +
-    cell(
-      t(lang, 'srRow'),
-      emblem(srTier(data?.sr ?? SR_START).id, 'inline') + srText(data?.sr ?? SR_START, lang),
-      true,
-    ) +
-    cell(
-      t(lang, 'charTitle'),
-      t(lang, 'charLevel', { n: game.evolution.level }) + ' · ' + game.evolution.name,
-    ) +
+    cell(t(lang, 'srRow'), emblem(srTier(sr).id, 'inline') + '<span>' + srText(sr, lang) + '</span>', true) +
+    '</dl>'
+  const stage =
+    '<details class="fold-card stage-info"><summary><span>' +
+    t(lang, 'stageInfo') +
+    '</span><em>' +
+    icon(wMeta.icon) +
+    game.level.name +
+    '</em></summary><dl class="menu-info">' +
     cell(t(lang, 'roomLabel'), game.level.name) +
-    cell(
-      t(lang, 'weatherLabel'),
-      icon(wMeta.icon) + wMeta.label,
-    ) +
-    cell(
-      t(lang, 'toiletLabel'),
-      toiletName(game.toilet, lang),
-    ) +
+    cell(t(lang, 'weatherLabel'), icon(wMeta.icon) + wMeta.label) +
+    cell(t(lang, 'charTitle'), t(lang, 'charLevel', { n: game.evolution.level }) + ' · ' + game.evolution.name) +
+    cell(t(lang, 'toiletLabel'), toiletName(game.toilet, lang)) +
     cell(
       t(lang, 'drinkBuff'),
       drink ? '<span style="color:' + drink.accent + '">' + drink.name + '</span><small>' + drink.effect + '</small>' : t(lang, 'drinkEmpty'),
       true,
     ) +
-    '</dl>'
+    '</dl></details>'
   const langSwitch =
-    '<div class="set-row lang-set"><span class="set-label">' +
-    t(lang, 'language') +
-    '</span><div class="seg" role="group" aria-label="' +
+    '<div class="seg" role="group" aria-label="' +
     t(lang, 'language') +
     '">' +
     LANGS.map(
@@ -264,49 +260,68 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
         code +
         '" lang="' +
         code +
+        '" aria-label="' +
+        LANG_NAMES[code] +
         '" aria-pressed="' +
         (code === lang) +
         '">' +
-        LANG_NAMES[code] +
+        code.toUpperCase() +
         '</button>',
     ).join('') +
-    '</div></div>'
+    '</div>'
+  const nameLabel = view.account
+    ? t(lang, 'worldEditName')
+    : data?.name ? t(lang, 'worldEdit', { name: esc(data.name) }) : t(lang, 'worldName')
+  const editName = view.guestAuth
+    ? ''
+    : '<button type="button" class="stepped edit-name" data-action="edit-name" aria-label="' +
+      nameLabel +
+      '" title="' +
+      nameLabel +
+      '">' +
+      icon('pencil') +
+      '</button>'
   return (
-    '<div class="menu-col">' +
     '<div class="menu-head">' +
-    title(t(lang, 'menu')) +
+    title('<span>' + t(lang, 'paused') + '</span>') +
     closeBtn(lang) +
     '</div>' +
-    '<dl class="pause-profile">' +
-    cell(t(lang, 'worldName'), esc(view.guestAuth ? t(lang, 'guestLabel') : (data?.name || t(lang, 'worldNoName')))) +
-    cell(t(lang, 'worldRank'), '<div id="pauseWorldRank" role="status">' +
-      pauseWorldRank(view.board, view.cache, lang) + '</div>') +
-    '</dl>' +
-    (view.account ? '<div class="secondary">' +
-      button('edit-name', t(lang, 'worldEditName')) + button('sign-out', view.account.logout) +
-      button('delete-account', view.account.delete) + '</div>' : '') +
-    (view.guestAuth ? button('sign-in', t(lang, 'signInGoogle'), 'menu-signin') : '') +
-    button('resume', t(lang, 'resume'), 'big') +
+    '<div class="menu-col">' +
+    strip +
+    button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
     '<div class="menu-actions">' +
     (game.ended ? '' : retryBtn(lang, !!data?.run?.retried)) +
-    '<button class="stepped newrun' +
+    '<button class="stepped tile newrun' +
     (confirmNew ? ' confirm' : '') +
     '" data-action="newrun">' +
-    (confirmNew
-      ? '<span class="lbl">' + t(lang, 'newRunConfirm') + '</span>'
-      : '<span class="lbl">' + t(lang, 'newRun') + '</span>') +
-    '</button></div>' +
+    icon('flag') +
+    '<span class="lbl">' +
+    t(lang, confirmNew ? 'newRunConfirm' : 'newRun') +
+    '</span></button>' +
+    button('ranking', icon('trophy') + '<span class="lbl">' + t(lang, 'ranking') + '</span>', 'tile menu-rank') +
+    '</div></div><div class="menu-col">' +
     '<section class="menu-settings" aria-label="' +
     t(lang, 'settings') +
     '">' +
     langSwitch +
     toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
     toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
-    '</section></div><div class="menu-col">' +
-    info +
-    '<details class="howto"><summary>' +
+    '</section>' +
+    '<div class="profile-row"><dl class="pause-profile">' +
+    cell(t(lang, 'worldName'), esc(view.guestAuth ? t(lang, 'guestLabel') : (data?.name || t(lang, 'worldNoName')))) +
+    cell(t(lang, 'worldRank'), '<div id="pauseWorldRank" role="status">' +
+      pauseWorldRank(view.board, view.cache, lang) + '</div>') +
+    '</dl>' +
+    editName +
+    '</div>' +
+    (view.account ? '<div class="secondary account">' +
+      button('sign-out', view.account.logout) +
+      button('delete-account', view.account.delete) + '</div>' : '') +
+    (view.guestAuth ? button('sign-in', t(lang, 'signInGoogle'), 'menu-signin') : '') +
+    stage +
+    '<details class="fold-card howto"><summary><span>' +
     t(lang, 'howToPlay') +
-    '</summary>' +
+    '</span></summary>' +
     bankNote +
     '<p>' +
     t(lang, 'pauseControls') +
@@ -315,9 +330,6 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     '</p><p class="env-note">' +
     t(lang, 'itemsCarryNote') +
     '</p></details>' +
-    button('ranking', icon('trophy') + t(lang, 'ranking'), 'menu-rank') +
-    (view.account || view.guestAuth ? '' : button('edit-name', data?.name
-      ? t(lang, 'worldEdit', { name: esc(data.name) }) : t(lang, 'worldName'), 'menu-rank')) +
     '</div>'
   )
 }
@@ -333,7 +345,9 @@ export function pauseWorldRank(world, cache, lang) {
     ? '#' + formatNumber(board.rank, lang) + ' ' + t(lang, 'worldOf', { n: formatNumber(board.total, lang) })
     : board ? t(lang, 'worldUnranked') : ''
   const date = board && cache
-    ? t(lang, live ? 'pauseRankSynced' : 'worldCached', { date: new Date(cache.at).toLocaleString(lang) })
+    ? t(lang, live ? 'pauseRankSynced' : 'worldCached', {
+      date: new Date(cache.at).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    })
     : ''
   return (rank ? '<strong>' + rank + '</strong>' : '') +
     (status ? '<small>' + status + '</small>' : '') +
@@ -580,49 +594,33 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
           : t(lang, 'bonusSupport')) +
         '</p>'
       : ''
-  const text = won
-    ? evoBanner +
-      giftBanner +
-      '<p><strong>' +
-      t(lang, 'roundPts', { n: formatNumber(score.points, lang) }) +
-      '</strong> · ' +
+  const count = (n) => '<span data-count="' + n + '">' + formatNumber(n, lang) + '</span>'
+  const tile = (key, value) => '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>'
+  const heroScore = won
+    ? '<div class="score-hero"><p><strong>' +
+      t(lang, 'roundPts', { n: count(score.points) }) +
+      '</strong></p><small>' +
       t(lang, 'seconds', { n: formatNumber(score.time, lang) }) +
-      '<br><small>' +
-      t(lang, 'carryItems', { drinks: score.bottles, supports: score.supports }) +
-      '</small></p>' +
-      bankStat
-    : '<p>' +
+      '</small></div>'
+    : '<div class="score-hero"><small>' +
+      t(lang, 'score') +
+      '</small><p><strong>' +
+      count(data.run?.score || 0) +
+      '</strong></p><small class="need">' +
       (game.timeUp ? t(lang, 'timeUpNote') + ' · ' : '') +
       t(lang, 'needGoal', { goal: game.level.goals[0] }) +
-      '</p>' +
-      bankStat
-  const statsHtml = won
-    ? '<div class="stats"><span>' +
-      t(lang, 'totalRunPts') +
-      '<strong>' +
-      formatNumber(score.runScore, lang) +
-      '</strong></span><span>' +
-      t(lang, 'streak') +
-      '<strong>×' +
-      score.streak +
-      '</strong></span><span>' +
-      t(lang, 'colHit') +
-      '<strong>' +
-      game.accuracy +
-      '%</strong></span></div>'
-    : '<div class="stats"><span>' +
-      t(lang, 'score') +
-      '<strong>' +
-      formatNumber(data.run?.score || 0, lang) +
-      '</strong></span><span>' +
-      t(lang, 'bestScore') +
-      '<strong>' +
-      formatNumber(data.bestScore || 0, lang) +
-      '</strong></span><span>' +
-      t(lang, 'streak') +
-      '<strong>×' +
-      (data.run?.streak || 0) +
-      '</strong></span></div>'
+      '</small></div>'
+  const tiles =
+    '<dl class="result-tiles">' +
+    (won
+      ? tile(t(lang, 'totalRunPts'), formatNumber(score.runScore, lang)) + tile(t(lang, 'streak'), '×' + score.streak)
+      : tile(t(lang, 'bestScore'), formatNumber(data.bestScore || 0, lang)) + tile(t(lang, 'streak'), '×' + (data.run?.streak || 0))) +
+    tile(t(lang, 'colHit'), game.accuracy + '%') +
+    '</dl>'
+  const banners = evoBanner + giftBanner + bankStat
+  const carried = won
+    ? '<p class="carried">' + t(lang, 'carryItems', { drinks: score.bottles, supports: score.supports }) + '</p>'
+    : ''
   const guestBanner = view.guestOffer
     ? '<div class="guest-claim-banner"><p>' +
       t(lang, 'guestRankBanner', {
@@ -633,33 +631,34 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
       button('sign-in-claim', t(lang, 'signInToClaim', { rank: formatNumber(view.guestOffer.rank, lang) }), 'claim-btn') +
       '</div>'
     : ''
+  const secondary = (...buttons) => '<div class="secondary">' + buttons.join('') + '</div>'
+  const rankBtn = button('ranking', icon('trophy') + '<span>' + t(lang, 'ranking') + '</span>')
+  const newBtn = button('newrun', icon('flag') + '<span>' + t(lang, 'newRun') + '</span>')
+  const primary = (action, iconName, label, extra = '') =>
+    button(action, icon(iconName) + '<span class="lbl">' + label + '</span>', 'big' + extra)
+  const actions = won
+    ? primary('next', 'play', t(lang, 'nextChallenge')) + secondary(rankBtn, newBtn)
+    : canRevive(data, game)
+      ? primary('revive', 'again', t(lang, 'reviveBtn'), ' revive') + secondary(rankBtn, newBtn)
+      : primary('newrun', 'flag', t(lang, 'newRun')) + secondary(rankBtn)
   return (
-    title(summary) +
-    quote +
+    '<div class="result ' + (won ? 'won' : 'lost') + '"><div class="result-main">' +
     '<div class="stars" role="img" aria-label="' +
     game.rating +
     '">' +
     starsRow(game.rating) +
     '</div>' +
-    statsHtml +
+    title('<span>' + summary + '</span>') +
+    quote +
+    heroScore +
+    '</div><div class="result-side">' +
+    tiles +
     srResult(game.sr, lang) +
-    text +
+    (banners ? '<div class="result-banners">' + banners + '</div>' : '') +
+    carried +
     guestBanner +
-    (won
-      ? button('next', t(lang, 'nextChallenge'), 'big') +
-        '<div class="secondary">' +
-        button('ranking', t(lang, 'ranking')) +
-        button('newrun', t(lang, 'newRun')) +
-        '</div>'
-      : canRevive(data, game)
-        ? button('revive', icon('again') + '<span class="lbl">' + t(lang, 'reviveBtn') + '</span>', 'big revive') +
-          '<div class="secondary">' +
-          button('ranking', t(lang, 'ranking')) +
-          button('newrun', t(lang, 'newRun')) +
-          '</div>'
-        : button('newrun', t(lang, 'newRun'), 'big') +
-          '<div class="secondary">' +
-          button('ranking', t(lang, 'ranking')) +
-          '</div>')
+    '<div class="result-actions">' +
+    actions +
+    '</div></div></div>'
   )
 }

@@ -800,7 +800,9 @@ function show(mode, keep = false) {
     result: () => results(game, data, lang, { guestOffer: AUTH_REQUIRED && !account ? guestOffer : null }),
     publish: () => publishDialog(proposal, publishing, lang),
   }
+  const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
+  for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
   modal.dataset.mode = mode
   if (!modal.open) modal.showModal()
   syncModalClasses()
@@ -814,6 +816,24 @@ function show(mode, keep = false) {
   else $('panel').querySelector('.big').focus({ preventScroll: true })
   modal.scrollTop = scroll
   if (mode === 'pause' && !keep) loadPauseRank()
+  if (mode === 'result' && !keep) countUp()
+}
+
+// Roll the result score up from zero while the stars pop. The markup already holds the final
+// value, so reduced motion (or a re-render) simply shows it.
+function countUp() {
+  const el = $('panel').querySelector('[data-count]')
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const to = Number(el.dataset.count)
+  const from = performance.now()
+  const tick = (now) => {
+    if (!el.isConnected) return
+    const k = Math.min(1, Math.max(0, (now - from - 250) / 800))
+    el.textContent = formatNumber(Math.round(to * (1 - (1 - k) ** 3)), lang)
+    if (k < 1) requestAnimationFrame(tick)
+  }
+  el.textContent = formatNumber(0, lang)
+  requestAnimationFrame(tick)
 }
 
 function closeNameEditor() {
