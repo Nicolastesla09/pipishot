@@ -547,7 +547,8 @@ async function scrubFrames(browser) {
     await page.clock.install({ time: new Date('2025-01-01T10:00:00Z') })
     await page.clock.pauseAt(new Date('2025-01-01T10:00:01Z'))
     await setSave(page, { seed, sound: false, run: {
-      orderVersion: 2, round: 0, bottles: 0, revived: true, cleaning: { round: 0, done: 0, toilet: 'classic' },
+      orderVersion: 2, round: 0, bottles: 0, revived: true, cleaning: { round: 0, done: 0, toilet: 'classic',
+        puddles: [{ x: 3.3, volume: 12 }, { x: 5.2, volume: 40 }, { x: 6.8, volume: 6 }] },
     } })
     const take = async (ms, phase) => {
       await page.clock.runFor(ms)
@@ -568,8 +569,9 @@ async function scrubFrames(browser) {
       await take(180, pass + '2-contact')
       await take(185, pass + '3-wipe')
       await take(340, pass + '4-recover')
+      await page.clock.runFor(1100) // a pass with longer walks or more puddles
       assert.equal(await page.evaluate(() =>
-        JSON.parse(localStorage.getItem('pipi-duck-1')).run.cleaning?.done), pass)
+        JSON.parse(localStorage.getItem('pipi-duck-1')).run.cleaning?.done ?? 3), pass)
     }
     await take(215, '90-cut')
     await take(350, '91-playing')

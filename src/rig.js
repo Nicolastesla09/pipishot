@@ -166,14 +166,16 @@ export function pose(g, t) {
 // Each foot holds its world X during stance, then advances during swing.
 function walkingFoot(offset, phase, frame, aspect) {
   const { stride, distance } = frame
-  if (distance <= 0) return [offset, -10 - frame.lift]
-  const length = distance / Math.ceil(distance / 0.59)
-  const cycle = stride / length + phase
+  if (!distance) return [offset, -10 - frame.lift]
+  // The same gait in either direction: puddles can lie behind the stickman.
+  const dir = Math.sign(distance), span = Math.abs(distance), done = Math.abs(stride)
+  const length = span / Math.ceil(span / 0.59)
+  const cycle = done / length + phase
   const swing = clamp((cycle % 1 - 0.50) * 2, 0, 1)
   const eased = swing * swing * (3 - 2 * swing)
-  const traveled = clamp((Math.floor(cycle) - phase + eased) * length, 0, distance)
-  const lift = traveled > 0 && traveled < distance ? 16 * Math.sin(Math.PI * swing) : 0
-  return [offset + (traveled - stride) * 100 / aspect, -10 - lift]
+  const traveled = clamp((Math.floor(cycle) - phase + eased) * length, 0, span)
+  const lift = traveled > 0 && traveled < span ? 16 * Math.sin(Math.PI * swing) : 0
+  return [offset + dir * (traveled - done) * 100 / aspect, -10 - lift]
 }
 
 export function cleaningPose(g, t) {

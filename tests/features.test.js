@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Game, MAX_SHIFTS, MAX_LEAKS, MOP_PASSES, MIN_BURST } from '../src/game.js'
+import { Game, MAX_SHIFTS, MAX_LEAKS, MOP_PASSES, MOP_PASS_MAX, MIN_BURST } from '../src/game.js'
+import { mopPlan, mopLimit } from '../src/mop.js'
+import { puddleRadius } from '../src/liquid.js'
 import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, fly, RIM } from '../src/physics.js'
 import { bodyCollider, cleaningPose, pose } from '../src/rig.js'
 import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
@@ -77,9 +79,12 @@ test('the Run Over dialog offers Revive only when it is allowed (en + es)', () =
   assert.match(results(g, data, 'en'), /data-action="newrun"/)
 })
 
-test('cleaning phase: Scrub three times, each pass takes ~1.1 s, then the stage restarts fresh', () => {
-  const g = new Game(3, false, 'smart', { mop: true })
-  assert.ok(g.mop && g.wetSpots.length > 0)
+// Synthetic landings: where drops of a lost attempt came to rest.
+const LANDINGS = [{ x: 3.4, volume: 9 }, { x: 4.6, volume: 30 }, { x: 5.6, volume: 4 }]
+
+test('cleaning phase: Scrub three times, each pass is short, then the stage restarts fresh', () => {
+  const g = new Game(3, false, 'smart', { mop: { puddles: LANDINGS } })
+  assert.ok(g.mop && g.wetSpots.length === LANDINGS.length)
   const spots = g.wetSpots.length
   // Cannot shoot while mopping
   g.tap(true)
@@ -93,9 +98,9 @@ test('cleaning phase: Scrub three times, each pass takes ~1.1 s, then the stage 
       g.step()
       frames++
     }
-    assert.ok(Math.abs(frames * STEP - 1.1) < 0.05, `pass ${pass} took ${frames * STEP}s`)
+    assert.ok(frames * STEP > 1.05 && frames * STEP <= MOP_PASS_MAX + STEP, `pass ${pass} took ${frames * STEP}s`)
     assert.equal(g.mop.done, pass)
-    assert.ok(g.wetSpots.length <= Math.ceil((spots * (MOP_PASSES - pass)) / MOP_PASSES))
+    assert.ok(g.wetSpots.length <= spots - pass)
   }
   assert.equal(g.mopPress(), false)
   assert.equal(g.mop.complete, false)
@@ -114,7 +119,7 @@ test('revive lowers the actor once and the brush contacts each puddle with plant
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
   for (const motion of [true, false]) {
     for (const seed of [9, 58, 21, 10, 145, 4]) {
-      const g = new Game(0, motion, 'smart', { seed, orderVersion: 2, mop: true })
+      const g = new Game(0, motion, 'smart', { seed, orderVersion: 2, mop: { puddles: LANDINGS } })
       g.aspect = 1.7
       const before = cleaningPose(g, g.time)
       assert.equal(before.mop.y, motion ? g.level.rope?.y || 0 : 0)
@@ -122,10 +127,10 @@ test('revive lowers the actor once and the brush contacts each puddle with plant
         assert.equal(g.mopPress(), false)
         while (!g.mopReady) g.step()
       }
-      assert.equal(g.wetSpots.length, 6)
+      assert.equal(g.wetSpots.length, 3)
       for (let pass = 0; pass < MOP_PASSES; pass++) {
         assert.equal(g.mopPress(), true)
-        const pair = g.mop.spots.slice(pass * 2, pass * 2 + 2)
+        const spot = g.mop.spots[pass]
         const visited = new Set()
         let planted
         while (g.mop.cleaning) {
@@ -140,16 +145,93 @@ test('revive lowers the actor once and the brush contacts each puddle with plant
             assert.ok(Math.abs(distance(p.grip, p.mop.brush) - 105) < 1e-8)
             assert.ok(Math.abs(distance(p.farHand, p.mop.brush) - 85) < 1e-8)
             assert.ok(Math.abs(distance(p.mop.handle, p.mop.brush) - 122) < 1e-8)
-            for (const spot of pair) if (Math.abs(p.mop.tipX - spot.x) < 0.02) visited.add(spot)
+            if (Math.abs(p.mop.tipX - spot.x) < 0.02) visited.add(spot)
           }
           g.step()
         }
-        assert.equal(visited.size, 2)
-        assert.equal(g.wetSpots.length, 4 - 2 * pass)
+        assert.equal(visited.size, 1)
+        assert.equal(g.wetSpots.length, 2 - pass)
       }
       assert.equal(g.mopPress(), false)
     }
   }
+})
+
+test('mop targets are the real landings, merged within a mop head and walked in order', () => {
+  const near = [{ x: 6.0, volume: 4 }, { x: 4.0, volume: 4 }, { x: 4.3, volume: 4 }, { x: 8.0, volume: 4 }]
+  const g = new Game(0, false, 'smart', { mop: { puddles: near } })
+  assert.deepEqual(g.wetSpots.map((f) => [f.x, f.volume]), near.map((f) => [f.x, f.volume]))
+  for (const f of g.wetSpots) assert.equal(f.radius, puddleRadius(f.volume))
+  const r = puddleRadius(4)
+  const spans = g.mop.order.map((t) => [t.from, t.to])
+  assert.equal(spans.length, 3, 'the two neighbouring landings share a stroke')
+  for (const [[from, to], x, y] of [[spans[0], 4.0, 4.3], [spans[1], 6, 6], [spans[2], 8, 8]]) {
+    assert.ok(Math.abs(from - (x - r)) < 1e-9 && Math.abs(to - (y + r)) < 1e-9)
+  }
+  for (let pass = 0; pass < MOP_PASSES; pass++) {
+    assert.equal(g.mopPress(), true)
+    advance(g, 300)
+  }
+  assert.equal(g.wetSpots.length, 0)
+  // Behind and ahead of the stickman: the nearer side first, then one walk the other way.
+  const both = mopPlan(g.level, [8, 1.4, 4].map((x) => ({ x, volume: 4, radius: r })))
+  assert.deepEqual(both.order.map((t) => Math.round((t.from + t.to) / 2)), [1, 4, 8])
+})
+
+test('a lone puddle shrinks on every tap; crowded floors keep the scrub short', () => {
+  const g = new Game(0, false, 'smart', { mop: { puddles: [{ x: 5, volume: 200 }] } })
+  let left = 0
+  for (let pass = 1; pass <= MOP_PASSES; pass++) {
+    g.mopPress()
+    advance(g, 140)
+    const cleaned = g.mop.spots[0].cleaned
+    assert.ok(cleaned > left)
+    left = cleaned
+  }
+  assert.equal(left, 1)
+  const many = Array.from({ length: 14 }, (_, i) => ({ x: 0.6 + i * 0.75, volume: 3 }))
+  const crowded = new Game(0, false, 'smart', { mop: { puddles: many } })
+  for (const p of crowded.mop.passes) assert.ok(p.duration <= MOP_PASS_MAX)
+  for (let pass = 0; pass < MOP_PASSES; pass++) {
+    assert.equal(crowded.mopPress(), true)
+    let frames = 0
+    while (crowded.mop.cleaning) { crowded.step(); frames++ }
+    assert.ok(frames * STEP <= MOP_PASS_MAX + STEP)
+  }
+})
+
+test('the mop never goes through a wall or the toilet', () => {
+  const level = { x: 9.3, wall: [6, 2.3] }
+  const plan = mopPlan(level, [4, 5.8, 7.5, 11].map((x) => ({ x, volume: 4, radius: puddleRadius(4) })))
+  for (const t of plan.order) assert.ok(t.to <= mopLimit(level) + 1e-9 && t.station <= mopLimit(level) - 0.6)
+  assert.deepEqual(plan.spots.map((s) => s.left !== null), [true, true, false, false])
+})
+
+test('no floor misses: no invented puddles and no scrubbing', () => {
+  const g = new Game(0, true, 'smart', { mop: { puddles: [] } })
+  assert.equal(g.wetSpots.length, 0)
+  assert.equal(g.mopPress(), false)
+  advance(g, 80)
+  assert.equal(g.mop.complete, true)
+  g.endMop()
+  assert.equal(g.mop, null)
+})
+
+test('revive saves where the stream really landed, including drops still on the way down', () => {
+  const data = career({ seed: 1 })
+  const lost = new Game(0, false, 'classic', { seed: 1 })
+  lost.angle = 18
+  lost.power = 30
+  lost.tap(true)
+  for (let i = 0; i < 6000 && !lost.ended; i++) lost.step()
+  assert.ok(lost.ended && !lost.rating)
+  assert.equal(reviveRun(data, lost).ok, true)
+  const saved = data.run.cleaning.puddles
+  assert.ok(saved.length)
+  const volume = (list) => list.reduce((n, f) => n + f.volume, 0)
+  assert.ok(volume(saved) >= volume(lost.wetSpots) - 0.1)
+  const next = new Game(0, false, 'classic', { seed: 1, mop: data.run.cleaning })
+  assert.deepEqual(next.wetSpots.map((f) => f.x), saved.map((f) => f.x))
 })
 
 test('anti-probe: the bowl/wind jump at most twice per stage, on bursts 3 and 6 only', () => {
@@ -534,6 +616,8 @@ test('a paid scrub survives save/load and rejects other actions', () => {
   const lost = new Game(0, false, 'classic')
   lost.ended = true
   assert.equal(reviveRun(data, lost).ok, true)
+  assert.deepEqual(data.run.cleaning.puddles, [], 'no misses, no puddles')
+  data.run.cleaning.puddles = LANDINGS
   data.run.cleaning.done = 2
   const loaded = career(JSON.parse(JSON.stringify(data)))
   const attempt = new Game(0, false, loaded.run.cleaning.toilet, {
@@ -546,7 +630,7 @@ test('a paid scrub survives save/load and rejects other actions', () => {
   assert.ok(attempt.mop)
   assert.equal(attempt.mopPress(), true)
   assert.equal(attempt.mopPress(), false)
-  advance(attempt, 200)
+  advance(attempt, 340)
   assert.equal(attempt.mop.done, 3)
   attempt.endMop()
   assert.equal(attempt.mop, null)

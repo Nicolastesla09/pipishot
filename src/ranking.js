@@ -1,3 +1,4 @@
+import { settledPuddles } from './liquid.js'
 import { FULL_CAMPAIGN_ORDER, TOTAL_LEVELS } from './levels.js'
 import { TANK } from './physics.js'
 import { cleanName, newPid, validPid } from './world.js'
@@ -173,7 +174,9 @@ export function reviveRun(data, game) {
   if (!canRevive(data, game)) return { ok: false }
   setBottles(data.run, readBottles(data.run.bottleTypes, data.run.bottles).slice(REVIVE_COST))
   data.run.revived = true
-  data.run.cleaning = { round: game.index, done: 0, toilet: game.toilet }
+  // The mop phase runs in a fresh Game, so the real landings travel with the save.
+  data.run.cleaning = { round: game.index, done: 0, toilet: game.toilet,
+    puddles: settledPuddles(game), scale: game.level.scale || 1 }
   data.run.retried = true
   data.run.active = false
   data.run.supports = Math.max(0, Math.min(MAX_ITEMS, game.supports))

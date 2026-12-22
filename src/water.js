@@ -161,15 +161,19 @@ export function floorWater(b, m, g) {
     const y = Y(0)
     const size = f.radius * (g.mop ? m.sx : u) * (1 - swept) *
       (1 - 0.25 * Math.exp((f.last - g.time) * 7))
+    // While scrubbing the mess has to read clearly: solid fill and a minimum thickness.
+    const depth = g.mop && size > 0 ? Math.max(size * 0.18, Math.min(4.5, size)) : size * 0.18
     b.oval(
       x,
       y,
       size,
-      size * 0.18,
-      b.linear(x, y - size * 0.2, x, y + size * 0.2, '#a6762080', '#fff5bd80', '#f89c1390'),
+      depth,
+      g.mop
+        ? b.linear(x, y - depth, x, y + depth, '#d99a1ee0', '#ffe27ae0', '#c97f0ae8')
+        : b.linear(x, y - size * 0.2, x, y + size * 0.2, '#a6762080', '#fff5bd80', '#f89c1390'),
       0,
-      '#ffeecf99',
-      0.85,
+      g.mop ? '#fff3c4e6' : '#ffeecf99',
+      g.mop ? 1.2 : 0.85,
     )
     b.oval(x - size * 0.28, y - size * 0.075, size * 0.38, size * 0.02, '#ffffddcc')
     const age = g.time - f.last

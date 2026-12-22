@@ -12,8 +12,25 @@ function pool(g, d) {
     x += ((f.x - x) * f.volume) / volume
     g.wetSpots.splice(i, 1)
   }
-  g.wetSpots.push({ x, volume, last: g.time, radius: Math.min(0.6, 0.075 + 0.046 * Math.sqrt(volume)) })
+  g.wetSpots.push({ x, volume, last: g.time, radius: puddleRadius(volume) })
 }
+export const puddleRadius = (volume) => Math.min(0.6, 0.075 + 0.046 * Math.sqrt(volume))
+
+// Where the floor ends up once everything still rolling or dripping has come to rest.
+export function settledPuddles(g) {
+  const rest = { level: g.level, time: g.time, beads: g.beads.map((d) => ({ ...d, trace: [] })),
+    wetSpots: g.wetSpots.map((f) => ({ ...f })) }
+  for (let i = 0; i < 2000 && rest.beads.length; i++) {
+    stepLiquid(rest)
+    rest.time += STEP
+  }
+  return rest.wetSpots.map(({ x, volume }) => ({ x: +x.toFixed(3), volume: +volume.toFixed(2) }))
+}
+
+// Puddles from a save: ignore anything malformed, size each by its real volume.
+export const readPuddles = (list) => (Array.isArray(list) ? list : [])
+  .filter((f) => Number.isFinite(f?.x) && f.volume > 0)
+  .map(({ x, volume }) => ({ x, volume, radius: puddleRadius(volume) }))
 
 function bounce(d) {
   d.y = 0.012
