@@ -7,7 +7,7 @@ import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, fly, RI
 import { bodyCollider, cleaningPose, pose } from '../src/rig.js'
 import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
 import { results } from '../src/dialogs.js'
-import { levelAt, BOSS_TIME_LIMIT, TOTAL_LEVELS } from '../src/levels.js'
+import { RESTROOM_STAGES, levelAt, BOSS_TIME_LIMIT, TOTAL_LEVELS } from '../src/levels.js'
 import { hasDog, dogPosition, dogBlocks, DOG_TIME_LIMIT, DOG_ROOMS, drunkOf, DOG_SHARE } from '../src/dog.js'
 import { CHATTER, CHATTER_CATEGORIES, pickChatter } from '../src/character.js'
 import { materialOfRoom } from '../src/bumpers.js'
@@ -421,7 +421,8 @@ test('drunk stickman: from stage 7, 0.3..1, sways the stream and the preview ide
     for (let i = 0; i < 200; i++) {
       const l = levelAt(i, seed)
       if (i < 6) assert.equal(l.drunk, undefined, 'sober before stage 7')
-      if (i >= 6) {
+      // Men's-room stages are never drunk: the share is counted over the others.
+      if (i >= 6 && !l.boss) {
         total++
         if (l.drunk) {
           drunk++
@@ -581,8 +582,10 @@ test('every room has a surface material; the campaign visits each room exactly o
   assert.equal(materialOfRoom(14), 'ice', 'ice cave')
   assert.equal(materialOfRoom(16), 'wood', 'ship deck')
   const counts = new Array(TOTAL_LEVELS).fill(0)
-  for (let i = 0; i < TOTAL_LEVELS; i++) counts[levelAt(i).room]++
-  assert.deepEqual(counts, new Array(TOTAL_LEVELS).fill(1))
+  const own = Array.from({ length: TOTAL_LEVELS }, (_, i) => i).filter((i) => !RESTROOM_STAGES.includes(i))
+  for (const i of own) counts[levelAt(i).room]++
+  assert.ok(counts.every((n) => n <= 1))
+  assert.equal(counts.reduce((a, b) => a + b), own.length)
 })
 
 test('new UI strings exist in EN and ES', () => {
@@ -595,15 +598,18 @@ test('new UI strings exist in EN and ES', () => {
   assert.equal(DOG_SHARE > 0.1 && DOG_SHARE < 0.3, true)
 })
 
-test('every campaign has 43 distinct rooms, seven bosses, and a dog from room 15', () => {
+test('every campaign has distinct rooms outside the men\'s-room visits, fourteen boss stages, and a dog from room 15', () => {
   for (let seed = 0; seed <= 1000; seed++) {
     const levels = Array.from({ length: TOTAL_LEVELS }, (_, index) => levelAt(index, seed))
-    assert.equal(new Set(levels.map(l => l.room)).size, TOTAL_LEVELS)
-    assert.equal(levels.filter(l => l.boss).length, 7)
-    assert.ok(levels.slice(14).some(l => l.dog))
+    const own = levels.filter((_, i) => !RESTROOM_STAGES.includes(i))
+    assert.equal(new Set(own.map(l => l.room)).size, own.length)
+    assert.equal(levels.filter(l => l.boss).length, 14)
+    // A few legacy orders have every late dog room under a men's-room visit: one earlier dog stands in.
+    const late = levels.slice(14).some(l => l.dog)
+    assert.ok(late || levels.filter(l => l.dog).length === 1)
     levels.forEach((level, index) => {
       if (index < 6) assert.ok(!level.drunk)
-      if (index < 14) assert.ok(!level.dog)
+      if (index < 14 && late) assert.ok(!level.dog)
       if (level.dog) assert.equal(level.timeLimit, 25)
       if (level.boss) assert.equal(level.timeLimit, BOSS_TIME_LIMIT)
       if (level.boss) assert.ok(!level.dog && !level.drunk)

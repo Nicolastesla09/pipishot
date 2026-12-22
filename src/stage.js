@@ -13,7 +13,7 @@ import { floorWater, aim, stream } from './water.js'
 import { toiletSprite } from './toilets.js'
 import { drawBoss, bossHead } from './bossart.js'
 import { paintRestroom, drawRestroom } from './bossroom.js'
-import { scene } from './urinal.js'
+import { scene, urinalOf } from './urinal.js'
 import { drawDog } from './dogart.js'
 import { drawPests } from './pests.js'
 import { quakeState, lidState, gloomAlpha } from './hazards.js'
@@ -379,9 +379,52 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, lane, fill = '#fffffff2')
   rows.forEach((row, i) =>
     c.fillText(row, bx + padX, by + padY + fontSize * 0.5 + i * lineH + 0.5, bw - padX * 2))
   c.restore()
+  bubbles.push([bx, by, bx + bw, by + bh + 9])
+}
+// Where the last frame's bubbles were, so the goal tag can step out of their way.
+let bubbles = []
+// A small tag over the toilet saying how much it takes to pass. The canvas keeps its text and box in
+// `data-goal-tag`, so the browser checks can read it.
+function drawGoalTag(m, g, tx) {
+  let text = ''
+  if (!g.mop && !g.ended) {
+    const goal = g.level.goals[0]
+    const done = !!g.rating || g.accuracy >= goal
+    // Until something lands it spells the goal out, larger and in gold.
+    const fresh = !done && !g.accuracy
+    text = fresh ? t(g.lang, 'goalTag', { goal }) : (done ? '✓ ' : '') + g.accuracy + ' / ' + goal + '%'
+    const size = Math.round(clamp(m.u * (fresh ? 0.16 : 0.13), fresh ? 12 : 11, fresh ? 17 : 14))
+    c.save()
+    c.font = `900 ${size}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+    const bw = Math.max(64, Math.ceil(c.measureText(text).width) + 18),
+      bh = size + 15
+    // Above the highest porcelain of the urinal, or above the tank of the toilet.
+    const top = g.level.urinal
+      ? m.Y(Math.max(...urinalOf(g.level.urinal).back.map((p) => p[1])) / REAL_M)
+      : m.Y((g.level.lift || 0) + dimsOf(g.level).rim * 2.1)
+    // On a men's-room stage it sits toward the wall, clear of the stickman's head.
+    const at = g.level.urinal ? tx + (urinalOf(g.level.urinal).wall / REAL_M) * g.level.scale : tx
+    const x = Math.round(clamp(m.X(at) - bw / 2, 8, m.w - bw - 8))
+    let y = Math.round(clamp(top - bh - 8, safeTop, m.ground - bh))
+    for (const [left, above, right, below] of bubbles)
+      if (x < right && x + bw > left && y < below && y + bh > above) y = Math.round(below + 4)
+    c.globalAlpha = 0.88
+    b.box(x, y, bw, bh, bh / 2, '#12171e', done ? '#5ec9a8' : fresh ? '#e2b84a' : '#4a8296', 1.5)
+    b.box(x + 10, y + bh - 8, bw - 20, 3, 1.5, '#ffffff33')
+    const part = Math.min(1, g.accuracy / goal)
+    if (part > 0) b.box(x + 10, y + bh - 8, (bw - 20) * part, 3, 1.5, done ? '#70d4b5' : '#7cb7c9')
+    c.fillStyle = done ? '#8ee0c4' : fresh ? '#ffd976' : '#e6f6f8'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(text, x + bw / 2, y + (bh - 6) / 2 + 1)
+    c.restore()
+    text = JSON.stringify({ text, x, y, width: bw, height: bh })
+  }
+  if (canvas.dataset.goalTag !== text) canvas.dataset.goalTag = text
 }
 // The boss's question and the stickman's remarks. When both are up they take a half of the screen each.
 function drawSpeech(m, g, p) {
+  bubbles = []
   const ask = g.ask && !g.cleared && g.time < g.ask.until ? g.ask : null
   const own = g.speech?.text && g.time < g.speech.until ? g.speech : null
   const half = m.w / 2
@@ -608,6 +651,8 @@ export function draw(g) {
   mopSparkle(b, m, p, t)
   drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
+  // Under the aim arc and the stream, so it never hides them.
+  drawGoalTag(m, g, tx)
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }

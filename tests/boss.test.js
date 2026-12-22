@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, TOTAL_LEVELS, BOSS_STAGES, BOSS_TIME_LIMIT } from '../src/levels.js'
+import { levelAt, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES, BOSS_TIME_LIMIT } from '../src/levels.js'
 import { STEP, TANK, ORIGIN, REAL_M, dimsOf, fly, launch, predict, effectiveShot, bowlScale } from '../src/physics.js'
 import { URINALS, BOSS_LAYOUTS, ENDLESS_HOLE, scene, porcelain } from '../src/urinal.js'
 import { bossTremble, bossSchedule, TREMBLE_CALM, TREMBLE_WATCHED } from '../src/boss.js'
@@ -41,6 +41,19 @@ test('each boss stage is a life-size men\'s room with its own urinal; endless bo
     assert.ok(Math.abs(room.door - room.wallLeft - (room.wallRight - room.door)) < 1e-9)
   }
   assert.ok(Math.abs(dimsOf(list[0]).drain * 2 * REAL_M - list[0].drain) < 1e-9)
+})
+
+test('the visits between bosses borrow a later urinal at its own distance, with the last boss\'s hole', () => {
+  for (const seed of [1, 7, 99]) {
+    RESTROOM_STAGES.forEach((index, k) => {
+      const l = stage(index, seed)
+      const n = (k + 3) % 7
+      assert.ok(l.reality && l.boss && l.timeLimit === BOSS_TIME_LIMIT && l.weather === 'calm')
+      assert.equal(l.urinal, URINALS[n].id)
+      assert.equal(l.distance, BOSS_LAYOUTS[n][0])
+      assert.equal(l.drain, BOSS_LAYOUTS[k][1])
+    })
+  }
 })
 
 test('the holes tighten from the first boss to the last, and the first is the forgiving one', () => {
@@ -95,7 +108,7 @@ const PHONE = bowlScale(2)
 
 test('sweeping the bowl never reaches the goal', () => {
   for (const scale of [1, PHONE]) {
-    for (const index of BOSS_STAGES) {
+    for (const index of [...BOSS_STAGES, ...RESTROOM_STAGES]) {
       for (const angle of [15, 35, 55]) {
         // Power run up and down over everything that lands anywhere about the urinal.
         const g = spray(index, (game, frame) => [angle, 20 + Math.abs(((frame / 12) % 100) - 50)], scale)
@@ -106,7 +119,7 @@ test('sweeping the bowl never reaches the goal', () => {
 })
 
 test('every boss can be beaten on a tall phone too', () => {
-  for (const index of BOSS_STAGES) {
+  for (const index of [...BOSS_STAGES, ...RESTROOM_STAGES]) {
     const g = new Game(index, false, null, { seed: 1, orderVersion: 2, bottles: 0 })
     g.level.scale = PHONE
     play(g)

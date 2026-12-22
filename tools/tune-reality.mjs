@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { levelAt, TOTAL_LEVELS } from '../src/levels.js'
 import { ORIGIN, REAL_M } from '../src/physics.js'
-import { realityLevel, REALITY_FIRST, REALITY_BOSSES, REALITY_OPENING } from '../src/reality.js'
+import { realityLevel, REALITY_FIRST, REALITY_BOSSES, REALITY_RESTROOMS, REALITY_OPENING } from '../src/reality.js'
 import { hitWindow } from '../tests/window.js'
 
 const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]
@@ -32,7 +32,7 @@ function tune(index, target, distance, air) {
 
 const rows = []
 for (let index = REALITY_FIRST; index < TOTAL_LEVELS; index++) {
-  if (REALITY_BOSSES.includes(index)) continue
+  if (REALITY_BOSSES.includes(index) || REALITY_RESTROOMS.includes(index)) continue
   const ramp = (index - REALITY_FIRST) / (TOTAL_LEVELS - REALITY_FIRST)
   const distance = Math.round((1.8 + 0.3 * ramp + [0, 0.15, -0.15][index % 3]) * 10) / 10
   const air = [0, 0.4, 0, -0.4, 0.6, 0, -0.6][index % 7]

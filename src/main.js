@@ -618,6 +618,34 @@ function start(index, keepToilet = false, mop = false, startPaused = false) {
   }
 }
 
+// Say what it takes to pass: once when a stage begins, and at half a tank if he is behind. Run from the frame
+// loop, so a paused start waits for resume, and a notice already up is never talked over.
+function goalHints() {
+  if (game.ended || game.mop || game.cleared) return
+  if (!game.goalPulsed) {
+    game.goalPulsed = true
+    const pill = $('tip').closest('.stat')
+    pill.classList.remove('pulse')
+    void pill.offsetWidth // restart the animation
+    pill.classList.add('pulse')
+  }
+  if (game.noticeEnd !== undefined) return
+  const goal = game.level.goals[0]
+  let note, seconds
+  if (!game.goalTold) {
+    game.goalTold = true
+    note = t(lang, game.level.urinal ? 'goalNoteDrain' : 'goalNote', { goal })
+    seconds = 4
+  } else if (!game.halfTold && game.spent >= TANK / 2) {
+    game.halfTold = true
+    if (game.accuracy >= goal / 2) return // on pace
+    note = t(lang, 'halfNote', { acc: game.accuracy, goal })
+    seconds = 3
+  } else return
+  $('notice').textContent = note
+  game.noticeEnd = game.time + seconds
+}
+
 // Retry the current stage: same stage and toilet, inventory as it is now, streak lost.
 function retryStage() {
   const res = retryRun(data, game)
@@ -1510,6 +1538,7 @@ function frame(now) {
     }
     syncActiveRun(now)
     updateHUD()
+    goalHints()
     updateEnvHUD(false)
     if (!game.firing) fire.classList.remove('held')
     audio.flow(game.firing ? Math.round(game.activePower) : 0)

@@ -70,20 +70,21 @@ function legs(b, outfit, step, front) {
     } else shoe(b, foot, -lift)
   }
 }
-function hand(b, x, y) {
-  b.oval(x, y, 5.6, 5.2, skin, 0, '#4a2c1d', 1.2)
+// His hands never leave his trouser pockets: a cuff, a flap of cloth over the wrist and a slanted slit.
+function pocket(b, wrist, slit, color) {
+  const [[x1, y1], [x2, y2]] = slit
+  const [x, y] = wrist
+  b.stroke(`M${x - 5} ${y - 4} L${x + 5} ${y - 1}`, '#f4f6fa', 2.2)
+  b.fill(`M${x1} ${y1} L${x2} ${y2} Q${x2 - 2} ${y2 + 8} ${x1} ${y1 + 10} Z`, color)
+  b.stroke(`M${x1} ${y1} L${x2} ${y2}`, ink, 2)
 }
 // Body seen from the side, drawn facing +x.
 function profileBody(b, outfit, o) {
   const [light, mid, dark] = outfit.suit
-  const { breath, step, walking, watching, gesture } = o
-  const far = walking
-    ? [[-1, -146], [-step * 14, -120], [-step * 24, -97]]
-    : watching
-      ? [[-2, -146], [-19, -121], [-6, -103]] // hand on hip
-      : [[0, -146], [8, -116], [23, -100]]
-  limb(b, far, 10, dark)
-  if (!watching) hand(b, ...far[2])
+  const { breath, step, shrug } = o
+  // Elbow out behind him, wrist down into the pocket on his hip.
+  const arm = (x) => [[x, -146 + shrug], [x - 15, -118 + shrug * 0.6], [x + 4, -94]]
+  limb(b, arm(1), 10, dark)
   legs(b, outfit, step, false)
   b.fill(
     `M-9 ${-158 + breath} Q-21 ${-148 + breath} -19 -124 L-15 -104 L-17 -84 Q0 -81 16 -86 L13 -104 Q22 -126 18 ${-142 + breath} Q14 ${-155 + breath} 6 ${-159 + breath} Z`,
@@ -95,26 +96,15 @@ function profileBody(b, outfit, o) {
   b.stroke(`M2 ${-156 + breath} L5 -134 L13 -116`, dark, 2.2)
   b.stroke('M-16 -103 Q0 -100 13 -104', '#15100e', 4)
   b.oval(4, -88, 1.6, 1.6, '#d8cfa8')
-  // Near arm: swings, hangs forward at the urinal, or points at the stickman.
-  const near = walking
-    ? [[-2, -145], [step * 15, -119], [step * 27, -97]]
-    : watching
-      ? [[0, -146], [17, -124 - gesture], [38, -132 - gesture * 2]]
-      : [[-2, -145], [-4, -115], [19, -97]]
+  const near = arm(-3)
   limb(b, near, 11.5, mid, 'rgba(255,255,255,0.12)')
-  const [x, y] = near[2]
-  hand(b, x, y)
-  if (watching) b.stroke(`M${x + 3} ${y - 1} l9 -3`, skin, 3.4)
+  pocket(b, near[2], [[-5, -97], [8, -86]], mid)
 }
 // Body seen from the front, for the middle of his turn.
 function frontBody(b, outfit, o) {
   const [light, mid, dark] = outfit.suit
-  const { breath } = o
+  const { breath, shrug } = o
   legs(b, outfit, 0, true)
-  for (const side of [-1, 1]) {
-    limb(b, [[side * 21, -146], [side * 28, -120], [side * 25, -96]], 11, mid)
-    hand(b, side * 25, -94)
-  }
   b.fill(
     `M-9 ${-159 + breath} L-24 ${-150 + breath} L-18 -106 L-21 -84 H21 L18 -106 L24 ${-150 + breath} L9 ${-159 + breath} Z`,
     b.linear(-24, 0, 24, 0, dark, light, mid), ink, 2,
@@ -124,9 +114,16 @@ function frontBody(b, outfit, o) {
   for (const s of [-1, 1]) b.fill(`M${s * 9} ${-158 + breath} L${s * 16} -142 L${s * 2} -119 Z`, dark, ink, 0.8)
   b.box(-18, -106, 36, 5, 1, '#15100e')
   b.box(-3.5, -106.5, 7, 6, 1, '#e8be4a', '#59420a', 0.7)
+  for (const s of [-1, 1]) {
+    const wrist = [s * 15, -93]
+    limb(b, [[s * 21, -146 + shrug], [s * 27, -118 + shrug * 0.6], wrist], 11, mid)
+    pocket(b, wrist, [[s * 10, -97], [s * 20, -86]], mid)
+  }
 }
-function glasses(b, x, y) {
-  b.box(x - 5.5, y - 4, 11, 8, 1.8, 'rgba(205,240,255,0.25)', '#1e242b', 1.6)
+// Plain eyes, a little large so the face still reads at phone size.
+function eye(b, x, y, look = 0) {
+  b.oval(x, y, 3.8, 3.5, '#fff', 0, '#3b261d', 1)
+  b.oval(x + look, y + 0.2, 1.9, 2.2, '#171a24')
 }
 function profileHead(b, o) {
   const { talking, watching, warning } = o
@@ -135,9 +132,7 @@ function profileHead(b, o) {
   b.fill('M17 -181 L25 -172 Q22 -169 16 -170 Z', skin, '#3b261d', 1.4) // nose
   b.stroke('M-6 -193 Q1 -196 8 -192', 'rgba(255,255,255,0.55)', 2.6) // scalp shine
   b.oval(-4, -176, 4.2, 5.8, skin, 0, '#5a3728', 1.3)
-  b.stroke('M0 -179 L5 -180', '#1e242b', 1.5)
-  glasses(b, 11, -180)
-  b.oval(watching ? 13 : 12, -180, 2, 2.3, '#171a24')
+  eye(b, 11, -180, watching ? 1.6 : 0.8)
   b.stroke(watching ? 'M6 -188 L17 -185' : warning ? 'M6 -189 L17 -191' : 'M6 -188 L17 -188', '#3a3230', 2.6)
   if (talking) b.fill('M8 -168 Q13 -170 18 -167 Q14 -159 8 -168 Z', '#611920', '#2b1815', 1.2)
   else b.stroke(watching ? 'M9 -165 L17 -166' : 'M9 -166 Q13 -164 17 -167', '#4a3028', 2)
@@ -149,11 +144,9 @@ function frontHead(b, o) {
   b.oval(0, -178, 18, 20.5, b.radial(-5, -186, 2, 0, -178, 23, '#f7d2b2', skin, skinShade), 0, '#3b261d', 1.8)
   b.stroke('M-10 -192 Q-5 -196 1 -196', 'rgba(255,255,255,0.55)', 2.6) // scalp shine
   for (const s of [-1, 1]) {
-    glasses(b, s * 7.5, -180)
-    b.oval(s * 7.5, -180, 1.9, 2.2, '#171a24')
+    eye(b, s * 7.5, -180)
     b.stroke(`M${s * 2.5} -186 L${s * 13} -188.5`, '#3a3230', 2.6)
   }
-  b.stroke('M-2 -180 H2', '#1e242b', 1.5)
   b.stroke('M-1 -176 L-3 -171 H2', skinShade, 2)
   if (talking) b.oval(0, -164, 5, 4.2, '#611920', 0, '#2b1815', 1.2)
   else b.stroke('M-5 -164 H5', '#4a3028', 2)
@@ -173,9 +166,9 @@ export function drawBoss(b, m, g) {
   const bob = Math.abs(step) * 2.5
   const watching = state.looking || (turn > 0.5 && !walking)
   const o = {
-    breath, step, walking, watching, warning: state.warning,
+    // Watching, his shoulders ride up with his breath so he is not frozen.
+    breath, step, watching, warning: state.warning, shrug: watching ? breath * 2.5 - 2 : breath,
     talking: state.looking && (!g.motion || Math.sin(t * 15) > -0.2),
-    gesture: state.looking && g.motion ? Math.sin(t * 7) * 3 : 0,
   }
 
   // Facing his urinal: the same business as the stickman, quietly.

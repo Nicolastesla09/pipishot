@@ -33,7 +33,7 @@ test('taunt: backward aim is absurd, a shot that reaches the bowl is not', () =>
 })
 
 test('taunt: straight at the floor counts, but not on the first two stages', () => {
-  assert.equal(absurdAim(aimed(4, -85, 30)), 'far')
+  assert.equal(absurdAim(aimed(3, -85, 30)), 'far')
   assert.equal(absurdAim(aimed(0, -85, 30)), null)
   assert.equal(absurdAim(aimed(1, -85, 30)), null)
 })

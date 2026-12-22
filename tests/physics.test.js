@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, TOTAL_LEVELS, calmGoalBonus, calmBonusShare, campaignSlot, BOSS_STAGES, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
+import { levelAt, TOTAL_LEVELS, calmGoalBonus, calmBonusShare, campaignSlot, BOSS_STAGES, RESTROOM_STAGES, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
 import { Game } from '../src/game.js'
 import { bodyCollider } from '../src/rig.js'
 import {
@@ -315,6 +315,20 @@ for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
         // boss) is within reach before the 25 seconds are up.
         const ask = tierCap(index, stage) + (ordinal ? 0 : 15)
         assert.ok(stage.boss && stage.goals[0] <= tierCap(index, stage), `seed ${seed}: goal ${stage.goals[0]}`)
+        const g = solve(index, seed, orderVersion, ask)
+        assert.ok(g.ended && g.rating >= 1, `seed ${seed}: ${g.accuracy}% vs ${ask}%`)
+      }
+    })
+  })
+}
+
+for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
+  RESTROOM_STAGES.forEach((index, k) => {
+    test(`men's-room visit ${k + 1} (stage ${index + 1}, order ${orderVersion}) is winnable between glances`, () => {
+      for (const seed of [1, 4, 23, 145]) {
+        const stage = levelAt(index, seed, 'en', orderVersion)
+        const ask = tierCap(index, stage)
+        assert.ok(stage.boss && stage.goals[0] <= ask, `seed ${seed}: goal ${stage.goals[0]}`)
         const g = solve(index, seed, orderVersion, ask)
         assert.ok(g.ended && g.rating >= 1, `seed ${seed}: ${g.accuracy}% vs ${ask}%`)
       }

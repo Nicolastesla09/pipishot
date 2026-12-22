@@ -553,6 +553,49 @@ async function bossRestroom(browser) {
   await p.close()
   console.log('Boss restroom: banner in three languages, turn, firing and framing OK')
 }
+// The start notice and the tag over the toilet both say what it takes to pass.
+async function goalHints(browser) {
+  const p = await load(browser, { viewport: { width: 1280, height: 760 } })
+  await p.clock.install()
+  const words = {
+    en: [/^Land (\d+)% to pass this stage$/, /^Get (\d+)% down the drain hole to pass$/],
+    es: [/^Acierta el (\d+)% para superar la fase$/, /^Mete el (\d+)% por el desagüe para superar$/],
+    zh: [/^命中 (\d+)% 即可过关$/, /^让 (\d+)% 流进排水口即可过关$/],
+  }
+  for (const [width, height] of [[320, 568], [568, 320], [390, 844], [1280, 760]]) {
+    await p.setViewportSize({ width, height })
+    for (const [round, urinal] of [[0, 0], [4, 1]]) {
+      for (const lang of ['en', 'es', 'zh']) {
+        await setSave(p, { seed: 145, sound: false, lang, run: { orderVersion: 2, round, day: DAY } })
+        await p.evaluate(() => document.fonts.ready)
+        await p.clock.runFor(3200)
+        const size = width + 'x' + height + ' ' + lang + ' stage ' + (round + 1)
+        const note = await p.locator('#notice').innerText()
+        const goal = note.match(words[lang][urinal])?.[1]
+        assert.ok(goal, size + ' notice: ' + note)
+        assert.equal(await p.locator('#tip span').innerText(), '0 / ' + goal + '%', size)
+        const tag = JSON.parse(await p.locator('#scene').getAttribute('data-goal-tag'))
+        assert.equal(tag.text, { en: 'Need ', es: 'Meta ', zh: '需 ' }[lang] + goal + '%', size)
+        const hud = await p.evaluate(() => Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s).getBoundingClientRect().bottom)))
+        assert.ok(tag.x >= 0 && tag.x + tag.width <= width && tag.y >= hud, size + ' tag ' + JSON.stringify(tag) + ' under ' + hud)
+        assert.deepEqual(await overlaps(p), [], size)
+        await capture(p, 'goal_' + width + 'x' + height + '_' + (urinal ? 'urinal' : 'toilet') + '_' + lang)
+      }
+      await p.clock.runFor(1500)
+      assert.equal(await p.locator('#notice').innerText(), '', 'the notice leaves')
+    }
+  }
+  // Wasting half the tank brings the second notice.
+  await setSave(p, { seed: 145, sound: false, lang: 'en', run: { orderVersion: 2, round: 0, day: DAY } })
+  await p.clock.runFor(4600)
+  await p.locator('#angle').press('End')
+  await p.keyboard.down('Space')
+  for (let i = 0; i < 200 && +(await p.locator('#tank').getAttribute('aria-valuenow')) > 49; i++) await p.clock.runFor(100)
+  assert.match(await p.locator('#notice').innerText(), /^\d+% landed, \d+% to pass$/)
+  await p.keyboard.up('Space')
+  await p.close()
+  console.log('Goal notice, scene tag and HUD goal in three languages OK')
+}
 async function realityCheck(browser) {
   const p = await load(browser, { viewport: { width: 1280, height: 649 } })
   await p.clock.install()
@@ -1004,7 +1047,7 @@ async function shuffledSway(browser) {
 }
 async function compactHUD(browser) {
   // Guard-dog stages give a timed shot lock, released by key or by touch.
-  const keyDog = { seed: 1, round: 4, release: 'key' }
+  const keyDog = { seed: 6, round: 3, release: 'key' }
   const touchDog = { seed: 2, round: 5, release: 'touch' }
   for (const [width, height, stage, lang] of [
     [320, 568, keyDog, 'es'], [390, 844, keyDog, 'en'], [568, 320, touchDog, 'es'],
@@ -1397,7 +1440,7 @@ async function publishShare(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

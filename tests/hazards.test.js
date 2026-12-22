@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, TOTAL_LEVELS, BOSS_STAGES, HAUNTED_ROOM, campaignSlot, calmGoalBonus, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
+import { levelAt, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES, HAUNTED_ROOM, campaignSlot, calmGoalBonus, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
 import { quakeState, quakeAccel, lidState, lidSchedule, ghostAlpha, gloomAlpha, GLOOM, QUAKE_WARN, LID_MAX_SHARE } from '../src/hazards.js'
 import { predict, launch, fly, targetX, acceleration, STEP, TANK, RIM } from '../src/physics.js'
 import { Game } from '../src/game.js'
@@ -15,11 +15,24 @@ const stageWith = (match, seed = 0, order = 1) => campaign(seed, order).findInde
 
 test('placement: new rooms once each, five quake and five lid stages, never early, on bosses or together', () => {
   for (const order of ORDERS) {
+    // The curated slots with each feature; a men's-room visit hides the one that fell on its stage.
+    const has = { quake: new Set(), lid: new Set(), ...Object.fromEntries(NEW_ROOMS.map((r) => [r, new Set()])) }
+    for (let seed = 0; seed < 100; seed++)
+      campaign(seed, order).forEach((l, i) => {
+        const slot = campaignSlot(i, seed, order)
+        if (l.boss) return
+        if (l.quake) has.quake.add(slot)
+        if (l.lid) has.lid.add(slot)
+        has[l.room]?.add(slot)
+      })
+    assert.deepEqual([has.quake.size, has.lid.size, ...NEW_ROOMS.map((r) => has[r].size)], [5, 5, 1, 1, 1])
     for (let seed = 0; seed < 500; seed++) {
       const levels = campaign(seed, order)
-      for (const room of NEW_ROOMS) assert.equal(levels.filter((l) => l.room === room).length, 1, `room ${room} seed ${seed}`)
-      assert.equal(levels.filter((l) => l.quake).length, 5)
-      assert.equal(levels.filter((l) => l.lid).length, 5)
+      const hidden = RESTROOM_STAGES.map((i) => campaignSlot(i, seed, order))
+      const left = (key) => [...has[key]].filter((slot) => !hidden.includes(slot)).length
+      for (const room of NEW_ROOMS) assert.equal(levels.filter((l) => l.room === room).length, left(room), `room ${room} seed ${seed}`)
+      assert.equal(levels.filter((l) => l.quake).length, left('quake'))
+      assert.equal(levels.filter((l) => l.lid).length, left('lid'))
       levels.forEach((l, i) => {
         const at = `seed ${seed} order ${order} stage ${i + 1}`
         if (l.quake || l.lid) {
@@ -144,13 +157,14 @@ test('a shut lid bounces the drop off and counts it as a miss', () => {
 test('predict() matches the live simulation on every quake and lid stage', () => {
   const seen = new Set()
   let shots = 0
-  for (let index = 0; index < TOTAL_LEVELS; index++) {
-    const l = levelAt(index)
-    if (!l.quake && !l.lid) continue
-    seen.add(campaignSlot(index))
+  // A second career shows the hazard stage that a men's-room visit hides in the first.
+  for (const [seed, index] of [0, 1].flatMap((seed) => Array.from({ length: TOTAL_LEVELS }, (_, i) => [seed, i]))) {
+    const l = levelAt(index, seed)
+    if ((!l.quake && !l.lid) || seen.has(campaignSlot(index, seed))) continue
+    seen.add(campaignSlot(index, seed))
     for (const wait of [0, 310, 470, 620, 1130]) {
       for (const [angle, power] of [[48, 68], [55, 80], [62, 90]]) {
-        const g = new Game(index, false, 'classic')
+        const g = new Game(index, false, 'classic', { seed })
         g.aspect = 1
         for (let i = 0; i < wait; i++) g.step()
         const forecast = predict(g.level, g.time, angle, power, 100, bodyCollider(g))

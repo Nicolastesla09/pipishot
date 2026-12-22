@@ -4,7 +4,7 @@ import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
 import { hashUnit } from './hazards.js'
 import { realityPick, realityLevel } from './reality.js'
 import { ORIGIN, REAL_M } from './physics.js'
-import { urinalLevel } from './urinal.js'
+import { urinalLevel, bossLayout, URINALS, BOSS_LAYOUTS as URINAL_LAYOUTS } from './urinal.js'
 
 // Boss stages are life size and give 25 s to finish; dog stages have their own (see DOG_TIME_LIMIT).
 export const BOSS_TIME_LIMIT = 25
@@ -68,7 +68,8 @@ export const BOSS_TIME_LIMIT = 25
  *           orders shuffle all 33 curated layouts, except that stages 1-2 are gentle tier-1 layouts and
  *           stages 4-7 are easy or medium; neighbours never share a room or a climate. Beyond
  *           stage 39 the endless generator (rawLevel) mixes rooms, climates and obstacle sets with the
- *           same constraint and brings a boss about every sixth stage.
+ *           same constraint and brings a boss about every third stage.
+ *           RESTROOM_STAGES overlay seven more men's-room stages on the campaign, between the bosses.
  *
  * Boss      level.boss = { variant: 0-2 (glance schedule and outfit), level: 1-5 (glance intensity) }
  * ================================================================================================= */
@@ -105,6 +106,9 @@ const SPACE_ROOMS = new Set([13, 19, 34, 36])
 export const OFFICE_ROOMS = [20, 25, 26]
 export const BOSS_ROOMS = new Set([...OFFICE_ROOMS, 18, 33, 35, 38])
 export const BOSS_STAGES = [2, 7, 13, 19, 25, 31, 37]
+// Extra men's-room visits halfway between the bosses, so about one stage in three is life size there.
+// They replace whatever the order had at that stage; every other stage is what it always was.
+export const RESTROOM_STAGES = [4, 10, 16, 22, 28, 34, 40]
 const BOSS_VARIANTS = 3
 export const MAX_BOSS_LEVEL = 5
 
@@ -363,6 +367,25 @@ const BOSS_LAYOUTS = [
   { weather: 'heat', x: 9.2, wind: -2.0, move: 0.6, rate: 1.1, bumpers: [ceil(4.2), back(4.2), pad(5.9, 7.4)] },
 ]
 const bossOf = (ordinal) => ({ variant: ordinal % BOSS_VARIANTS, level: Math.min(MAX_BOSS_LEVEL, ordinal + 1) })
+const restroomBoss = (k) => ({ variant: (k + 1) % BOSS_VARIANTS, level: bossOf(k).level })
+// An office that neither neighbour is in.
+function restroomLevel(index, seed, orderVersion, goals) {
+  const taken = [index - 1, index + 1].map((i) => CAMPAIGN[campaignSlot(i, seed, orderVersion)]?.room)
+  const rooms = OFFICE_ROOMS.filter((room) => !taken.includes(room))
+  const room = rooms[Math.floor(hashUnit(index, seed) * rooms.length)]
+  return { weather: 'calm', x: 9.3, room, boss: restroomBoss(RESTROOM_STAGES.indexOf(index)), goals, guide: guideFor(index) }
+}
+// The urinal a men's-room stage is played at, with its [distance, hole]. The extra visits borrow a later
+// urinal from its own distance but keep the hole of the boss just met, so difficulty never spikes.
+function bossSpot(index, seed) {
+  const k = RESTROOM_STAGES.indexOf(index)
+  if (k !== -1) {
+    const n = (k + 3) % URINALS.length
+    return [URINALS[n].id, [URINAL_LAYOUTS[n][0], URINAL_LAYOUTS[k][1]]]
+  }
+  const ordinal = index < TOTAL_LEVELS ? BOSS_STAGES.indexOf(index) : endlessBoss(index, seed)
+  return [URINALS[ordinal % URINALS.length].id, bossLayout(ordinal)]
+}
 const BOSS_SLOTS = CAMPAIGN.map((_, slot) => slot).filter((slot) => BOSS_ROOMS.has(CAMPAIGN[slot].room))
 
 const WEATHER_CYCLE = ['wind', 'sandstorm', 'fog', 'cold', 'heat', 'rain', 'snow', 'storm', 'lowgrav', 'humid']
@@ -599,14 +622,14 @@ function endlessChain(seed, index) {
   return chain[index - first]
 }
 
-// Endless bosses come about every six stages (gaps of 4 to 8), counted on from the campaign's last one.
+// Endless bosses come about every third stage (gaps of 2 to 4), counted on from the campaign's last one.
 const ENDLESS_BOSS_FIRST = TOTAL_LEVELS + 3
-const ENDLESS_BOSS_EVERY = 6
+const ENDLESS_BOSS_EVERY = 3
 // The boss number (0 = first of the career) met at endless stage `index`, or -1.
 function endlessBoss(index, seed) {
   const k = Math.round((index - ENDLESS_BOSS_FIRST) / ENDLESS_BOSS_EVERY)
   if (k < 0) return -1
-  const jitter = Math.floor(makeRng(Math.imul(k + 11, 2246822519) ^ Math.imul(seed | 0, 3266489917))() * 3) - 1
+  const jitter = Math.floor(makeRng(Math.imul(k + 11, 2246822519) ^ Math.imul(seed | 0, 3266489917))() * 2)
   return index === ENDLESS_BOSS_FIRST + k * ENDLESS_BOSS_EVERY + jitter ? BOSS_STAGES.length + k : -1
 }
 
@@ -699,6 +722,7 @@ function makeEndless(index, seed, prev) {
 function rawLevel(index, seed = 0, orderVersion = 1) {
   const goals = randomGoals(index, seed)
   if (index < CAMPAIGN.length) {
+    if (RESTROOM_STAGES.includes(index)) return restroomLevel(index, seed, orderVersion, goals)
     let picked = CAMPAIGN[campaignSlot(index, seed, orderVersion)]
     const ordinal = BOSS_STAGES.indexOf(index)
     if (ordinal !== -1) picked = { ...BOSS_LAYOUTS[ordinal], room: picked.room, boss: bossOf(ordinal) }
@@ -713,10 +737,7 @@ function rawLevel(index, seed = 0, orderVersion = 1) {
 // are served life size too.
 export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = null) {
   const level = arcadeLevel(index, seed, lang, orderVersion)
-  if (level.boss) {
-    const ordinal = index < TOTAL_LEVELS ? BOSS_STAGES.indexOf(index) : endlessBoss(index, seed)
-    return urinalLevel(level, index, ordinal, seed, REAL_M, ORIGIN.x)
-  }
+  if (level.boss) return urinalLevel(level, index, ...bossSpot(index, seed), seed, REAL_M, ORIGIN.x)
   return realityPick(day, index) ? realityLevel(level, index, REAL_M, ORIGIN.x) : level
 }
 function arcadeLevel(index, seed, lang, orderVersion) {
@@ -838,10 +859,27 @@ function campaignDogs(seed, orderVersion) {
     if (DOG_ROOMS.has(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)) eligible.push(index)
   }
   const dogs = new Set(eligible.filter((index) => hasDog(index, seed, fullCampaign ? 0 : undefined)))
-  if (!dogs.size) {
-    // Reserve a dog before the last slot so the endless boundary stays unchanged.
-    const pool = fullCampaign ? eligible : eligible.filter((index) => index < TOTAL_LEVELS - 1)
+  // Reserve a dog before the last slot so the endless boundary stays unchanged.
+  const reserve = (indexes) => {
+    const pool = fullCampaign ? indexes : indexes.filter((index) => index < TOTAL_LEVELS - 1)
     dogs.add(pool[Math.floor(makeRng(seed ^ 0x362972af)() * pool.length)])
+  }
+  if (!dogs.size) reserve(eligible)
+  // The men's-room visits take no dog. Dropping them afterwards leaves saved campaigns' dogs where they
+  // were; only a campaign left without one that can be seen gets another.
+  for (const index of RESTROOM_STAGES) dogs.delete(index)
+  const open = (index) => !BOSS_STAGES.includes(index) && !RESTROOM_STAGES.includes(index)
+  if (![...dogs].some(open)) {
+    const inRooms = eligible.filter((index) => open(index) && (fullCampaign || index < TOTAL_LEVELS - 1))
+    if (inRooms.length) reserve(inRooms)
+    else {
+      // A few legacy orders have every late dog room under a visit: the latest earlier one takes the dog.
+      for (let index = 13; index >= BOSS_STAGES[0]; index--)
+        if (open(index) && DOG_ROOMS.has(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)) {
+          dogs.add(index)
+          break
+        }
+    }
   }
   dogOrders.set(key, dogs)
   return dogs

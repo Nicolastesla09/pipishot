@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { REALITY_BOSSES, REALITY_BONUS, REALITY_FIRST, realityPick, realityLayout, dayKey } from '../src/reality.js'
-import { levelAt, TOTAL_LEVELS, BOSS_STAGES } from '../src/levels.js'
+import { REALITY_BOSSES, REALITY_RESTROOMS, REALITY_BONUS, REALITY_FIRST, realityPick, realityLayout, dayKey } from '../src/reality.js'
+import { levelAt, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
 import { Game, ML_PER_UNIT } from '../src/game.js'
 import { bodyCollider } from '../src/rig.js'
 import { TANK, ORIGIN, REAL_M, dimsOf, predict, targetX, originOf, bladderPressure } from '../src/physics.js'
@@ -17,15 +17,16 @@ const dayFor = (index) => days.find((day) => realityPick(day, index))
 const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]
 const real = (index) => levelAt(index, 1, 'en', 2, dayFor(index))
 const realStages = Array.from({ length: TOTAL_LEVELS }, (_, i) => i).filter(
-  (i) => i >= REALITY_FIRST && !BOSS_STAGES.includes(i),
+  (i) => i >= REALITY_FIRST && !BOSS_STAGES.includes(i) && !RESTROOM_STAGES.includes(i),
 )
 
 test('placement: one stage in five from the daily date, never stages 1-6, never a boss', () => {
   assert.deepEqual(REALITY_BOSSES, BOSS_STAGES)
+  assert.deepEqual(REALITY_RESTROOMS, RESTROOM_STAGES)
   assert.equal(dayKey(new Date('2026-12-22T23:59:59Z')), DAY)
   for (const day of days) {
     for (let i = 0; i < 6; i++) assert.ok(!realityPick(day, i))
-    for (const i of BOSS_STAGES) assert.ok(!realityPick(day, i))
+    for (const i of [...BOSS_STAGES, ...RESTROOM_STAGES]) assert.ok(!realityPick(day, i))
     for (let start = 6; start < 300; start += 5) {
       const picked = [0, 1, 2, 3, 4].filter((k) => realityPick(day, start + k))
       assert.equal(picked.length, 1, `${day} block ${start}`)
@@ -55,7 +56,11 @@ test('arcade stages are untouched by the day', () => {
 })
 
 test('Reality Check stages are life size', () => {
-  for (const i of [...realStages, 50, 77, 140]) {
+  // Three endless picks too (an endless boss stage is the men's room, not one of these).
+  const later = Array.from({ length: 100 }, (_, k) => TOTAL_LEVELS + k)
+    .filter((i) => realityPick(DAY, i) && !levelAt(i, 1, 'en', 2).boss).slice(0, 3)
+  assert.equal(later.length, 3)
+  for (const i of [...realStages, ...later]) {
     const l = real(i) || levelAt(i, 1, 'en', 2, DAY)
     if (!l.reality) continue
     const d = dimsOf(l)

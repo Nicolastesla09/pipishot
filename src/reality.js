@@ -5,6 +5,7 @@
 export const REALITY_FIRST = 6 // 0-based: stages 1-6 are never Reality Check
 export const REALITY_BLOCK = 5 // one stage in every block of five
 export const REALITY_BOSSES = [2, 7, 13, 19, 25, 31, 37] // campaign boss stages, never picked
+export const REALITY_RESTROOMS = [4, 10, 16, 22, 28, 34, 40] // the extra men's-room visits, nor these
 export const REALITY_BONUS = 1.75
 const CAMPAIGN_STAGES = 43
 
@@ -26,7 +27,11 @@ export function realityPick(day, index) {
   const start = REALITY_FIRST + block * REALITY_BLOCK
   const pool = []
   for (let i = start; i < start + REALITY_BLOCK; i++) if (!REALITY_BOSSES.includes(i)) pool.push(i)
-  return pool[hash(day + '#' + block) % pool.length] === index
+  const draw = (list) => list[hash(day + '#' + block) % list.length]
+  // Drawn again only when it lands on a men's-room visit, so other blocks keep the pick they had.
+  let pick = draw(pool)
+  if (REALITY_RESTROOMS.includes(pick)) pick = draw(pool.filter((i) => !REALITY_RESTROOMS.includes(i)))
+  return pick === index
 }
 
 // Layouts: [toilet distance m, part of the 0.36 m opening that counts (diameter, m), indoor air m/s].

@@ -118,12 +118,12 @@ export function bossLayout(ordinal) {
 }
 
 // Turn a boss stage into its life-size version: same room, boss and star goals, none of the arcade
-// obstacles. `ordinal` is the number of this boss in the career, from 0.
-export function urinalLevel(level, index, ordinal, seed, metresPerUnit, releaseX, layout = bossLayout(ordinal)) {
+// obstacles. `urinal` is the id of the one he stands at, `layout` its [distance, hole].
+export function urinalLevel(level, index, urinal, layout, seed, metresPerUnit, releaseX) {
   const [distance, drain] = layout
   return {
     reality: true,
-    urinal: URINALS[ordinal % URINALS.length].id,
+    urinal,
     room: level.room,
     name: level.name,
     space: level.space,
