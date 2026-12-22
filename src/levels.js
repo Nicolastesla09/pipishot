@@ -482,7 +482,8 @@ function cloneLevel(def, lang = 'en') {
 }
 
 // Star goals (% of the 200-drop tank that must land in the bowl). Higher baseline difficulty:
-// ~56-59 early, ~63-66 from stage 40 on; calm/low-effect stages add calmGoalBonus() up to 80%.
+// ~56-59 early, ~63-66 from stage 40 on; calm/low-effect stages from stage 7 add calmGoalBonus()
+// (phased in by calmBonusShare, full from stage 16) up to 80%.
 export function randomGoals(index, seed = 0) {
   const rng = makeRng(((Math.imul(index + 17, 2654435761) ^ Math.imul(seed | 0, 1597334677)) ^ 0x517cc1b7) | 0)
   const ramp = Math.min(1, Math.max(0, index) / 40)
@@ -491,6 +492,10 @@ export function randomGoals(index, seed = 0) {
   const g3 = Math.min(96, g1 + 24)
   return [g1, g2, g3]
 }
+
+// How much of the calm bonus stage `index` asks for: none on stages 1-6, then a linear ramp to all of
+// it from stage 16, so early calm stages do not stall ordinary players.
+export const calmBonusShare = (index) => Math.min(1, Math.max(0, (index - 5) / 10))
 
 // Extra clear % required when a stage has no major moving hazard, timer, or heavy weather.
 export function calmGoalBonus(level) {
@@ -688,7 +693,7 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
   // Timed dog/boss/pest stages already have the clock against you: they never stack with a drunk stickman.
   const drunk = warmUp || level.dog || level.pest ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
   if (drunk) level.drunk = drunk
-  const bonus = calmGoalBonus(level)
+  const bonus = Math.round(calmGoalBonus(level) * calmBonusShare(index))
   if (bonus > 0) {
     const g1 = Math.min(80, level.goals[0] + bonus)
     level.goals = [g1, Math.min(90, g1 + 10), Math.min(97, g1 + 17)]

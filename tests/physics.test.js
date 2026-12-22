@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, TOTAL_LEVELS, calmGoalBonus, campaignSlot, BOSS_STAGES, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
+import { levelAt, TOTAL_LEVELS, calmGoalBonus, calmBonusShare, campaignSlot, BOSS_STAGES, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
 import { Game } from '../src/game.js'
 import { bodyCollider } from '../src/rig.js'
 import {
@@ -73,7 +73,7 @@ test('moving bowl is sampled at impact, not at launch', () => {
 })
 test('thresholds, hold, release, and final settling of the last drops', () => {
   const [g1, g2, g3] = levelAt(0).goals
-  assert.ok(g1 >= 72 && g1 <= 80, `Expected calm stage 1 goal in [72, 80], got ${g1}`)
+  assert.ok(g1 >= 56 && g1 <= 60, `Expected stage 1 goal in [56, 60], got ${g1}`)
   const d1 = Math.ceil((g1 * TANK) / 100)
   const d2 = Math.ceil((g2 * TANK) / 100)
   const d3 = Math.ceil((g3 * TANK) / 100)
@@ -146,7 +146,7 @@ test('retries match, location changes, guide gets shorter and goals stay randomi
     assert.ok(l.guide < prev.guide && l.guide > 0.6, `guide ${l.guide} vs ${prev.guide} at ${i}`)
     assert.notEqual(l.room, prev.room, `room repeat at ${i}`)
     assert.ok(l.goals[0] >= 56 && l.goals[0] <= 80, `goal ${l.goals[0]} out of [56, 80] at ${i}`)
-    const bonus = calmGoalBonus(l)
+    const bonus = Math.round(calmGoalBonus(l) * calmBonusShare(i))
     assert.equal(l.goals[1], bonus > 0 ? Math.min(90, l.goals[0] + 10) : Math.min(88, l.goals[0] + 14))
     assert.equal(l.goals[2], bonus > 0 ? Math.min(97, l.goals[0] + 17) : Math.min(96, l.goals[0] + 24))
     assert.ok(l.goals[0] < l.goals[1] && l.goals[1] < l.goals[2] && l.goals[2] <= 100)
@@ -261,7 +261,7 @@ const tierCap = (index, level) => {
     last = Math.max(...FILL.filter((i) => campaignSlot(i) <= tierEnd))
   }
   const base = 56 + Math.round(7 * Math.min(1, last / 40)) + 3
-  const bonus = calmGoalBonus(level)
+  const bonus = Math.round(calmGoalBonus(level) * calmBonusShare(last))
   return bonus > 0 ? Math.min(80, base + bonus) : base
 }
 for (const index of [...Array(TOTAL_LEVELS).keys(), 45, 63, 99, 128, 177, 233]) {

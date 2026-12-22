@@ -242,7 +242,7 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     }
     assert.ok(goals.size >= 5)
   }
-  assert.ok(seqA[0].goals[0] >= 72, `calm stage 0 should require >=72%, got ${seqA[0].goals[0]}`)
+  assert.ok(seqA[0].goals[0] <= 60, `stage 1 carries no calm bonus, got ${seqA[0].goals[0]}`)
   const subway = Array.from({ length: 40 }, (_, i) => levelAt(i, 0)).find((l) => l.room === 12)
   assert.ok(subway.pest && subway.timeLimit === 15, 'the enclosed subway WC (room 12) should be a 15s pest stage')
 })

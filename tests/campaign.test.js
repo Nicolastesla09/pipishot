@@ -135,7 +135,7 @@ test('obstacle geometry stays inside the playfield and moving parts never touch 
   }
 })
 
-test('stage 0 is the fixed calm tutorial and goals ramp inside 56-66', () => {
+test('stage 0 is the fixed calm tutorial with no calm bonus, and goals ramp inside 56-66', () => {
   for (const seed of [0, 1, 7, 99, 123456]) {
     const l = levelAt(0, seed)
     assert.equal(l.room, 0)
@@ -143,7 +143,7 @@ test('stage 0 is the fixed calm tutorial and goals ramp inside 56-66', () => {
     assert.equal(l.bumpers, undefined)
     assert.equal(l.rope, undefined)
     assert.equal(l.wall, undefined)
-    assert.ok(l.goals[0] >= 72 && l.goals[0] <= 80, `calm tutorial goal ${l.goals[0]}`)
+    assert.deepEqual(l.goals, randomGoals(0, seed), `calm tutorial goals ${l.goals}`)
   }
   for (let i = 0; i < 150; i++) {
     const [a, b, c] = randomGoals(i, 5)
@@ -338,6 +338,22 @@ test('stages before the first boss are gentle and stages 4-7 stay easy or medium
         assert.ok(!l.rope && !l.move && !['storm', 'sandstorm'].includes(l.weather), at)
         assert.ok(!(l.bumpers || []).some((b) => ['pendulum', 'fan', 'slider'].includes(b.kind)), at)
         assert.ok(!l.dog && !l.pest && !l.drunk && !l.timeLimit, at)
+      }
+    }
+  }
+})
+
+test('stages 1-6 never ask more than 60% for the first star; the calm bonus phases in until stage 16', () => {
+  for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
+    for (let seed = 0; seed < 500; seed++) {
+      for (let i = 0; i < TOTAL_LEVELS + 5; i++) {
+        const l = levelAt(i, seed, 'en', orderVersion)
+        const at = `seed ${seed} order ${orderVersion} stage ${i + 1}: ${l.goals[0]}%`
+        const base = randomGoals(i, seed)[0]
+        const share = Math.min(1, Math.max(0, (i - 5) / 10))
+        const bonus = Math.round(calmGoalBonus(l) * share)
+        assert.equal(l.goals[0], bonus ? Math.min(80, base + bonus) : base, at)
+        if (i < 6) assert.ok(l.goals[0] <= 60, at)
       }
     }
   }
