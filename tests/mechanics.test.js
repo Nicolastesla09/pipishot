@@ -629,6 +629,7 @@ test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses
     active: false,
     revived: false,
     cleaning: null,
+    day: new Date().toISOString().slice(0, 10),
   })
   assert.notEqual(mid.seed, seed)
   assert.equal(reloadPenalty({}), null)

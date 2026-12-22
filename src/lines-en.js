@@ -543,7 +543,7 @@ Pop the kettle on. Actually, don't.
 // End-of-stage quotes.
 export const speech = {
   win: rows(`
-Pure physics perfection!
+Pure geometry perfection!
 Flush it! Next stage, please!
 Calculated. Every single drop!
 Sniper accuracy! What a legend!
@@ -562,7 +562,7 @@ SpaceX should hire me for orbital landings!
 Golden ratio? More like golden arc!
 Olympics, add this sport immediately!
 Efren Reyes just clapped for that shot!
-Give me a Nobel Prize in Bathroom Physics!
+Give me a Nobel Prize in Bathroom Science!
 Not a single splash out of line. Art!
 That parabola belongs in the Louvre!
 My math teacher finally forgives me!
@@ -600,7 +600,7 @@ We cooked. We absolutely cooked.
 Ugh, the wind stole my glory!
 Nooo! My poor floor!
 Who turned up the gravity?!
-I blamed the physics engine!
+I blamed the floor!
 Clean-up on aisle one...
 So close! Let me redo the math!
 Well... that was embarrassing.
@@ -753,7 +753,7 @@ That angle shouldn't exist.
 Called it! I did not call it.
 Three rails? Basically.
 Sent it off the wall like a boss.
-Physics said fine, go on then.
+Gravity said fine, go on then.
 Trick shot compilation material.
 Who aims straight anymore?
 Backboard! Nothing but porcelain!

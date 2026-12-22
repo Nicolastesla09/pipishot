@@ -1,5 +1,5 @@
 // When to mock the player's aim. Pure checks on the live game, reusing the flight model.
-import { predict, targetX, RIM } from './physics.js'
+import { predict, targetX, dimsOf } from './physics.js'
 import { bodyCollider } from './rig.js'
 
 export const TAUNT_COOLDOWN = 6 // seconds between two taunts of any kind
@@ -16,7 +16,7 @@ export function absurdAim(g) {
     g.activeSwayScale, g.activeSpeedBuff, g.activeWindShield)
   if (shot.type === 'water') return null
   const x = targetX(g.level, g.time),
-    y = RIM + (g.level.lift || 0)
+    y = dimsOf(g.level).rim + (g.level.lift || 0)
   let near = Infinity
   for (const p of shot.path) near = Math.min(near, Math.hypot(p.x - x, p.y - y))
   if (near <= (g.angle < DOWN_DEG ? FAR_DOWN : FAR)) return null

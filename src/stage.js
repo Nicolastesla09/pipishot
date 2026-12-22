@@ -1,5 +1,5 @@
 import { wrapSpeech } from './wrap.js'
-import { TANK, WIDTH, RIM, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving } from './physics.js'
+import { TANK, WIDTH, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving, dimsOf } from './physics.js'
 import { MOP_RETURN_TIME, MOP_PASSES } from './mop.js'
 import { brushes, stops } from './paint.js'
 import { runner } from './runner.js'
@@ -159,7 +159,28 @@ export function worldScale() {
   return baseX
 }
 
+// Reality Check: the camera moves in on a life-size room. Frame the man and the toilet, and push in
+// a little further on the rim during a near miss.
+let nearBlend = 0
+function realMetrics(g) {
+  const left = originOf(g.level, 0).x - 1.25,
+    right = g.level.x + 1,
+    peak = 2.22 // his head and a little air; a very high lob may pass behind the read-outs
+  const fit = clamp(Math.min(w / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
+  nearBlend = g.motion ? nearBlend + ((g.slowmo ? 1 : 0) - nearBlend) * 0.14 : 0
+  if (nearBlend < 0.001) nearBlend = 0
+  zoom = fit * userZoom * (1 + 0.28 * nearBlend)
+  const sx = baseX * zoom,
+    sy = baseY * zoom
+  const rimX = targetX(g.level, g.time),
+    centre = (left + right) / 2 + (rimX - (left + right) / 2) * 0.55 * nearBlend
+  const X = (x) => w * 0.5 + (x - centre) * sx,
+    Y = (y) => ground - y * sy
+  return { w, h, ground, sx, sy, u: sy, X, Y }
+}
+
 function metrics(g) {
+  if (g.level.reality) return realMetrics(g)
   // Static camera framing based strictly on stage geometry so dragging sliders
   // or firing never shifts or pumps the scene.
   let stagePeak = 2.85
@@ -364,11 +385,13 @@ function drawBowl(m, g, t, tx, lift) {
   const sprite = toiletSprite(toiletId, bowl, !!level.lid)
   if (!sprite || !(sprite.naturalWidth || sprite.width)) return
   const { X, Y, u, sx } = m
-  const rimY = Y(lift + RIM),
+  const dims = dimsOf(level)
+  const rimY = Y(lift + dims.rim),
     foot = Y(lift)
   // Calibrated to the projected opening (260,342) and base (y=590) of the 640px render.
   const k = (foot - rimY) / 248
-  const xfactor = k * (sx / u) * bowlScale(u / sx)
+  // A life-size bowl is the same porcelain, its width set by the opening in metres.
+  const xfactor = k * (sx / u) * bowlScale(u / sx) * (dims.kx / dims.ky)
   const img = [sprite, X(tx) - 260 * xfactor, rimY - 342 * k, 640 * xfactor, 640 * k, foot]
   if (!lift) {
     drawCachedFloorLight(sprite, img[1], img[2], img[3], img[4], foot, 0.31, 0.24)
@@ -392,9 +415,15 @@ function drawBowl(m, g, t, tx, lift) {
   if (level.ghost) return
   // Specular light on the surface stays inside the porcelain lip.
   const waterX = X(tx)
-  const highlightX = waterX + sx * (0.16 * Math.sin(t * 2) - 0.1)
-  b.oval(highlightX, rimY + 2 * k, 0.106 * sx, 1.2 * k, '#e3ffffcf')
-  b.oval(waterX + 0.25 * sx, rimY, 0.06 * sx, 1.6 * k, '#fff9')
+  const wide = sx * dims.kx
+  const highlightX = waterX + wide * (0.16 * Math.sin(t * 2) - 0.1)
+  b.oval(highlightX, rimY + 2 * k, 0.106 * wide, 1.2 * k, '#e3ffffcf')
+  b.oval(waterX + 0.25 * wide, rimY, 0.06 * wide, 1.6 * k, '#fff9')
+  // Reality Check: the water that counts.
+  if (level.reality) {
+    const rx = dims.drain * sx * level.scale
+    b.oval(waterX, rimY, rx, Math.max(1.5, rx * 0.2), '#7fe0ff55', 0, '#1f8fd0', 1.6)
+  }
 }
 function mopSparkle(b, m, p, t) {
   if (!p.mop?.contact) return

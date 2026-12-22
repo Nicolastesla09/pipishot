@@ -544,7 +544,7 @@ Pon café. Mejor no.
 // End-of-stage quotes.
 export const speech = {
   win: rows(`
-¡Pura perfección física!
+¡Pura perfección geométrica!
 ¡Tira de la cadena! ¡Siguiente!
 ¡Calculado gota a gota!
 ¡Puntería de francotirador!
@@ -562,7 +562,7 @@ export const speech = {
 ¡SpaceX me ficha para aterrizajes!
 ¿Proporción áurea? ¡Arco dorado!
 ¡Agreguen este deporte a los Olímpicos!
-¡Premio Nobel de Física de Baño ya!
+¡Premio Nobel de Ciencia de Baño ya!
 ¡Esa parábola va directa al Louvre!
 ¡Mi profe de mates por fin está orgulloso!
 ¡Cero suerte, 100% pura balística!
@@ -601,7 +601,7 @@ Victoria con olor a limpio.
 ¡El viento me robó la gloria!
 ¡Nooo! ¡Pobre suelo!
 ¿Quién subió la gravedad?!
-¡Culpa del motor de física!
+¡Culpa del suelo!
 Se necesita fregona urgente...
 ¡Qué cerca! ¡Recalculemos!
 Bueno... qué vergüenza.
@@ -751,7 +751,7 @@ Ese ángulo no debería existir.
 ¡Lo había cantado! Mentira.
 De rebote, como los buenos.
 ¡Efecto y todo!
-La física ha dicho: venga, va.
+La gravedad ha dicho: venga, va.
 ¡Tiro de fantasía!
 ¿Quién tira recto hoy en día?
 ¡Boing, boing y chof!

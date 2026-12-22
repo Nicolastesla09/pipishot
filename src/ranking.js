@@ -1,3 +1,5 @@
+import { dayKey, isDayKey, REALITY_BONUS } from './reality.js'
+import { realityTitle } from './titles.js'
 import { settledPuddles } from './liquid.js'
 import { FULL_CAMPAIGN_ORDER, TOTAL_LEVELS } from './levels.js'
 import { TANK } from './physics.js'
@@ -159,6 +161,8 @@ function defaultRun() {
     active: false,
     revived: false,
     cleaning: null,
+    // The UTC date whose Reality Check stages this run plays, fixed when the run starts.
+    day: dayKey(),
   }
 }
 
@@ -267,6 +271,7 @@ export function career(stored) {
           active: rawRun.active === true,
           revived: rawRun.revived === true,
           ...(rawRun.worldOffered === true ? { worldOffered: true } : {}),
+          day: isDayKey(rawRun.day) ? rawRun.day : dayKey(),
           cleaning: rawRun.revived === true && rawRun.cleaning?.round === rawRun.round &&
             Number.isInteger(rawRun.cleaning?.done) && rawRun.cleaning.done >= 0 && rawRun.cleaning.done <= 3 &&
             typeof rawRun.cleaning.toilet === 'string' ? { ...rawRun.cleaning } : null,
@@ -286,7 +291,8 @@ export function career(stored) {
   const attempt = run.active ? validAttempt(stored?.attempt) : null
   const name = cleanName(stored?.name)
   const pid = validPid(stored?.pid) ? stored.pid : newPid()
-  return { best, records, seed, run, bestScore, bestStreak, name, pid, ...sr, attempt }
+  const realityClears = Number.isSafeInteger(stored?.realityClears) && stored.realityClears > 0 ? stored.realityClears : 0
+  return { best, records, seed, run, bestScore, bestStreak, name, pid, ...sr, attempt, realityClears }
 }
 
 export const total = (data) => data.records.reduce((n, r) => n + r.points, 0)
@@ -318,14 +324,17 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
     streakBonus +
     bankBonus +
     110 * Math.log2(g.index + 1)
-  const mult = beforeEvo.scoreBonus * (g.scoreBuff || 1)
+  const onReality = !!g.level?.reality
+  const mult = beforeEvo.scoreBonus * (g.scoreBuff || 1) * (onReality ? REALITY_BONUS : 1)
+  // Life-size stages count water by volume; a record keeps whole drops.
+  const hits = Math.min(TANK, Math.round(g.hits))
   const points = Math.round(rawPoints * mult)
   const old = data.records[g.index]?.points || 0
   const gain = Math.max(0, points - old)
   if (gain > 0) {
     data.records[g.index] = {
       points,
-      hits: Math.min(TANK, g.hits),
+      hits,
       time,
       room: g.level?.room ?? null,
     }
@@ -361,8 +370,17 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
   data.bestScore = Math.max(data.bestScore || 0, data.run.score)
   data.bestStreak = Math.max(data.bestStreak || 0, data.run.streak)
 
+  let reality = null
+  if (onReality) {
+    const had = data.realityClears || 0
+    data.realityClears = had + 1
+    const title = realityTitle(data.realityClears)
+    reality = { bonus: REALITY_BONUS, clears: data.realityClears, title, newTitle: title > realityTitle(had) }
+  }
+
   const evolution = characterLevel(before + gain, lang)
   return {
+    reality,
     points,
     gain,
     time,

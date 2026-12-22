@@ -1,4 +1,5 @@
-import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX, bladderPressure } from './physics.js'
+import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX, bladderPressure, dimsOf, REAL_G, REAL_M } from './physics.js'
+import { flowMlPerS, physiqueFactor, CAPACITY_ML } from './bio.js'
 import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopPlan, mopStroke, mopSweep, mopWipe } from './mop.js'
 import { bodyCollider, stepPose } from './rig.js'
 import { spill, stepLiquid, readPuddles } from './liquid.js'
@@ -14,6 +15,10 @@ import { normalizeLang, roomName, t } from './i18n.js'
 import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
 
 export const BOOST = 35
+export const ML_PER_UNIT = CAPACITY_ML / TANK // one tank unit on a Reality Check stage
+export const SLOWMO = 0.35 // game speed during a near miss at the rim (Reality Check)
+const SLOWMO_TIME = 0.55 // game seconds, so about 1.6 s on the wall clock
+const NEAR_MISS_GAP = 5 // game seconds between two near-miss slow motions
 export const WATER_BOOST = 70
 export const DRINK_DURATION = 0.9
 export const BUFF_DURATION = 5.5
@@ -32,7 +37,7 @@ export class Game {
     this.lang = normalizeLang(opts.lang)
     this.rankPoints = opts.points || 0
     this.evolution = characterLevel(this.rankPoints, this.lang)
-    this.level = { ...levelAt(index, this.seed, this.lang, opts.orderVersion), windShift: 0, xShift: 0 }
+    this.level = { ...levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day), windShift: 0, xShift: 0 }
     this.toilet = toilet || defaultToilet(index)
     this.level.toilet = this.toilet
     this.aspect = 1
@@ -82,6 +87,10 @@ export class Game {
     this.ticks = 0
     this.spent = 0
     this.hits = 0
+    this.parcels = 0
+    this.nearUntil = -NEAR_MISS_GAP
+    this.nearMiss = null
+    this.exitMps = 0
     this.firing = false
     this.ended = false
     this.drops = []
@@ -250,7 +259,12 @@ export class Game {
     return this.evolution.swayScale * (this.buffActive ? this.swayBuff : 1)
   }
   get activeSpeedBuff() {
-    return this.buffActive ? this.speedBuff : 1
+    const drink = this.buffActive ? this.speedBuff : 1
+    // Reality Check: drink and physique change the driving pressure, speed goes with its square root.
+    return this.level.reality ? drink * Math.sqrt(physiqueFactor(this.evolution?.bulk ?? 1)) : drink
+  }
+  get slowmo() {
+    return this.time < this.nearUntil
   }
   get activeWindShield() {
     return this.buffActive ? this.windShield : 1
@@ -336,11 +350,12 @@ export class Game {
     this.shifts++
     this.probed = true
     const wDir = Math.random() < 0.5 ? -1 : 1
-    const wDelta = 1.0 + Math.random() * 1.0
-    this.level.windShift = clamp((this.level.windShift || 0) + wDir * wDelta, -3.2, 3.2)
+    const air = this.level.reality ? 0.3 : 1 // Reality Check: indoor air in m/s, and a smaller room
+    const wDelta = (1.0 + Math.random() * 1.0) * air
+    this.level.windShift = clamp((this.level.windShift || 0) + wDir * wDelta, -3.2 * air, 3.2 * air)
     const xDir = Math.random() < 0.5 ? -1 : 1
-    const xDelta = 0.2 + Math.random() * 0.2
-    let nextXShift = clamp((this.level.xShift || 0) + xDir * xDelta, -0.85, 0.65)
+    const xDelta = (0.2 + Math.random() * 0.2) * air
+    let nextXShift = clamp((this.level.xShift || 0) + xDir * xDelta, -0.85 * air, 0.65 * air)
     // Never shift the bowl into a mid-room wall barrier.
     if (this.level.wall) {
       const minXShift = this.level.wall[0] + 1.15 - this.level.x
@@ -352,27 +367,32 @@ export class Game {
     if (this.spent >= TANK || this.cooldown > 0 || this.mop || this.shotBlock) return
     const spread = Math.sin(this.spent * 0.246) * 0.65 + Math.cos(this.spent * 0.48) * 0.35
     const pressure = this.stamina
-    this.drops.push({
-      ...launch(
-        this.angle,
-        this.power,
-        pressure,
-        spread,
-        this.level,
-        this.time,
-        this.activeSwayScale,
-        this.activeSpeedBuff,
-      ),
-      id: this.spent,
-      launchAngle: this.angle,
+    const drop = launch(
+      this.angle,
+      this.power,
       pressure,
-    })
+      spread,
+      this.level,
+      this.time,
+      this.activeSwayScale,
+      this.activeSpeedBuff,
+    )
+    let vol = 1
+    if (this.level.reality) {
+      // Q = v * A over the 2 ticks until the next parcel, never more than is left.
+      this.exitMps = Math.hypot(drop.vx, drop.vy) * REAL_M // what the velocity chip shows
+      vol = Math.min(TANK - this.spent, (flowMlPerS(this.exitMps) * 2 * STEP) / ML_PER_UNIT)
+      drop.vol = vol
+    }
+    this.drops.push({ ...drop, id: this.parcels++, launchAngle: this.angle, pressure })
     if (this.spent === 0) this.began = this.time
     this.lastShot = this.time
-    this.spent++
+    this.spent = this.spent + vol > TANK - 1e-6 ? TANK : this.spent + vol
     if (this.burstLock > 0) this.burstLock--
     const fill = (TANK - this.spent) / TANK
-    this.cooldown = fill >= 0.22 ? 2 : fill >= 0.09 ? 3 : 4 + (this.spent % 3 === 0 ? 3 : 0)
+    this.cooldown = this.level.reality
+      ? fill >= 0.09 ? 2 : 2 + (this.parcels % 3 === 0 ? 2 : 0)
+      : fill >= 0.22 ? 2 : fill >= 0.09 ? 3 : 4 + (this.spent % 3 === 0 ? 3 : 0)
     if (this.spent >= TANK) {
       this.firing = false
       this.releasing = false
@@ -437,8 +457,9 @@ export class Game {
   // some deflect inward into the bowl, others mist outward. Total inward leaks stay capped at 8%.
   rimLeak(d, hit) {
     if (this.leaks >= MAX_LEAKS || hit.type !== 'rim') return false
-    const rel = (d.x - targetX(this.level, this.time + (hit.t || 0) * STEP)) / (this.level.scale || 1)
-    if (d.y < RIM + (this.level.lift || 0) - 0.03 || d.vy >= 0 || hit.ny < 0.35) return false
+    const dims = dimsOf(this.level) // rel is in arcade bowl units, like the porcelain profile
+    const rel = (d.x - targetX(this.level, this.time + (hit.t || 0) * STEP)) / (this.level.scale || 1) / dims.kx
+    if (d.y < dims.rim + (this.level.lift || 0) - 0.03 * dims.ky || d.vy >= 0 || hit.ny < 0.35) return false
     const onFront = rel >= -0.55 && rel <= -0.4
     const onBack = rel >= 0.38 && rel <= 0.54
     if (!onFront && !onBack) return false
@@ -495,7 +516,7 @@ export class Game {
   splash(d, hit) {
     if (hit.type === 'rim' && this.rimLeak(d, hit)) {
       hit = { ...hit, type: 'water', leaked: true }
-      this.leaks++
+      this.leaks += d.vol ?? 1
       this.flashEmote('wink', 1)
       this.say('leak', { priority: 2, cool: 6 })
     }
@@ -504,26 +525,27 @@ export class Game {
     const mat = isToiletSolid ? toiletMaterial(this.toilet) : null
     if (wet) {
       const old = this.rating
-      this.hits++
+      this.hits = Math.min(TANK, this.hits + (d.vol ?? 1))
       if (d.launchAngle >= 68 || d.launchAngle <= 25) {
-        this.scoredTricks++
+        this.scoredTricks += d.vol ?? 1
       }
       if (hit.leaked) {
-        this.scoredLeaks++
+        this.scoredLeaks += d.vol ?? 1
         if (!this.trickPop || this.time - this.trickPop.started > 0.8) {
           this.trickPop = { text: t(this.lang, 'popRimIn'), x: d.x, y: d.y + 0.3, started: this.time, until: this.time + 0.85 }
         }
       }
       if ((d.bounces || 0) >= 1) {
-        this.scoredBankHits++
+        this.scoredBankHits += d.vol ?? 1
         this.maxBouncesScored = Math.max(this.maxBouncesScored, d.bounces)
         if (!this.trickPop || this.time - this.trickPop.started > 0.5) {
           const label = d.bounces >= 2 ? t(this.lang, 'popBankN', { n: d.bounces }) : t(this.lang, 'popBank')
           this.trickPop = { text: label, x: d.x, y: d.y + 0.36, started: this.time, until: this.time + 1.0 }
         }
       }
-      this.cleanHits = hit.leaked ? 0 : (this.cleanHits || 0) + 1
-      if (this.cleanHits === 24 && this.rating === 0) this.say('accurate', { cool: 5 })
+      const was = this.cleanHits || 0
+      this.cleanHits = hit.leaked ? 0 : was + (d.vol ?? 1)
+      if (was < 24 && this.cleanHits >= 24 && this.rating === 0) this.say('accurate', { cool: 5 })
       this.impact = this.time
       if (this.rating > old) {
         this.feedback('star')
@@ -564,8 +586,14 @@ export class Game {
     } else if (!wet) {
       const why =
         hit.type === 'wall' ? 'wall' : hit.type === 'lid' || hit.type === 'out' ? 'far' : 'short'
-      this.misses[why]++
-      if (this.misses[why] === 24) this.say('confused', { cool: 5 })
+      const before = this.misses[why]
+      this.misses[why] += d.vol ?? 1
+      if (before < 24 && this.misses[why] >= 24) this.say('confused', { cool: 5 })
+      // Just caught the porcelain: slow down and look (Reality Check only).
+      if (this.level.reality && hit.type === 'rim' && this.time >= this.nearUntil + NEAR_MISS_GAP) {
+        this.nearUntil = this.time + SLOWMO_TIME
+        this.nearMiss = { x: d.x, y: d.y }
+      }
     }
     if (hit.type === 'out') return
     if (this.time - (this.lastSplash || 0) > 0.09) {

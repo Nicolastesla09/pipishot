@@ -36,6 +36,11 @@ export const TITLES = [
   { rank: 1 }, // The One Who Never Misses
 ]
 
+// A second, separate title for Reality Check stages cleared over a whole career (names in i18n.js).
+export const REALITY_TITLES = [5, 15, 30]
+// 0 = none yet, then 1..3.
+export const realityTitle = (clears) => REALITY_TITLES.filter((at) => clears >= at).length
+
 const valid = (n) => Number.isSafeInteger(n) && n > 0
 
 // Worst rank that still holds tier i on a board of `total` players (0 = nobody can).

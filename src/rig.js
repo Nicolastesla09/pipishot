@@ -1,4 +1,4 @@
-import { effectiveShot, ORIGIN, clamp, windAt, originOf, standY, ropeBalance } from './physics.js'
+import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } from './physics.js'
 
 import { mopPose } from './mop.js'
 
@@ -20,6 +20,12 @@ export function stepPose(g, dt) {
   g.kick += g.kickSpeed * dt
   g.tilt += (g.angle - g.tilt) * (1 - Math.exp(-dt * 16))
 }
+
+// Sprite proportions (100 units = 1 world unit). Reality Check stages use an adult build, with the
+// hands where a 1.75 m man holds them (about 0.9 m up) and a smaller head.
+const CARTOON = { hip: -81, torso: 55, neck: 35, thigh: 40, shin: 39, odd: 1, head: 1 }
+const ADULT = { hip: -96, torso: 47, neck: 31, thigh: 49, shin: 48, odd: 0, head: 0.87 }
+const bodyOf = (level) => (level?.reality ? ADULT : CARTOON)
 
 const farShoulderOf = (shoulders) => [shoulders[0] + 2, shoulders[1] + 0.5]
 
@@ -48,9 +54,10 @@ export function pose(g, t) {
   const pestFear = g.pestBlocked && !zone ? (g.motion ? 1 : 0.6) : 0
   const recoil = g.motion ? g.kick : 0
   const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
+  const body = bodyOf(g.level)
   const hip = [
     -14 - aim * 2 + panic * wiggle * 5.5,
-    -81 + 3 * recoil + aim - panic * (7 + 9 * hopA),
+    body.hip + 3 * recoil + aim - panic * (7 + 9 * hopA),
   ]
   const lean = clamp(
     0.29 +
@@ -66,9 +73,9 @@ export function pose(g, t) {
     -0.22,
     1.02,
   )
-  const shoulders = [hip[0] - Math.sin(lean) * 55, hip[1] - Math.cos(lean) * 55 + breath]
-  const head = [shoulders[0] - 6 * Math.sin(lean) + 1, shoulders[1] - 35]
-  const grip = [-4.5, -ORIGIN.y * 100 + 1.5]
+  const shoulders = [hip[0] - Math.sin(lean) * body.torso, hip[1] - Math.cos(lean) * body.torso + breath]
+  const head = [shoulders[0] - 6 * Math.sin(lean) + 1, shoulders[1] - body.neck]
+  const grip = [-4.5, -dimsOf(g.level).oy * 100 + 1.5]
   const backFoot = panic
       ? [-41 + panic * (wiggle * 11 - 3), -10 - panic * (4 + 22 * hopB)]
       : [-41, -10],
@@ -133,8 +140,9 @@ export function pose(g, t) {
     elbow,
     backFoot,
     frontFoot,
-    backKnee: joint(hip, backFoot, 40, 39, 1),
-    frontKnee: joint(hip, frontFoot, 40, 39.5, 1),
+    backKnee: joint(hip, backFoot, body.thigh, body.shin, 1),
+    frontKnee: joint(hip, frontFoot, body.thigh, body.shin + 0.5 * body.odd, 1),
+    headScale: body.head,
     farShoulder,
     farHand,
     farElbow: joint(farShoulder, farHand, 31, 32, 1),
@@ -185,9 +193,10 @@ export function cleaningPose(g, t) {
   const bend = frame.crouch
   const reach = clamp((frame.tipX - frame.x) / aspect, 0.25, 1.4)
   const shift = bend * (6 + 15 * reach)
-  const hip = [-15 + shift * 0.55, -73 + 16 * bend + frame.lift * 0.38]
-  const shoulders = [-14 + shift + frame.lean * 10, hip[1] - 51 + 10 * bend]
-  const head = [shoulders[0] + 6 + 5 * bend, shoulders[1] - 35 + 5 * bend]
+  const body = bodyOf(g.level)
+  const hip = [-15 + shift * 0.55, body.hip + 8 + 16 * bend + frame.lift * 0.38]
+  const shoulders = [-14 + shift + frame.lean * 10, hip[1] - body.torso + 4 + 10 * bend]
+  const head = [shoulders[0] + 6 + 5 * bend, shoulders[1] - body.neck + 5 * bend]
   const backFoot = walkingFoot(-32, 0, frame, aspect)
   const frontFoot = walkingFoot(18, 0.5, frame, aspect)
   const farShoulder = farShoulderOf(shoulders)
@@ -201,8 +210,8 @@ export function cleaningPose(g, t) {
   const handle = gripAt(122)
   return {
     ...p, hip, shoulders, head, grip, farHand, farShoulder, backFoot, frontFoot,
-    backKnee: joint(hip, backFoot, 40, 39, 1),
-    frontKnee: joint(hip, frontFoot, 40, 39.5, 1),
+    backKnee: joint(hip, backFoot, body.thigh, body.shin, 1),
+    frontKnee: joint(hip, frontFoot, body.thigh, body.shin + 0.5 * body.odd, 1),
     elbow: joint(shoulders, grip, 34, 33, -1),
     farElbow: joint(farShoulder, farHand, 31, 32, 1),
     mood: 'sad', nod: 0.15 + bend * 0.22, rope: false,
@@ -216,9 +225,10 @@ export function bodyCollider(g) {
   const p = pose(g, g.time)
   const aspect = g.aspect
   const o = originOf(g.level, g.time),
-    stand = standY(g.level)
+    stand = standY(g.level),
+    outlet = dimsOf(g.level).oy * 100
   const zones = [
-    ['head', p.head, p.head, 33],
+    ['head', p.head, p.head, 33 * p.headScale],
     ['body', p.head, p.shoulders, 7],
     ['body', p.shoulders, p.hip, 10],
     ['body', p.farShoulder, p.farElbow, 6],
@@ -244,7 +254,7 @@ export function bodyCollider(g) {
       const cx = ((x + dx * t - o.x) * 100) / aspect
       const cy = -(y + dy * t - stand) * 100
       // Let the stream clear the glove, which surrounds the outlet.
-      if (cx * cx + (cy + 78) ** 2 < 13.5 ** 2 || cx > 35) continue
+      if (cx * cx + (cy + outlet) ** 2 < 13.5 ** 2 || cx > 35) continue
       for (const [zone, a, b, r] of zones) {
         const u = b[0] - a[0],
           v = b[1] - a[1]

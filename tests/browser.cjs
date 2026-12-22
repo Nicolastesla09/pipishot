@@ -6,6 +6,8 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:3000/'
 const out = process.env.SCREENSHOT_DIR || 'output/playwright/'
 fs.mkdirSync(out, { recursive: true })
 const errors = []
+// Saves used by the checks pin the run's date, which decides the Reality Check stages.
+const DAY = '2026-01-01' // picks stages 7, 12, 18, 22, 27, 36 and 39
 const capture = (page, name) => page.screenshot({ path: out + name + '.png' })
 async function load(browser, opts = {}, offline = false, mockedErrors = []) {
   const p = await browser.newPage(opts)
@@ -108,9 +110,11 @@ async function layout(browser) {
 async function hazards(browser) {
   const { levelAt } = await import('../src/levels.js')
   const { quakeState, lidState, ghostAlpha } = await import('../src/hazards.js')
+  const { realityPick } = await import('../src/reality.js')
   const find = (test) => {
     for (let seed = 1; seed < 4000; seed++)
       for (let round = 0; round < 43; round++) {
+        if (realityPick(DAY, round)) continue
         const l = levelAt(round, seed, 'en', 2)
         if (!l.dog && !l.drunk && !l.boss && !l.pest && test(l)) return { seed, round, l }
       }
@@ -123,7 +127,7 @@ async function hazards(browser) {
   const p = await load(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   await p.clock.install()
   const open = async (stage) => {
-    await setSave(p, { seed: stage.seed, sound: false, run: { orderVersion: 2, round: stage.round } })
+    await setSave(p, { seed: stage.seed, sound: false, run: { orderVersion: 2, round: stage.round, day: DAY } })
     await p.evaluate(() => document.fonts.ready)
   }
   const shot = async (name, match, at = () => 2) => {
@@ -140,33 +144,19 @@ async function hazards(browser) {
   await shot('quake', (l) => !!l.quake, (l, t) => quakeState(l, t - 0.4).phase === 'burst' && quakeState(l, t).phase === 'burst')
   await shot('lid_closed', (l) => !!l.lid && !l.ghost && !l.space, (l, t) => lidState(l, t).closed && lidState(l, t - 0.3).closed)
 
+  // Arcade stages show no velocity, only the low-gravity chip.
   await open(find((l) => l.weather === 'lowgrav'))
   await p.clock.runFor(1500)
-  const idle = await p.locator('#speed').innerText()
   await p.keyboard.down('Space')
   await p.clock.runFor(900)
-  assert.match(await p.locator('#speed').innerText(), /^v₀ \d+\.\d · v \d+\.\d\u2009m\/s \(.+\)\na \d+\.\d\u2009m\/s² \(.+\)$/)
+  assert.equal(await p.locator('#speed').isVisible(), false)
   assert.match(await p.locator('#grav').innerText(), /^g 5\.4\u2009m\/s²$/)
   assert.match(await p.locator('#wind').innerText(), /Wind|Low/i)
-  await capture(p, 'new_velocity_firing')
+  await capture(p, 'new_lowgrav_firing')
   await p.keyboard.up('Space')
-  // The velocity is live: sampled over a 2.5 s hold, it keeps changing, not just in the first flight.
-  await p.clock.runFor(2500)
-  assert.match(await p.locator('#speed').innerText(), /^v₀ \d+\.\d\u2009m\/s \(/)
-  await p.keyboard.down('Space')
-  const seen = []
-  for (let i = 0; i < 10; i++) {
-    await p.clock.runFor(250)
-    seen.push((await p.locator('#speed').innerText()).match(/ v (\d+\.\d)/)[1])
-  }
-  await p.keyboard.up('Space')
-  assert.ok(new Set(seen).size >= 3, 'live velocity ' + seen.join(' '))
-  assert.ok(new Set(seen.slice(4)).size >= 3, 'live velocity after the first second ' + seen.join(' '))
-  console.log('live v ' + seen.join(' '))
-  console.log('exit speed idle ' + idle)
 
   const calm = find((l) => !l.weather || l.weather === 'calm')
-  await setSave(p, { seed: calm.seed, sound: false, run: { orderVersion: 2, round: calm.round,
+  await setSave(p, { seed: calm.seed, sound: false, run: { orderVersion: 2, round: calm.round, day: DAY,
     bottles: 3, bottleTypes: ['classic', 'zen', 'xl'] } })
   await p.keyboard.down('Space')
   await p.clock.runFor(1200)
@@ -474,6 +464,116 @@ async function offline(browser) {
   console.log('Self-contained HTML, offline and no persistent storage, won level 1 OK')
   await p.close()
 }
+// Reality Check: the banner, the reframed life-size stage and the velocity chip, which arcade stages
+// never show.
+async function realityCheck(browser) {
+  const p = await load(browser, { viewport: { width: 1280, height: 649 } })
+  await p.clock.install()
+  const open = async (round, lang = 'en', more = {}) => {
+    await setSave(p, { seed: 145, sound: false, lang, run: { orderVersion: 2, round, day: DAY, ...more } })
+    await p.evaluate(() => document.fonts.ready)
+    await p.clock.runFor(100)
+  }
+  const chip = () => p.locator('#speed')
+  const banner = p.locator('#realityBanner')
+  await open(0)
+  assert.equal(await banner.isVisible(), false)
+  await p.keyboard.down('Space')
+  await p.clock.runFor(600)
+  assert.equal(await chip().isVisible(), false)
+  await p.keyboard.up('Space')
+
+  const words = { en: 'REALITY CHECK', es: 'PRUEBA DE REALIDAD', zh: '现实考验' }
+  for (const [width, height] of [[320, 568], [1280, 649]]) {
+    await p.setViewportSize({ width, height })
+    for (const lang of ['es', 'zh', 'en']) {
+      await open(6, lang)
+      await p.clock.runFor(700)
+      assert.equal(await banner.isVisible(), true)
+      assert.equal(await banner.locator('b').innerText(), words[lang])
+      const box = await banner.boundingBox()
+      assert.ok(box.x >= 0 && box.x + box.width <= width, lang + ' banner fits ' + JSON.stringify(box))
+      // CSS animations run on real time: jump it to the settled frame.
+      await banner.evaluate((el) => el.getAnimations().forEach((a) => ((a.currentTime = 1200), a.pause())))
+      await capture(p, 'real_banner_' + lang + '_' + width + 'x' + height)
+    }
+    await p.clock.runFor(3000)
+    assert.equal(await banner.isVisible(), false)
+    assert.equal(await chip().isVisible(), false, 'nothing flows, no number')
+    assert.deepEqual(await overlaps(p), [])
+    await capture(p, 'real_stage_' + width + 'x' + height)
+    await p.keyboard.down('Space')
+    await p.clock.runFor(900)
+    assert.match(await chip().innerText(), /^v \d\.\d\u2009m\/s$/)
+    assert.deepEqual(await overlaps(p), [])
+    await capture(p, 'real_firing_' + width + 'x' + height)
+    await p.keyboard.up('Space')
+  }
+  // The chip takes the colour of the speed: strain sets it, and an emptying bladder lowers it.
+  const bands = {}
+  const seen = []
+  await open(6)
+  await p.clock.runFor(3000)
+  for (const power of ['10', '60', '100']) {
+    await p.locator('#power').fill(power)
+    await p.keyboard.down('Space')
+    await p.clock.runFor(700)
+    const band = await chip().getAttribute('data-band')
+    seen.push(power + '% ' + (await chip().innerText()) + ' ' + band)
+    bands[band] = true
+    await capture(p, 'real_hud_' + band)
+    await p.keyboard.up('Space')
+    await p.clock.runFor(900)
+  }
+  await p.locator('#power').fill('10')
+  await p.locator('#angle').fill('-20')
+  await p.keyboard.down('Space')
+  for (let i = 0; i < 40 && !bands.weak; i++) {
+    await p.clock.runFor(500)
+    if (!(await chip().isVisible())) break
+    const band = await chip().getAttribute('data-band')
+    if (band === 'weak') {
+      bands.weak = true
+      seen.push('emptying ' + (await chip().innerText()) + ' weak')
+      await capture(p, 'real_hud_weak')
+    }
+  }
+  await p.keyboard.up('Space')
+  console.log(seen.join(' | '))
+  assert.ok(Object.keys(bands).length >= 3, 'colour bands ' + Object.keys(bands))
+
+  // Clear the stage by replaying the test player's aim, then read the result card.
+  const { Game } = await import('../src/game.js')
+  const { play } = await import('./bot.js')
+  const bot = new Game(6, false, null, { seed: 145, orderVersion: 2, day: DAY })
+  const plan = []
+  const step = bot.step.bind(bot)
+  let frame = 0
+  bot.step = () => {
+    if (frame++ % 12 === 0) plan.push([bot.angle, bot.power, bot.firing])
+    step()
+  }
+  play(bot)
+  assert.ok(bot.rating >= 1)
+  await p.setViewportSize({ width: 390, height: 844 })
+  await open(6)
+  await p.clock.runFor(3000)
+  let held = false
+  for (const [angle, power, firing] of plan) {
+    if (await p.locator('dialog[open]').count()) break
+    await p.locator('#angle').fill(String(angle))
+    await p.locator('#power').fill(String(power))
+    if (firing !== held) await p.keyboard[firing ? 'down' : 'up']('Space')
+    held = firing
+    await p.clock.runFor(100)
+  }
+  if (held) await p.keyboard.up('Space')
+  await p.clock.runFor(4000)
+  assert.match(await p.locator('.reality-note').innerText(), /REALITY CHECK ×1\.75/)
+  await capture(p, 'real_result_390x844')
+  await p.close()
+  console.log('Reality Check banner, life-size stage and velocity chip OK')
+}
 async function setSave(page, data) {
   await page.evaluate((value) => localStorage.setItem('pipi-duck-1', JSON.stringify(value)), data)
   await page.reload()
@@ -488,12 +588,14 @@ async function savedLevels(browser) {
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
   assert.deepEqual((await saved()).best, best.slice(0, 9))
   const { levelAt } = await import('../src/levels.js')
-  const raised = Array.from({length: 43}, (_, i) => i).find(i => levelAt(i, 1).lift && !levelAt(i, 1).timeLimit)
-  await setSave(page, { best, seed: 1, sound: false, run: { round: raised } })
+  const { realityPick } = await import('../src/reality.js')
+  const rounds = Array.from({length: 43}, (_, i) => i).filter(i => !realityPick(DAY, i))
+  const raised = rounds.find(i => levelAt(i, 1).lift && !levelAt(i, 1).timeLimit)
+  await setSave(page, { best, seed: 1, sound: false, run: { round: raised, day: DAY } })
   await capture(page, 'raised')
-  const moving = Array.from({length: 43}, (_, i) => i).find(i => levelAt(i, 1).move && !levelAt(i, 1).timeLimit)
+  const moving = rounds.find(i => levelAt(i, 1).move && !levelAt(i, 1).timeLimit)
   await page.setViewportSize({ width: 390, height: 844 })
-  await setSave(page, { best, seed: 1, sound: false, run: { round: moving } })
+  await setSave(page, { best, seed: 1, sound: false, run: { round: moving, day: DAY } })
   await page.locator('#angle').press('End')
   await page.locator('#power').press('End')
   await capture(page, 'maximum-angle')
@@ -1044,7 +1146,7 @@ async function publishShare(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare }
+    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

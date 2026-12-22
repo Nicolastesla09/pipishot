@@ -82,6 +82,8 @@ export function spill(g, d, hit, mat = null) {
           trace: [],
         })
       }
+      // The glaze slide below is shaped for the arcade bowl; a life-size one just scatters.
+      if (g.level.reality) return
       // Highly hydrophobic or portal surfaces scatter without leaving a slow glaze bead.
       if (Math.random() > absorb + 0.55 && speed * rest > 3.6) return
     }

@@ -1,5 +1,5 @@
 import { t } from './i18n.js'
-import { RIM, clamp, effectiveShot, targetX, originOf } from './physics.js'
+import { clamp, effectiveShot, targetX, originOf, dimsOf } from './physics.js'
 
 let goldDotSprite, mintDotSprite
 function dotSprites() {
@@ -143,7 +143,7 @@ export function aim(b, m, game, forecast, t, shotAngle) {
   c.globalAlpha = 1
   const level = game.level
   const tx = X(targetX(level, game.time)),
-    ty = Y(RIM + (level.lift || 0))
+    ty = Y(dimsOf(level).rim + (level.lift || 0))
   c.save()
   c.translate(tx, ty - (0.71 + 0.055 * Math.sin(t * 3.8)) * u)
   c.scale(u / 100, u / 100)
@@ -320,13 +320,13 @@ export function stream(b, m, g) {
   const dt = g.time - g.impact
   if (dt < 0.55 && g.motion) {
     const x = X(targetX(g.level, g.time)),
-      y = Y(RIM + (g.level.lift || 0))
+      y = Y(dimsOf(g.level).rim + (g.level.lift || 0))
     for (let i = 0; i < 2; i++) {
       const a = (g.time * 4 + i * 0.5) % 1
       oval(
         x,
         y + u * 0.008,
-        a * sx * 0.382 * g.level.scale,
+        a * sx * 0.382 * g.level.scale * dimsOf(g.level).kx,
         a * u * 0.048,
         null,
         0,

@@ -2,6 +2,8 @@ import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS } from './dog.js'
 import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
 import { hashUnit } from './hazards.js'
+import { realityPick, realityLevel } from './reality.js'
+import { ORIGIN, REAL_M } from './physics.js'
 
 // Boss/office stages keep the short 15 s clock; dog stages get 25 s (see DOG_TIME_LIMIT).
 export const BOSS_TIME_LIMIT = 15
@@ -706,7 +708,12 @@ function rawLevel(index, seed = 0, orderVersion = 1) {
 
 // The full permutation and the challenges are both seeded. Legacy campaigns and endless keep
 // their original scheduling rules.
-export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1) {
+// With `day` (a UTC date) that day's Reality Check stages are served life size; boss stages never are.
+export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = null) {
+  const level = arcadeLevel(index, seed, lang, orderVersion)
+  return !level.boss && realityPick(day, index) ? realityLevel(level, index, REAL_M, ORIGIN.x) : level
+}
+function arcadeLevel(index, seed, lang, orderVersion) {
   const level = cloneLevel(rawLevel(index, seed, orderVersion), lang)
   const fullCampaign = index < TOTAL_LEVELS && orderVersion === FULL_CAMPAIGN_ORDER
   if (level.boss) {

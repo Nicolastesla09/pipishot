@@ -4184,22 +4184,21 @@ dialog .big.guest-cta {
   box-shadow: var(--shadow);
   white-space: nowrap;
 }
-/* Two rows at a steady size: a width that follows the digits would re-measure the stage. */
+/* One chip, coloured by how fast the stream is. Fixed width: digits must not re-measure the stage. */
 #speed {
-  display: flex;
-  flex-direction: column;
   box-sizing: border-box;
-  min-width: 17.5em;
-  border-radius: 12px;
-  line-height: 1.2;
+  min-width: 7.6em;
+  text-align: center;
+  font-weight: 900;
+  color: var(--v-color, #e8f4f8);
+  border-color: var(--v-color, rgba(124, 183, 201, 0.6));
+}
+#speed.idle {
+  visibility: hidden;
 }
 #speed[hidden],
 #grav[hidden] {
   display: none;
-}
-#speed.live {
-  color: #cfe4ec;
-  border-color: rgba(124, 183, 201, 0.6);
 }
 @media (max-width: 740px), (max-aspect-ratio: 4/5), (max-height: 560px) and (orientation: landscape) {
   #speed,
@@ -4238,4 +4237,77 @@ dialog .big.guest-cta {
   font-style: italic;
   line-height: 1.35;
   color: #bfdde1;
+}
+
+/* Reality Check: the big banner before a life-size stage, and its note on the result card. */
+#realityBanner {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  top: 40%;
+  width: max-content;
+  max-width: 92vw;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 26px 16px;
+  text-align: center;
+  border-radius: 22px;
+  background: rgba(14, 20, 30, 0.94);
+  border: 3px solid var(--gold);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  animation: reality-in 2.8s both;
+}
+#realityBanner[hidden] {
+  display: none;
+}
+#realityBanner b {
+  font-size: clamp(24px, 6.4vw, 54px);
+  font-weight: 900;
+  color: var(--gold);
+  line-height: 1.1;
+}
+#realityBanner span {
+  font-size: clamp(14px, 2.6vw, 22px);
+  font-weight: 700;
+  color: #e8f4f8;
+}
+#realityBanner em {
+  font-style: normal;
+  font-weight: 900;
+  font-size: clamp(13px, 2.2vw, 19px);
+  color: #7fe0ff;
+}
+@keyframes reality-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.8) rotate(-4deg);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.94) rotate(1.5deg);
+  }
+  18%,
+  84% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -62%) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #realityBanner {
+    animation: none;
+    transform: translate(-50%, -50%);
+  }
+}
+.reality-note {
+  margin: 0;
+  color: var(--gold);
+  font-weight: 700;
 }

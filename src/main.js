@@ -23,11 +23,12 @@ import {
   BOTTLE_TYPES,
   setBottles,
 } from './ranking.js'
-import { Game } from './game.js'
+import { Game, SLOWMO } from './game.js'
 import { pickRandomToilet, defaultToilet, toiletForRoom } from './toilets.js'
 import { levelAt } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
-import { gravityMps2, toMps, physicsReadout } from './units.js'
+import { gravityMps2, toMps } from './units.js'
+import { bandOf, speedColor } from './bio.js'
 import { quakeState } from './hazards.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
@@ -501,39 +502,31 @@ function chip(id, html, label) {
   el.title = label
   el.setAttribute('aria-label', label)
 }
-// Signed component: + is right / up.
-const signed = (n) => {
-  const s = decimal(Math.abs(n))
-  return (Math.abs(n) < 0.05 ? '' : n < 0 ? '\u2212' : '+') + s
-}
-const pair = (x, y) => '(' + signed(x) + (lang === 'es' ? '; ' : ', ') + signed(y) + ')'
-
 let lastPhysAt = 0
 let lastPhys = ''
-// Called every frame; the DOM is written at about 15 Hz and only when the text changes.
+// Called every frame; the DOM is written at about 15 Hz and only when the text changes. The velocity
+// chip exists only on Reality Check stages, where the number is a life-size one.
 function updatePhysicsHUD(force = false) {
   const now = performance.now()
   if (!force && now - lastPhysAt < 64) return
   lastPhysAt = now
-  $('speed').hidden = !!game.mop
-  const r = physicsReadout(game)
-  $('speed').classList.toggle('live', game.firing || r.live)
-  const v0 = 'v\u2080 ' + decimal(r.v0)
-  // The components belong to whichever speed stands next to them: v in flight, else v0.
-  const speed = (r.live ? v0 + ' \u00b7 v ' + decimal(r.v) : v0) + THIN + 'm/s ' + pair(r.vx, r.vy)
-  const acc = 'a ' + decimal(r.a) + THIN + 'm/s\u00b2 ' + pair(r.ax, r.ay)
-  const text = speed + '|' + acc + lang
-  if (text !== lastPhys) {
-    lastPhys = text
-    const el = $('speed')
-    el.innerHTML = '<span>' + speed + '</span><span>' + acc + '</span>'
-    const label = [t(lang, 'exitSpeed') + ' ' + decimal(r.v0) + THIN + 'm/s',
-      r.live && t(lang, 'velocityLabel') + ' ' + decimal(r.v) + THIN + 'm/s',
-      t(lang, 'componentsLabel') + ' ' + pair(r.vx, r.vy),
-      t(lang, 'accelLabel') + ' ' + decimal(r.a) + THIN + 'm/s\u00b2 ' + pair(r.ax, r.ay)]
-      .filter(Boolean).join('. ')
-    el.title = label
-    el.setAttribute('aria-label', label)
+  const el = $('speed')
+  el.hidden = !game.level.reality || !!game.mop
+  const live = !el.hidden && game.firing && game.exitMps > 0
+  // Kept in the layout while nothing flows, so the row does not jump.
+  el.classList.toggle('idle', !live)
+  if (live) {
+    const value = decimal(game.exitMps)
+    const text = value + lang
+    if (text !== lastPhys) {
+      lastPhys = text
+      const label = t(lang, 'velocityLabel') + ' ' + value + THIN + 'm/s'
+      el.textContent = 'v ' + value + THIN + 'm/s'
+      el.dataset.band = bandOf(game.exitMps)
+      el.style.setProperty('--v-color', speedColor(game.exitMps))
+      el.title = label
+      el.setAttribute('aria-label', label)
+    }
   }
   const low = game.level.weather === 'lowgrav'
   $('grav').hidden = !low
@@ -541,6 +534,21 @@ function updatePhysicsHUD(force = false) {
     const g = decimal(gravityMps2(game.level)) + THIN + 'm/s\u00b2'
     chip('grav', '<span>g ' + g + '</span>', t(lang, 'gravityLabel') + ' ' + g)
   }
+}
+
+// Reality Check: a big banner before the stage. It never blocks input and leaves by itself.
+let bannerTimer = 0
+function realityBanner() {
+  const el = $('realityBanner')
+  clearTimeout(bannerTimer)
+  el.hidden = true
+  if (!game.level.reality || game.mop) return
+  el.querySelector('b').textContent = t(lang, 'realityCheck')
+  el.querySelector('span').textContent = t(lang, 'realityScale')
+  el.querySelector('em').textContent = t(lang, 'realityBonus')
+  void el.offsetWidth // restart the animation
+  el.hidden = false
+  bannerTimer = setTimeout(() => (el.hidden = true), 2800)
 }
 
 let lastQuake = null
@@ -568,7 +576,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false) {
   stop()
   if (modal.open) modal.close()
   document.activeElement?.blur()
-  const nextRoom = levelAt(index, data.seed, lang, data.run.orderVersion).room
+  const nextRoom = levelAt(index, data.seed, lang, data.run.orderVersion, data.run.day).room
   const toilet =
     mop?.toilet || (keepToilet && lastToilet
       ? lastToilet
@@ -577,6 +585,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false) {
   game = new Game(index, !matchMedia('(prefers-reduced-motion: reduce)').matches, toilet, {
     seed: data.seed,
     orderVersion: data.run.orderVersion,
+    day: data.run.day,
     lang,
     points: total(data),
     bottles: data.run.bottles,
@@ -601,6 +610,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false) {
   updateHUD()
   draw(game)
   syncModalClasses()
+  realityBanner()
   if (!paused) {
     last = performance.now()
     accumulator = 0
@@ -1474,7 +1484,8 @@ function scheduleFrame() {
 function frame(now) {
   raf = 0
   govern(now, now - last)
-  accumulator += Math.min(0.1, (now - last) / 1000)
+  // A near miss at the rim on a Reality Check stage plays in slow motion.
+  accumulator += Math.min(0.1, (now - last) / 1000) * (game.slowmo && game.motion ? SLOWMO : 1)
   last = now
   if (!paused) {
     while (accumulator >= STEP) {
@@ -1853,7 +1864,7 @@ function bootGame(startPaused = false) {
   // penalty applies as before.
   const abandonedOnLoad = settleAbandoned(data)
   const reloaded = reloadPenalty(data)
-  if (reloaded || abandonedOnLoad || !stored?.seed || !stored?.run) save()
+  if (reloaded || abandonedOnLoad || !stored?.seed || !stored?.run?.day) save()
   start(data.run.round || 0, false, data.run.cleaning, startPaused)
   if (reloaded) {
     $('notice').textContent = t(lang, reloaded === 'retry' ? 'reloadRetryNote' : 'reloadLostNote')

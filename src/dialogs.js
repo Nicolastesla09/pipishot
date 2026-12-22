@@ -662,7 +662,17 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
       : tile(t(lang, 'bestScore'), formatNumber(data.bestScore || 0, lang)) + tile(t(lang, 'streak'), '×' + (data.run?.streak || 0))) +
     tile(t(lang, 'colHit'), game.accuracy + '%') +
     '</dl>'
-  const banners = evoBanner + giftBanner + bankStat
+  const real = won && score?.reality
+  const realityNote = real
+    ? '<p class="reality-note"><b>' + t(lang, 'realityCheck') + ' \u00d7' + real.bonus + '</b> ' +
+      t(lang, real.newTitle ? 'realityTitleNew' : 'realityClears', {
+        n: real.clears,
+        title: real.title ? t(lang, 'realityTitle' + real.title) : '',
+      }) +
+      (real.title && !real.newTitle ? ' \u00b7 ' + t(lang, 'realityTitle' + real.title) : '') +
+      '</p>'
+    : ''
+  const banners = realityNote + evoBanner + giftBanner + bankStat
   const carried = won
     ? '<p class="carried">' + t(lang, 'carryItems', { drinks: score.bottles, supports: score.supports }) + '</p>'
     : ''

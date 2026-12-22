@@ -1,5 +1,6 @@
 // World coordinates in metres, with positive Y pointing up from the floor.
 import { quakeAccel, quakeJiggle, lidClosed } from './hazards.js'
+import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
 export const STEP = 1 / 120
 export const G = 9.81
 export const TANK = 200
@@ -8,6 +9,30 @@ export const WIDTH = 12
 export const RIM = 0.81
 export const HALF = 0.43
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi))
+
+// Reality Check stages (level.reality) are life size in the same world units: the stickman's 2 units
+// are 1.75 m, a game second is a second, and the stream follows bio.js. Arcade stages are untouched.
+export const REAL_M = 0.875 // metres per world unit
+export const REAL_RELEASE_M = 0.9
+export const REAL_RIM_M = 0.4
+export const REAL_G = G / REAL_M
+const REAL_DRAG = 0.35 // 1/s, linear drag of the drop train in still or fan-driven air
+const ARCADE_DIMS = { oy: ORIGIN.y, rim: RIM, kx: 1, ky: 1, drain: HALF }
+const realDims = new Map()
+// level.opening is the bowl opening and level.drain the part of it that counts, both in metres.
+export function dimsOf(level) {
+  if (!level?.reality) return ARCADE_DIMS
+  const opening = level.opening || 0.36,
+    drain = level.drain || opening
+  const key = opening + '|' + drain
+  let d = realDims.get(key)
+  if (!d) {
+    const rim = REAL_RIM_M / REAL_M
+    d = { oy: REAL_RELEASE_M / REAL_M, rim, kx: opening / 2 / REAL_M / HALF, ky: rim / RIM, drain: drain / 2 / REAL_M }
+    realDims.set(key, d)
+  }
+  return d
+}
 // Horizontal distances are compressed in portrait. Keep the wider projected
 // ceramic, its support and its collision geometry on a single scale.
 export function bowlScale(aspect) {
@@ -22,7 +47,7 @@ export function targetX(level, time) {
   )
 }
 export function stars(hits, goals) {
-  return goals.filter((percent) => hits * 100 >= percent * TANK).length
+  return goals.filter((percent) => hits * 100 >= percent * TANK - 1e-6).length
 }
 
 // Human bladder voiding biomechanics (detrusor elasticity & uroflowmetry vs remaining fill):
@@ -132,7 +157,7 @@ export function ropeBalance(level, time = 0) {
 }
 export function originOf(level, time = 0) {
   const r = ropeBalance(level, time)
-  return { x: ORIGIN.x + r.dx, y: ORIGIN.y + standY(level) }
+  return { x: ORIGIN.x + r.dx, y: dimsOf(level).oy + standY(level) }
 }
 
 // A readable, centered sway cycle shared by the rig, the guide and the stream.
@@ -162,12 +187,19 @@ export function effectiveShot(
     : 0
   const rope = level?.rope ? ropeBalance(level, time).angle : 0
   const effAngle = angle + sway + rope + drunkSway(level, time) + spread * (w.spread || 1) * 0.53
-  const pFactor = stamina >= 20 ? 0.61 + 0.0039 * stamina : 0.34 + 0.0174 * stamina
-  const speed =
-    (3.34 + power * 0.079) *
-    (pFactor + 0.006 * spread * (w.spread || 1)) *
-    w.speedScale *
-    speedScaleBonus
+  let speed
+  if (level?.reality) {
+    // Climate, drink and physique act on the driving pressure; speed goes with its square root.
+    const pressure = drivingPressure(stamina, power, (w.speedScale * speedScaleBonus) ** 2)
+    speed = Math.min(V_MAX, exitVelocity(pressure) * (1 + 0.006 * spread * (w.spread || 1))) / REAL_M
+  } else {
+    const pFactor = stamina >= 20 ? 0.61 + 0.0039 * stamina : 0.34 + 0.0174 * stamina
+    speed =
+      (3.34 + power * 0.079) *
+      (pFactor + 0.006 * spread * (w.spread || 1)) *
+      w.speedScale *
+      speedScaleBonus
+  }
   return { angle: effAngle, speed, sway }
 }
 
@@ -202,7 +234,7 @@ export function launch(
     age: 0,
     bounces: 0,
     ax: 0,
-    ay: -G * (weatherOf(level).gravity || 1),
+    ay: level?.reality ? -REAL_G : -G * (weatherOf(level).gravity || 1),
   }
 }
 
@@ -214,6 +246,12 @@ export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale =
     drag = dragOverride ?? 0.115
     thermal = 0
     down = G
+  } else if (windOrLevel.reality) {
+    // level.wind is an indoor air speed in m/s here.
+    wind = windAt(windOrLevel, time, windScale) / REAL_M
+    drag = dragOverride ?? REAL_DRAG
+    thermal = 0
+    down = REAL_G
   } else {
     const w = weatherOf(windOrLevel)
     wind = windAt(windOrLevel, time, windScale)
@@ -760,7 +798,9 @@ export function fly(d, level, time, player, windScale = 1) {
   const scale = level.scale || 1
   const rel = (x - tx) / scale
   const mx = (dx - (targetX(level, time + STEP) - tx)) / scale
-  const h = RIM + (level.lift || 0)
+  const dims = dimsOf(level)
+  const { kx, ky } = dims
+  const h = dims.rim + (level.lift || 0)
   const profile = ceramicFor(level.toilet)
   if (rel > -0.95 && rel < 1.3) {
     const top = LID_Y + (level.lift || 0)
@@ -771,9 +811,14 @@ export function fly(d, level, time, player, windScale = 1) {
     }
     if (dy < 0 && y >= h && d.y <= h) {
       const t = (h - y) / dy
-      if (Math.abs(rel + mx * t) < HALF) add({ t, nx: 0, ny: 1, type: 'water' })
+      if (Math.abs(rel + mx * t) < dims.drain) add({ t, nx: 0, ny: 1, type: 'water' })
+      // Inside a life-size bowl but outside the drain area that counts: it runs off the porcelain.
+      else if (level.reality && Math.abs(rel + mx * t) < HALF * kx) add({ t, nx: 0, ny: 1, type: 'rim' })
     }
-    if (Math.min(d.y, y) <= h + profile.maxAboveRim) contact(rel, y - (level.lift || 0), mx, dy, scale, add, profile)
+    // The porcelain profile is authored for the arcade bowl; a life-size one is the same shape
+    // shrunk by (kx, ky), so test it in the arcade bowl's own coordinates.
+    if (Math.min(d.y, y) <= h + profile.maxAboveRim * ky)
+      contact(rel / kx, (y - (level.lift || 0)) / ky, mx / kx, dy / ky, (scale * kx) / ky, add, profile)
     if (level.lift) add(box(rel, y, mx, dy, -0.73, 1.05, level.lift, 'base'))
   }
   if (player && x < ORIGIN.x + 0.5 && y < 2.3 + standY(level) && x > 0.1) add(player(x, y, dx, dy))
