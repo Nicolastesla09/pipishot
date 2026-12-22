@@ -34,7 +34,8 @@ import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
 import { pickChatter } from './character.js'
-import { LANGS, LANG_NAMES, detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
+import { langMenu } from './langmenu.js'
+import { detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -95,16 +96,6 @@ function save() {
   }
 }
 
-// HUD language pill: keeps aria-pressed in step with `lang` whichever control changed it.
-function syncLangPills() {
-  const group = $('lang')
-  group.setAttribute('aria-label', t(lang, 'language'))
-  for (const btn of group.querySelectorAll('button[data-lang]')) {
-    btn.setAttribute('aria-pressed', btn.dataset.lang === lang)
-    btn.title = LANG_NAMES[btn.dataset.lang]
-  }
-}
-
 // Tier emblem at the left of the status pill: emblem only, name + SR in the tooltip / aria label.
 function updateSrBadge() {
   const el = $('srBadge')
@@ -120,7 +111,7 @@ function updateSrBadge() {
 }
 
 function applyLangUI() {
-  syncLangPills()
+  hudLang.sync(lang)
   updateSrBadge()
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
   document.title = t(lang, 'pageTitle')
@@ -920,10 +911,14 @@ async function endOrRestart() {
   }
   startNewRun()
 }
+// The pause card's language menu, re-mounted with every render of the panel.
+let panelLang = null
 // The stickman's one-liner on the pause card: one per opening, re-picked only if the language changes.
 let idle = { lang: '', text: '' }
 function show(mode, keep = false) {
   // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
+  hudLang.close()
+  panelLang?.close()
   if (!keep) {
     disarmNewRun()
     if (mode === 'pause') {
@@ -960,6 +955,12 @@ function show(mode, keep = false) {
   modal.dataset.mode = mode
   if (!modal.open) modal.showModal()
   syncModalClasses()
+  const slot = $('panel').querySelector('.pause-lang')
+  panelLang = slot && langMenu(slot, (code) => {
+    action('lang:' + code)
+    return $('panel').querySelector('.pause-lang .lang-btn')
+  })
+  panelLang?.sync(lang)
   const again = focused && [...$('panel').querySelectorAll('[data-action]:not(:disabled)')].find((el) => el.dataset.action === focused)
   const newName = $('nameInput')
   if (oldName && newName) newName.value = draft
@@ -1134,12 +1135,7 @@ function action(name) {
 }
 
 document.addEventListener('pointerdown', () => audio.unlock(), true)
-$('lang').onclick = (e) => {
-  const btn = e.target.closest('button[data-lang]')
-  if (!btn) return
-  action('lang:' + btn.dataset.lang)
-  btn.blur()
-}
+const hudLang = langMenu($('lang'), (code) => action('lang:' + code))
 $('zoom').onclick = (e) => {
   const btn = e.target.closest('button[data-zoom]')
   if (btn) {
@@ -1553,10 +1549,14 @@ let accountTimer
 let sessionRequest = 0
 
 function syncModalClasses() {
+  if (modal.open || accountGate?.open) hudLang.close()
   document.body.classList.toggle('modal-open', !!(modal.open || accountGate?.open))
   document.body.classList.toggle('on-title', !!(accountGate?.open && accountMode === 'title'))
 }
-modal.addEventListener('close', syncModalClasses)
+modal.addEventListener('close', () => {
+  panelLang?.close()
+  syncModalClasses()
+})
 accountGate?.addEventListener('close', syncModalClasses)
 
 function showAccountGate(mode, error = false) {
@@ -1568,10 +1568,7 @@ function showAccountGate(mode, error = false) {
   game?.interruptStream()
   audio.ambientWeather('calm', 0)
   const closeX = '<button type="button" class="stepped tool" data-auth="cancel" aria-label="' + t(lang, 'close') + '">' + icon('close') + '</button>'
-  const langPill = '<div class="seg-pill gate-lang" role="group" aria-label="' + t(lang, 'language') + '">' +
-    '<button type="button" data-auth="en" aria-pressed="' + (lang === 'en') + '" title="English">EN</button>' +
-    '<button type="button" data-auth="es" aria-pressed="' + (lang === 'es') + '" title="Español">ES</button>' +
-    '<button type="button" data-auth="zh" lang="zh-CN" aria-pressed="' + (lang === 'zh') + '" title="中文">中文</button></div>'
+  const langSlot = '<div class="gate-lang"></div>'
   const googleSlot = '<div class="google-slot"><div id="googleButton"><span class="google-loading">' + t(lang, 'loadingSignIn') + '</span></div></div>'
   const errorText = '<p id="authError" class="auth-error" role="alert">' + (error ? authText('retryError') : '') + '</p>'
   const retryBtn = '<button type="button" class="stepped gate-retry" data-auth="retry"' + (error ? '' : ' hidden') + '>' + authText('retry') + '</button>'
@@ -1589,7 +1586,7 @@ function showAccountGate(mode, error = false) {
       '<p class="gate-sub">' + t(lang, 'titleTagline') + '</p>' +
       '<button type="button" class="stepped big gate-play" data-auth="play">' + t(lang, 'playNow') + '</button>' +
       '<div class="gate-divider"><span>' + t(lang, 'orSaveRank') + '</span></div>' +
-      googleSlot + errorText + retryBtn + langPill,
+      googleSlot + errorText + retryBtn + langSlot,
     checking:
       '<h2 id="authTitle">' + authText('checking') + '</h2>' + errorText,
     unavailable:
@@ -1626,6 +1623,14 @@ function showAccountGate(mode, error = false) {
   }
   accountGate.innerHTML = content[mode] || content.login
   if (!accountGate.open) accountGate.showModal()
+  const gateLang = accountGate.querySelector('.gate-lang')
+  if (gateLang) {
+    langMenu(gateLang, (code) => {
+      setLanguage(code)
+      showAccountGate(accountMode)
+      return accountGate.querySelector('.lang-btn')
+    }, { align: 'center' }).sync(lang)
+  }
   syncModalClasses()
   if (mode === 'title' || mode === 'login' || mode === 'verify-delete') {
     const purpose = mode === 'verify-delete' ? account?.id : undefined
@@ -1828,10 +1833,6 @@ accountGate?.addEventListener('click', e => {
   if (authAction === 'retry') {
     if (accountMode === 'unavailable') checkSession()
     else showAccountGate(accountMode)
-  }
-  if (LANGS.includes(authAction)) {
-    setLanguage(authAction)
-    showAccountGate(accountMode)
   }
 })
 

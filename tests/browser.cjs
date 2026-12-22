@@ -78,6 +78,11 @@ const overlaps = (p) => p.evaluate(() => {
         )
       })
     })
+async function pickLang(p, code, tap = false, menu = '#lang') {
+  const press = (selector) => (tap ? p.locator(selector).tap() : p.locator(selector).click())
+  await press(menu + ' .lang-btn')
+  await press(menu + ' [role=option][data-lang=' + code + ']')
+}
 async function layout(browser) {
   const p = await load(browser)
   for (const [width, height] of [
@@ -574,6 +579,168 @@ async function realityCheck(browser) {
   await p.close()
   console.log('Reality Check banner, life-size stage and velocity chip OK')
 }
+// The header language menu: one-line button, listbox, keyboard, and both ways of dismissing it.
+async function langMenu(browser) {
+  for (const [width, height] of [[320, 568], [360, 740], [568, 320], [1280, 649]]) {
+    const mobile = width < 1000
+    const size = width + 'x' + height
+    const p = await load(browser, {
+      viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1,
+    })
+    const button = p.locator('#lang .lang-btn')
+    const list = p.locator('#lang [role=listbox]')
+    const press = (locator) => (mobile ? locator.tap() : locator.click())
+    const expanded = () => button.getAttribute('aria-expanded')
+    const focused = () => p.evaluate(() => document.activeElement.dataset.lang || document.activeElement.className)
+    const oneLine = async (label) => {
+      const box = await button.boundingBox()
+      assert.ok(box.height >= 40 && box.height <= 48, label + ' button height ' + box.height)
+      assert.ok(await button.evaluate((el) => {
+        const tops = [...el.children].filter((c) => c.getClientRects().length && getComputedStyle(c).position !== 'absolute')
+          .map((c) => c.getBoundingClientRect()).map((r) => (r.top + r.bottom) / 2)
+        return getComputedStyle(el).whiteSpace === 'nowrap' && el.scrollWidth <= el.clientWidth &&
+          Math.max(...tops) - Math.min(...tops) < 2
+      }), label + ' button does not wrap')
+    }
+    await oneLine(size + ' en')
+    const shown = width < 360 ? 'EN' : 'English'
+    assert.equal(await p.locator('#lang .lang-btn > span:visible:not(.lang-more)').innerText(), shown)
+    assert.equal(await p.getByRole('button', { name: shown + ' – Language: English' }).count(), 1)
+    assert.equal(await button.getAttribute('aria-haspopup'), 'listbox')
+    assert.equal(await expanded(), 'false')
+    assert.equal(await list.isVisible(), false)
+    await capture(p, 'lang_closed_' + size)
+
+    await press(button)
+    assert.equal(await expanded(), 'true')
+    await p.waitForTimeout(250)
+    await capture(p, 'lang_open_' + size)
+    // Every row is a full touch target, on screen, and above whatever is under it. Read-outs that
+    // ignore the pointer are made hittable, or one painted over the list would go unnoticed.
+    const hittable = await p.addStyleTag({ content: '* { pointer-events: auto !important }' })
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#lang [role=option]')].map((el) => {
+      const r = el.getBoundingClientRect()
+      const clear = [r.left + 6, r.left + r.width / 2, r.right - 6].every((x) =>
+        [r.top + 6, r.bottom - 6].every((y) => el.contains(document.elementFromPoint(x, y))))
+      return r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && clear
+    })), [true, true, true], size + ' options')
+    await hittable.evaluate((el) => el.remove())
+
+    for (const [code, html, angle] of [['es', 'es', 'Ángulo'], ['zh', 'zh-CN', '角度']]) {
+      if ((await expanded()) === 'false') await press(button)
+      await press(p.locator('#lang [role=option][data-lang=' + code + ']'))
+      assert.equal(await expanded(), 'false')
+      assert.equal(await p.locator('html').getAttribute('lang'), html)
+      assert.equal(await p.locator('#angleLabel').innerText(), angle)
+      assert.equal(await p.locator('#lang [role=option][aria-selected=true]').getAttribute('data-lang'), code)
+      await oneLine(size + ' ' + code)
+    }
+    await p.waitForTimeout(250)
+    if (width === 360) await capture(p, 'lang_zh_360x740')
+
+    // Outside tap closes without choosing anything.
+    await press(button)
+    const away = { x: width * 0.75, y: height / 2 }
+    assert.equal(await p.evaluate(({ x, y }) => document.elementFromPoint(x, y).id, away), 'scene')
+    if (mobile) await p.touchscreen.tap(away.x, away.y)
+    else await p.mouse.click(away.x, away.y)
+    assert.equal(await expanded(), 'false')
+    assert.equal(await p.locator('#lang [role=option][aria-selected=true]').getAttribute('data-lang'), 'zh')
+
+    // The tap that closes the list over Fire or the scene neither shoots nor aims.
+    const tank = () => p.locator('#tank').getAttribute('aria-valuenow')
+    const angle = () => p.locator('#angle').inputValue()
+    const cdp = mobile ? await p.context().newCDPSession(p) : null
+    const hold = async (x, y, dy = 0) => {
+      const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+      if (mobile) await touch('touchStart', { x, y })
+      else {
+        await p.mouse.move(x, y)
+        await p.mouse.down()
+      }
+      if (dy) {
+        if (mobile) await touch('touchMove', { x, y: y + dy })
+        else await p.mouse.move(x, y + dy)
+      }
+      await p.waitForTimeout(400)
+      if (mobile) await touch('touchEnd')
+      else await p.mouse.up()
+    }
+    const fire = await p.locator('#fire').boundingBox()
+    const fireAt = [fire.x + fire.width / 2, fire.y + fire.height / 2]
+    await press(button)
+    await hold(...fireAt)
+    assert.equal(await expanded(), 'false')
+    assert.equal(await tank(), '100', size + ' closing over Fire does not shoot')
+    const before = await angle()
+    await press(button)
+    await hold(away.x, away.y, -40)
+    assert.equal(await angle(), before, size + ' closing over the scene does not aim')
+    await hold(away.x, away.y, -40)
+    assert.notEqual(await angle(), before, size + ' the next drag aims')
+
+    // A dialog that opens on its own takes the keyboard from the open list.
+    await press(button)
+    await p.evaluate(() => document.getElementById('pause').click())
+    await p.locator('dialog[data-mode=pause]').waitFor()
+    assert.equal(await expanded(), 'false')
+    await p.keyboard.press('Enter')
+    await p.locator('dialog[data-mode=pause]').waitFor({ state: 'hidden' })
+
+    // Pause menu: the same list, fully on the card; Esc closes only the list.
+    await press(p.locator('#pause'))
+    const card = p.locator('dialog[data-mode=pause]')
+    const pauseButton = p.locator('.pause-lang .lang-btn')
+    await press(pauseButton)
+    await p.waitForTimeout(250)
+    if (width === 360) await capture(p, 'lang_pause_360x740')
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.pause-lang [role=option]')].map((el) => {
+      const r = el.getBoundingClientRect()
+      const d = el.closest('dialog').getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return r.height >= 44 && r.left >= d.left && r.right <= d.right && r.top >= d.top && r.bottom <= d.bottom && el.contains(hit)
+    })), [true, true, true], size + ' pause options')
+    await p.keyboard.press('Escape')
+    assert.equal(await pauseButton.getAttribute('aria-expanded'), 'false')
+    assert.equal(await card.isVisible(), true, size + ' Esc keeps the pause menu')
+    for (const code of ['en', 'zh']) {
+      await pickLang(p, code, mobile, '.pause-lang')
+      assert.equal(await card.isVisible(), true)
+      assert.equal(await p.locator('html').getAttribute('lang'), code === 'zh' ? 'zh-CN' : code)
+      assert.equal(await p.evaluate(() => document.activeElement.closest('.pause-lang') !== null), true)
+      assert.ok(await pauseButton.evaluate((el) => el.scrollWidth <= el.clientWidth), size + ' pause button fits ' + code)
+    }
+    await p.keyboard.press('Escape')
+    await card.waitFor({ state: 'hidden' })
+
+    // Keyboard: open, move, choose, and Esc closes the list without opening the pause menu.
+    for (const key of ['Enter', 'Space']) {
+      await button.focus()
+      await p.keyboard.press(key)
+      assert.equal(await expanded(), 'true', key + ' opens')
+      assert.equal(await focused(), 'zh')
+      await p.keyboard.press('Escape')
+      assert.equal(await expanded(), 'false')
+      assert.equal(await focused(), 'lang-btn')
+      assert.equal(await p.locator('dialog').isVisible(), false)
+    }
+    await p.keyboard.press('Enter')
+    await p.keyboard.press('ArrowDown')
+    assert.equal(await focused(), 'en')
+    await p.keyboard.press('ArrowUp')
+    await p.keyboard.press('ArrowUp')
+    assert.equal(await focused(), 'es')
+    await p.keyboard.press('Enter')
+    assert.equal(await expanded(), 'false')
+    assert.equal(await focused(), 'lang-btn')
+    assert.equal(await p.locator('html').getAttribute('lang'), 'es')
+    assert.equal(await p.locator('#tank').getAttribute('aria-valuenow'), '100', 'menu keys do not fire')
+    await p.reload()
+    assert.equal(await p.locator('html').getAttribute('lang'), 'es', 'choice persists')
+    await p.close()
+  }
+  console.log('Language menu: one line, listbox, touch and keyboard, dismissal and persistence OK')
+}
 async function setSave(page, data) {
   await page.evaluate((value) => localStorage.setItem('pipi-duck-1', JSON.stringify(value)), data)
   await page.reload()
@@ -584,7 +751,7 @@ async function savedLevels(browser) {
   await setSave(page, { best, seed: 1, sound: false })
   assert.equal(await page.getAttribute('#sound', 'aria-pressed'), 'false')
   await page.locator('#pause').click()
-  await page.locator('[data-action="lang:es"]').click()
+  await pickLang(page, 'es', false, '.pause-lang')
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
   assert.deepEqual((await saved()).best, best.slice(0, 9))
   const { levelAt } = await import('../src/levels.js')
@@ -779,7 +946,7 @@ async function compactHUD(browser) {
     assert.equal(await sign.isVisible(), timed)
     if (mobile) {
       for (const selector of ['#pause', '#drink', '#support', '#fire', '#angle', '#power',
-        '#lang [data-lang=en]', '#lang [data-lang=es]',
+        '#lang .lang-btn',
         '#zoom [data-zoom=out]', '#zoom [data-zoom=fit]', '#zoom [data-zoom=in]']) {
         const size = await page.locator(selector).boundingBox()
         assert.ok(size.height >= 44 && size.width >= 44, label + ' ' + selector + ' touch target')
@@ -792,10 +959,10 @@ async function compactHUD(browser) {
     })), label + ' Fire label fits')
     await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded')
     if (mobile) {
-      const toggle = page.locator('#lang [data-lang=' + (lang === 'es' ? 'en' : 'es') + ']')
-      await toggle.tap()
-      assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
-      await page.locator('#lang [data-lang=' + lang + ']').tap()
+      const other = lang === 'es' ? 'en' : 'es'
+      await pickLang(page, other, true)
+      assert.equal(await page.locator('#lang [data-lang=' + other + ']').getAttribute('aria-selected'), 'true')
+      await pickLang(page, lang, true)
       const fit = page.locator('#zoom [data-zoom=fit]')
       await page.locator('#zoom [data-zoom=in]').tap()
       assert.match(await fit.innerText(), /115%/)
@@ -850,7 +1017,7 @@ async function compactHUD(browser) {
       const paused = await clock.innerText()
       assert.equal(await page.locator('[data-action="physics"]').count(), 0)
       assert.equal(await page.locator('#panel [data-action^="zoom:"]').count(), 0)
-      await page.locator('[data-action="lang:en"]').tap()
+      await pickLang(page, 'en', true, '.pause-lang')
       assert.equal(await page.locator('html').getAttribute('lang'), 'en')
       assert.equal(await clock.innerText(), paused)
       await page.locator('[data-action="resume"]').first().tap()
@@ -1146,7 +1313,7 @@ async function publishShare(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck }
+    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

@@ -307,8 +307,8 @@ h1 {
   width: 48%;
   height: 48%;
 }
-/* Top-right column: the three round buttons, then the language pill, then the zoom pill. The two
-   pills stretch to the width of the button row, so the column has one clean left and right edge. */
+/* Top-right column: the three round buttons, then the language menu, then the zoom pill. The zoom
+   pill stretches to the width of the button row, so the column has one clean right edge. */
 .corner {
   grid-area: tools;
   justify-self: end;
@@ -335,9 +335,6 @@ h1 {
   border: var(--outline);
   box-shadow: var(--shadow);
   pointer-events: auto;
-}
-#lang {
-  grid-template-columns: repeat(3, 1fr);
 }
 .seg-pill button {
   position: relative;
@@ -368,7 +365,6 @@ h1 {
   transform: none;
   background: #ffffff2e;
 }
-.seg-pill button[aria-pressed='true'][data-lang],
 #zoom button[data-zoom='fit'][aria-pressed='false'] {
   background: linear-gradient(180deg, #dfb94c, #c99d2d);
   color: #14120c;
@@ -379,6 +375,196 @@ h1 {
   content: '';
   position: absolute;
   inset: -4px -1px;
+}
+/* ---- Language menu: one compact button and a small listbox (HUD and title screen) ---- */
+.lang-menu {
+  position: relative;
+  z-index: 20;
+  pointer-events: auto;
+}
+.corner-sub .lang-menu {
+  align-self: flex-end;
+}
+/* The field's paint containment would hold the open list under the control deck. */
+#field:has(.lang-menu.open) {
+  contain: none;
+}
+.lang-btn {
+  position: relative;
+  gap: 7px;
+  height: 40px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: rgba(18, 23, 30, 0.96);
+  border: var(--outline);
+  box-shadow: var(--shadow);
+  color: #d8eaed;
+  font-size: calc(var(--seg-fs) + 1px);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+.lang-btn svg {
+  width: 17px;
+  height: 17px;
+}
+.lang-btn svg:first-child {
+  color: var(--gold);
+}
+.lang-btn svg:last-child {
+  width: 13px;
+  height: 13px;
+  color: var(--quiet);
+  transition: rotate 0.15s;
+}
+/* 44px touch target around the 40px button. */
+.lang-btn::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+.lang-code {
+  display: none;
+}
+.lang-more {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.open .lang-btn {
+  border-color: var(--gold);
+}
+.open .lang-btn svg:last-child {
+  rotate: 180deg;
+}
+.lang-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 176px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  text-align: left;
+  border-radius: 16px;
+  border: var(--outline);
+  border-top-color: rgba(217, 180, 74, 0.58);
+  background: linear-gradient(165deg, #181d24, #0e1116);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 14px 34px rgba(0, 0, 0, 0.6);
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.94;
+  transform-origin: top left;
+  scroll-margin-block: 16px;
+  transition:
+    opacity 0.13s,
+    scale 0.13s,
+    visibility 0s 0.13s;
+}
+.open .lang-list {
+  visibility: visible;
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.13s,
+    scale 0.13s;
+}
+/* In a dialog card the list only fades: the card scrolls to it, which needs its full size at once. */
+dialog .lang-list {
+  scale: 1;
+}
+[data-align='end'] .lang-list {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
+}
+[data-align='center'] .lang-list {
+  left: 50%;
+  translate: -50%;
+  transform-origin: top center;
+}
+[data-side='up'] .lang-list {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom center;
+}
+.lang-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #d8eaed;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lang-list li svg {
+  width: 17px;
+  height: 17px;
+  visibility: hidden;
+}
+.lang-list li[aria-selected='true'] {
+  color: var(--gold);
+  background: rgba(217, 180, 74, 0.12);
+}
+.lang-list li[aria-selected='true'] svg {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .lang-list li:hover {
+    background: #ffffff17;
+  }
+}
+.lang-list li:active {
+  background: #ffffff26;
+}
+.lang-list li:focus {
+  outline: none;
+}
+.lang-list li:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+/* In the pause card the button is one of the settings tiles. */
+.pause-lang {
+  flex: 1.3;
+  min-width: 0;
+}
+.pause-lang .lang-btn {
+  width: 100%;
+  height: 100%;
+  min-height: 52px;
+  gap: 5px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: #06161d;
+  font-size: 13px;
+}
+@media (max-width: 359px) {
+  .lang-name {
+    display: none;
+  }
+  .lang-code {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lang-btn svg:last-child,
+  .lang-list,
+  .open .lang-list {
+    scale: 1;
+    transition: none;
+  }
 }
 .stars {
   gap: 6px;
@@ -1761,28 +1947,6 @@ dialog[data-mode='pause'] .menu-actions .stepped.newrun.confirm {
   display: flex;
   align-items: stretch;
   gap: 8px;
-}
-.seg {
-  display: flex;
-  flex: 1.3;
-  padding: 4px;
-  gap: 4px;
-  border-radius: 14px;
-  background: #06161d;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
-}
-.seg button {
-  flex: 1;
-  min-height: 44px;
-  border-radius: 11px;
-  font-size: 14px;
-  font-weight: 900;
-  color: #8fb6bd;
-}
-.seg button[aria-pressed='true'] {
-  background: linear-gradient(180deg, #f4fbfa, #c4dfe2);
-  color: #0b2a33;
-  box-shadow: 0 2px 0 #5d8d94;
 }
 .opt {
   display: flex;
@@ -3338,6 +3502,9 @@ dialog .big.revive {
   #zoom [data-zoom='fit'] {
     min-width: 54px;
   }
+  .corner-sub .lang-menu {
+    align-self: center;
+  }
 
 }
 @media (max-width: 740px) and (orientation: portrait) {
@@ -3996,14 +4163,8 @@ body.on-title #env-hud {
   font-weight: 800;
 }
 .gate-lang {
-  grid-template-columns: repeat(2, 1fr);
-  width: 112px;
+  width: max-content;
   margin: 16px auto 0;
-}
-.gate-lang button[aria-pressed='true'] {
-  background: linear-gradient(180deg, #dfb94c, #c99d2d);
-  color: #14120c;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 .gate-form {
   text-align: left;
@@ -4226,9 +4387,6 @@ dialog .big.guest-cta {
 :lang(zh-CN),
 :lang(zh-CN) * {
   letter-spacing: normal !important;
-}
-.seg-pill button[data-lang] {
-  white-space: nowrap;
 }
 .idle-line {
   margin: 0;

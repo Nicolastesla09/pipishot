@@ -88,6 +88,36 @@ async function exercise(browser, touch) {
   assert.equal(await gate.getAttribute('data-mode'), 'title')
   assert.equal(await page.evaluate(() => document.body.classList.contains('on-title')), true)
   assert.equal(await gate.locator('[data-auth="retry"]').isVisible(), false)
+  // Title-screen language menu: one line, stays on screen, re-renders the card, Esc keeps the gate.
+  const langButton = gate.locator('.lang-btn')
+  const startLang = await page.locator('html').getAttribute('lang')
+  assert.ok((await langButton.boundingBox()).height <= 48)
+  for (const [code, html] of [['zh', 'zh-CN'], [startLang, startLang]]) {
+    await action(langButton)
+    for (const option of await gate.locator('[role=option]').all()) {
+      const box = await option.boundingBox()
+      assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= page.viewportSize().width)
+    }
+    await action(gate.locator('[role=option][data-lang=' + code + ']'))
+    assert.equal(await page.locator('html').getAttribute('lang'), html)
+    assert.equal(await gate.locator('.lang-btn').getAttribute('aria-expanded'), 'false')
+  }
+  await langButton.focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await langButton.getAttribute('aria-expanded'), 'true')
+  await page.keyboard.press('Escape')
+  assert.equal(await langButton.getAttribute('aria-expanded'), 'false')
+  assert.equal(await gate.getAttribute('data-mode'), 'title')
+  assert.equal(await gate.isVisible(), true)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  assert.notEqual(await page.locator('html').getAttribute('lang'), startLang)
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'lang-btn')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.locator('html').getAttribute('lang'), startLang)
   // Play-First: clicking Play Now enters live gameplay immediately as a Guest.
   await action(gate.locator('[data-auth="play"]'))
   await gate.waitFor({ state: 'hidden' })

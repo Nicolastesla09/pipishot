@@ -11,7 +11,7 @@ import {
   canRevive,
 } from './ranking.js'
 import { toiletName } from './toilets.js'
-import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName } from './i18n.js'
+import { t, weatherMeta, formatNumber, roomName } from './i18n.js'
 import { standing, titleIndex } from './titles.js'
 import { st, titleName } from './share-i18n.js'
 import { shareTargets, shareText } from './share.js'
@@ -253,25 +253,6 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
       true,
     ) +
     '</dl></details>'
-  const langSwitch =
-    '<div class="seg" role="group" aria-label="' +
-    t(lang, 'language') +
-    '">' +
-    LANGS.map(
-      (code) =>
-        '<button type="button" data-action="lang:' +
-        code +
-        '" lang="' +
-        code +
-        '" aria-label="' +
-        LANG_NAMES[code] +
-        '" aria-pressed="' +
-        (code === lang) +
-        '">' +
-        (code === 'zh' ? '中文' : code.toUpperCase()) +
-        '</button>',
-    ).join('') +
-    '</div>'
   const nameLabel = view.account
     ? t(lang, 'worldEditName')
     : data?.name ? t(lang, 'worldEdit', { name: esc(data.name) }) : t(lang, 'worldName')
@@ -307,7 +288,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     '<section class="menu-settings" aria-label="' +
     t(lang, 'settings') +
     '">' +
-    langSwitch +
+    '<div class="pause-lang"></div>' +
     toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
     toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
     '</section>' +

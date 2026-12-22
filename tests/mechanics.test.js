@@ -218,9 +218,7 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     assert.ok(characterLevel(20000, lang).name.length > 0)
     const pauseHtml = pauseMenu(g, true, lang)
     assert.doesNotMatch(pauseHtml, /\/ 20/)
-    assert.match(pauseHtml, /lang:en/)
-    assert.doesNotMatch(pauseHtml, /lang:vi/)
-    assert.match(pauseHtml, /lang:es/)
+    assert.match(pauseHtml, /class="pause-lang"/)
     assert.doesNotMatch(pauseHtml, /data-action="zoom:/)
   }
 
