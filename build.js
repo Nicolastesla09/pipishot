@@ -20,7 +20,7 @@ const result = await build({
   write: false,
   format: 'iife',
   target: ['es2020'],
-  // Optional absolute API base (e.g. https://pipishot.you.workers.dev); empty = same origin.
+  // Optional absolute API base (e.g. https://pewshot.you.workers.dev); empty = same origin.
   define: {
     __PIPI_API__: JSON.stringify(process.env.PIPI_API || ''),
     __PIPI_AUTH__: JSON.stringify(process.env.AUTH_REQUIRED === 'true'),

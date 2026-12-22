@@ -1,4 +1,4 @@
-# Pipi Shot
+# Pew Shot
 
 A physics-based stickman aiming game built with vanilla JavaScript and HTML5 Canvas, packaged into a single self-contained `dist/index.html` with embedded fonts, artwork, and synthesized Web Audio.
 
@@ -90,12 +90,13 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 
 ## World leaderboard (Cloudflare Pages + D1)
 
-The game works offline; the world rank needs a tiny API in the same Pages project (`functions/api/[[path]].js`, logic in `worker/index.js`). One-time setup for https://pipishot.pages.dev:
+The game works offline; the world rank needs a tiny API in the same Pages project (`functions/api/[[path]].js`, logic in `worker/index.js`). One-time setup for https://pewshot.pages.dev:
 
 1. `npx wrangler login`
 2. `npx wrangler d1 create pipishot` and copy `wrangler.example.jsonc` to `wrangler.jsonc` and paste the `database_id`.
+   The D1 database keeps its original name, `pipishot`. If it already exists, skip creation and schema setup and bind the existing one, or scores and accounts start empty.
 3. `npx wrangler d1 execute pipishot --remote --file worker/schema.sql`
-4. `npm run build` then `npx wrangler pages deploy dist --project-name pipishot` (the `functions/` folder is picked up automatically).
+4. `npm run build` then `npx wrangler pages deploy dist --project-name pewshot` (the `functions/` folder is picked up automatically).
    If the project is connected to Git instead, set build command `npm run build`, output `dist`, and bind D1 as `DB` in Pages > Settings > Bindings.
 
 Players can save an optional nickname on their device and view the global Top 5 without posting.
@@ -105,7 +106,7 @@ installation have separate player IDs and share the board rather than an account
 Scores are reported by the client and the board is intended for casual play.
 
 Use the default build for same-origin Cloudflare Pages. If packaging the HTML in a native shell,
-build with `PIPI_API=https://pipishot.pages.dev npm run build` so the shell uses the same HTTPS API.
+build with `PIPI_API=https://pewshot.pages.dev npm run build` so the shell uses the same HTTPS API.
 This repository ships the web bundle and Pages Function. Native runtime testing belongs to the shell project.
 
 
@@ -113,7 +114,7 @@ This repository ships the web bundle and Pages Function. Native runtime testing 
 
 Account sign-in defaults to off. Enable it for an isolated Pages preview first.
 
-1. Create a Google Identity Services **Web application** OAuth client for Pipi Shot. Add the exact HTTPS preview origin to Authorized JavaScript origins. Add the production origin only for a separately approved rollout. The popup flow uses a public client ID and needs no client secret. See [Google setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) for FedCM and popup headers.
+1. Create a Google Identity Services **Web application** OAuth client for Pew Shot. Add the exact HTTPS preview origin to Authorized JavaScript origins. Add the production origin only for a separately approved rollout. The popup flow uses a public client ID and needs no client secret. See [Google setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) for FedCM and popup headers.
 2. Bind a dedicated preview D1 database as `DB`. For a fresh database, apply `worker/schema.sql` first. Then apply `worker/migrations/0001_accounts.sql`. Keep the existing `players` rows when upgrading.
 3. Set runtime variables `AUTH_REQUIRED=true`, `APP_ORIGIN=https://your-stable-preview-host` (no trailing slash), and `GOOGLE_CLIENT_ID`. Set `AUTH_REQUIRED=true` for the static build as well. Leave `PIPI_API` unset for same-origin cookies. Stable preview hosts need to match the request origin and the Google allowlist.
 
