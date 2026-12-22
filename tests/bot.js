@@ -11,17 +11,27 @@ export function play(g, seconds = 110) {
   g.aspect = 1
   const player = bodyCollider(g)
   // Flatter angles under low gravity, a wider fan whenever a wire, wall or obstacle is in play.
-  const angles =
-    l.weather === 'lowgrav'
+  // A drain hole is a few centimetres wide: a boss stage takes a finer search.
+  const angles = l.urinal
+    ? [0, 8, 15, 22, 30, 38, 45, 50, 55, 65]
+    : l.weather === 'lowgrav'
       ? [8, 16, 24, 32, 40, 48, 56, 64]
       : l.rope || l.wall || l.bumpers?.length
         ? [10, 20, 30, 36, 42, 48, 54, 60, 66, 72]
         : [15, 30, 45, 50, 55, 65]
+  // A boss search is long, so the last aim is kept while it still finds the drain hole.
+  let held = null
   const aim = () => {
+    if (held && predict(l, g.time, held.angle, held.power, g.stamina, player, g.activeSwayScale, g.activeSpeedBuff, g.activeWindShield).type === 'water') return held
+    const found = search()
+    if (l.urinal) held = found
+    return found
+  }
+  const search = () => {
     let bestErr = 0.11,
       found = null
     for (const angle of angles) {
-      for (let power = 10; power <= 100; power += 3) {
+      for (let power = 10; power <= 100; power += l.urinal ? 1 : 3) {
         const f = predict(l, g.time, angle, power, g.stamina, player, g.activeSwayScale, g.activeSpeedBuff, g.activeWindShield)
         if (f.type !== 'water') continue
         const err = Math.abs(f.path.at(-1).x - targetX(l, g.time + f.age))

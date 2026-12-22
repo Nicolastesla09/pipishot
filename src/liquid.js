@@ -1,4 +1,4 @@
-import { STEP, G, RIM, targetX, clamp, weatherOf } from './physics.js'
+import { STEP, G, RIM, targetX, clamp, weatherOf, dimsOf } from './physics.js'
 
 // Secondary water has its own life cycle. It can transfer volume into a
 // puddle but can never be counted a second time by the scoring system.
@@ -45,7 +45,11 @@ function bounce(d) {
 export function spill(g, d, hit, mat = null) {
   const seed = 0.5 + Math.sin(34.52 * d.id + 0.8) * 0.5
   const bead = { x: d.x, y: d.y, vx: d.vx, vy: d.vy, seed, volume: 1, age: 0, state: 'air', trace: [] }
-  if (hit.type === 'floor') bounce(bead)
+  // A urinal: what lands inside the basin drains away; off its outside or the wall it drips down.
+  if (g.level.urinal && (hit.type === 'rim' || hit.type === 'wall')) {
+    if (hit.type === 'rim' && d.y >= dimsOf(g.level).floor && d.x > targetX(g.level, g.time) + dimsOf(g.level).front) return
+    Object.assign(bead, { x: d.x + hit.nx * 0.025, vx: d.vx * 0.05 + hit.nx * 0.12, vy: -0.05 })
+  } else if (hit.type === 'floor') bounce(bead)
   else if (hit.type === 'self') {
     bead.vx = 0.08 * d.vx + hit.nx * 0.27
     bead.vy = -0.12 + hit.ny * 0.28

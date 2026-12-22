@@ -143,7 +143,8 @@ test('retries match, location changes, guide gets shorter and goals stay randomi
   for (let i = 1; i < 1000; i++) {
     const l = levelAt(i)
     assert.deepEqual(l, levelAt(i))
-    assert.ok(l.guide < prev.guide && l.guide > 0.6, `guide ${l.guide} vs ${prev.guide} at ${i}`)
+    // A boss stage is life size and draws a shorter guide; the ramp is over the others.
+    if (!l.boss) assert.ok(l.guide < (prev.arcadeGuide ?? prev.guide) && l.guide > 0.6, `guide ${l.guide} vs ${prev.guide} at ${i}`)
     assert.notEqual(l.room, prev.room, `room repeat at ${i}`)
     assert.ok(l.goals[0] >= 56 && l.goals[0] <= 80, `goal ${l.goals[0]} out of [56, 80] at ${i}`)
     const bonus = Math.round(calmGoalBonus(l) * calmBonusShare(i))
@@ -151,7 +152,7 @@ test('retries match, location changes, guide gets shorter and goals stay randomi
     assert.equal(l.goals[2], bonus > 0 ? Math.min(97, l.goals[0] + 17) : Math.min(96, l.goals[0] + 24))
     assert.ok(l.goals[0] < l.goals[1] && l.goals[1] < l.goals[2] && l.goals[2] <= 100)
     seenGoals.add(l.goals[0])
-    prev = l
+    prev = l.boss ? { ...l, arcadeGuide: prev.arcadeGuide ?? prev.guide } : l
   }
   assert.ok(seenGoals.size >= 10, `Expected randomized goals, saw only ${seenGoals.size} values`)
 })
@@ -207,22 +208,35 @@ test('weather affects drag, launch speed, gusting wind and telemetry', () => {
 // short arc). Every 100 ms it may adjust angle & integer pressure or rest. No boosts.
 // It predicts with the stickman's own collision capsules, and gets flatter angles under low gravity
 // (the jet floats much farther) and a wider fan of angles whenever a wire, wall or obstacle is in play.
-export function solve(index, seed = 0, orderVersion = 1) {
+export function solve(index, seed = 0, orderVersion = 1, goal = null) {
   const g = new Game(index, false, null, { seed, orderVersion }),
     l = g.level
+  // A boss run stops at its first star, so to show that more is in reach the star is moved up.
+  if (goal) l.goals = [goal, goal + 1, goal + 2]
   g.aspect = 1
   const player = bodyCollider(g)
   const lowGravity = l.weather === 'lowgrav'
-  const angles = lowGravity
+  // A drain hole is a few centimetres wide: a boss stage takes flat shots and every step of power.
+  const angles = l.urinal
+    ? [0, 8, 15, 22, 30, 38, 45, 50, 55, 65]
+    : lowGravity
     ? [16, 24, 32, 40, 48, 56, 64]
     : l.rope || l.wall || l.bumpers?.length
       ? [30, 36, 42, 48, 54, 60, 66, 72]
       : [45, 50, 55]
+  // A boss search is long, so the last aim is kept while it still finds the drain hole.
+  let held = null
   const aim = () => {
+    if (held && predict(l, g.time, held.angle, held.power, g.stamina, player).type === 'water') return held
+    const found = search()
+    if (l.urinal) held = found
+    return found
+  }
+  const search = () => {
     let bestErr = 0.22,
       found = null
     for (const angle of angles) {
-      for (let power = 40; power <= 100; power += 2) {
+      for (let power = l.urinal ? 10 : 40; power <= 100; power += l.urinal ? 1 : 2) {
         const f = predict(l, g.time, angle, power, g.stamina, player)
         if (f.type !== 'water') continue
         const err = Math.abs(f.path.at(-1).x - targetX(l, g.time + f.age))
@@ -266,7 +280,8 @@ const tierCap = (index, level) => {
 }
 for (const index of [...Array(TOTAL_LEVELS).keys(), 45, 63, 99, 128, 177, 233]) {
   test('reachable with bursts, stage ' + (index + 1), () => {
-    const g = solve(index)
+    const stage = levelAt(index)
+    const g = solve(index, 0, 1, stage.boss ? tierCap(index, stage) : null)
     assert.ok(g.ended)
     assert.ok(
       g.rating >= 1,
@@ -295,10 +310,13 @@ for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
   BOSS_STAGES.forEach((index, ordinal) => {
     test(`boss ${ordinal + 1} (stage ${index + 1}, order ${orderVersion}) is winnable between glances`, () => {
       for (const seed of [1, 4, 23, 145]) {
-        const g = solve(index, seed, orderVersion)
-        assert.ok(g.level.boss && g.ended && g.rating >= 1, `seed ${seed}: ${g.accuracy}% vs ${g.level.goals[0]}%`)
-        const cap = tierCap(index, g.level)
-        assert.ok(g.accuracy >= cap + (ordinal ? 0 : 15), `seed ${seed}: only ${g.accuracy}% (cap ${cap}%)`)
+        const stage = levelAt(index, seed, 'en', orderVersion)
+        // Whatever goal a seed deals is within the cap, and the cap (with room to spare on the first
+        // boss) is within reach before the 25 seconds are up.
+        const ask = tierCap(index, stage) + (ordinal ? 0 : 15)
+        assert.ok(stage.boss && stage.goals[0] <= tierCap(index, stage), `seed ${seed}: goal ${stage.goals[0]}`)
+        const g = solve(index, seed, orderVersion, ask)
+        assert.ok(g.ended && g.rating >= 1, `seed ${seed}: ${g.accuracy}% vs ${ask}%`)
       }
     })
   })

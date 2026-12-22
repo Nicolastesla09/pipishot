@@ -471,6 +471,38 @@ async function offline(browser) {
 }
 // Reality Check: the banner, the reframed life-size stage and the velocity chip, which arcade stages
 // never show.
+// Stage 3 is always the first boss: the men's room, forced by the save.
+async function bossRestroom(browser) {
+  const p = await load(browser, { viewport: { width: 1280, height: 649 } })
+  await p.clock.install()
+  const words = { en: 'BOSS IN THE RESTROOM', es: 'EL JEFE EN EL BAÑO', zh: '老板也在洗手间' }
+  for (const [width, height] of [[320, 568], [360, 740], [568, 320], [1280, 649]]) {
+    await p.setViewportSize({ width, height })
+    for (const lang of ['es', 'zh', 'en']) {
+      await setSave(p, { seed: 145, sound: false, lang, run: { orderVersion: 2, round: 2, day: DAY } })
+      await p.evaluate(() => document.fonts.ready)
+      await p.clock.runFor(700)
+      const banner = p.locator('#realityBanner')
+      assert.equal(await banner.locator('b').innerText(), words[lang])
+      const box = await banner.boundingBox()
+      assert.ok(box.x >= 0 && box.x + box.width <= width, lang + ' banner fits ' + JSON.stringify(box))
+    }
+    const size = width + 'x' + height
+    await p.clock.runFor(3300)
+    assert.deepEqual(await overlaps(p), [])
+    await capture(p, 'boss_turned_' + size)
+    await setSave(p, { seed: 145, sound: false, run: { orderVersion: 2, round: 2, day: DAY } })
+    await p.clock.runFor(2000)
+    await p.keyboard.down('Space')
+    await p.clock.runFor(600)
+    assert.match(await p.locator('#speed').innerText(), /^v \d\.\d\u2009m\/s$/)
+    assert.deepEqual(await overlaps(p), [])
+    await capture(p, 'boss_firing_' + size)
+    await p.keyboard.up('Space')
+  }
+  await p.close()
+  console.log('Boss restroom: banner in three languages, turn, firing and framing OK')
+}
 async function realityCheck(browser) {
   const p = await load(browser, { viewport: { width: 1280, height: 649 } })
   await p.clock.install()
@@ -810,7 +842,7 @@ async function reviveAndTimer(browser) {
   await page.waitForTimeout(1150)
   assert.equal(await clock.innerText(), paused)
   await page.locator('[data-action=resume]').first().tap()
-  await page.locator('[data-action=revive]').waitFor({ timeout: 22000 })
+  await page.locator('[data-action=revive]').waitFor({ timeout: 32000 })
   assert.match(await clock.innerText(), /0\.0s/)
   assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
   await page.close()
@@ -1313,7 +1345,7 @@ async function publishShare(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu }
+    const checks = { layout, touch, pinch, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

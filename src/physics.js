@@ -1,6 +1,8 @@
 // World coordinates in metres, with positive Y pointing up from the floor.
 import { quakeAccel, quakeJiggle, lidClosed } from './hazards.js'
 import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
+import { bossTremble } from './boss.js'
+import { urinalOf, porcelain } from './urinal.js'
 export const STEP = 1 / 120
 export const G = 9.81
 export const TANK = 200
@@ -22,6 +24,7 @@ const realDims = new Map()
 // level.opening is the bowl opening and level.drain the part of it that counts, both in metres.
 export function dimsOf(level) {
   if (!level?.reality) return ARCADE_DIMS
+  if (level.urinal) return urinalDims(level.urinal, level.drain)
   const opening = level.opening || 0.36,
     drain = level.drain || opening
   const key = opening + '|' + drain
@@ -29,6 +32,20 @@ export function dimsOf(level) {
   if (!d) {
     const rim = REAL_RIM_M / REAL_M
     d = { oy: REAL_RELEASE_M / REAL_M, rim, kx: opening / 2 / REAL_M / HALF, ky: rim / RIM, drain: drain / 2 / REAL_M }
+    realDims.set(key, d)
+  }
+  return d
+}
+// A urinal: `rim` is its front lip, `floor` the height of the drain hole, where the water counts.
+function urinalDims(id, drain) {
+  const key = id + '|' + drain
+  let d = realDims.get(key)
+  if (!d) {
+    const u = urinalOf(id),
+      half = drain / 2 / REAL_M
+    d = { oy: REAL_RELEASE_M / REAL_M, rim: u.lip / REAL_M, floor: u.drainY / REAL_M, wall: u.wall / REAL_M,
+      front: u.under.at(-1)[0] / REAL_M, kx: half / HALF, ky: u.lip / REAL_M / RIM, drain: half,
+      porcelain: porcelain(id, drain / 2).map((run) => run.map(([x, y]) => [x / REAL_M, y / REAL_M])) }
     realDims.set(key, d)
   }
   return d
@@ -186,7 +203,8 @@ export function effectiveShot(
       swayScale
     : 0
   const rope = level?.rope ? ropeBalance(level, time).angle : 0
-  const effAngle = angle + sway + rope + drunkSway(level, time) + spread * (w.spread || 1) * 0.53
+  const nerves = bossTremble(level, time)
+  const effAngle = angle + sway + rope + nerves + drunkSway(level, time) + spread * (w.spread || 1) * 0.53
   let speed
   if (level?.reality) {
     // Climate, drink and physique act on the driving pressure; speed goes with its square root.
@@ -524,6 +542,33 @@ function contact(x, y, dx, dy, scale, add, profile = CERAMIC_PROFILES.classic) {
     add({ t, nx: sy / length, ny: (-sx * scale) / length, type: i >= profile.lidFrom ? 'lid' : 'rim' })
   }
 }
+// A urinal. x is relative to the drain hole (widened with level.scale like the bowl). The porcelain is
+// solid from both sides; only what comes down through the hole counts; behind it is the wall.
+function urinal(x, y, dx, dy, dims, scale, add) {
+  for (const run of dims.porcelain) {
+    for (let i = 1; i < run.length; i++) {
+      const [x1, y1] = run[i - 1],
+        [x2, y2] = run[i]
+      const sx = x2 - x1,
+        sy = y2 - y1,
+        cross = dx * sy - dy * sx
+      if (Math.abs(cross) < 1e-12) continue
+      const t = ((x1 - x) * sy - (y1 - y) * sx) / cross
+      const u = ((x1 - x) * dy - (y1 - y) * dx) / cross
+      if (t < 0 || t > 1 || u < 0 || u > 1) continue
+      const side = cross < 0 ? 1 : -1,
+        length = Math.hypot(sx * scale, sy)
+      add({ t, nx: (side * sy) / length, ny: (-side * sx * scale) / length, type: 'rim' })
+    }
+  }
+  if (dy < 0 && y >= dims.floor && y + dy <= dims.floor) {
+    const t = (dims.floor - y) / dy
+    if (Math.abs(x + dx * t) < dims.drain) add({ t, nx: 0, ny: 1, type: 'water' })
+  }
+  const { wall } = dims
+  if (x < wall && x + dx >= wall) add({ t: (wall - x) / dx, nx: -1, ny: 0, type: 'wall' })
+}
+
 // ---------------------------------------------------------------------------------------------
 // Obstacle geometry. Static kinds (ceiling, backwall, cushion, pad) are one fixed segment.
 // Moving kinds are pure functions of time so predict() and the live simulation agree exactly:
@@ -802,7 +847,8 @@ export function fly(d, level, time, player, windScale = 1) {
   const { kx, ky } = dims
   const h = dims.rim + (level.lift || 0)
   const profile = ceramicFor(level.toilet)
-  if (rel > -0.95 && rel < 1.3) {
+  if (level.urinal) urinal(rel, y, mx, dy, dims, scale, add)
+  else if (rel > -0.95 && rel < 1.3) {
     const top = LID_Y + (level.lift || 0)
     if (dy < 0 && y >= top && d.y <= top && lidClosed(level, time)) {
       const t = (top - y) / dy

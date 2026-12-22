@@ -74,6 +74,33 @@ Un ojo en él y otro en la taza.
 Sin movimientos bruscos.
 Recursos Humanos al habla.
 `),
+  // What the boss asks each time he turns round.
+  bossAsk: rows(`
+¿Ya está el informe?
+¿Le contestaste al cliente?
+¿Puedes quedarte hasta tarde?
+¿Y las cifras del tercer trimestre?
+¿Tienes cinco minutos? ¿Ya?
+¿Viste mi correo? ¿Los seis?
+¿Quién movió la reunión del lunes?
+¿Me lo pasas a diapositivas hoy?
+¿No estabas en una llamada?
+¿Ya registraste tus horas?
+¿Y esa tareíta rapidita?
+¿Lo retomamos después?
+¿Por qué llora la impresora?
+¿Libre el sábado? Pregunto.
+¿Pediste el pastel del equipo?
+¿El presupuesto sigue vivo?
+¿Puedes agrandar el logo?
+¿Cómo vamos de sinergia?
+¿Esta vez silenciaste el micro?
+¿Quién reservó la sala grande?
+¿Algún bloqueo? ¿Aparte de mí?
+¿Entrenas hoy al becario?
+¿Le gustó la versión nueve?
+¿Esa hoja es la final final?
+`),
   bossBlock: rows(`
 Nada que ver aquí, jefe.
 Mire al frente, por favor.

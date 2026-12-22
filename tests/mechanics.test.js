@@ -235,7 +235,8 @@ test('EN/ES translations and seeded stage shuffling keep rooms unique and diffic
     for (let i = 1; i < seq.length; i++) {
       assert.notEqual(seq[i].room, seq[i - 1].room)
       assert.ok(seq[i].goals[0] >= 56 && seq[i].goals[0] <= 80)
-      assert.ok(seq[i].guide < seq[i - 1].guide)
+      // A boss stage is life size and draws a shorter guide; the ramp is over the others.
+      if (!seq[i].boss) assert.ok(seq[i].guide < seq[seq[i - 1].boss ? i - 2 : i - 1].guide)
       goals.add(seq[i].goals[0])
     }
     assert.ok(goals.size >= 5)

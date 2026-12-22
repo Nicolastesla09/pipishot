@@ -445,16 +445,16 @@ test('drunk stickman: from stage 7, 0.3..1, sways the stream and the preview ide
   assert.ok(maxH > 2 * maxL && maxH <= 4.21, `light ${maxL.toFixed(2)} heavy ${maxH.toFixed(2)}`)
   assert.notEqual(effectiveShot(48, 68, 100, heavy, 1.3).angle, effectiveShot(48, 68, 100, sober, 1.3).angle)
   // Visual: heavier drunk = bigger body reel, mood is "drunk" when idle
-  const g = new Game(7, true)
+  const g = new Game(8, true)
   g.level.drunk = 1
   assert.equal(pose(g, 1).mood, 'drunk')
   assert.equal(pose(g, 1).drunk, 1)
   assert.notEqual(pose(g, 0.5).shotAngle, pose(g, 2).shotAngle)
-  const h = new Game(7, true)
+  const h = new Game(8, true)
   h.level.drunk = 0
   assert.equal(pose(h, 1).drunk, 0)
   // Preview and live stream share one function, so the launch angle of a drop is the swayed angle
-  const live = new Game(7, false)
+  const live = new Game(8, false)
   live.level.drunk = 0.8
   advance(live, 77)
   live.angle = 50
@@ -638,7 +638,7 @@ test('a paid scrub survives save/load and rejects other actions', () => {
   assert.equal(reviveRun(loaded, lost).ok, false)
 })
 
-test('a boss cuts a held stream and the deadline is exactly 1800 ticks', () => {
+test('a boss cuts a held stream and the deadline is exactly 3000 ticks', () => {
   const index = Array.from({length: TOTAL_LEVELS}, (_, i) => i).find(i => levelAt(i).boss)
   const game = new Game(index, false)
   while (!game.bossState.looking) game.step()
@@ -652,7 +652,7 @@ test('a boss cuts a held stream and the deadline is exactly 1800 ticks', () => {
   game.step()
   assert.equal(game.firing, false)
   const idle = new Game(index, false)
-  advance(idle, 1799)
+  advance(idle, BOSS_TIME_LIMIT * 120 - 1)
   assert.equal(idle.timeUp, false)
   idle.step()
   assert.equal(idle.timeUp, true)

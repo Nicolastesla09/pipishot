@@ -496,7 +496,7 @@ function chip(id, html, label) {
 let lastPhysAt = 0
 let lastPhys = ''
 // Called every frame; the DOM is written at about 15 Hz and only when the text changes. The velocity
-// chip exists only on Reality Check stages, where the number is a life-size one.
+// chip exists only on life-size stages, where the number is a life-size one.
 function updatePhysicsHUD(force = false) {
   const now = performance.now()
   if (!force && now - lastPhysAt < 64) return
@@ -527,15 +527,17 @@ function updatePhysicsHUD(force = false) {
   }
 }
 
-// Reality Check: a big banner before the stage. It never blocks input and leaves by itself.
+// Reality Check and boss stages: a big banner before the stage. It never blocks input and leaves by itself.
 let bannerTimer = 0
 function realityBanner() {
   const el = $('realityBanner')
   clearTimeout(bannerTimer)
   el.hidden = true
   if (!game.level.reality || game.mop) return
-  el.querySelector('b').textContent = t(lang, 'realityCheck')
-  el.querySelector('span').textContent = t(lang, 'realityScale')
+  const boss = !!game.level.boss
+  el.classList.toggle('boss', boss)
+  el.querySelector('b').textContent = t(lang, boss ? 'bossProTitle' : 'realityCheck')
+  el.querySelector('span').textContent = t(lang, boss ? 'bossProMode' : 'realityScale')
   el.querySelector('em').textContent = t(lang, 'realityBonus')
   void el.offsetWidth // restart the animation
   el.hidden = false

@@ -1,5 +1,6 @@
 import { wrapSpeech } from './wrap.js'
-import { TANK, WIDTH, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving, dimsOf } from './physics.js'
+import { t } from './i18n.js'
+import { TANK, WIDTH, ORIGIN, REAL_M, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving, dimsOf } from './physics.js'
 import { MOP_RETURN_TIME, MOP_PASSES } from './mop.js'
 import { brushes, stops } from './paint.js'
 import { runner } from './runner.js'
@@ -10,7 +11,9 @@ import { drawBumpers, obstruction } from './bumpers.js'
 import { drawRope } from './circus.js'
 import { floorWater, aim, stream } from './water.js'
 import { toiletSprite } from './toilets.js'
-import { drawBoss } from './bossart.js'
+import { drawBoss, bossHead } from './bossart.js'
+import { paintRestroom, drawRestroom } from './bossroom.js'
+import { scene } from './urinal.js'
 import { drawDog } from './dogart.js'
 import { drawPests } from './pests.js'
 import { quakeState, lidState, gloomAlpha } from './hazards.js'
@@ -83,6 +86,7 @@ export function setZoom(action) {
   return getZoom()
 }
 function changeRoom(index, level = lastGame?.level) {
+  paintedRoom = ''
   paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, ground, baseY, index)
   // Rain, snow, storm and humidity darken or veil the room once, on the static layer.
   if (!level?.space) weatherTint(background, w, h, level?.weather)
@@ -179,7 +183,49 @@ function realMetrics(g) {
   return { w, h, ground, sx, sy, u: sy, X, Y }
 }
 
+// Boss stages: the whole men's room, with the door in the middle. A near miss pushes in on the drain,
+// never so far that the painted room would show its edge.
+function urinalMetrics(g) {
+  const room = scene(g.level, ORIGIN.x, REAL_M)
+  const left = room.wallLeft - 0.15,
+    right = room.wallRight + 0.15,
+    peak = 2.34
+  const fit = clamp(Math.min(w / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
+  nearBlend = g.motion ? nearBlend + ((g.slowmo ? 1 : 0) - nearBlend) * 0.14 : 0
+  if (nearBlend < 0.001) nearBlend = 0
+  const still = fit * userZoom,
+    push = 1 + 0.08 * nearBlend
+  zoom = still * push
+  const sx = baseX * zoom,
+    sy = baseY * zoom
+  const centre = room.door + Math.min((g.level.x - room.door) * 0.55 * nearBlend, ((push - 1) * w) / 2 / sx)
+  const X = (x) => w * 0.5 + (x - centre) * sx,
+    Y = (y) => ground - y * sy
+  // The camera at rest, which the static layer is painted for.
+  const x0 = (x) => w * 0.5 + (x - room.door) * baseX * still,
+    y0 = (y) => ground - y * baseY * still
+  const rest = { w, h, ground, sx: baseX * still, sy: baseY * still, u: baseY * still, X: x0, Y: y0 }
+  return { w, h, ground, sx, sy, u: sy, X, Y, rest, push, shift: (centre - room.door) * sx }
+}
+
+// The men's room is painted once on the static layer; a near-miss push-in just scales that layer.
+let paintedRoom = ''
+function restroom(m, g) {
+  const { rest } = m
+  const key = [g.level.boss.variant, g.level.urinal, g.level.x, g.level.drain, g.level.scale, w, h, dpr, ground, rest.sx, rest.sy].join()
+  if (key !== paintedRoom) {
+    paintedRoom = key
+    paintRestroom(background, rest, g.level)
+  }
+  const transform = m.push > 1
+    ? `matrix(${m.push}, 0, 0, ${m.push}, ${w / 2 - (w / 2) * m.push - m.shift}, ${ground * (1 - m.push)})`
+    : ''
+  backdrop.style.transformOrigin = transform ? '0 0' : ''
+  backdrop.style.transform = transform
+}
+
 function metrics(g) {
+  if (g.level.urinal) return urinalMetrics(g)
   if (g.level.reality) return realMetrics(g)
   // Static camera framing based strictly on stage geometry so dragging sliders
   // or firing never shifts or pumps the scene.
@@ -274,32 +320,31 @@ function drawActor(m, g, t, p, actorTime) {
   c.drawImage(...img.slice(0, 5))
   return p
 }
-function drawSpeech(b, m, g, p) {
-  const { text, until, started = 0 } = g.speech || {}
-  if (!text || g.time >= until) return
+// A comic speech bubble whose tail points down at (anchorX, anchorY). `lane` = [from, to] keeps it in
+// that part of the screen.
+function drawBubble(b, m, g, speech, anchorX, anchorY, lane, fill = '#fffffff2') {
+  const { text, until, started = 0 } = speech
   const age = g.time - started
   const remain = until - g.time
   const alpha = clamp(Math.min(age / 0.16, remain / 0.32), 0, 1)
   if (alpha <= 0.02) return
-  const { X, Y, u, w } = m
-  const factor = u / 100
-  const anchorX = X(p.mop?.x ?? originOf(g.level, g.time).x) + p.head[0] * factor
-  const anchorY = Y(p.mop?.y ?? standY(g.level)) + (p.head[1] - 42) * factor
+  const { u, w } = m
+  const [from, to] = lane || [10, w - 10]
   const fontSize = Math.round(clamp(u * 0.135, 11, 14))
   c.save()
   c.globalAlpha = alpha
   c.font = `800 ${fontSize}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
   const padX = 11,
     padY = 7
-  const rows = wrapSpeech(text, Math.min(w - 20, 270) - padX * 2, (s) => c.measureText(s).width)
+  const rows = wrapSpeech(text, Math.min(to - from, 270) - padX * 2, (s) => c.measureText(s).width)
   const lineH = fontSize + 4
-  const bw = Math.min(w - 20, Math.max(...rows.map((r) => c.measureText(r).width)) + padX * 2)
+  const bw = Math.min(to - from, Math.max(...rows.map((r) => c.measureText(r).width)) + padX * 2)
   const bh = fontSize + padY * 2 + (rows.length - 1) * lineH
   const above = anchorY - bh - 12
   const sideX = Math.min(anchorX + 54, w - bw - 10)
   const beside = m.h <= 560 && m.w > m.h && g.level.rope &&
     above < safeTop && sideX >= anchorX + 30
-  const bx = beside ? sideX : clamp(anchorX - bw * 0.25, 10, w - bw - 10)
+  const bx = beside ? sideX : clamp(anchorX - bw * 0.25, from, to - bw)
   const by = Math.max(safeTop, above)
   const tailX = clamp(anchorX, bx + 14, bx + bw - 14)
   const tail = beside
@@ -310,7 +355,7 @@ function drawSpeech(b, m, g, p) {
   c.shadowColor = '#04121966'
   c.shadowBlur = 10
   c.shadowOffsetY = 3
-  b.box(bx, by, bw, bh, 12, '#fffffff2', '#10242c', 2)
+  b.box(bx, by, bw, bh, 12, fill, '#10242c', 2)
   c.shadowBlur = 0
   c.shadowOffsetY = 0
   // Comic tail
@@ -319,7 +364,7 @@ function drawSpeech(b, m, g, p) {
   c.lineTo(...tail[1])
   c.lineTo(...tail[2])
   c.closePath()
-  c.fillStyle = '#fffffff2'
+  c.fillStyle = fill
   c.fill()
   c.strokeStyle = '#10242c'
   c.lineWidth = 2
@@ -333,6 +378,47 @@ function drawSpeech(b, m, g, p) {
   c.textBaseline = 'middle'
   rows.forEach((row, i) =>
     c.fillText(row, bx + padX, by + padY + fontSize * 0.5 + i * lineH + 0.5, bw - padX * 2))
+  c.restore()
+}
+// The boss's question and the stickman's remarks. When both are up they take a half of the screen each.
+function drawSpeech(m, g, p) {
+  const ask = g.ask && !g.cleared && g.time < g.ask.until ? g.ask : null
+  const own = g.speech?.text && g.time < g.speech.until ? g.speech : null
+  const half = m.w / 2
+  if (ask) {
+    const [x, y] = bossHead(m, g)
+    drawBubble(b, m, g, ask, x, y - 30 * (m.u / 100), own && m.w < 700 ? [8, half - 4] : null, '#fff3c4f7')
+  }
+  if (!own) return
+  const { X, Y, u } = m
+  const factor = u / 100
+  drawBubble(b, m, g, own,
+    X(p.mop?.x ?? originOf(g.level, g.time).x) + p.head[0] * factor,
+    Y(p.mop?.y ?? standY(g.level)) + (p.head[1] - 42) * factor,
+    ask && m.w < 700 ? [half + 4, m.w - 8] : null)
+}
+// A ring closing on the drain hole, and a word about it.
+function drawSoClose(m, g) {
+  const { x, y, started, until } = g.soClose
+  const life = clamp((g.time - started) / (until - started), 0, 1)
+  const hx = m.X(x),
+    hy = m.Y(y),
+    r = dimsOf(g.level).drain * m.sx * g.level.scale
+  c.save()
+  c.globalAlpha = life < 0.7 ? 1 : (1 - life) / 0.3
+  const k = g.motion ? 1 + 2.2 * Math.max(0, 1 - life * 3) : 1.3
+  b.oval(hx, hy, r * k + 3, (r * k + 3) * 0.45, null, 0, '#ffd23f', 2.5)
+  c.font = `900 ${Math.round(clamp(m.u * 0.13, 13, 18))}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.lineWidth = 4
+  c.strokeStyle = '#0e1116dd'
+  c.fillStyle = '#ffd23f'
+  const text = t(g.lang, 'soClose')
+  const tx = clamp(hx, 8 + c.measureText(text).width / 2, m.w - 8 - c.measureText(text).width / 2)
+  const ty = m.Y(y + 0.28) - (g.motion ? life * 6 : 0)
+  c.strokeText(text, tx, ty)
+  c.fillText(text, tx, ty)
   c.restore()
 }
 const bowlLightCache = new WeakMap()
@@ -442,7 +528,9 @@ let cachedForecastKey = null,
   cachedForecastGame = null
 export function draw(g) {
   if (!baseX) return
-  if (lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather)
+  const moved = !!lastGame?.level.urinal !== !!g.level.urinal
+  if (moved) backdrop.style.transformOrigin = backdrop.style.transform = ''
+  if (moved || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather)
     changeRoom(g.level.room, g.level)
   g.aspect = baseY / baseX
   g.level.scale = bowlScale(g.aspect)
@@ -462,6 +550,7 @@ export function draw(g) {
       !level.drunk &&
       !level.quake &&
       !level.lid &&
+      level.tremble == null &&
       !w.swayAmp &&
       !w.gustAdd &&
       !(level.bumpers?.some(isMoving))
@@ -493,7 +582,8 @@ export function draw(g) {
   // A quake shakes the whole scene, backdrop included (slightly enlarged so no edge shows).
   const [qx, qy] = level.quake ? shakeOffset(level, g.time, g.motion) : [0, 0]
   const shake = qx || qy ? `translate(${qx}px, ${qy}px) scale(1.025)` : ''
-  if (backdrop.style.transform !== shake) backdrop.style.transform = gloom.style.transform = shake
+  if (level.urinal) restroom(m, g)
+  else if (backdrop.style.transform !== shake) backdrop.style.transform = gloom.style.transform = shake
   if (level.ghost) gloom.style.opacity = gloomAlpha(g.time, !g.motion).toFixed(2)
   c.setTransform(dpr, 0, 0, dpr, qx * dpr, qy * dpr)
   c.lineJoin = 'round'
@@ -509,7 +599,8 @@ export function draw(g) {
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
   if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false, level.room)
-  drawBowl(m, g, t, tx, lift)
+  if (level.urinal) drawRestroom(b, m, g, t)
+  else drawBowl(m, g, t, tx, lift)
   if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
   if (!g.mop) drawDog(b, m, g, t)
   drawBoss(b, m, g)
@@ -537,7 +628,8 @@ export function draw(g) {
     c.fillText(tp.text, tx, ty)
     c.restore()
   }
-  if (!g.mop) drawSpeech(b, m, g, p)
+  if (g.soClose && g.time < g.soClose.until) drawSoClose(m, g)
+  if (!g.mop) drawSpeech(m, g, p)
   if (returning) {
     c.fillStyle = 'rgba(5,15,20,' + Math.sin(Math.PI * returnProgress).toFixed(3) + ')'
     c.fillRect(0, 0, w, h)

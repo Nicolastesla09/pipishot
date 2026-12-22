@@ -36,8 +36,12 @@ test('placement: one stage in five from the daily date, never stages 1-6, never 
   for (let seed = 1; seed <= 40; seed++) {
     for (let i = 0; i < 120; i++) {
       const l = levelAt(i, seed, 'en', 2, DAY)
-      assert.ok(!(l.reality && (i < 6 || levelAt(i, seed, 'en', 2).boss)))
-      assert.equal(!!l.reality, !levelAt(i, seed, 'en', 2).boss && realityPick(DAY, i))
+      // Boss stages are life size whatever the day; the day's pick never lands on them.
+      if (levelAt(i, seed, 'en', 2).boss) assert.deepEqual(l, levelAt(i, seed, 'en', 2))
+      else {
+        assert.ok(!(l.reality && i < 6))
+        assert.equal(!!l.reality, realityPick(DAY, i))
+      }
     }
   }
 })
@@ -45,7 +49,7 @@ test('placement: one stage in five from the daily date, never stages 1-6, never 
 test('arcade stages are untouched by the day', () => {
   for (let i = 0; i < 90; i++) {
     const plain = levelAt(i, 7, 'en', 2)
-    assert.ok(!plain.reality)
+    assert.equal(!!plain.reality, !!plain.boss)
     if (!realityPick(DAY, i)) assert.deepEqual(levelAt(i, 7, 'en', 2, DAY), plain)
   }
 })

@@ -19,6 +19,7 @@ export const ML_PER_UNIT = CAPACITY_ML / TANK // one tank unit on a Reality Chec
 export const SLOWMO = 0.35 // game speed during a near miss at the rim (Reality Check)
 const SLOWMO_TIME = 0.55 // game seconds, so about 1.6 s on the wall clock
 const NEAR_MISS_GAP = 5 // game seconds between two near-miss slow motions
+const SO_CLOSE = 0.06 // world units from the edge of a drain hole
 export const WATER_BOOST = 70
 export const DRINK_DURATION = 0.9
 export const BUFF_DURATION = 5.5
@@ -110,6 +111,9 @@ export class Game {
     this.selfStains = []
     this.dogOut = false
     this.pestOut = false
+    this.ask = null // the boss's question while he is turned round
+    this.soClose = null // the marker at the drain hole after a near miss
+    this.asking = false
     this.mop = null
     if (opts.mop) this.startMop(opts.mop.done || 0, opts.mop.puddles, opts.mop.scale)
   }
@@ -211,6 +215,8 @@ export class Game {
     this.began = undefined
     this.speech = { text: '', until: 0, priority: 0, started: 0 }
     this.lastSay = -99
+    this.ask = null
+    this.asking = false
     this.say('revive', { priority: 4, duration: 2.6 })
   }
   stepMop() {
@@ -353,6 +359,7 @@ export class Game {
     const air = this.level.reality ? 0.3 : 1 // Reality Check: indoor air in m/s, and a smaller room
     const wDelta = (1.0 + Math.random() * 1.0) * air
     this.level.windShift = clamp((this.level.windShift || 0) + wDir * wDelta, -3.2 * air, 3.2 * air)
+    if (this.level.urinal) return // it is screwed to the wall
     const xDir = Math.random() < 0.5 ? -1 : 1
     const xDelta = (0.2 + Math.random() * 0.2) * air
     let nextXShift = clamp((this.level.xShift || 0) + xDir * xDelta, -0.85 * air, 0.65 * air)
@@ -456,7 +463,7 @@ export class Game {
   // Splash-back: drops landing on either inner lip (front or back) of the rim realistically split:
   // some deflect inward into the bowl, others mist outward. Total inward leaks stay capped at 8%.
   rimLeak(d, hit) {
-    if (this.leaks >= MAX_LEAKS || hit.type !== 'rim') return false
+    if (this.level.urinal || this.leaks >= MAX_LEAKS || hit.type !== 'rim') return false
     const dims = dimsOf(this.level) // rel is in arcade bowl units, like the porcelain profile
     const rel = (d.x - targetX(this.level, this.time + (hit.t || 0) * STEP)) / (this.level.scale || 1) / dims.kx
     if (d.y < dims.rim + (this.level.lift || 0) - 0.03 * dims.ky || d.vy >= 0 || hit.ny < 0.35) return false
@@ -522,7 +529,7 @@ export class Game {
     }
     const wet = hit.type === 'water'
     const isToiletSolid = hit.type === 'rim' || hit.type === 'lid' || hit.type === 'base'
-    const mat = isToiletSolid ? toiletMaterial(this.toilet) : null
+    const mat = isToiletSolid ? toiletMaterial(this.level.urinal ? 'classic' : this.toilet) : null
     if (wet) {
       const old = this.rating
       this.hits = Math.min(TANK, this.hits + (d.vol ?? 1))
@@ -568,6 +575,7 @@ export class Game {
       }
     }
     if (!wet) this.cleanHits = 0
+    if (!wet && this.level.urinal && (hit.type === 'rim' || hit.type === 'wall')) this.nearHole(d)
     if (hit.type === 'self') {
       if (this.reaction < 0.35) {
         if (this.time - (this.lastReaction ?? -1) > 0.22) {
@@ -589,8 +597,9 @@ export class Game {
       const before = this.misses[why]
       this.misses[why] += d.vol ?? 1
       if (before < 24 && this.misses[why] >= 24) this.say('confused', { cool: 5 })
-      // Just caught the porcelain: slow down and look (Reality Check only).
-      if (this.level.reality && hit.type === 'rim' && this.time >= this.nearUntil + NEAR_MISS_GAP) {
+      // Just caught the porcelain (or, on a boss stage, the wall): slow down and look (life size only).
+      const near = hit.type === 'rim' || (this.level.urinal && hit.type === 'wall')
+      if (this.level.reality && near && this.time >= this.nearUntil + NEAR_MISS_GAP) {
         this.nearUntil = this.time + SLOWMO_TIME
         this.nearMiss = { x: d.x, y: d.y }
       }
@@ -680,9 +689,27 @@ export class Game {
       })
     }
   }
+  // A miss within a few centimetres of the drain hole is marked there.
+  nearHole(d) {
+    const dims = dimsOf(this.level),
+      x = targetX(this.level, this.time),
+      across = Math.abs(d.x - x) / (this.level.scale || 1) - dims.drain
+    if (across > SO_CLOSE || Math.abs(d.y - dims.floor) > SO_CLOSE) return
+    if (this.soClose && this.time < this.soClose.started + 1.2) return
+    this.soClose = { x, y: dims.floor, started: this.time, until: this.time + 0.9 }
+  }
   // Dog, clock and chatter, once per step while the stage is live.
   stepEvents() {
     if (this.cleared) return
+    if (this.level.boss) {
+      // Every time he turns round he asks about work.
+      const boss = this.bossState
+      if (boss.looking && !this.asking) {
+        const text = pickChatter('bossAsk', this.lang, this.lineRand)
+        this.ask = { text, started: this.time, until: Math.max(this.time + 2, boss.until + 0.7) }
+      }
+      this.asking = boss.looking
+    }
     const dog = this.level.dog
     if (dog) {
       const out = dogPosition(dog, this.time) > 0.5

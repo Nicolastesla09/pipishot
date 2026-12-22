@@ -34,12 +34,14 @@ test('the campaign has 43 stages over 43 rooms with 43 names in English and Span
 })
 
 test('stages cover every room, climate and obstacle kind, with at least five tightropes', () => {
+  // Boss stages are the calm, bare restroom: variety is counted over the others.
   const levels = plain()
   const rooms = new Map()
   const weathers = new Map()
   const kinds = new Map()
   for (const l of levels) {
     rooms.set(l.room, (rooms.get(l.room) || 0) + 1)
+    if (l.boss) continue
     weathers.set(l.weather, (weathers.get(l.weather) || 0) + 1)
     for (const k of kindsOf(l)) kinds.set(k, (kinds.get(k) || 0) + 1)
   }
@@ -48,7 +50,7 @@ test('stages cover every room, climate and obstacle kind, with at least five tig
   for (const [room, n] of rooms) assert.equal(n, 1, `room ${room} appears ${n} times`)
   assert.equal(weathers.size, WEATHER_KINDS.length)
   assert.equal(WEATHER_KINDS.length, 11)
-  for (const [w, n] of weathers) assert.ok(n >= 2, `${w} appears ${n} times`)
+  for (const [w, n] of weathers) assert.ok(n >= 1, `${w} appears ${n} times`)
   for (const kind of ['ceiling', 'backwall', 'cushion', 'wall', 'lift', 'move', 'pendulum', 'fan', 'slider', 'pad', 'rope'])
     assert.ok((kinds.get(kind) || 0) >= 2, `${kind} appears ${kinds.get(kind) || 0} times`)
   const ropes = levels.filter((l) => l.rope)
@@ -62,7 +64,7 @@ test('every stage is distinct and theme pairings hold', () => {
   const levels = plain()
   const sig = levels.map((l) => JSON.stringify([l.room, l.weather, [...kindsOf(l)].sort(), l.bumpers?.length || 0]))
   assert.equal(new Set(sig).size, sig.length, 'no two stages share room + weather + obstacle set')
-  for (const l of levels) {
+  for (const l of levels.filter((l) => !l.boss)) {
     if (l.room === 13 || l.room === 19) {
       assert.equal(l.weather, 'lowgrav', 'space and the moon are low gravity')
       assert.equal(l.space, true)
@@ -75,7 +77,7 @@ test('every stage is distinct and theme pairings hold', () => {
   const rooms = levels.map((l) => l.room)
   for (let i = 1; i < rooms.length; i++) {
     assert.notEqual(levels[i].room, levels[i - 1].room, 'room repeat in plain order at ' + i)
-    assert.notEqual(levels[i].weather, levels[i - 1].weather, 'climate repeat in plain order at ' + i)
+    if (!levels[i].boss && !levels[i - 1].boss) assert.notEqual(levels[i].weather, levels[i - 1].weather, 'climate repeat in plain order at ' + i)
   }
 })
 
@@ -98,7 +100,7 @@ function segDistance(a, b) {
 
 test('obstacle geometry stays inside the playfield and moving parts never touch anything else', () => {
   for (const [i, l] of plain().entries()) {
-    assert.ok(l.x >= 8.9 && l.x <= 9.6, `bowl x ${l.x} at ${i}`)
+    if (!l.boss) assert.ok(l.x >= 8.9 && l.x <= 9.6, `bowl x ${l.x} at ${i}`)
     if (l.wall) assert.ok(l.wall[0] > 5.5 && l.wall[0] < 6.3 && l.wall[1] > 1.5 && l.wall[1] < 3, `wall at ${i}`)
     if (l.rope) {
       assert.ok(l.rope.y >= 1.6 && l.rope.y <= 2.6 && l.rope.sway > 0 && l.rope.rate > 0, `rope at ${i}`)
@@ -170,7 +172,9 @@ test('shuffle is a permutation inside each tier and varies across seeds', () => 
     const order = shuffleOrder(seed)
     for (let i = 1; i < TOTAL_LEVELS; i++) {
       assert.equal(campaignSlot(i, seed), order[i])
-      assert.ok(levelAt(i, seed).guide < levelAt(i - 1, seed).guide)
+      // A boss stage draws a shorter guide, like any life-size stage.
+      const before = levelAt(i - 1, seed).boss ? i - 2 : i - 1
+      if (!levelAt(i, seed).boss) assert.ok(levelAt(i, seed).guide < levelAt(before, seed).guide)
     }
   }
   assert.equal(campaignSlot(1, 0), 1)
@@ -184,7 +188,7 @@ test('no two consecutive stages share a room or a climate, for 200 random seeds 
     for (let i = 1; i < 120; i++) {
       const l = levelAt(i, seed)
       assert.notEqual(l.room, prev.room, `room repeat at stage ${i} seed ${seed}`)
-      assert.notEqual(l.weather, prev.weather, `climate repeat at stage ${i} seed ${seed}`)
+      if (!l.boss && !prev.boss) assert.notEqual(l.weather, prev.weather, `climate repeat at stage ${i} seed ${seed}`)
       prev = l
     }
   }
@@ -219,7 +223,7 @@ test('endless stages use the original room pool and climate, mix static and movi
         assert.ok([8, 10, 11, 15].includes(l.room), 'wires hang where wires make sense')
       }
       assert.ok(l.boss ? BOSS_ROOMS.has(l.room) : (l.room >= 0 && l.room < 20) || (l.room >= 40 && l.room <= 42))
-      assert.ok(l.x > 8.7 && l.x < 9.8)
+      if (!l.boss) assert.ok(l.x > 8.7 && l.x < 9.8)
       assert.ok(l.goals[0] >= 63 && l.goals[0] <= 80)
       if (l.weather === 'lowgrav') assert.ok(Math.abs(l.wind) <= 6)
     }
@@ -236,7 +240,7 @@ test('full campaign opens in any gentle room across seeds', () => {
   for (let seed = 0; seed < 1024; seed++) {
     const levels = Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i, seed, 'en', 2))
     assert.equal(new Set(levels.map(l => l.room)).size, TOTAL_LEVELS)
-    assert.equal(levels.filter(l => l.boss && l.timeLimit === 15).length, 7)
+    assert.equal(levels.filter(l => l.boss && l.timeLimit === 25).length, 7)
     assert.ok(levels.some(l => l.dog && l.timeLimit === 25))
     assert.ok(levels.every(l => !((l.dog || l.boss) && l.drunk) && !(l.dog && l.boss)))
     const first = levels[0]
@@ -280,7 +284,7 @@ test('boss stages: stage 3 first, seven in the campaign, never adjacent, on ever
       // Neighbouring stages never share a room or climate (the layouts are fixed, the order works around them).
       for (let i = 1; i < TOTAL_LEVELS; i++) {
         assert.notEqual(levels[i].room, levels[i - 1].room)
-        assert.notEqual(levels[i].weather, levels[i - 1].weather, `climate repeat, seed ${seed} order ${orderVersion} stage ${i}`)
+        if (!levels[i].boss && !levels[i - 1].boss) assert.notEqual(levels[i].weather, levels[i - 1].weather, `climate repeat, seed ${seed} order ${orderVersion} stage ${i}`)
       }
     }
     assert.equal(variants.size, 3)

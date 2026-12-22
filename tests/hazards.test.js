@@ -30,7 +30,8 @@ test('placement: new rooms once each, five quake and five lid stages, never earl
         }
         if (l.room === HAUNTED_ROOM) assert.ok(l.ghost && !l.dog, at)
         else assert.ok(!l.ghost, at)
-        if (i) assert.ok(l.room !== levels[i - 1].room && l.weather !== levels[i - 1].weather, at)
+        if (i) assert.ok(l.room !== levels[i - 1].room, at)
+        if (i && !l.boss && !levels[i - 1].boss) assert.ok(l.weather !== levels[i - 1].weather, at)
       })
     }
   }

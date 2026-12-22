@@ -496,6 +496,17 @@ function head(b, p, t) {
     oval(20.5, 6.5, 2, 2, ink)
     stroke('M10 17 H21', ink, 2.1)
     fill('M-14 -7 q-3.5 6 0 9 q3.5 -3 0 -9Z', '#9cc8d8', '#3c5a66', 1)
+  } else if (mood === 'nervous') {
+    // Scared stiff: raised inner brows, darting pupils, wobbly mouth and a cold sweat.
+    const dart = Math.sin(t * 2.3) > 0 ? -1.4 : 1.2
+    stroke('M3 0 L13 -4 M19 -4.5 L29 -0.5', ink, 2.1)
+    for (const x of [9.5, 23]) {
+      oval(x, 6.5, 4.2, 4.6, '#fff', 0, ink, 1.8)
+      oval(x + dart, 7, 1.6, 1.6, ink)
+    }
+    stroke('M9 18 q2.6 -2.8 5.2 0 t5.2 0 t4.6 -0.6', ink, 2.2)
+    const sy = -12 + ((t * 9) % 18)
+    fill(`M-16 ${sy} q-4 6.5 0 9.5 q4 -3 0 -9.5Z`, '#9cc8d8', '#3c5a66', 1)
   } else if (mood === 'shivering') {
     oval(9.5, 6.5, 2.2, 2.2, ink)
     oval(23, 6, 2.1, 2.1, ink)

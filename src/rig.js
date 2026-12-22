@@ -1,6 +1,7 @@
 import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } from './physics.js'
 
 import { mopPose } from './mop.js'
+import { bossTurn } from './boss.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -53,10 +54,14 @@ export function pose(g, t) {
   const fear = g.bossState?.looking || g.pestBlocked ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
   const pestFear = g.pestBlocked && !zone ? (g.motion ? 1 : 0.6) : 0
   const recoil = g.motion ? g.kick : 0
+  // Boss stages: he trembles all the time, and much more while the boss is turned round.
+  const scared = g.level.urinal && !g.mop
+  const shake = scared && g.motion ? 1.1 + 2.2 * bossTurn(g.level.boss, t) : 0
+  const tremor = shake * (0.65 * Math.sin(t * 39) + 0.35 * Math.sin(t * 67))
   const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const body = bodyOf(g.level)
   const hip = [
-    -14 - aim * 2 + panic * wiggle * 5.5,
+    -14 - aim * 2 + panic * wiggle * 5.5 + tremor * 0.5,
     body.hip + 3 * recoil + aim - panic * (7 + 9 * hopA),
   ]
   const lean = clamp(
@@ -74,7 +79,8 @@ export function pose(g, t) {
     1.02,
   )
   const shoulders = [hip[0] - Math.sin(lean) * body.torso, hip[1] - Math.cos(lean) * body.torso + breath]
-  const head = [shoulders[0] - 6 * Math.sin(lean) + 1, shoulders[1] - body.neck]
+  shoulders[0] += tremor * 0.6
+  const head = [shoulders[0] - 6 * Math.sin(lean) + 1 + tremor, shoulders[1] - body.neck + shake * 0.35 * Math.sin(t * 53)]
   const grip = [-4.5, -dimsOf(g.level).oy * 100 + 1.5]
   const backFoot = panic
       ? [-41 + panic * (wiggle * 11 - 3), -10 - panic * (4 + 22 * hopB)]
@@ -123,6 +129,7 @@ export function pose(g, t) {
   else if (g.bossState?.looking || g.pestBlocked) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
+  else if (scared) mood = 'nervous'
   else if (g.firing) mood = g.stamina < 30 ? 'strained' : g.power >= 95 ? 'super_saiyan' : 'firing'
   else if (g.angle < -25 || g.angle > 115) mood = 'side_eye'
   else if (drunk) mood = 'drunk'
@@ -162,7 +169,8 @@ export function pose(g, t) {
       breath * 0.009 +
       recoil * 0.055 +
       shiver * 0.8 -
-      drinking * 0.24,
+      drinking * 0.24 +
+      tremor * 0.012,
     blink: g.motion && (t % 4.13 > 3.97 || (t % 9.2 > 4.17 && t % 9.2 < 4.25)),
     wind: clamp(windAt(g.level, t) * 0.16, -1.1, 1.1) + recoil * 0.55,
     rope: !!g.level.rope,

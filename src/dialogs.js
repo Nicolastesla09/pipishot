@@ -645,7 +645,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     '</dl>'
   const real = won && score?.reality
   const realityNote = real
-    ? '<p class="reality-note"><b>' + t(lang, 'realityCheck') + ' \u00d7' + real.bonus + '</b> ' +
+    ? '<p class="reality-note"><b>' + t(lang, game.level.boss ? 'bossProTitle' : 'realityCheck') + ' \u00d7' + real.bonus + '</b> ' +
       t(lang, real.newTitle ? 'realityTitleNew' : 'realityClears', {
         n: real.clears,
         title: real.title ? t(lang, 'realityTitle' + real.title) : '',

@@ -74,6 +74,33 @@ Eyes on his back, eyes on the bowl.
 No sudden movements.
 Corporate has entered the chat.
 `),
+  // What the boss asks each time he turns round.
+  bossAsk: rows(`
+Is the report done?
+Did you reply to the client?
+Can you stay late tonight?
+Where are the Q3 numbers?
+Got five minutes? Now?
+Did you see my email? All six?
+Who moved the Monday meeting?
+Can this be a slide by noon?
+Aren't you on a call right now?
+Did you fill in your timesheet?
+How's that quick little task?
+Can we circle back on this?
+Why is the printer crying again?
+Free on Saturday? Just asking.
+Did you order the team cake?
+Is the budget still a budget?
+Can you make the logo bigger?
+What's our synergy status?
+Did you mute yourself this time?
+Who booked the big room?
+Any blockers? Besides me?
+Can you train the intern today?
+Did the client like version nine?
+Is that spreadsheet final final?
+`),
   bossBlock: rows(`
 Nothing to see here, boss.
 Eyes front, please, mate.

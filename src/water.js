@@ -319,8 +319,9 @@ export function stream(b, m, g) {
   }
   const dt = g.time - g.impact
   if (dt < 0.55 && g.motion) {
+    const dims = dimsOf(g.level)
     const x = X(targetX(g.level, g.time)),
-      y = Y(dimsOf(g.level).rim + (g.level.lift || 0))
+      y = Y((dims.floor ?? dims.rim) + (g.level.lift || 0))
     for (let i = 0; i < 2; i++) {
       const a = (g.time * 4 + i * 0.5) % 1
       oval(
