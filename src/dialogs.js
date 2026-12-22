@@ -10,7 +10,7 @@ import {
   SR_START,
 } from './ranking.js'
 import { toiletName } from './toilets.js'
-import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName, materialName } from './i18n.js'
+import { LANGS, LANG_NAMES, t, weatherMeta, formatNumber, roomName } from './i18n.js'
 
 const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
@@ -239,11 +239,11 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     cell(t(lang, 'roomLabel'), game.level.name) +
     cell(
       t(lang, 'weatherLabel'),
-      icon(wMeta.icon) + wMeta.label + '<small>' + wMeta.effect + '</small>',
+      icon(wMeta.icon) + wMeta.label,
     ) +
     cell(
       t(lang, 'toiletLabel'),
-      toiletName(game.toilet, lang) + '<small>' + materialName(game.toilet, lang) + '</small>',
+      toiletName(game.toilet, lang),
     ) +
     cell(
       t(lang, 'drinkBuff'),
