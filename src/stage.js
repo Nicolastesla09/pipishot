@@ -407,6 +407,9 @@ function drawGoalTag(m, g, tx) {
     const edge = tight ? 2 : 8
     const x = Math.round(clamp(m.X(at) - (g.level.urinal ? 0 : bw / 2), edge, m.w - bw - edge))
     let y = Math.round(clamp(top - bh - 8, safeTop, m.ground - bh))
+    // On phones the aim and the stream cross that spot: hang it above his speech instead, if there is room.
+    const high = Math.round(m.Y(2.06) - bh - 64)
+    if (tight && high >= safeTop) y = high
     for (const [left, above, right, below] of bubbles)
       if (x < right && x + bw > left && y < below && y + bh > above) y = Math.round(below + 4)
     c.globalAlpha = 0.88

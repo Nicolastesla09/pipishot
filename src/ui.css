@@ -1,3 +1,9 @@
+/* The page is dark already; saying so here keeps a browser's own dark mode from recolouring it. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+  }
+}
 :root {
   color-scheme: dark;
   font:

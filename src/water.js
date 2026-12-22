@@ -1,37 +1,32 @@
 import { t } from './i18n.js'
 import { clamp, effectiveShot, targetX, originOf, dimsOf } from './physics.js'
 
+const CASING = 'rgba(28, 14, 2, 0.88)' // dark edge round everything that shows where the pee goes
 let goldDotSprite, mintDotSprite
 function dotSprites() {
   if (goldDotSprite && mintDotSprite) return
-  const make = (halo0, halo1, c0, c1, c2, stroke) => {
+  // A bright bead in a dark ring: one of the two stands out on any wall, pale or dark.
+  const make = (c0, c1, c2) => {
     const cv = document.createElement('canvas')
     cv.width = 40
     cv.height = 40
     const g = cv.getContext('2d')
-    const r = 6.5
-    const halo = g.createRadialGradient(20, 20, 0, 20, 20, 19.5)
-    halo.addColorStop(0, halo0)
-    halo.addColorStop(1, halo1)
-    g.fillStyle = halo
+    g.fillStyle = CASING
     g.beginPath()
-    g.arc(20, 20, 19.5, 0, Math.PI * 2)
+    g.arc(20, 20, 11.5, 0, Math.PI * 2)
     g.fill()
-    const core = g.createLinearGradient(20, 20 - r, 20, 20 + r)
+    const core = g.createLinearGradient(20, 13, 20, 27)
     core.addColorStop(0, c0)
     core.addColorStop(0.5, c1)
     core.addColorStop(1, c2)
     g.fillStyle = core
     g.beginPath()
-    g.arc(20, 20, r, 0, Math.PI * 2)
+    g.arc(20, 20, 7.6, 0, Math.PI * 2)
     g.fill()
-    g.lineWidth = 1.6
-    g.strokeStyle = stroke
-    g.stroke()
     return cv
   }
-  goldDotSprite = make('#d9b44a66', '#d9b44a00', '#f5f0dd', '#e3c464', '#be9631', '#a67f22aa')
-  mintDotSprite = make('#5ec9a866', '#5ec9a800', '#e3f7f0', '#70d4b5', '#3ea688', '#3e9f82aa')
+  goldDotSprite = make('#fff3a0', '#ffd21c', '#ffb000')
+  mintDotSprite = make('#d9fff0', '#5ef0bd', '#22c48c')
 }
 
 // Sample guide dots at equal screen distances so the portrait projection stays legible.
@@ -62,7 +57,7 @@ export function aim(b, m, game, forecast, t, shotAngle) {
   }
   const gap = Math.max(8, u * (assisted ? 0.2 : 0.18))
   let step = gap * (0.8 + ((t * 0.72) % 1))
-  const radius = clamp(u * 0.029, 1.7, 5.4)
+  const radius = clamp(u * 0.032, 2.3, 5.6)
   if (assisted && path.length > 1) {
     // Crisp continuous billiards cue guide line along the entire path
     c.save()
@@ -71,15 +66,16 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     for (let i = 1; i < path.length; i++) c.lineTo(X(path[i].x), Y(path[i].y))
     c.setLineDash([9, 6])
     c.lineDashOffset = -t * 36
-    c.lineWidth = 6
-    c.strokeStyle = onTarget ? 'rgba(94,201,168,0.22)' : 'rgba(217,180,74,0.22)'
+    c.lineWidth = 5.4
+    c.strokeStyle = CASING
     c.stroke()
-    c.lineWidth = 2.4
-    c.strokeStyle = onTarget ? '#5ec9a8cc' : '#d9b44abb'
+    c.lineWidth = 2.6
+    c.strokeStyle = onTarget ? '#5ef0bd' : '#ffd21c'
     c.stroke()
     c.restore()
   }
   dotSprites()
+  let tip // where the free guide ends, and which way it is going there
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1],
       z = path[i]
@@ -93,11 +89,12 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     const dx = X(z.x) - X(a.x),
       dy = Y(z.y) - Y(a.y)
     const length = Math.hypot(dx, dy)
+    if (length) tip = [X(z.x), Y(z.y), Math.atan2(dy, dx)]
     const meters = Math.hypot(z.x - a.x, z.y - a.y)
     while (step < length) {
       const along = (travelled + (meters * step) / length) / limit
       if (!assisted && along >= 1) break
-      c.globalAlpha = assisted ? 0.92 : clamp(3.25 * (1 - along), 0, 1)
+      c.globalAlpha = assisted ? 0.92 : clamp(3.25 * (1 - along), 0.6, 1)
       const x = X(a.x) + (dx * step) / length,
         y = Y(a.y) + (dy * step) / length
       const r = assisted ? radius * 0.85 : radius * (1 - 0.45 * along * along)
@@ -110,6 +107,18 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     travelled += meters
     if (!assisted && travelled >= limit) break
   }
+  if (!assisted && tip && !(forecast.type === 'self' && forecast.age < 0.13)) {
+    // An arrowhead, so the direction reads even where the guide is only a few dots long.
+    c.save()
+    c.globalAlpha = 1
+    c.translate(tip[0], tip[1])
+    c.rotate(tip[2])
+    const k = clamp(u / 100, 0.8, 1.5)
+    c.scale(k, k)
+    stroke('M-1 -7 L8 0 L-1 7', CASING, 7.4)
+    stroke('M-1 -7 L8 0 L-1 7', '#ffd21c', 3.6)
+    c.restore()
+  }
   if (assisted && path.length > 1) {
     const end = path.at(-1)
     const ex = X(end.x),
@@ -117,7 +126,8 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     const pulse = 1 + Math.sin(t * 7) * 0.14
     const ringR = clamp(u * 0.14, 9, 17) * pulse
     c.globalAlpha = 0.96
-    const col = onTarget ? '#5ec9a8' : '#d9b44a'
+    const col = onTarget ? '#5ef0bd' : '#ffd21c'
+    oval(ex, ey, ringR, ringR, null, 0, CASING, 5)
     oval(ex, ey, ringR, ringR, onTarget ? '#5ec9a828' : '#d9b44a20', 0, col, 2)
     stroke(
       `M${ex - ringR * 1.45} ${ey} H${ex - ringR * 0.55} M${ex + ringR * 0.55} ${ey} H${ex + ringR * 1.45} M${ex} ${ey - ringR * 1.45} V${ey - ringR * 0.55} M${ex} ${ey + ringR * 0.55} V${ey + ringR * 1.45}`,
@@ -203,6 +213,17 @@ export function stream(b, m, g) {
   let ribbon = []
   function pour() {
     if (!ribbon.length) return
+    const edge = clamp(u * 0.012, 1.3, 2.2) // the dark edge, in pixels
+    for (const { x, y, r, nx, ny } of [ribbon[0], ribbon.at(-1)])
+      oval(x, y, r + edge, r * 1.38 + edge, CASING, Math.atan2(ny, nx))
+    if (ribbon.length > 1) {
+      const line = new Path2D()
+      const side = (d, h) => [d.x + d.nx * (d.r + edge) * h, d.y + d.ny * (d.r + edge) * h]
+      for (const d of ribbon) line.lineTo(...side(d, 1))
+      for (let i = ribbon.length - 1; i >= 0; i--) line.lineTo(...side(ribbon[i], -1))
+      line.closePath()
+      fill(line, CASING)
+    }
     for (const point of [ribbon[0], ribbon.at(-1)]) {
       const { x, y, r, nx, ny } = point
       oval(x, y, r, r * 1.38, '#ffcd38ec', Math.atan2(ny, nx))
@@ -228,8 +249,7 @@ export function stream(b, m, g) {
       path.closePath()
       fill(path, color)
     }
-    band(-1.22, 1.22, '#ec9e0f5e')
-    band(-1, 1, '#ffc71da6')
+    band(-1, 1, '#ffc31a')
     band(-0.87, -0.37, '#fff573ef')
     band(-0.65, -0.4, '#ffffc7ed')
     band(0.38, 0.92, '#ffbe24c9')
@@ -259,8 +279,8 @@ export function stream(b, m, g) {
     const thinning = clamp((d.age - 0.24) * 1.1, 0, 1)
     const pulse = Math.sin(d.id * 1.79) * 0.39 + Math.sin(d.id * 0.775) * 0.21
     const r = Math.max(
-      0.85,
-      u * 0.028 * (0.58 + 0.42 * press) * Math.sqrt(8.4 / speed) * (1 + pulse * thinning),
+      1.5,
+      u * 0.03 * (0.58 + 0.42 * press) * Math.sqrt(8.4 / speed) * (1 + pulse * thinning),
     )
     const gleam = Math.sin(d.id * 2.48 + d.age * 2.9)
     // Terminal voiding breaks into discrete sputtering droplets as bladder pressure drops.
@@ -298,7 +318,7 @@ export function stream(b, m, g) {
       : d.state === 'roll'
         ? 1.65
         : 0.85
-    oval(x, y, radius * stretch, radius * h, '#ffc023e8', angle, '#b86702a6', 0.7)
+    oval(x, y, radius * stretch, radius * h, '#ffc023e8', angle, CASING, 1.2)
     oval(x - radius * 0.21, y - radius * 0.36, radius * 0.48, radius * 0.26, '#ffffe5', angle)
   }
   for (const p of g.fx) {
