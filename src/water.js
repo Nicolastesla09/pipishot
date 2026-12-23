@@ -1,4 +1,4 @@
-import { t } from './i18n.js'
+import { t as translate } from './i18n.js'
 import { clamp, effectiveShot, targetX, originOf, dimsOf } from './physics.js'
 
 const CASING = 'rgba(28, 14, 2, 0.88)' // dark edge round everything that shows where the pee goes
@@ -122,8 +122,8 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     oval(ex, ey, 2.6, 2.6, '#fff')
     if (forecast.bounces > 0 || onTarget) {
       const label = forecast.bounces > 0
-        ? t(game.lang, 'aimBank', { n: forecast.bounces })
-        : t(game.lang, 'aimLocked')
+        ? translate(game.lang, 'aimBank', { n: forecast.bounces })
+        : translate(game.lang, 'aimLocked')
       c.save()
       c.font = '800 10px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
       c.textAlign = 'center'

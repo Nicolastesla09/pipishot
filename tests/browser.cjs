@@ -1565,12 +1565,38 @@ async function publishShare(browser) {
   console.log('Save timeout, Retry, share while saving, clipboard, card download and titled Top 20 OK')
 }
 
+// Aim support draws its label only once the line reaches the bowl: sweep the aim until it says so.
+async function aimSupport(browser) {
+  const p = await load(browser, { viewport: { width: 390, height: 844 } })
+  await setSave(p, { seed: 145, sound: false, run: { orderVersion: 2 } })
+  await p.evaluate(() => {
+    window.labels = []
+    const fillText = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+      window.labels.push(text)
+      return fillText.call(this, text, ...rest)
+    }
+  })
+  await p.locator('#support').click()
+  const locked = () => p.evaluate(() => window.labels.includes('LOCKED'))
+  for (let i = 0; i < 60 && !(await locked()); i++) {
+    await p.locator('#power').press(i < 30 ? 'ArrowRight' : 'ArrowLeft')
+    await p.waitForTimeout(50)
+  }
+  assert.ok(await locked(), 'the aim line never locked on')
+  await p.evaluate(() => (window.labels = []))
+  await p.waitForTimeout(300)
+  assert.ok(await p.evaluate(() => window.labels.length), 'the game stopped drawing')
+  await p.close()
+  console.log('Aim support locks on and the game keeps running OK')
+}
+
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, aimSupport }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])
