@@ -3,6 +3,116 @@ const rows = (text) => text.trim().split('\n')
 
 // In-stage remarks (plus `drink` on the drink toast and `idle` on the pause card).
 export const chatter = {
+  // The stage's mood (moods.js): said now and then, between everything else.
+  moodComic: rows(`
+¿Eso es un pato? Es un pato.
+Genial, la paloma tiene opiniones.
+Hasta el rollo de papel se pasea.
+Hoy hay público. Sin presión.
+Qué arte tengo, madre mía.
+Que alguien haga un redoble.
+Sí, sí, asunto muy serio.
+Nadie se ría, que desvía el chorro.
+El pato me da un seis pelado.
+Ese pájaro está tomando notas.
+Sala graciosa. Más si fallo.
+Me siento en una comedia de tele.
+Circula, rollito. Ocupado.
+Cuac para ti también.
+Hoy meo con ritmo y sabor.
+Este suelo ha visto de todo.
+Deja de mirar, jefe con plumas.
+El mejor descanso de la historia.
+Si resbalo, lo cortáis.
+Mi chorro tiene sentido del humor.
+Great, great. Excelente. I'm phin.
+¿Quién ha pedido la musiquita?
+Payasos a un lado, taza al otro.
+He venido a mear y a triunfar.
+Reírse y apuntar no combina.
+Alguien perdió un pato. Ahora es mío.
+`),
+  moodCalm: rows(`
+Inspira. Espira. Chorrito.
+El polvo en la luz y yo.
+Qué silencio. Me mudo aquí.
+Sin reuniones ni avisos. Gloria.
+Despacito y con buena letra.
+Desde aquí la luz queda bonita.
+Hasta mi vejiga hace yoga.
+Gota a gota. Precioso.
+Paz y porcelana.
+Nada urge. Bueno, esto.
+Me oigo pensar. Qué raro.
+Arco suave, alma suave.
+Hoy el suelo y yo somos amigos.
+Ahh. Esta es la parte buena.
+Aire quieto, pulso firme.
+Si preguntan, estoy meditando.
+El polvo tampoco tiene prisa.
+Todo borroso menos la taza.
+Aquí falta una flauta.
+Hombre tranquilo, baldosa limpia.
+Me está entrando una siesta.
+Nadie sabe que estoy aquí. Ideal.
+Fluye como el agua. O como esto.
+Mi good. Mi muy good.
+Sin prisa, la taza espera.
+`),
+  moodSad: rows(`
+Hasta mi chorro me abandona.
+Todo lo que quiero va al desagüe.
+Está lloviendo. Yo también.
+Esa lámpara hace lo que puede.
+Adiós, café. Duramos una hora.
+Nunca nadie me aplaudió por esto.
+La taza está vacía. La entiendo.
+Ya echo de menos esa agua.
+Una gota sola en la baldosa.
+Mi puntería y mis sueños: cortos.
+Parpadea, como mis ganas.
+Yo antes acertaba cosas grandes.
+Hasta los pétalos van a su aire.
+Canción triste, vejiga floja.
+Unas salpican. Otras no llegan.
+El lunes vive en mis riñones.
+Lloraría, pero ahorro líquido.
+El depósito baja. La juventud igual.
+A ella no le gustaba cómo apuntaba.
+Sala sola, chorro ruidoso.
+Al menos el suelo me acepta.
+Todo lo que sube falla la taza.
+Escribiré un poema. Malísimo.
+Baldosa fría. Sueldo más frío.
+Tira de la cadena y de mi ilusión.
+`),
+  moodHorror: rows(`
+¿La sombra me ha saludado?
+Susurro porque nos oye.
+Esos ojos no estaban invitados.
+No mires al rincón. Mea y ya.
+La luz parpadeó. Yo no.
+Algo crujió. No son mis rodillas.
+Que sean las tuberías, por favor.
+He venido solo. Creo.
+Si acabo rápido, no me pilla.
+Chist. Chorro en modo sigilo.
+Eso sí que son horas extra.
+Mi vejiga se ha cerrado sola.
+¿Quién anda? ¡Ocupado! ¡OCUPADO!
+La taza ha dicho mi nombre.
+No mees de madrugada, me dijeron.
+¿Es mi sombra? Si estoy aquí.
+Calma. Apunta. Luego corre.
+El desagüe canturrea. ¿Por qué?
+Otro crujido y meo de lado.
+Los fantasmas no salpican, ¿no?
+Me niego a darme la vuelta.
+Sala de miedo, vejiga valiente.
+Mamá, el váter me mira.
+Nuca fría, pierna caliente. Ay.
+Date prisa, que hace cola.
+`),
   confused: rows(`
 Bueno, qué situación.
 Un momento, ¿adónde fue eso?
@@ -810,5 +920,295 @@ Te duermes, yo meo.
 ¡Chúpate esa, director!
 Espionaje industrial, pero húmedo.
 Que te lo apunte Recursos Humanos.
+`),
+}
+
+// Visit stages: questions, the stickman's answers, goodbyes and Mr. Idead (an idead is an idea that goes
+// straight into the ground; the word is his own and is not translated).
+export const visit = {
+  visitBossAsk: rows(`
+¿Tienes un minuto? Uno rapidito.
+¿Ya terminaste el informe?
+¿Por qué nunca enciendes la cámara?
+¿Me oyes bien desde ahí?
+¿Te pillo bien? Genial.
+¿Cómo va el chorro... el proyecto?
+¿Contamos esto como horas extra?
+¿Has visto mi grapadora?
+¿Libras este finde? ¿Del todo?
+¿Quién se comió mi yogur?
+¿Has probado a trabajar de pie?
+¿Ya vas por el tercer café?
+¿Me imprimes esto?
+¿Leíste mi correo de medianoche?
+¿Dónde te ves hoy mismo?
+¿Te sabes mi clave del wifi?
+¿El cliente sigue enfadado?
+¿Cubres recepción a la hora de comer?
+¿Qué tal tu madre? ¿Sigue horneando?
+¿Estarán pronto las diapositivas?
+¿Te apuntas al comité de simulacros?
+¿Aprobaste tus propias vacaciones?
+¿Qué rima con sinergia trimestral?
+¿Se me ve jefe con este pantalón?
+¿Quién recalienta pescado arriba?
+¿Trabajas tú en Navidad?
+¿Siempre tienes la mesa tan limpia?
+Una cosita: ¿tú qué haces aquí?
+¿Me pediste cita en el dentista?
+¿Has probado a teclear más rápido?
+¿Seguimos llamándolo metodología ágil?
+¿Me prestas veinte hasta cobrar?
+¿Recuerdas que el viernes cumplo años?
+¿Está libre la sala de juntas?
+¿Te ha dicho algo la impresora?
+¿Por qué hay patos en contabilidad?
+¿Juegas al golf? Deberías.
+¿Tu proyecto sobrevive sin dinero?
+¿Soy yo o es lunes otra vez?
+¿Cuánto llevas ahí de pie?
+¿Piensas terminar algo pronto?
+¿Regaste la planta de la oficina?
+`),
+  visitColleagueAsk: rows(`
+¿Te enteraste del loro de Carmen?
+¿Vienes a tomar algo el jueves?
+¿Me prestas luego el cargador?
+¿Viste el gorro del becario?
+¿La cafetera ha muerto otra vez?
+¿Firmaste la tarjeta de cumpleaños?
+¿Quieres que te cuente mis alergias?
+¿Era tuyo ese táper?
+¿Conoces un buen fontanero?
+¿Corres en la carrera solidaria?
+¿Viste el partido anoche?
+¿Me guardas un secretito?
+¿Quién aparcó en mi sitio?
+¿Hace frío o soy yo?
+¿Me cambias el turno del viernes?
+¿Me compras papeletas de la rifa?
+¿No viste raro al jefe?
+¿Cómo se escribía "exhausto"?
+¿Tu silla también chirría?
+¿Has probado la sopa de hoy?
+¿Tengo cara de cansado? Sé sincero.
+¿Das de comer a mi pez?
+¿Qué signo eres, por curiosidad?
+¿Te llegó mi vídeo del gato?
+¿Estás usando tu grapadora?
+¿Compartimos coche la semana que viene?
+¿Algún buen documental sobre musgo?
+¿Te has cortado el pelo?
+¿Sabías que las nutrias duermen abrazadas?
+¿Quién recoge para la despedida de Paco?
+¿Te enseño mis fotos de vacaciones?
+¿Puedo ensayar mi discurso contigo?
+¿Crees que el ascensor está embrujado?
+¿Las galletas cuentan como desayuno?
+¿Qué tal la dieta, campeón?
+¿Puedo quejarme del Excel un momento?
+¿Te apuntas a mi equipo de fútbol?
+¿Es miércoles? Sabe a miércoles.
+¿Cogiste la última bolsita de té?
+¿Qué pusiste en la pregunta cuatro?
+¿Estás bien? Te veo muy concentrado.
+¿Una pregunta, ya que no haces nada?
+`),
+  visitReply: rows(`
+Ya ya.
+Eso es verdad de ti.
+Great great.
+Excelente, excelentísimo yo.
+Yes, I'm phin.
+Mi good.
+¿Cómo estoy yo?
+Ya ya, that's right.
+Mi muy excelente, great great.
+¿Cómo amanecí hoy, jefe?
+Yo estar muy phin, ya ya.
+De nada, gracias a mí.
+Yo también me echo de menos.
+Sí sí, tú eres yo también.
+Estoy de acuerdo conmigo, contigo.
+Perdón por tu bienvenida.
+Ya ya, yo te hago.
+Encantado de conocerme.
+Cuánto tiempo sin yo.
+Excelente, soy muy tú.
+No problema, tu problema.
+Yo ocupado. Tú también yo ocupado.
+Correcto, muy incorrecto.
+Great great, ¿qué dije mí?
+Estoy bien, ¿y yo?
+Que tengas un buen yo.
+Ya ya, igualmente a mí.
+Mi terminar informe ayer mañana.
+Yes, I'm phin. Phin phin.
+No te preocupes, sé yo.
+Tú decir, mi olvidar. Excelente.
+Yo pienso que tú piensas.
+Buena pregunta para ti, ya ya.
+Luego me llamo de vuelta.
+Mi good, mi muy good good.
+Feliz cumpleaños a mí, jefe.
+Qué guapo estás, digo, yo.
+Sí, no, great great.
+Excelente idea mía, tuya.
+Ya ya, mi entender nada excelente.
+Cuídome mucho, tú también.
+Eso es, soy tu fan de mí.
+El gusto es tuyo mío.
+Mi good, ¿qué tal soy?
+`),
+  visitBye: rows(`
+Bueno, te dejo a lo tuyo.
+Venga, mucha suerte ahí.
+En fin. Un placer.
+Nos vemos en la cafetera.
+No olvides lavártelas.
+Sin prisa. Bueno, algo sí.
+Nos vemos en la reunión.
+Sigue así. Vas genial.
+Te dejo que sigas.
+Gracias. Cuidado con el charco.
+Chao. Apunta alto, máquina.
+Vale, a seguir.
+Hasta luego. Déjalo limpito.
+Adiós. Esto no ha pasado.
+`),
+  ideadAsk: rows(`
+¡Nueva fase, nueva idead!
+¿Le buscas trabajo a mi primo?
+¿Tu familia trabaja en ABC Corp?
+Agendemos una reunión sobre este pis.
+¿Y si el urinario tuviera panel?
+Meemos por sprints, no a chorro.
+¿Y reuniones con más reuniones?
+Cobremos por la cola. ¿Opiniones?
+Un urinario, pero en espacio abierto.
+¿ABC Corp patrocina tu puntería?
+Préstame tu finde. Por sinergia.
+Vacaciones ilimitadas, solo de noche.
+Gamifiquemos el secamanos.
+Cambiemos sillas por motivación. ¡Ahorro!
+¿Formas gratis a mi sobrino?
+Una app que recuerda recordar.
+¿Se lo vendes al jefe de papá?
+Rebauticemos el lunes: prejueves.
+Mesas de pie para sentarse.
+¿Y si pivotamos a sopas?
+¿Me escribes mi autoevaluación?
+Tarjeta de fidelidad para el baño.
+Pregunta si ABC Corp me ficha.
+¡Una clave para toda la empresa!
+Reunión diaria. Cada hora. Siempre.
+Vendamos el eco de aquí.
+¿Mi perro puede ser tu becario?
+Blockchain, pero es una libreta.
+Subcontratemos la hora de comer.
+Reuniones a oscuras. Ahorran luz.
+¿ABC Corp compraría este azulejo?
+Un KPI para cada gota.
+Tu sueldo, pero en visibilidad.
+¿Arreglas la impresora de mi tía?
+Puestos calientes: las sillas queman.
+Test A/B con el papel higiénico.
+La fregona, empleada del mes.
+Viernes informal, formalmente, los martes.
+¿Tu tío querrá invertir en mí?
+Diapositivas sobre diapositivas. Muy meta.
+Un pódcast grabado aquí mismo.
+Cobremos alquiler por las sillas.
+Cambiemos el ascensor por convivencias.
+¿Cuidas de nuestros objetivos trimestrales?
+Una IA que coma por ti.
+Mi hermano necesita referencias. Las tuyas.
+Volvamos en círculo al círculo.
+`),
+  ideadFamily: rows(`
+¡He traído a la familia a mear!
+¡Saludad todos a mi familia!
+¡Día familiar! Todos tienen ganas.
+Mis parientes. Vienen reventando.
+Convivencia de equipo, con mi familia.
+¡A mi familia le encanta esto!
+`),
+  ideadReply: rows(`
+Descansa en paz, idead.
+Esa idead nació bajo tierra.
+Ya ya, idead a dormir.
+Great great, muy muerta.
+Excelente. Yo cavo hoyo.
+Eso es, idead no es.
+Yes, I'm phin. Idead no phin.
+Lo siento tu idead perdida.
+Idead decir adiós a mí.
+Buena idead, mala buena.
+Ya ya, mi ya olvidar.
+Mi good. Idead no good.
+Eres genio, digo, yo.
+Yo llorar great great.
+Excelente. Nunca hacer, ya ya.
+Flor para idead, gracias mí.
+`),
+  ideadBye: rows(`
+¡Volveré con más ideads!
+Guarda eso. Tengo peores.
+¡A la pizarra! ¡Hora de ideads!
+No me robes las ideads, ¿eh?
+Escríbeme. Traigo doce más.
+Gran sesión. Muy ideadora.
+Piénsalo. Para siempre, si puedes.
+`),
+  greetBoss: rows(`
+¡Buenos días, jefe!
+Hola jefe, ¿cómo estoy yo?
+Hola jefe, yes, I'm phin.
+¡Jefe! Ya ya, great great.
+¡Buenas noches de día, jefe!
+¡Eh jefe, mi good!
+Jefe, bienvenido a mí.
+¡Jefe, excelente verme!
+`),
+  greetIdead: rows(`
+¡Eh, Mr. Idead!
+Hola Mr. Idead, ¿cómo estoy?
+¡Mr. Idead! Ya ya, excelente.
+Buenas, Mr. Idead. ¡Mi good!
+¡Líder Mr. Idead! ¡Great great!
+Ey Mr. Idead, I'm phin.
+`),
+  greetColleague: rows(`
+Hola, colega...
+Ey colega, ¿cómo estoy yo?
+¡Colega! Cuánto tiempo sin yo.
+Qué tal colega, mi good.
+Hola colega, ya ya.
+Ah, mi colega. Great great...
+Colega, yes, I'm phin.
+Hola colega, encantado de conocerme.
+`),
+  greetCaretaker: rows(`
+¡Hola, conserje!
+Conserje, ¿cómo estoy yo?
+Hola conserje, mi good, ya ya.
+¡Buen día conserje, great great!
+¡Conserje! Tú limpiarme excelente.
+Ya ya, buenas, conserje.
+`),
+  greetIt: rows(`
+Hola informático, ¿cómo estoy yo?
+`),
+  itSet: rows(`
+Bloquea la IA.|Bloquea Skynet.|Bloquea todo.|Bloquéame.
+Bloquea el wifi.|Bloquea el váter.|Bloquea la cisterna.|Bloquea al jefe.
+Bloquea el correo.|Bloquea la impresora.|Bloquea el lunes.|Bloquea las reuniones.
+Bloquea el bluetooth.|Bloquea el café.|Bloquea la comida.|Bloquea las sillas.
+Bloquea el USB.|Bloquea los gatos.|Bloquea los memes.|Bloquea la alegría.
+Bloquea a Carmen.|Responder a todos.|Bloquea las fuentes.|Bloquea el sol.
+Bloquea las claves.|Bloquea tu clave.|Bloquea clave nueva.|Bloquea clave vieja.
+Bloquea el ticket.|Bloquea los tickets.|Ticket del ticket.|Bloquéate tú.
+Bloquea la nube.|Las nubes también.|Bloquea la lluvia.|Bloquea el finde.
+Bloquea el jabón.|Bloquea el secamanos.|Bloquea la puerta.|Bloquea la salida.
 `),
 }

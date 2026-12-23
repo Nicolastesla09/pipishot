@@ -146,7 +146,7 @@ export function pickRandomToilet(prevId, rand = Math.random) {
   return pool[Math.floor(rand() * pool.length) % pool.length].id
 }
 
-// Era- and culture-appropriate toilet pools for every room (0..39).
+// Era- and culture-appropriate toilet pools for every room.
 const ROOM_TOILET_POOLS = {
   0: ['outhouse', 'squat', 'classic'],
   1: ['smart', 'squat', 'classic'],
@@ -191,10 +191,23 @@ const ROOM_TOILET_POOLS = {
   40: ['outhouse', 'squat', 'classic'],
   41: ['smart', 'squat', 'classic'],
   42: [HAUNTED_TOILET],
+  43: ['classic', 'smart', 'squat'],
+  44: ['classic', 'smart', 'gold'],
+  45: ['victorian', 'classic', 'gold'],
+  46: ['stone', 'roman', 'gold'],
+  47: ['victorian', 'classic', 'gold'],
+  48: ['classic', 'smart', 'squat'],
+  49: ['outhouse', 'squat', 'classic'],
+  50: ['medieval', 'stone', 'outhouse'],
+  51: ['classic', 'smart', 'victorian'],
+  52: ['classic', 'squat', 'smart'],
+  53: ['victorian', 'classic', 'gold'],
+  54: ['smart', 'classic', 'roman'],
 }
+export const toiletPool = (room) => ROOM_TOILET_POOLS[room] || TOILETS.map((t) => t.id)
 
 export function toiletForRoom(room, prevId, rand = Math.random) {
-  const base = ROOM_TOILET_POOLS[room] || TOILETS.map((t) => t.id)
+  const base = toiletPool(room)
   const pool = base.filter((id) => id !== prevId)
   const choices = pool.length ? pool : base
   return choices[Math.floor(rand() * choices.length) % choices.length]

@@ -5,16 +5,22 @@ import { al, filmGrain } from './materials.js'
 import { ORIGIN, REAL_M, dimsOf } from './physics.js'
 import { urinalOf, scene } from './urinal.js'
 import { PICTURES, urinalPicture, sheet, ready, place, seenAt, shrink } from './restroomart.js'
+import { picture, lookOf } from './scenes.js'
 
 const M = 1 / REAL_M // world units in one metre
-// One look per boss variant: daylight cream, cool teal, late evening. `tone` settles the fixtures,
-// which are rendered once, into the light of the room.
-const LOOKS = [
-  { tone: null },
-  { tone: '#0c2a3a1c' },
-  { tone: '#2a14084d' },
-]
-const lookOf = (level) => level.boss.variant % LOOKS.length
+// Fourteen men's rooms. The first three (daylight cream, cool teal, late evening) are built into the
+// page, the others are loaded on demand. `tone` settles the fixtures, which are rendered once, into
+// the light of the room.
+export const LOOKS = [
+  null, '#0c2a3a1c', '#2a14084d', '#3a22082e', null, '#3c0c5c48', null,
+  '#2838102c', '#14280c30', '#48200840', '#32200a28', '#46180430', '#0828542c', '#44180a34',
+].map((tone) => ({ tone }))
+// The picture of this stage's room, or one of the built-in three while it is not there.
+function roomPicture(level) {
+  const n = lookOf(level)
+  const img = n < 3 ? null : picture('wc-' + n)
+  return img ? { img, look: LOOKS[n] } : { img: sheet('room' + (n % 3)), look: LOOKS[n % 3] }
+}
 const DOOR = { half: 0.46, top: 2.12, depth: 0.925 } // metres
 // Fixtures keep the widths the stream meets: metres sideways are widened like the urinal's collision.
 const wide = (m, level) => M * m.sx * (level.scale || 1)
@@ -87,10 +93,10 @@ function fixtures(m, level, look, room, kx, ky, ratio) {
   return off
 }
 // Returns false while the sheets are still loading, so the caller can come back.
-export function paintRestroom(c, m, level) {
+// `grade` tints the room before the urinals go in.
+export function paintRestroom(c, m, level, grade) {
   const { w, h, ground, u } = m
-  const n = lookOf(level)
-  const img = sheet('room' + n)
+  const { img, look } = roomPicture(level)
   const b = brushes(c)
   c.fillStyle = '#14181c'
   c.fillRect(0, 0, w, h)
@@ -108,7 +114,8 @@ export function paintRestroom(c, m, level) {
   place(c, img, wall, cx, ground, kx, ky)
   pier(c, img, m, m.X(room.wallLeft), -1, kx, ky)
   pier(c, img, m, m.X(room.wallRight), 1, kx, ky)
-  c.drawImage(fixtures(m, level, LOOKS[n], room, kx, ky, c.getTransform().a || 1), 0, 0, w, h)
+  grade?.(c)
+  c.drawImage(fixtures(m, level, look, room, kx, ky, c.getTransform().a || 1), 0, 0, w, h)
   // The same HUD scrim and grain as the painted rooms.
   c.fillStyle = b.linear(0, 0, 0, h, [0, '#080b10b0'], [0.17, '#080b1018'], [0.4, '#080b1000'], [Math.min(0.9, ground / h), '#080b1000'], [1, '#07090dc0'])
   c.fillRect(0, 0, w, h)
@@ -122,8 +129,8 @@ export function drawRestroom(b, m, g, t) {
   const { c } = b
   const state = g.bossState
   const e = state ? state.entrance : 1
-  const open = e >= 1 ? 0 : e < 0.15 ? e / 0.15 : e < 0.6 ? 1 : Math.max(0, 1 - (e - 0.6) / 0.3)
-  const img = sheet('room' + lookOf(level))
+  const open = state?.visit !== undefined ? state.door : e >= 1 ? 0 : e < 0.15 ? e / 0.15 : e < 0.6 ? 1 : Math.max(0, 1 - (e - 0.6) / 0.3)
+  const { img } = roomPicture(level)
   if (open > 0.01 && ready(img)) {
     const cx = m.X(scene(level, ORIGIN.x, REAL_M).door)
     const kx = wide(m, level),

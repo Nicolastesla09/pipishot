@@ -1,6 +1,6 @@
 # Pew Shot
 
-A physics-based stickman aiming game built with vanilla JavaScript and HTML5 Canvas, packaged into a single self-contained `dist/index.html` with embedded fonts, artwork, and synthesized Web Audio.
+A physics-based stickman aiming game built with vanilla JavaScript and HTML5 Canvas, packaged into `dist/index.html` with embedded fonts, artwork, and synthesized Web Audio. Twelve rooms, eleven men's rooms and the two layers of each of twelve arcade fixtures are pictures in `dist/scenes/`, fetched only when a stage needs them; without them (offline, or the page saved on its own) painted stand-ins are used.
 
 Defaults to **English**, with instant live switching between **EN / ES** (English, Spanish).
 
@@ -47,7 +47,7 @@ npm run build
 npm start
 ```
 
-Open `http://localhost:3000` (override with `PORT=3001 npm start`). `server.js` serves the self-contained `dist/index.html` with `Cache-Control: no-store`. Rebuild with `npm run build` after editing files under `src/`.
+Open `http://localhost:3000` (override with `PORT=3001 npm start`). `server.js` serves `dist/index.html` with `Cache-Control: no-store`, and the pictures in `dist/scenes/`. Rebuild with `npm run build` after editing files under `src/`.
 
 To run the optional browser test suite with Playwright and Chromium:
 
@@ -62,6 +62,7 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 
 - `src/physics.js` — 2D ballistic model (`g = 9.81 m/s²`, `1/120 s` fixed step), weather physics (`drag`, `speedScale`, `sway`, `thermal`, `staminaRate`), gusting wind, swept ceramic/wall/bumper collisions, billiards reflections, `predict()`, and `telemetry()`.
 - `src/levels.js` — 43 curated stages, endless generator that re-rolls proven layouts into new rooms and climates, seeded full-campaign shuffling plus legacy save compatibility, level data reference, and monotonic preview/goal scaling.
+- `src/places.js`, `src/scenes.js` — which room and mood each stage of a new career is dealt, and the pictures loaded on demand.
 - `src/game.js` — Stage state, 200-unit water tank, stamina/bottle mechanics, bounce tracking, random win/lose moods, and the end-of-stage quote.
 - `src/liquid.js` — Secondary splash runoff, ceramic adhesion, coalescence, floor bounces, rolling, and puddles (never double-counted for scoring).
 - `src/rig.js` — 2D inverse-kinematics stickman pose, recoil spring, weather shiver/sway, and capsule self-collision zones.
@@ -90,6 +91,9 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 - `art/wc-*.webp` (the men's room, its seven urinals, the boss, the guard dog and the roaches) were rendered with Blender's Python package (`pip install bpy pillow`): `tools/restroom.py` and `tools/critters.py` render the pictures, `tools/pack_restroom.py` and `tools/pack_critters.py` pack them, and `src/restroomart.js` knows where each one sits. The urinals are modelled from the outlines in `src/urinal.js`, so what is drawn is what the stream strikes.
 - Embedded `Be Vietnam Pro` webfonts (via Fontsource) support English and Spanish (latin subset); the font license is appended to the HTML build comment.
 
+
+- `art/scenes/room-43.webp` to `room-54.webp` (2160 x 1200: wall above row 900, floor below) and `wc-3.webp` to `wc-13.webp` (laid out like `wc-room0.webp`) are copied to `dist/scenes/` by `npm run build`.
+- `art/fixtures/<id>-back.webp` and `<id>-front.webp` (rendered by `tools/fixtures.py`, each covering the fixture's `sprite` box of `src/fixtures.js`) are copied to `dist/scenes/` too; until both are loaded the fixture is drawn in code.
 
 ## World leaderboard (Cloudflare Pages + D1)
 

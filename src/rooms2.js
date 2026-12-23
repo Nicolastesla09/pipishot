@@ -408,18 +408,18 @@ function rooftopFloor(b, w, h, S, F, u, rnd, mid) {
 function subwayWall(b, w, S, u, rnd) {
   const { c } = b
   const th = Math.max(11, S * 0.048)
-  c.fillStyle = b.linear(0, 0, 0, S, '#d9ded6', '#c3cac4', '#a5afad')
+  c.fillStyle = b.linear(0, 0, 0, S, '#0f7c58', '#0a6448', '#064434')
   c.fillRect(0, 0, w, S)
   // Tile mortar in running bond, plus a few off-tone tiles.
   for (let y = 0, r = 0; y < S; y += th, r++) {
     for (let x = (r % 2) * th; x < w; x += th * 2) {
       if (rnd() < 0.07) {
-        c.fillStyle = rnd() > 0.5 ? '#ffffff30' : '#2a3a3a14'
+        c.fillStyle = rnd() > 0.5 ? '#7cffc040' : '#00201440'
         c.fillRect(x, y, th * 2, th)
       }
     }
   }
-  c.strokeStyle = '#6f7d7a55'
+  c.strokeStyle = '#02281ccc'
   c.lineWidth = 1
   c.beginPath()
   for (let y = 0, r = 0; y < S; y += th, r++) {
@@ -433,22 +433,22 @@ function subwayWall(b, w, S, u, rnd) {
   c.stroke()
   // Dark green dado and the line-colour stripe.
   const dado = S * 0.72
-  c.fillStyle = b.linear(0, dado, 0, S, '#1d5a50', '#123a35')
+  c.fillStyle = b.linear(0, dado, 0, S, '#a86c0c', '#5c3404')
   c.fillRect(0, dado, w, S - dado)
-  c.strokeStyle = '#0a2a2644'
+  c.strokeStyle = '#5c3400aa'
   c.beginPath()
   for (let y = dado; y < S; y += th) {
     c.moveTo(0, y + 0.5)
     c.lineTo(w, y + 0.5)
   }
   c.stroke()
-  c.fillStyle = '#e8f0ea55'
+  c.fillStyle = '#ffe27a2c'
   for (let x = 0; x < w; x += th * 3) c.fillRect(x + 3, dado + 3, th * 1.4, S - dado - 6)
-  c.fillStyle = '#16a08a'
+  c.fillStyle = '#ffc81c'
   c.fillRect(0, dado - th * 1.1, w, th * 0.75)
   c.fillStyle = '#ffffff55'
   c.fillRect(0, dado - th * 1.1, w, 1.6)
-  c.fillStyle = '#0b3a34'
+  c.fillStyle = '#4c2c00'
   c.fillRect(0, dado - th * 0.35, w, 2)
   // Tunnel mouth with the approaching train's lights.
   const tx = w * 0.5,
@@ -524,13 +524,42 @@ function subwayWall(b, w, S, u, rnd) {
   for (const fx of [0.1, 0.9]) {
     const cw = Math.max(u * 0.14, 30),
       cx = w * fx - cw / 2
-    c.fillStyle = tube(b, cx, 0, cx + cw, 0, '#7d8a88', '#dfe6e2', '#9aa7a4', '#5f6b69')
+    c.fillStyle = tube(b, cx, 0, cx + cw, 0, '#0c5c44', '#5cd8a8', '#14805c', '#063428')
     c.fillRect(cx, 0, cw, S)
-    c.fillStyle = '#1a4a44'
+    c.fillStyle = '#a86408'
     c.fillRect(cx - 2, dado, cw + 4, S - dado)
     c.fillStyle = '#00000030'
     c.fillRect(cx + cw - 3, 0, 3, S)
   }
+  // The red train passing through: lit windows, an ivory band, speed lines trailing behind it.
+  const ry = S * 0.47,
+    rh = Math.min(S * 0.23, u * 0.3),
+    car = rh * 3.1
+  c.strokeStyle = '#ffd0d040'
+  c.lineWidth = 2
+  c.beginPath()
+  for (let i = 0; i < 14; i++) {
+    const y = ry + rh * rnd(),
+      x = w * 0.6 + rnd() * w * 0.4
+    c.moveTo(x, y)
+    c.lineTo(x + w * rr(rnd, 0.06, 0.2), y)
+  }
+  c.stroke()
+  for (let n = 0, x = w * 0.62 - car; x > -car; n++, x -= car + 5) {
+    c.fillStyle = b.linear(0, ry, 0, ry + rh, '#d42c3c', '#a41428', '#5c0818')
+    c.beginPath()
+    c.roundRect(x, ry, car, rh, n ? 6 : [6, rh * 0.5, 6, 6])
+    c.fill()
+    c.fillStyle = '#f0e8dc'
+    c.fillRect(x, ry + rh * 0.66, car - (n ? 0 : 3), rh * 0.13)
+    for (let i = 0; i < 4; i++) {
+      c.fillStyle = b.linear(0, ry + rh * 0.14, 0, ry + rh * 0.54, '#0c2c48', '#2c6c94')
+      c.fillRect(x + car * (0.07 + i * 0.225), ry + rh * 0.16, car * 0.16, rh * 0.38)
+    }
+    c.fillStyle = '#141414'
+    c.fillRect(x + car * 0.04, ry + rh, car * 0.9, rh * 0.09)
+  }
+  glow(b, w * 0.62, ry + rh * 0.7, u * 0.24, '#fff6c0', 0.7)
   // Ceiling fluorescents spilling light down the wall.
   c.save()
   c.globalCompositeOperation = 'lighter'
@@ -545,11 +574,11 @@ function subwayWall(b, w, S, u, rnd) {
 }
 function subwayFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  c.fillStyle = b.linear(0, S, 0, h, '#b4b0a4', '#8e8b82', '#59574f', '#2f2e2a')
+  c.fillStyle = b.linear(0, S, 0, h, '#3c5c4c', '#2c4438', '#1c2c24', '#101814')
   c.fillRect(0, S, w, h - S)
   mid()
   speckle(c, rnd, 0, S, w, h - S, Math.min(2800, w * 2.2), ['#00000024', '#ffffff1f', '#4a463c1c'], 1.4)
-  floorGrid(c, w, h, S, 6, 9, w * 0.17, w * 0.5, '#3e3c3688', 1.4)
+  floorGrid(c, w, h, S, 6, 9, w * 0.17, w * 0.5, '#0c1c1488', 1.4)
   // Platform-edge safety strip with tactile studs.
   const y = S + (F - S) * 0.5,
     sh = Math.max(8, S * 0.04)
@@ -746,9 +775,9 @@ function spaceshipFloor(b, w, h, S, F, u, rnd, mid) {
 // 14  Ice Cave
 function iceWall(b, w, S, u, rnd) {
   const { c } = b
-  c.fillStyle = b.linear(0, 0, 0, S, '#051630', '#0c3a68', '#1c6c9c', '#6bc4e2')
+  c.fillStyle = b.linear(0, 0, 0, S, '#04102c', '#062c4c', '#064854', '#0a5c5c')
   c.fillRect(0, 0, w, S)
-  glow(b, w * 0.55, S * 0.78, Math.max(w * 0.4, S * 0.8), '#c9f6ff', 0.3)
+  glow(b, w * 0.55, S * 0.78, Math.max(w * 0.4, S * 0.8), '#c9f6ff', 0.05)
   // Cavern walls made of faceted translucent ice slabs.
   for (const side of [-1, 1]) {
     const edge = side < 0 ? 0 : w,
@@ -786,6 +815,57 @@ function iceWall(b, w, S, u, rnd) {
     c.fill()
   }
   grain(c, 0, 0, w, S, 0.12, 2)
+  // A woolly mammoth, frozen mid-thought, warm brown under the blue ice.
+  const mr = Math.min(u * 0.26, S * 0.22, w * 0.17),
+    mx = w * 0.42,
+    my = S * 0.46
+  glow(b, mx, my + mr * 0.2, mr * 2.4, '#ffa044', 0.3)
+  c.fillStyle = b.linear(0, my - mr, 0, my + mr, '#b4642c', '#743414', '#3c1808')
+  c.beginPath()
+  c.ellipse(mx + mr * 0.35, my, mr * 1.05, mr * 0.78, 0.12, 0, TAU)
+  c.ellipse(mx - mr * 0.66, my - mr * 0.22, mr * 0.56, mr * 0.62, 0, 0, TAU)
+  c.fill()
+  for (const k of [-0.34, 0.18, 0.66, 1.02]) {
+    c.beginPath()
+    c.roundRect(mx + mr * k - mr * 0.15, my + mr * 0.3, mr * 0.3, mr * 0.78, mr * 0.1)
+    c.fill()
+  }
+  c.lineCap = 'round'
+  c.strokeStyle = '#8c441c'
+  c.lineWidth = mr * 0.22
+  c.beginPath()
+  c.moveTo(mx - mr * 1.02, my - mr * 0.1)
+  c.bezierCurveTo(mx - mr * 1.45, my + mr * 0.5, mx - mr * 1.2, my + mr, mx - mr * 1.45, my + mr * 0.92)
+  c.stroke()
+  c.strokeStyle = '#ffe8bc'
+  c.lineWidth = mr * 0.1
+  c.beginPath()
+  c.moveTo(mx - mr * 0.84, my + mr * 0.12)
+  c.bezierCurveTo(mx - mr * 0.9, my + mr * 0.85, mx - mr * 1.62, my + mr * 0.75, mx - mr * 1.66, my + mr * 0.2)
+  c.stroke()
+  c.fillStyle = '#5c2808'
+  c.beginPath()
+  c.ellipse(mx - mr * 0.34, my - mr * 0.2, mr * 0.24, mr * 0.36, -0.3, 0, TAU)
+  c.fill()
+  c.strokeStyle = '#ffe8c4'
+  c.lineWidth = Math.max(1.5, mr * 0.05)
+  c.beginPath()
+  c.arc(mx - mr * 0.78, my - mr * 0.26, mr * 0.08, 0.2, Math.PI - 0.2)
+  c.stroke()
+  // The ice over it.
+  c.fillStyle = b.linear(mx - mr * 1.8, my - mr, mx + mr * 1.6, my + mr, '#bff4ff30', '#4cc8d418', '#bff4ff28')
+  c.beginPath()
+  c.moveTo(mx - mr * 1.9, my - mr * 0.5)
+  c.lineTo(mx - mr * 0.6, my - mr * 1.25)
+  c.lineTo(mx + mr * 1.25, my - mr)
+  c.lineTo(mx + mr * 1.7, my + mr * 0.45)
+  c.lineTo(mx + mr * 0.9, my + mr * 1.3)
+  c.lineTo(mx - mr * 1.55, my + mr * 1.15)
+  c.closePath()
+  c.fill()
+  c.strokeStyle = '#d8fbff70'
+  c.lineWidth = 1.5
+  c.stroke()
   // Frozen strata across the back wall.
   c.save()
   c.globalAlpha = 0.5
@@ -803,12 +883,12 @@ function iceWall(b, w, S, u, rnd) {
   // Skylight and its shaft of daylight.
   c.save()
   c.globalCompositeOperation = 'lighter'
-  beam(b, w * 0.7, -S * 0.05, w * 0.58, S, u * 0.2, u * 0.8, '#e8fcff', 0.34)
+  beam(b, w * 0.7, -S * 0.05, w * 0.58, S, u * 0.2, u * 0.8, '#e8fcff', 0.12)
   beam(b, w * 0.76, -S * 0.05, w * 0.74, S, u * 0.07, u * 0.3, '#ffffff', 0.18)
   glow(b, w * 0.7, 0, u * 0.5, '#ffffff', 0.5)
   c.restore()
   // Glowing crystals.
-  for (const [fx, sc, col] of [[0.16, 1, '#3adfff'], [0.34, 0.65, '#8bf0ff'], [0.84, 0.9, '#3adfff']]) {
+  for (const [fx, sc, col, c0, c1, c2] of [[0.14, 1.2, '#d048ff', '#7c1cc8cc', '#f4c8ff', '#c03ce8cc'], [0.3, 0.7, '#ff4cc0', '#b4147ccc', '#ffd0ec', '#f03c9ccc'], [0.84, 1.1, '#d048ff', '#7c1cc8cc', '#f4c8ff', '#c03ce8cc']]) {
     const x = w * fx,
       s = u * 0.1 * sc
     glow(b, x, S - s, s * 3.2, col, 0.38)
@@ -820,7 +900,7 @@ function iceWall(b, w, S, u, rnd) {
       c.lineTo(x + dx * s + ww * s * 0.45, S - hh * s * 0.84)
       c.lineTo(x + dx * s + ww * s, S)
       c.closePath()
-      c.fillStyle = b.linear(x + dx * s - ww * s, 0, x + dx * s + ww * s, 0, '#1ca4d8cc', '#d8fbff', '#3ac8f0cc')
+      c.fillStyle = b.linear(x + dx * s - ww * s, 0, x + dx * s + ww * s, 0, c0, c1, c2)
       c.fill()
       c.strokeStyle = '#ffffffaa'
       c.lineWidth = 1
@@ -859,12 +939,12 @@ function iceWall(b, w, S, u, rnd) {
   }
   speckle(c, rnd, 0, 0, w, S, Math.round(w * 0.25), ['#ffffffa0', '#bff4ff80', '#ffffff50'], 1.4)
   // Cold mist along the foot of the wall.
-  c.fillStyle = b.linear(0, S * 0.8, 0, S, '#c9f6ff00', '#c9f6ff66')
+  c.fillStyle = b.linear(0, S * 0.8, 0, S, '#c9f6ff00', '#c9f6ff10')
   c.fillRect(0, S * 0.8, w, S * 0.2)
 }
 function iceFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  c.fillStyle = b.linear(0, S, 0, h, '#8adaf0', '#4a9cc8', '#1f5e8c', '#0e3a5c')
+  c.fillStyle = b.linear(0, S, 0, h, '#1c6c70', '#0c4c58', '#0c4460', '#06243c')
   c.fillRect(0, S, w, h - S)
   mid()
   // Cracks radiating from the far wall.
@@ -886,7 +966,7 @@ function iceFloor(b, w, h, S, F, u, rnd, mid) {
   c.strokeStyle = '#0c3a5c55'
   c.stroke()
   speckle(c, rnd, 0, S, w, h - S, Math.min(1800, w * 1.4), ['#ffffff55', '#d8f8ff44'], 1.5)
-  c.fillStyle = b.linear(0, S, 0, S + (h - S) * 0.35, '#d8f8ff80', '#d8f8ff00')
+  c.fillStyle = b.linear(0, S, 0, S + (h - S) * 0.35, '#d8f8ff38', '#d8f8ff00')
   c.fillRect(0, S, w, (h - S) * 0.35)
   c.save()
   c.globalCompositeOperation = 'lighter'
@@ -1072,7 +1152,7 @@ function jungleFloor(b, w, h, S, F, u, rnd, mid) {
 function shipWall(b, w, S, u, rnd) {
   const { c } = b
   const hz = S * 0.5
-  c.fillStyle = b.linear(0, 0, 0, hz, '#070b12', '#141f2e', '#2c3d50', '#556a7a')
+  c.fillStyle = b.linear(0, 0, 0, hz, '#08041c', '#141c4c', '#0c4c68', '#1c8478')
   c.fillRect(0, 0, w, hz)
   // Rolling storm clouds.
   for (let i = 0; i < 26; i++) {
@@ -1082,17 +1162,17 @@ function shipWall(b, w, S, u, rnd) {
     c.save()
     c.translate(x, y)
     c.scale(1, rr(rnd, 0.16, 0.3))
-    c.fillStyle = b.radial(0, 0, 0, 0, 0, rx, al(i % 3 ? '#0b121c' : '#334558', 0.62), al('#1a2838', 0.3), al('#1a2838', 0))
+    c.fillStyle = b.radial(0, 0, 0, 0, 0, rx, al(i % 3 ? '#0c0828' : '#34306c', 0.62), al('#18204c', 0.3), al('#18204c', 0))
     c.fillRect(-rx, -rx, rx * 2, rx * 2)
     c.restore()
   }
-  c.fillStyle = b.linear(0, hz, 0, S, '#26394a', '#0f1d29')
+  c.fillStyle = b.linear(0, hz, 0, S, '#0c5c60', '#04222c')
   c.fillRect(0, hz, w, S - hz)
   // Seas in layered swells with foam.
   const seas = [
-    ['#2a3f50', '#152a38', 0.6, 0.012],
-    ['#1c3040', '#0e1e2a', 0.7, 0.02],
-    ['#142636', '#08141e', 0.82, 0.032],
+    ['#127468', '#093c44', 0.6, 0.012],
+    ['#0c5854', '#062c38', 0.7, 0.02],
+    ['#084440', '#031c28', 0.82, 0.032],
   ]
   seas.forEach(([c1, c2, f, amp], li) => {
     const y0 = S * f
@@ -1118,6 +1198,34 @@ function shipWall(b, w, S, u, rnd) {
     }
     c.stroke()
   })
+  // The lighthouse on its rock, throwing a long pale beam across the whole deck.
+  const hx = w * 0.13,
+    hh = Math.min(S * 0.34, u * 0.52),
+    hy = hz + S * 0.1,
+    ht = hy - hh
+  c.save()
+  c.globalCompositeOperation = 'lighter'
+  beam(b, hx, ht, w, S * 0.12, 4, u * 0.2, '#c8e8ff', 0.4)
+  glow(b, hx, ht, u * 0.3, '#d8f0ff', 0.7)
+  c.restore()
+  c.fillStyle = '#0a0c18'
+  c.beginPath()
+  c.ellipse(hx, hy + 6, hh * 0.45, hh * 0.13, 0, 0, TAU)
+  c.fill()
+  c.beginPath()
+  c.moveTo(hx - hh * 0.15, hy + 4)
+  c.lineTo(hx - hh * 0.08, ht + 6)
+  c.lineTo(hx + hh * 0.08, ht + 6)
+  c.lineTo(hx + hh * 0.15, hy + 4)
+  c.closePath()
+  c.fillStyle = b.linear(hx - hh * 0.15, 0, hx + hh * 0.15, 0, '#fff4e4', '#d8c8c0', '#6c5868')
+  c.fill()
+  c.fillStyle = '#d8242c'
+  for (const k of [0.22, 0.6]) c.fillRect(hx - hh * (0.092 + 0.055 * k), ht + hh * k, hh * (0.184 + 0.11 * k), hh * 0.16)
+  c.fillStyle = '#d8242c'
+  c.fillRect(hx - hh * 0.11, ht - hh * 0.07, hh * 0.22, hh * 0.04)
+  c.fillStyle = '#f0fbff'
+  c.fillRect(hx - hh * 0.06, ht - hh * 0.03, hh * 0.12, hh * 0.09)
   // Mast with a furled sail, stays and a swinging lantern.
   const mx = w * 0.46,
     mr = Math.max(5, u * 0.022)
@@ -1135,7 +1243,7 @@ function shipWall(b, w, S, u, rnd) {
     yl = Math.max(u * 0.55, 150)
   c.fillStyle = '#2c2014'
   c.fillRect(mx - yl / 2, yd, yl, mr * 0.9)
-  c.fillStyle = b.linear(0, yd, 0, yd + mr * 3, '#e6dcc0', '#9a8e70')
+  c.fillStyle = b.linear(0, yd, 0, yd + mr * 3, '#e83c34', '#84101c')
   c.beginPath()
   c.roundRect(mx - yl * 0.46, yd + mr * 0.5, yl * 0.92, mr * 2.2, mr)
   c.fill()
@@ -1202,7 +1310,7 @@ function shipWall(b, w, S, u, rnd) {
 }
 function shipFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  c.fillStyle = b.linear(0, S, 0, h, '#5e4228', '#412c18', '#1e140a')
+  c.fillStyle = b.linear(0, S, 0, h, '#7c3424', '#4c1c18', '#220a10')
   c.fillRect(0, S, w, h - S)
   mid()
   // Planks run into the distance.
@@ -1575,7 +1683,7 @@ function factoryFloor(b, w, h, S, F, u, rnd, mid) {
 // 19  Moon Base
 function moonWall(b, w, S, u, rnd) {
   const { c } = b
-  c.fillStyle = b.linear(0, 0, 0, S, '#02030a', '#070a18', '#0e1222')
+  c.fillStyle = b.linear(0, 0, 0, S, '#04021a', '#140a3c', '#2c1458')
   c.fillRect(0, 0, w, S)
   starfield(c, rnd, w, S * 0.92, Math.round(w * 0.35), 1)
   // Faint Milky Way band.
@@ -1583,11 +1691,11 @@ function moonWall(b, w, S, u, rnd) {
   c.translate(w * 0.3, S * 0.3)
   c.rotate(-0.4)
   c.scale(1, 0.12)
-  c.fillStyle = b.radial(0, 0, 0, 0, 0, w * 0.6, '#9ab0ff22', '#6a7ad018', '#6a7ad000')
+  c.fillStyle = b.radial(0, 0, 0, 0, 0, w * 0.6, '#ff7ad844', '#8c5cf028', '#5c3cd000')
   c.fillRect(-w, -w, w * 2, w * 2)
   c.restore()
   // Earth hanging in the black.
-  const er = Math.min(S * 0.2, w * 0.2),
+  const er = Math.min(S * 0.24, w * 0.24),
     ex = w * 0.72,
     ey = S * 0.28
   glow(b, ex, ey, er * 2.4, '#5aa0ff', 0.22)
@@ -1622,7 +1730,7 @@ function moonWall(b, w, S, u, rnd) {
   c.arc(ex, ey, er, Math.PI * 0.7, Math.PI * 1.55)
   c.stroke()
   // Jagged horizon ridges, sunlit from the left.
-  for (const [y0, amp, c1, c2, k] of [[0.8, 0.12, '#4a4a52', '#2a2a30', 3], [0.9, 0.07, '#6c6a6a', '#3a3a3c', 5]]) {
+  for (const [y0, amp, c1, c2, k] of [[0.8, 0.12, '#5c4890', '#241844', 3], [0.9, 0.07, '#8c6c94', '#3c2850', 5]]) {
     c.beginPath()
     c.moveTo(0, S)
     let x = 0
@@ -1682,6 +1790,47 @@ function moonWall(b, w, S, u, rnd) {
   c.lineTo(u * 0.14, -u * 0.25)
   c.stroke()
   c.restore()
+  // The lander, wrapped in teal foil, lit hard from the left.
+  const lx = w * 0.42,
+    ls = Math.min(u * 0.34, S * 0.34),
+    ly = S - ls * 0.06
+  glow(b, lx - ls * 0.6, ly - ls * 0.7, ls * 1.1, '#30e8d0', 0.2)
+  c.strokeStyle = '#8cc8c4'
+  c.lineWidth = Math.max(2, ls * 0.045)
+  c.beginPath()
+  for (const k of [-1, 1]) {
+    c.moveTo(lx + k * ls * 0.3, ly - ls * 0.45)
+    c.lineTo(lx + k * ls * 0.56, ly)
+    c.moveTo(lx + k * ls * 0.68, ly)
+    c.lineTo(lx + k * ls * 0.44, ly)
+  }
+  c.stroke()
+  c.fillStyle = b.linear(lx - ls * 0.4, 0, lx + ls * 0.4, 0, '#a4fce8', '#18a494', '#064844')
+  c.fillRect(lx - ls * 0.4, ly - ls * 0.56, ls * 0.8, ls * 0.34)
+  c.strokeStyle = '#06484480'
+  c.lineWidth = 1
+  c.beginPath()
+  for (let k = -3; k < 4; k++) {
+    c.moveTo(lx + k * ls * 0.11, ly - ls * 0.56)
+    c.lineTo(lx + (k + 0.8) * ls * 0.11, ly - ls * 0.22)
+  }
+  c.stroke()
+  c.fillStyle = b.linear(lx - ls * 0.3, 0, lx + ls * 0.3, 0, '#f4f4fc', '#a8a4c0', '#44405c')
+  c.beginPath()
+  c.moveTo(lx - ls * 0.28, ly - ls * 0.56)
+  c.lineTo(lx - ls * 0.18, ly - ls * 0.92)
+  c.lineTo(lx + ls * 0.18, ly - ls * 0.92)
+  c.lineTo(lx + ls * 0.28, ly - ls * 0.56)
+  c.fill()
+  b.oval(lx - ls * 0.05, ly - ls * 0.73, ls * 0.09, ls * 0.09, '#143c6c', 0, '#a4fce8', 2)
+  c.strokeStyle = '#c8ccd2'
+  c.lineWidth = 2
+  c.beginPath()
+  c.moveTo(lx + ls * 0.7, ly)
+  c.lineTo(lx + ls * 0.7, ly - ls)
+  c.stroke()
+  c.fillStyle = '#e8283c'
+  c.fillRect(lx + ls * 0.7, ly - ls, ls * 0.34, ls * 0.2)
   c.strokeStyle = '#c8ccd2'
   c.lineWidth = 2
   c.beginPath()
@@ -1697,7 +1846,7 @@ function moonWall(b, w, S, u, rnd) {
 }
 function moonFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  c.fillStyle = b.linear(0, S, 0, h, '#a3a19e', '#7a7876', '#4e4d4c', '#2a2a2b')
+  c.fillStyle = b.linear(0, S, 0, h, '#7c6c98', '#564874', '#342a50', '#1a1430')
   c.fillRect(0, S, w, h - S)
   mid()
   speckle(c, rnd, 0, S, w, h - S, Math.min(5000, w * 4), ['#00000030', '#ffffff30', '#6a686622', '#20202030'], 1.6)
@@ -1754,14 +1903,14 @@ function moonFloor(b, w, h, S, F, u, rnd, mid) {
 export const NEW_ROOMS = [
   { wall: circusWall, floor: circusFloor, refl: 0.14, rd: 0.5, sat: 0.26 },
   { wall: rooftopWall, floor: rooftopFloor, refl: 0.3, rd: 0.55, sat: 0.24 },
-  { wall: subwayWall, floor: subwayFloor, refl: 0.24, rd: 0.55, sat: 0.22 },
+  { wall: subwayWall, floor: subwayFloor, refl: 0.24, rd: 0.55 },
   { wall: spaceshipWall, floor: spaceshipFloor, refl: 0.38, rd: 0.6, sat: 0.18 },
-  { wall: iceWall, floor: iceFloor, refl: 0.42, rd: 0.62, sat: 0.34 },
+  { wall: iceWall, floor: iceFloor, refl: 0.42, rd: 0.62 },
   { wall: jungleWall, floor: jungleFloor, refl: 0.16, rd: 0.45, sat: 0.2 },
-  { wall: shipWall, floor: shipFloor, refl: 0.2, rd: 0.5, sat: 0.14 },
+  { wall: shipWall, floor: shipFloor, refl: 0.2, rd: 0.5 },
   { wall: arcadeWall, floor: arcadeFloor, refl: 0.36, rd: 0.6, sat: 0.08 },
   { wall: factoryWall, floor: factoryFloor, refl: 0.16, rd: 0.5, sat: 0.24 },
-  { wall: moonWall, floor: moonFloor, refl: 0, rd: 0.5, sat: 0.24 },
+  { wall: moonWall, floor: moonFloor, refl: 0, rd: 0.5 },
   ...additionalRooms,
 ]
 

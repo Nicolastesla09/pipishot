@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, mkdirSync, writeFileSync, readdirSync, copyFileSync, existsSync } from 'node:fs'
 import { build } from 'esbuild'
 const read = (path) => readFileSync(path, 'utf8')
 const url = (path, mime) => 'data:' + mime + ';base64,' + readFileSync(path).toString('base64')
@@ -41,4 +41,9 @@ const html = read('src/index.html')
   .replace('</html>', '<!--\n' + licenses.replaceAll('--', '- -') + '-->\n</html>')
 mkdirSync('dist', { recursive: true })
 writeFileSync('dist/index.html', html)
+// Pictures the game fetches only when a stage needs them (src/scenes.js): rooms and fixtures.
+mkdirSync('dist/scenes', { recursive: true })
+for (const dir of ['art/scenes', 'art/fixtures'])
+  for (const name of existsSync(dir) ? readdirSync(dir) : [])
+    if (name.endsWith('.webp')) copyFileSync(dir + '/' + name, 'dist/scenes/' + name)
 console.log('Pew Shot    dist/index.html   ' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB')

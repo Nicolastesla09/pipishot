@@ -208,8 +208,8 @@ test('weather affects drag, launch speed, gusting wind and telemetry', () => {
 // short arc). Every 100 ms it may adjust angle & integer pressure or rest. No boosts.
 // It predicts with the stickman's own collision capsules, and gets flatter angles under low gravity
 // (the jet floats much farther) and a wider fan of angles whenever a wire, wall or obstacle is in play.
-export function solve(index, seed = 0, orderVersion = 1, goal = null) {
-  const g = new Game(index, false, null, { seed, orderVersion }),
+export function solve(index, seed = 0, orderVersion = 1, goal = null, visit = undefined) {
+  const g = new Game(index, false, null, { seed, orderVersion, visit }),
     l = g.level
   // A boss run stops at its first star, so to show that more is in reach the star is moved up.
   if (goal) l.goals = [goal, goal + 1, goal + 2]
@@ -333,6 +333,18 @@ for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
         assert.ok(g.ended && g.rating >= 1, `seed ${seed}: ${g.accuracy}% vs ${ask}%`)
       }
     })
+  })
+}
+
+// The same stages played as visits: a visitor stops the stream instead of the glances.
+for (const index of [...BOSS_STAGES, ...RESTROOM_STAGES]) {
+  test(`stage ${index + 1} is winnable around its visitors`, () => {
+    for (const [seed, visit] of [[1, true], [23, 7], [145, 6]]) {
+      const stage = levelAt(index, seed, 'en', FULL_CAMPAIGN_ORDER)
+      const g = solve(index, seed, FULL_CAMPAIGN_ORDER, tierCap(index, stage), visit)
+      assert.equal(g.level.boss.kind, 'visit')
+      assert.ok(g.ended && g.rating >= 1, `seed ${seed}: ${g.accuracy}% vs ${tierCap(index, stage)}%`)
+    }
   })
 }
 

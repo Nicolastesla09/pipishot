@@ -6,6 +6,8 @@ export const DOG_TIME_LIMIT = 25
 // apartment, 2 Japanese home, 40 Bamboo House, 41 Japanese House) or in a public restroom setting (9 Underground Pool Hall, 12 Subway
 // Station, 17 Neon Arcade, 23 Steam Bath). Never in space or anywhere else.
 export const DOG_ROOMS = new Set([0, 1, 2, 9, 12, 17, 23, 40, 41])
+// Order version 3 also has the Barn, the Night Laundromat and the Barber Shop.
+export const PLACE_DOG_ROOMS = new Set([...DOG_ROOMS, 49, 52, 53])
 export const DOG_FROM_INDEX = 14 // stage 15 (0-based 14) onwards
 export const DOG_SHARE = 0.18
 const RUN = 0.35 // seconds the dog takes to run between the door and the bowl

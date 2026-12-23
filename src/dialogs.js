@@ -1,3 +1,4 @@
+import { STARTER_STAGES } from './starter.js'
 import { TANK } from './physics.js'
 import { icon, starsRow, emblem } from './icons.js'
 import {
@@ -11,7 +12,7 @@ import {
   canRevive,
 } from './ranking.js'
 import { toiletName } from './toilets.js'
-import { t, weatherMeta, formatNumber, roomName } from './i18n.js'
+import { t, weatherMeta, formatNumber, roomName, fixtureName } from './i18n.js'
 import { standing, titleIndex } from './titles.js'
 import { st, titleName } from './share-i18n.js'
 import { shareTargets, shareText } from './share.js'
@@ -24,14 +25,14 @@ const closeBtn = (lang) =>
   '">' +
   icon('close') +
   '</button>'
-const retryBtn = (lang, used) =>
+const retryBtn = (lang, used, free = false) =>
   '<button class="stepped tile retry" data-action="retry"' +
   (used ? ' disabled' : '') +
   '>' +
   icon('again') +
   '<span class="lbl">' +
   t(lang, used ? 'retryUsed' : 'retryStage') +
-  (used ? '' : '<small>' + t(lang, 'retryCost') + '</small>') +
+  (used || free ? '' : '<small>' + t(lang, 'retryCost') + '</small>') +
   '</span></button>'
 const title = (str) => '<h2 id="dialog-title">' + str + '</h2>'
 const backBtn = (lang) => button('resume', t(lang, 'back'), 'big')
@@ -225,6 +226,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
   const runScore = data?.run?.score || 0
   const streak = data?.run?.streak || 0
   const sr = data?.sr ?? SR_START
+  const practice = game.starter !== undefined && data?.starter < STARTER_STAGES
   const bankNote = game.level.bumpers?.length
     ? '<p class="env-note">' + t(lang, 'bankNote') + '</p>'
     : ''
@@ -246,7 +248,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     cell(t(lang, 'roomLabel'), game.level.name) +
     cell(t(lang, 'weatherLabel'), icon(wMeta.icon) + wMeta.label) +
     cell(t(lang, 'charTitle'), t(lang, 'charLevel', { n: game.evolution.level }) + ' · ' + game.evolution.name) +
-    cell(t(lang, 'toiletLabel'), toiletName(game.toilet, lang)) +
+    cell(t(lang, 'toiletLabel'), game.level.fixture ? fixtureName(game.level.fixture, lang) : toiletName(game.toilet, lang)) +
     cell(
       t(lang, 'drinkBuff'),
       drink ? '<span style="color:' + drink.accent + '">' + drink.name + '</span><small>' + drink.effect + '</small>' : t(lang, 'drinkEmpty'),
@@ -275,14 +277,16 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     strip +
     button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
     '<div class="menu-actions">' +
-    (game.ended ? '' : retryBtn(lang, !!data?.run?.retried)) +
-    '<button class="stepped tile newrun' +
-    (confirmNew ? ' confirm' : '') +
-    '" data-action="newrun">' +
-    icon('flag') +
-    '<span class="lbl">' +
-    t(lang, confirmNew ? 'newRunConfirm' : 'newRun') +
-    '</span></button>' +
+    (game.ended ? '' : retryBtn(lang, game.starter === undefined && !!data?.run?.retried, game.starter !== undefined)) +
+    (practice
+      ? button('skip-starter', icon('play') + '<span class="lbl">' + t(lang, 'starterSkipMenu') + '</span>', 'tile skip-starter')
+      : '<button class="stepped tile newrun' +
+        (confirmNew ? ' confirm' : '') +
+        '" data-action="newrun">' +
+        icon('flag') +
+        '<span class="lbl">' +
+        t(lang, confirmNew ? 'newRunConfirm' : 'newRun') +
+        '</span></button>') +
     button('ranking', icon('trophy') + '<span class="lbl">' + t(lang, 'ranking') + '</span>', 'tile menu-rank') +
     '</div></div><div class="menu-col">' +
     '<section class="menu-settings" aria-label="' +
@@ -588,7 +592,33 @@ export function ranking(data, canSave, lang = 'en', world, view = {}) {
   )
 }
 
+// The card of a Starter step: practice points and one button, nothing that belongs to a run.
+function starterResult(game, data, lang) {
+  const won = game.rating > 0,
+    done = data.starter >= STARTER_STAGES,
+    n = game.starter + 1
+  const quote = game.endQuote ? '<p class="quote">“' + game.endQuote + '”</p>' : ''
+  const detail = won
+    ? '<p><strong>' + t(lang, 'starterPoints', { n: formatNumber(game.score?.points || 0, lang) }) + '</strong></p>'
+    : '<small class="need">' + (game.timeUp ? t(lang, 'timeUpNote') + ' · ' : '') +
+      t(lang, 'needGoal', { goal: game.level.goals[0] }) + '</small>'
+  const label = done ? 'starterReal' : won ? 'starterNext' : 'starterAgain'
+  return (
+    '<div class="result starter ' + (won ? 'won' : 'lost') + '"><div class="result-main">' +
+    '<div class="stars" role="img" aria-label="' + game.rating + '">' + starsRow(game.rating) + '</div>' +
+    title('<span>' + (won ? t(lang, 'starterDoneTitle', { n }) : t(lang, 'starterMissed')) + '</span>') +
+    quote +
+    '</div><div class="result-side">' +
+    '<div class="score-hero">' + detail + '</div>' +
+    '<dl class="result-tiles"><div><dt>' + t(lang, 'colHit') + '</dt><dd>' + game.accuracy + '%</dd></div></dl>' +
+    (won ? '' : '<p class="carried">' + t(lang, 'starterSafe') + '</p>') +
+    '<div class="result-actions">' +
+    button(won || done ? 'next' : 'retry', icon(won || done ? 'play' : 'again') + '<span class="lbl">' + t(lang, label) + '</span>', 'big') +
+    '</div></div></div>'
+  )
+}
 export function results(game, data, lang = game.lang || 'en', view = {}) {
+  if (game.starter !== undefined) return starterResult(game, data, lang)
   const won = game.rating > 0,
     score = game.score
   const summary = won ? t(lang, 'sum' + game.rating) : t(lang, 'runOver')

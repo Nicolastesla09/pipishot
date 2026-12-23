@@ -203,46 +203,54 @@ const night = {
 // ---- 21  Skybridge -------------------------------------------------------------------------------
 function skybridgeWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#8ea6bc', '#bccbd6', '#e2ddd2')
-  clouds(b, rnd, w, 0, S * 0.35, 22, u * 0.2, u * 0.8, '#eef1f2', 0.6)
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#0c2c84', '#1c5cb4', '#4c8cc8')
+  clouds(b, rnd, w, 0, S * 0.35, 22, u * 0.2, u * 0.8, '#eef4ff', 0.45)
   glow(b, w * 0.2, S * 0.3, u * 0.9, '#fff0d4', 0.35)
   const ws = Math.max(2, u * 0.008)
-  skyline(b, rnd, w, S * 0.7, S, S * 0.1, S * 0.34, u * 0.06, u * 0.14, '#adbac4', '#ffffff', 0.05, ws)
-  wash(b, 0, S * 0.4, w, S * 0.4, 0, S * 0.4, 0, S * 0.75, '#d8dcdc00', '#d8dcdc90')
-  skyline(b, rnd, w, S * 0.82, S, S * 0.08, S * 0.38, u * 0.08, u * 0.18, '#7b8e9e', '#e8f0f4', 0.14, ws * 1.2)
-  wash(b, 0, S * 0.65, w, S * 0.3, 0, S * 0.65, 0, S * 0.88, '#c4cccc00', '#c4cccc70')
-  skyline(b, rnd, w, S * 0.95, S, S * 0.06, S * 0.26, u * 0.12, u * 0.26, '#53677a', '#cfe0ea', 0.22, ws * 1.5)
+  skyline(b, rnd, w, S * 0.7, S, S * 0.1, S * 0.34, u * 0.06, u * 0.14, '#3c6ca4', '#cce4ff', 0.05, ws)
+  wash(b, 0, S * 0.4, w, S * 0.4, 0, S * 0.4, 0, S * 0.75, '#5c94cc00', '#5c94cc60')
+  skyline(b, rnd, w, S * 0.82, S, S * 0.08, S * 0.38, u * 0.08, u * 0.18, '#24487c', '#d8ecff', 0.14, ws * 1.2)
+  wash(b, 0, S * 0.65, w, S * 0.3, 0, S * 0.65, 0, S * 0.88, '#3c6ca400', '#3c6ca458')
+  skyline(b, rnd, w, S * 0.95, S, S * 0.06, S * 0.26, u * 0.12, u * 0.26, '#102850', '#ffd878', 0.22, ws * 1.5)
+  // A fat silver airship drifting past the towers.
+  const ax = w * 0.52,
+    ay = S * 0.33,
+    al2 = Math.min(u * 0.3, w * 0.2, S * 0.3)
+  path(c, [[ax - al2 * 0.7, ay], [ax - al2 * 1.3, ay - al2 * 0.42], [ax - al2 * 1.12, ay], [ax - al2 * 1.3, ay + al2 * 0.42]], '#d0243c')
+  b.oval(ax, ay, al2, al2 * 0.44, b.linear(0, ay - al2 * 0.44, 0, ay + al2 * 0.44, '#f4f8ff', '#a8bcd8', '#3c4c74'))
+  b.oval(ax, ay, al2 * 0.16, al2 * 0.44, '#d0243c')
+  block(b, ax - al2 * 0.3, ay + al2 * 0.4, al2 * 0.6, al2 * 0.18, '#7c1428', { r: 4, shadow: 0 })
   // Glazing with mullions and the big steel diagonals of the bridge truss.
   const pitch = Math.max(u * 0.75, 150)
   const xs = across(w, pitch, 0.5)
   for (const x of xs) gloss(b, x, 0, pitch, S * 0.84, 0.16)
   for (const [i, x] of xs.entries()) {
     const flip = i % 2
-    line(c, x, flip ? S * 0.84 : S * 0.08, x + pitch, flip ? S * 0.08 : S * 0.84, '#3b4750', u * 0.045)
-    line(c, x - 2, (flip ? S * 0.84 : S * 0.08) - 2, x + pitch - 2, (flip ? S * 0.08 : S * 0.84) - 2, '#8c9aa4', u * 0.012)
+    line(c, x, flip ? S * 0.84 : S * 0.08, x + pitch, flip ? S * 0.08 : S * 0.84, '#c43c18', u * 0.045)
+    line(c, x - 2, (flip ? S * 0.84 : S * 0.08) - 2, x + pitch - 2, (flip ? S * 0.08 : S * 0.84) - 2, '#ff8850', u * 0.012)
   }
   for (const x of xs) {
-    cylinder(b, x - u * 0.03, 0, u * 0.06, S, '#56626c', 'v', 0.35)
+    cylinder(b, x - u * 0.03, 0, u * 0.06, S, '#c8441c', 'v', 0.35)
     for (const y of [S * 0.08, S * 0.84]) {
-      block(b, x - u * 0.065, y - u * 0.05, u * 0.13, u * 0.1, '#47525c', { shadow: 0 })
+      block(b, x - u * 0.065, y - u * 0.05, u * 0.13, u * 0.1, '#9c2c10', { shadow: 0 })
       rivets(c, x - u * 0.045, x + u * 0.05, y - u * 0.025, u * 0.03)
       rivets(c, x - u * 0.045, x + u * 0.05, y + u * 0.025, u * 0.03)
     }
   }
-  cylinder(b, 0, 0, w, S * 0.09, '#46515a', 'h', 0.25)
-  cylinder(b, 0, S * 0.84, w, S * 0.05, '#5a656e', 'h', 0.4)
-  wash(b, 0, S * 0.89, w, S * 0.11, 0, S * 0.89, 0, S, '#6e767c', '#484e54')
+  cylinder(b, 0, 0, w, S * 0.09, '#8c280e', 'h', 0.25)
+  cylinder(b, 0, S * 0.84, w, S * 0.05, '#b83814', 'h', 0.4)
+  wash(b, 0, S * 0.89, w, S * 0.11, 0, S * 0.89, 0, S, '#5c2c24', '#34181c')
   for (let x = 6; x < w; x += 14) {
     c.fillStyle = '#00000055'
     c.fillRect(x, S * 0.92, 7, S * 0.05)
   }
   // Handrail.
-  for (const x of across(w, u * 0.34)) cylinder(b, x, S * 0.71, 3, S * 0.13, '#aab2b8', 'v', 0.6)
-  cylinder(b, 0, S * 0.7, w, Math.max(4, u * 0.016), '#c0c6ca', 'h', 0.7)
+  for (const x of across(w, u * 0.34)) cylinder(b, x, S * 0.71, 3, S * 0.13, '#e8a070', 'v', 0.6)
+  cylinder(b, 0, S * 0.7, w, Math.max(4, u * 0.016), '#ffb070', 'h', 0.7)
   grain(c, 0, S * 0.84, w, S * 0.16, 0.14)
 }
 function skybridgeFloor(b, w, h, S, F, u, rnd, mid) {
-  floor(b, w, h, S, rnd, mid, { cols: ['#8c8d88', '#6e706d', '#3a3c3c'], tint: 0.08, joint: '#2a2c2c99', pitch: 0.15, gloss: 0.3 })
+  floor(b, w, h, S, rnd, mid, { cols: ['#46648c', '#30466c', '#182440'], tint: 0.08, joint: '#2a2c2c99', pitch: 0.15, gloss: 0.3 })
   speckle(b.c, rnd, 0, S, w, h - S, Math.min(1400, w), ['#e8e4d8a0', '#302e2a90', '#a08060a0'], 1.4)
   for (const x of across(w, Math.max(u * 0.75, 150), 0.5)) {
     path(b.c, [[x + u * 0.05, S], [x + u * 0.45, S], [x + u * 0.85, h], [x + u * 0.25, h]], '#fff2d816')
@@ -317,8 +325,8 @@ function ruinsFloor(b, w, h, S, F, u, rnd, mid) {
 // ---- 23  Steam Bath ------------------------------------------------------------------------------
 function steamWall(b, w, S, u, rnd) {
   const { c } = b
-  masonry(b, rnd, 0, 0, w, S, u * 0.26, u * 0.13, ['#8b9089', '#949890', '#81867f', '#9a9d94'], { grout: '#565a55', lit: 0.2 })
-  mottle(b, rnd, 0, 0, w, S, Math.round(w / 9), 10, u * 0.22, ['#e8e8dc', '#2c3430'], 0.18)
+  masonry(b, rnd, 0, 0, w, S, u * 0.26, u * 0.13, ['#9c4428', '#a84c2c', '#8c3820', '#b05634'], { grout: '#541c10', lit: 0.2 })
+  mottle(b, rnd, 0, 0, w, S, Math.round(w / 9), 10, u * 0.22, ['#ffb080', '#340c04'], 0.16)
   grain(c, 0, 0, w, S, 0.12)
   const pitch = Math.max(u * 0.78, 165),
     ow = pitch * 0.66,
@@ -333,11 +341,25 @@ function steamWall(b, w, S, u, rnd) {
     c.lineTo(x + ow / 2, S * 0.86)
     c.closePath()
     c.clip()
-    masonry(b, rnd, x - ow / 2, top, ow, S - top, u * 0.035, u * 0.035, ['#41645e', '#4c7068', '#385a55', '#567870', '#486a60'], { grout: '#a8ac9c', gap: 1, lit: 0.1, dark: 0.1, r: 0 })
+    masonry(b, rnd, x - ow / 2, top, ow, S - top, u * 0.035, u * 0.035, ['#0c3c94', '#104cac', '#082c74', '#0c6c9c', '#14589c'], { grout: '#60a8b0', gap: 1, lit: 0.1, dark: 0.1, r: 0 })
     wash(b, x - ow / 2, top, ow, S - top, x - ow / 2, top, x + ow / 2, S, '#000000a0', '#00000010', '#00000050')
     glow(b, x, top + ow * 0.5, ow * 0.7, '#ffcf8c', 0.36)
+    // Two koi circling in the middle mosaic.
+    for (const [k, col, turn] of Math.abs(x - w / 2) < 2 ? [[-1, '#e83450', 0.6], [1, '#f4f0ec', 3.7]] : []) {
+      const kr = ow * 0.2,
+        kx = x + k * ow * 0.13,
+        ky = S * 0.62 + k * kr * 0.55
+      c.save()
+      c.translate(kx, ky)
+      c.rotate(turn)
+      b.oval(0, 0, kr, kr * 0.36, col)
+      path(c, [[-kr * 0.85, 0], [-kr * 1.5, -kr * 0.42], [-kr * 1.3, 0], [-kr * 1.5, kr * 0.42]], col)
+      b.oval(kr * 0.1, -kr * 0.08, kr * 0.34, kr * 0.16, '#fff4dc')
+      b.oval(kr * 0.68, -kr * 0.08, kr * 0.07, kr * 0.07, '#1c0c04')
+      c.restore()
+    }
     c.restore()
-    c.strokeStyle = '#c4c2b2'
+    c.strokeStyle = '#e8ac3c'
     c.lineWidth = u * 0.03
     c.beginPath()
     c.moveTo(x - ow / 2, S * 0.86)
@@ -355,13 +377,13 @@ function steamWall(b, w, S, u, rnd) {
     // Pillar between niches.
     const px = x + pitch / 2,
       cw = u * 0.075
-    cylinder(b, px - cw / 2, S * 0.16, cw, S * 0.84, '#a8a698', 'v', 0.25)
-    block(b, px - cw * 0.8, S * 0.13, cw * 1.6, S * 0.045, '#b4b2a4', { shadow: 0 })
-    block(b, px - cw * 0.75, S * 0.95, cw * 1.5, S * 0.05, '#8e8c80', { shadow: 0 })
-    mottle(b, rnd, px - cw / 2, S * 0.16, cw, S * 0.8, 12, 3, cw, ['#4a504a', '#eeeee0'], 0.3)
+    cylinder(b, px - cw / 2, S * 0.16, cw, S * 0.84, '#d8a048', 'v', 0.25)
+    block(b, px - cw * 0.8, S * 0.13, cw * 1.6, S * 0.045, '#e8b858', { shadow: 0 })
+    block(b, px - cw * 0.75, S * 0.95, cw * 1.5, S * 0.05, '#a87828', { shadow: 0 })
+    mottle(b, rnd, px - cw / 2, S * 0.16, cw, S * 0.8, 12, 3, cw, ['#7c4c14', '#ffe8a0'], 0.3)
   }
   // Marble bench with a wooden slat seat, towels and copper bowls.
-  masonry(b, rnd, 0, S * 0.86, w, S * 0.14, u * 0.4, S * 0.14, ['#b0aea4', '#a8a69c', '#b8b6ac'], { grout: '#686860' })
+  masonry(b, rnd, 0, S * 0.86, w, S * 0.14, u * 0.4, S * 0.14, ['#8c5c48', '#80503c', '#9c6852'], { grout: '#40201c' })
   wash(b, 0, S * 0.885, w, S * 0.115, 0, S * 0.885, 0, S, '#00000060', '#00000018')
   cylinder(b, 0, S * 0.845, w, u * 0.035, '#8a6444', 'h', 0.25)
   grain(c, 0, S * 0.845, w, u * 0.035, 0.2, 14, 1)
@@ -376,11 +398,11 @@ function steamWall(b, w, S, u, rnd) {
     }
   }
   // Steam.
-  for (let i = 0; i < 60; i++) pool(b, rnd() * w, S * rr(rnd, 0.45, 1), u * rr(rnd, 0.16, 0.5), u * rr(rnd, 0.06, 0.18), '#dfe6e0', 0.1, false)
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#1a201c70', '#1a201c00', '#dfe6e02a')
+  for (let i = 0; i < 60; i++) pool(b, rnd() * w, S * rr(rnd, 0.45, 1), u * rr(rnd, 0.16, 0.5), u * rr(rnd, 0.06, 0.18), '#dfe6e0', 0.06, false)
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#1c0c0c80', '#1c0c0c00', '#dfe6e018')
 }
 function steamFloor(b, w, h, S, F, u, rnd, mid) {
-  floor(b, w, h, S, rnd, mid, { cols: ['#8a8e86', '#666a64', '#30342f'], tint: 0.15, joint: '#30342f99', pitch: 0.13, gloss: 0.35 })
+  floor(b, w, h, S, rnd, mid, { cols: ['#2c6478', '#1c4458', '#0c2030'], tint: 0.15, joint: '#30342f99', pitch: 0.13, gloss: 0.35 })
   for (let i = 0; i < 18; i++) pool(b, rnd() * w, S + (h - S) * rr(rnd, 0, 0.45), u * rr(rnd, 0.2, 0.5), u * 0.05, '#e4eae4', 0.14, false)
   pool(b, w * 0.5, S + (F - S) * 0.45, u * 1.1, u * 0.16, '#ffd8a0', 0.16)
 }
@@ -388,8 +410,8 @@ function steamFloor(b, w, h, S, F, u, rnd, mid) {
 // ---- 24  Snow Cable Station ----------------------------------------------------------------------
 function cableWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#587492', '#96aec4', '#d4dce2')
-  clouds(b, rnd, w, S * 0.1, S * 0.4, 16, u * 0.2, u * 0.7, '#eef2f4', 0.55)
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#0a2674', '#2058ac', '#6c9cd0')
+  clouds(b, rnd, w, S * 0.1, S * 0.4, 16, u * 0.2, u * 0.7, '#ffd0c0', 0.4)
   const snowRidge = (y, amp, rock, step, snow) => {
     const pts = ridge(b, rnd, 0, w, y, amp, S, rock, { step, rough: 0.35 })
     c.save()
@@ -404,15 +426,15 @@ function cableWall(b, w, S, u, rnd) {
     }
     c.restore()
   }
-  snowRidge(S * 0.62, S * 0.32, '#94a8bc', 0.13, '#eef3f7')
-  wash(b, 0, S * 0.4, w, S * 0.3, 0, S * 0.4, 0, S * 0.68, '#d4dce200', '#d4dce2b0')
-  snowRidge(S * 0.78, S * 0.28, '#647a90', 0.17, '#e4ebf0')
-  wash(b, 0, S * 0.62, w, S * 0.24, 0, S * 0.62, 0, S * 0.82, '#c4ced600', '#c4ced690')
-  ridge(b, rnd, 0, w, S * 0.9, S * 0.12, S, b.linear(0, S * 0.75, 0, S, '#e8eef2', '#a8bccc'), { step: 0.2, smooth: true })
+  snowRidge(S * 0.62, S * 0.32, '#4c74b0', 0.13, '#ffd4c4')
+  wash(b, 0, S * 0.4, w, S * 0.3, 0, S * 0.4, 0, S * 0.68, '#6c9cd000', '#6c9cd070')
+  snowRidge(S * 0.78, S * 0.28, '#2c508c', 0.17, '#a8c4e8')
+  wash(b, 0, S * 0.62, w, S * 0.24, 0, S * 0.62, 0, S * 0.82, '#5c84bc00', '#5c84bc60')
+  ridge(b, rnd, 0, w, S * 0.9, S * 0.12, S, b.linear(0, S * 0.75, 0, S, '#8cacd8', '#4c70a8'), { step: 0.2, smooth: true })
   for (let x = 0; x < w; x += u * rr(rnd, 0.02, 0.09)) {
     const hh = S * rr(rnd, 0.04, 0.1),
       y = S * rr(rnd, 0.84, 0.92)
-    path(c, [[x, y - hh], [x + hh * 0.3, y], [x - hh * 0.3, y]], '#34505c')
+    path(c, [[x, y - hh], [x + hh * 0.3, y], [x - hh * 0.3, y]], '#0c3440')
   }
   // Pylon, cables and the gondola.
   const px = w * 0.8
@@ -426,15 +448,21 @@ function cableWall(b, w, S, u, rnd) {
   const cy = (x) => S * 0.34 + (x - px) * 0.12
   line(c, 0, cy(0), w, cy(w), '#2a3238', 2.4)
   line(c, 0, cy(0) + 12, w, cy(w) + 12, '#2a323899', 1.2)
-  const gx = w * 0.57,
-    gy = cy(gx),
-    gw = u * 0.22,
-    gh = u * 0.16
-  line(c, gx, gy, gx, gy + u * 0.08, '#2a3238', 3)
-  block(b, gx - gw / 2, gy + u * 0.08, gw, gh, '#8e3d32', { r: gw * 0.14, shadow: 0 })
-  wash(b, gx - gw * 0.42, gy + u * 0.08 + gh * 0.16, gw * 0.84, gh * 0.44, 0, gy + u * 0.1, 0, gy + u * 0.08 + gh * 0.6, '#dce8f0', '#6c8496')
-  c.fillStyle = '#8e3d32'
-  for (const k of [-0.14, 0.14]) c.fillRect(gx + gw * k - 1.5, gy + u * 0.08 + gh * 0.14, 3, gh * 0.5)
+  for (const [k, size] of [[0.57, 1], [0.3, 0.68]]) {
+    const gx = w * k,
+      gy = cy(gx),
+      gw = Math.min(u * 0.36, w * 0.24) * size,
+      gh = gw * 0.74,
+      top = gy + gh * 0.45
+    line(c, gx, gy, gx, top, '#14181c', 3)
+    block(b, gx - gw / 2, top, gw, gh, '#d81c14', { r: gw * 0.16, shadow: 0 })
+    wash(b, gx - gw * 0.42, top + gh * 0.16, gw * 0.84, gh * 0.42, 0, top + gh * 0.16, 0, top + gh * 0.58, '#e8f8ff', '#7cb4dc')
+    c.fillStyle = '#8c0c08'
+    for (const s of [-0.15, 0.15]) c.fillRect(gx + gw * s - 1.5, top + gh * 0.14, 3, gh * 0.46)
+    c.fillStyle = '#ffffff'
+    c.fillRect(gx - gw * 0.42, top + gh * 0.68, gw * 0.84, gh * 0.09)
+    pool(b, gx, top, gw * 0.5, gh * 0.08, '#f4f8ff', 0.9, false)
+  }
   // Station canopy: heavy timber with snow on the beam.
   const timber = ['#5a4232', '#664c38', '#4e382a']
   for (const x of across(w, Math.max(u * 1.5, 300), 0.5)) {
@@ -448,11 +476,11 @@ function cableWall(b, w, S, u, rnd) {
     const len = u * rr(rnd, 0.01, 0.07)
     path(c, [[x - 2, S * 0.15], [x + 2, S * 0.15], [x, S * 0.15 + len]], '#dcecf4b0')
   }
-  wash(b, 0, S * 0.9, w, S * 0.1, 0, S * 0.9, 0, S, '#686e74', '#4a5056')
+  wash(b, 0, S * 0.9, w, S * 0.1, 0, S * 0.9, 0, S, '#3c4c68', '#242c44')
   for (let x = 0; x < w; x += u * 0.12) pool(b, x, S * 0.9, u * rr(rnd, 0.06, 0.14), u * 0.02, '#eef4f8', 0.95, false)
 }
 function cableFloor(b, w, h, S, F, u, rnd, mid) {
-  floor(b, w, h, S, rnd, mid, { cols: ['#767c82', '#585e65', '#2c3036'], kind: 'plank', tint: 0.18, joint: '#1a1e22b0', pitch: 0.09, gloss: 0.2 })
+  floor(b, w, h, S, rnd, mid, { cols: ['#6c4c44', '#4c3434', '#24181c'], kind: 'plank', tint: 0.18, joint: '#1a1e22b0', pitch: 0.09, gloss: 0.2 })
   mottle(b, rnd, 0, S, w, (h - S) * 0.6, 40, 10, u * 0.2, ['#eef4f8'], 0.3)
   speckle(b.c, rnd, 0, S, w, h - S, Math.min(700, w), ['#eef4f8c0'], 1.8)
 }
@@ -537,21 +565,39 @@ function backstageFloor(b, w, h, S, F, u, rnd, mid) {
 // ---- 28  Tower Service Walk ----------------------------------------------------------------------
 function towerWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#384c6c', '#6c7e98', '#c4a894', '#e4c49c')
-  clouds(b, rnd, w, S * 0.05, S * 0.45, 26, u * 0.25, u * 0.9, '#d8c4bc', 0.35)
-  clouds(b, rnd, w, 0, S * 0.3, 16, u * 0.25, u * 0.8, '#2c3c58', 0.45)
-  glow(b, w * 0.3, S * 0.68, u * 1.1, '#ffd8a0', 0.45)
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#1c0c4c', '#5c1c70', '#b82c6c', '#e8645c')
+  clouds(b, rnd, w, S * 0.05, S * 0.45, 26, u * 0.25, u * 0.9, '#ff8cb4', 0.4)
+  clouds(b, rnd, w, 0, S * 0.3, 16, u * 0.25, u * 0.8, '#28105c', 0.5)
+  glow(b, w * 0.3, S * 0.68, u * 1.1, '#ff8c70', 0.5)
   const ws = Math.max(1.5, u * 0.006)
   // The city lies far below.
-  skyline(b, rnd, w, S * 0.82, S, S * 0.02, S * 0.14, u * 0.04, u * 0.1, '#9c8c90', '#ffe8c0', 0.05, ws)
-  wash(b, 0, S * 0.7, w, S * 0.2, 0, S * 0.7, 0, S * 0.86, '#d8bca000', '#d8bca0a0')
-  skyline(b, rnd, w, S * 0.91, S, S * 0.02, S * 0.17, u * 0.05, u * 0.13, '#645c6c', '#ffd898', 0.16, ws * 1.2)
-  skyline(b, rnd, w, S * 0.98, S, S * 0.02, S * 0.11, u * 0.08, u * 0.18, '#3a3848', '#ffd48c', 0.2, ws * 1.4)
+  skyline(b, rnd, w, S * 0.82, S, S * 0.02, S * 0.14, u * 0.04, u * 0.1, '#8c2c70', '#ffd0a0', 0.05, ws)
+  wash(b, 0, S * 0.7, w, S * 0.2, 0, S * 0.7, 0, S * 0.86, '#c83c7000', '#c83c7070')
+  skyline(b, rnd, w, S * 0.91, S, S * 0.02, S * 0.17, u * 0.05, u * 0.13, '#541c58', '#ffc070', 0.16, ws * 1.2)
+  skyline(b, rnd, w, S * 0.98, S, S * 0.02, S * 0.11, u * 0.08, u * 0.18, '#240c34', '#ffd068', 0.2, ws * 1.4)
+  // A hot-air balloon going home, the one thing still in the sun.
+  const hx = w * 0.4,
+    hr = Math.min(u * 0.17, S * 0.15),
+    hy = S * 0.34
+  glow(b, hx, hy, hr * 2.2, '#ffb060', 0.25)
+  line(c, hx - hr * 0.55, hy + hr * 0.8, hx - hr * 0.16, hy + hr * 1.55, '#240c34', 1.2)
+  line(c, hx + hr * 0.55, hy + hr * 0.8, hx + hr * 0.16, hy + hr * 1.55, '#240c34', 1.2)
+  c.save()
+  c.beginPath()
+  c.ellipse(hx, hy, hr, hr * 1.12, 0, 0, TAU)
+  c.clip()
+  for (let i = 0; i < 7; i++) {
+    c.fillStyle = ['#e8243c', '#f4ecf8', '#18b4a8'][i % 3]
+    c.fillRect(hx - hr + (i * hr * 2) / 7, hy - hr * 1.2, (hr * 2) / 7 + 1, hr * 2.4)
+  }
+  wash(b, hx - hr, hy - hr * 1.2, hr * 2, hr * 2.4, hx - hr, 0, hx + hr, 0, '#fff0c040', '#00000000', '#14002c90')
+  c.restore()
+  block(b, hx - hr * 0.2, hy + hr * 1.5, hr * 0.4, hr * 0.3, '#8c4c1c', { r: 2, shadow: 0 })
   // Lattice mast members.
-  const steel = '#4a4e56'
+  const steel = '#2c1c44'
   const brace = (x0, y0, x1, y1, t) => {
-    line(c, x0, y0, x1, y1, '#23262c', t)
-    line(c, x0 - t * 0.2, y0 - t * 0.2, x1 - t * 0.2, y1 - t * 0.2, '#8c8a88', t * 0.3)
+    line(c, x0, y0, x1, y1, '#180c28', t)
+    line(c, x0 - t * 0.2, y0 - t * 0.2, x1 - t * 0.2, y1 - t * 0.2, '#ff7c8c', t * 0.3)
   }
   for (const x of across(w, Math.max(u * 1.7, 330), 0.5)) {
     const hw = u * 0.17
@@ -572,15 +618,15 @@ function towerWall(b, w, S, u, rnd) {
   glow(b, lx, S * 0.2, u * 0.14, '#ff5a40', 0.6)
   b.oval(lx, S * 0.2, u * 0.014, u * 0.018, '#ff9a80')
   // Guard rail and toe board in faded safety yellow.
-  for (const x of across(w, u * 0.42)) cylinder(b, x, S * 0.7, u * 0.022, S * 0.3, '#8e7a44')
-  cylinder(b, 0, S * 0.69, w, u * 0.028, '#b0984e', 'h', 0.4)
-  cylinder(b, 0, S * 0.83, w, u * 0.018, '#96813f', 'h', 0.3)
-  cylinder(b, 0, S * 0.93, w, S * 0.07, '#4c4c4e', 'h', 0.2)
+  for (const x of across(w, u * 0.42)) cylinder(b, x, S * 0.7, u * 0.022, S * 0.3, '#0c8c9c')
+  cylinder(b, 0, S * 0.69, w, u * 0.028, '#20c8d4', 'h', 0.4)
+  cylinder(b, 0, S * 0.83, w, u * 0.018, '#14a4b4', 'h', 0.3)
+  cylinder(b, 0, S * 0.93, w, S * 0.07, '#341c3c', 'h', 0.2)
   mottle(b, rnd, 0, S * 0.66, w, S * 0.34, Math.round(w / 12), 3, u * 0.05, ['#5a2c14'], 0.3)
 }
 function gratingFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  floor(b, w, h, S, rnd, mid, { cols: ['#5c5e62', '#43454a', '#1e2024'], tint: 0.12, joint: '#101214dd', pitch: 0.18, rows: 5 })
+  floor(b, w, h, S, rnd, mid, { cols: ['#684060', '#482c4c', '#1c1028'], tint: 0.12, joint: '#101214dd', pitch: 0.18, rows: 5 })
   c.fillStyle = '#00000060'
   for (let i = 1; i < 40; i++) {
     const t = Math.pow(i / 40, 1.6),
@@ -588,7 +634,7 @@ function gratingFloor(b, w, h, S, F, u, rnd, mid) {
       sw = 5 + 16 * t
     for (let x = (i % 2) * sw; x < w; x += sw * 2) c.fillRect(x, y, sw, 1 + 2.6 * t)
   }
-  pool(b, w * 0.35, S + (F - S) * 0.4, u * 1.1, u * 0.16, '#ffd8a0', 0.14)
+  pool(b, w * 0.35, S + (F - S) * 0.4, u * 1.1, u * 0.16, '#ff7ca0', 0.2)
 }
 
 // ---- 29  Rainhouse -------------------------------------------------------------------------------
@@ -612,14 +658,17 @@ function glassFrame(b, rnd, w, S, u, col, pitch) {
 }
 function rainhouseWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#7e8e90', '#a4b0aa', '#8a9888')
-  clouds(b, rnd, w, 0, S * 0.3, 18, u * 0.2, u * 0.7, '#5c6a70', 0.5)
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#04242c', '#0c4c58', '#10504c')
+  clouds(b, rnd, w, 0, S * 0.3, 18, u * 0.2, u * 0.7, '#021418', 0.6)
   // Garden outside, softened by wet glass.
-  for (let x = 0; x < w; x += u * 0.12) foliage(b, rnd, x, S * rr(rnd, 0.56, 0.7), u * 0.14, S * 0.1, 70, ['#7c9080', '#869a88'], u * 0.028)
-  wash(b, 0, S * 0.4, w, S * 0.6, 0, S * 0.4, 0, S, '#a8b4aa00', '#a8b4aa60')
-  for (let x = 0; x < w; x += u * 0.16) foliage(b, rnd, x, S * rr(rnd, 0.68, 0.8), u * 0.14, S * 0.09, 80, ['#566c56', '#627a5e'], u * 0.028)
-  glassFrame(b, rnd, w, S, u, '#3c4846', Math.max(u * 0.8, 170))
+  for (let x = 0; x < w; x += u * 0.12) foliage(b, rnd, x, S * rr(rnd, 0.56, 0.7), u * 0.14, S * 0.1, 70, ['#14605c', '#1c6c60'], u * 0.028)
+  wash(b, 0, S * 0.4, w, S * 0.6, 0, S * 0.4, 0, S, '#1c787000', '#1c787050')
+  for (let x = 0; x < w; x += u * 0.16) foliage(b, rnd, x, S * rr(rnd, 0.68, 0.8), u * 0.14, S * 0.09, 80, ['#0c4438', '#105040'], u * 0.028)
+  glassFrame(b, rnd, w, S, u, '#0c2024', Math.max(u * 0.8, 170))
   // Rain running down the glass.
+  // The grow lamp, hot magenta from the upper left.
+  glow(b, w * 0.1, S * 0.24, u * 1.2, '#ff2ca0', 0.42)
+  block(b, w * 0.1 - u * 0.12, S * 0.2, u * 0.24, u * 0.04, '#ff9cd8', { r: 6, shadow: 0 })
   c.lineCap = 'round'
   for (let i = 0; i < w * 0.5; i++) {
     const x = rnd() * w,
@@ -637,6 +686,35 @@ function rainhouseWall(b, w, S, u, rnd) {
     path(c, [[x - s, by - s * 1.3], [x + s, by - s * 1.3], [x + s * 0.7, by], [x - s * 0.7, by]], b.linear(x - s, 0, x + s, 0, '#6c3c28', '#a86a48', '#52281a'))
     block(b, x - s * 1.08, by - s * 1.42, s * 2.16, s * 0.26, '#99603f', { shadow: 0 })
   }
+  // Orchids along the bench.
+  for (let x = u * 0.2; x < w; x += u * rr(rnd, 0.24, 0.42)) {
+    const y = by - u * rr(rnd, 0.14, 0.24),
+      r = u * 0.022,
+      col = pick(rnd, ['#ff3c9c', '#ff6cc0', '#e82c80'])
+    line(c, x, by - u * 0.08, x + r, y, '#3c6c3c', 1.6)
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU - 1.2
+      b.oval(x + r + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.95, r * 0.6, col, a)
+    }
+    b.oval(x + r, y, r * 0.4, r * 0.4, '#ffe060')
+  }
+  // Somebody's red umbrella, left open to dry.
+  const ux = w * 0.64,
+    ur = Math.min(u * 0.26, S * 0.24),
+    uy = S * 0.46
+  line(c, ux, uy - ur * 0.1, ux + ur * 0.22, by, '#2c1810', Math.max(3, ur * 0.06))
+  c.save()
+  c.translate(ux, uy)
+  c.rotate(-0.16)
+  c.beginPath()
+  c.moveTo(-ur, 0)
+  c.bezierCurveTo(-ur, -ur * 0.98, ur, -ur * 0.98, ur, 0)
+  for (let k = 3; k >= 0; k--) c.quadraticCurveTo(-ur + (k + 0.5) * ur * 0.5, -ur * 0.2, -ur + k * ur * 0.5, 0)
+  c.fillStyle = b.linear(-ur, -ur * 0.7, ur, 0, '#ff5c6c', '#d8142c', '#6c0418')
+  c.fill()
+  for (const k of [-0.5, 0, 0.5]) line(c, 0, -ur * 0.73, k * ur, -ur * 0.06, '#8c0c1c', 1.5)
+  line(c, 0, -ur * 0.73, 0, -ur * 0.86, '#2c1810', 3)
+  c.restore()
   block(b, -4, by, w + 8, u * 0.04, '#6c5238', { shadow: 0 })
   grain(c, 0, by, w, u * 0.04, 0.24, 14, 1)
   for (const x of across(w, u * 0.62)) block(b, x, by + u * 0.04, u * 0.035, S - by - u * 0.04, '#4c3826', { shadow: 0 })
@@ -673,8 +751,8 @@ function dial(b, x, y, r, face, hands) {
 }
 function observatoryWall(b, w, S, u, rnd) {
   const { c } = b
-  boards(b, rnd, 0, 0, w, S, u * 0.13, ['#5c4230', '#644a36', '#523a2a', '#6a503a'])
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#0e0a08c8', '#0e0a0830', '#0e0a0860')
+  boards(b, rnd, 0, 0, w, S, u * 0.13, ['#0c5c60', '#10666a', '#084c54', '#146e70'])
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#02141cc8', '#02141c28', '#02141c60')
   // Tall round-headed windows onto racing cloud.
   const pitch = Math.max(u * 1.15, 240),
     ow = Math.min(pitch * 0.56, u * 0.62)
@@ -688,16 +766,16 @@ function observatoryWall(b, w, S, u, rnd) {
     c.arc(x, top + ow / 2, ow / 2, Math.PI, 0)
     c.lineTo(x + ow / 2, bot)
     c.closePath()
-    c.fillStyle = b.linear(0, top, 0, bot, '#54708c', '#94aabc', '#d0d4d0')
+    c.fillStyle = b.linear(0, top, 0, bot, '#241c60', '#a83c5c', '#f0902c')
     c.fill()
     c.clip()
     c.translate(x - ow / 2, 0)
-    clouds(b, rnd, ow, top, bot - top, 16, ow * 0.2, ow * 0.6, '#eef0ee', 0.7)
-    clouds(b, rnd, ow, top, (bot - top) * 0.5, 7, ow * 0.2, ow * 0.5, '#5c6c7c', 0.5)
-    ridge(b, rnd, 0, ow, bot - S * 0.05, S * 0.09, bot, '#5c7080', { step: 0.3 })
+    clouds(b, rnd, ow, top, bot - top, 16, ow * 0.2, ow * 0.6, '#ffc070', 0.6)
+    clouds(b, rnd, ow, top, (bot - top) * 0.5, 7, ow * 0.2, ow * 0.5, '#4c1c54', 0.6)
+    ridge(b, rnd, 0, ow, bot - S * 0.05, S * 0.09, bot, '#341444', { step: 0.3 })
     c.restore()
-    c.strokeStyle = '#2c1e14'
-    c.lineWidth = u * 0.04
+    c.strokeStyle = '#c8902c'
+    c.lineWidth = u * 0.03
     c.beginPath()
     c.moveTo(x - ow / 2, bot)
     c.lineTo(x - ow / 2, top + ow / 2)
@@ -707,8 +785,8 @@ function observatoryWall(b, w, S, u, rnd) {
     c.stroke()
     line(c, x, top, x, bot, '#2c1e14', u * 0.016)
     line(c, x - ow / 2, top + ow / 2, x + ow / 2, top + ow / 2, '#2c1e14', u * 0.016)
-    block(b, x - ow * 0.6, bot, ow * 1.2, u * 0.035, '#7a5a40', { shadow: 0 })
-    shaft(b, x, top + ow / 2, x + ow * 0.4, S, ow * 0.4, ow * 0.8, '#dce8f0', 0.12)
+    block(b, x - ow * 0.6, bot, ow * 1.2, u * 0.035, '#c8902c', { shadow: 0 })
+    shaft(b, x, top + ow / 2, x + ow * 0.4, S, ow * 0.4, ow * 0.8, '#ffb060', 0.14)
   }
   // Instruments between the windows.
   for (const [i, x] of across(w, pitch, 0.5).entries()) {
@@ -716,27 +794,48 @@ function observatoryWall(b, w, S, u, rnd) {
     dial(b, x, S * 0.34, r, '#ddd6c2', [[-0.5 + i * 1.7, 0.72, 0.07]])
     dial(b, x, S * 0.34 + r * 2.7, r * 0.62, '#d4ccb8', [[2.2 + i, 0.6, 0.08], [-1.2, 0.8, 0.05]])
   }
-  // Chart desk with rolled maps, a brass anemometer and a lamp.
+  // Chart desk with rolled maps, a pewter anemometer and a lamp.
+  // The great crimson telescope on its tripod, catching the last light.
+  const tx = w * 0.57,
+    tl = Math.min(u * 0.62, S * 0.6, w * 0.36),
+    ty = S * 0.56
+  glow(b, tx, ty, tl * 0.75, '#ff3c6c', 0.2)
+  for (const k of [-0.28, 0.02, 0.3]) line(c, tx, ty, tx + tl * k, S, '#3c1420', Math.max(3, tl * 0.035))
+  c.save()
+  c.translate(tx, ty)
+  c.rotate(-0.55)
+  const lacquer = (y, th) => b.linear(0, y, 0, y + th, '#ff8c9c', '#b4143c', '#3c0414')
+  c.fillStyle = lacquer(-tl * 0.07, tl * 0.14)
+  c.fillRect(-tl * 0.36, -tl * 0.07, tl * 0.62, tl * 0.14)
+  c.fillStyle = lacquer(-tl * 0.095, tl * 0.19)
+  c.fillRect(tl * 0.24, -tl * 0.095, tl * 0.28, tl * 0.19)
+  c.fillStyle = lacquer(-tl * 0.04, tl * 0.08)
+  c.fillRect(-tl * 0.5, -tl * 0.04, tl * 0.16, tl * 0.08)
+  c.fillStyle = '#d8e4ec'
+  for (const k of [-0.36, -0.06, 0.24, 0.49]) c.fillRect(tl * k, -tl * 0.1, tl * 0.035, tl * 0.2)
+  b.oval(tl * 0.52, 0, tl * 0.03, tl * 0.095, '#8cf0e8')
+  c.restore()
+  b.oval(tx, ty, tl * 0.06, tl * 0.06, '#d8e4ec', 0, '#3c4c5c', 2)
   const dy = S - u * 0.25
   block(b, -4, dy, w + 8, u * 0.045, '#76543a', { shadow: 0 })
   grain(c, 0, dy, w, u * 0.045, 0.24, 14, 1)
   wash(b, 0, dy + u * 0.045, w, S - dy - u * 0.045, 0, dy, 0, S, '#0c0806c0', '#0c0806a0')
   for (const x of across(w, u * 0.46)) {
     block(b, x, dy + u * 0.07, u * 0.36, u * 0.15, '#4c3626', { shadow: 0 })
-    b.oval(x + u * 0.18, dy + u * 0.12, 3.5, 3.5, '#b0904c')
+    b.oval(x + u * 0.18, dy + u * 0.12, 3.5, 3.5, '#8cb0b8')
   }
   for (let i = 0; i < 7; i++) {
     const x = w * (0.08 + i * 0.14) + rr(rnd, -20, 20)
     cylinder(b, x, dy - u * 0.025, u * rr(rnd, 0.1, 0.18), u * 0.025, '#c4b490', 'h', 0.3)
   }
   for (const x of [w * 0.26, w * 0.74]) {
-    cylinder(b, x - 2, dy - u * 0.2, 4, u * 0.2, '#9a7c44', 'v', 0.6)
+    cylinder(b, x - 2, dy - u * 0.2, 4, u * 0.2, '#6c8c94', 'v', 0.6)
     for (let k = 0; k < 3; k++) {
       const a = (k / 3) * TAU + 0.4,
         ex = x + Math.cos(a) * u * 0.09,
         ey = dy - u * 0.2 + Math.sin(a) * u * 0.035
-      line(c, x, dy - u * 0.2, ex, ey, '#b09050', 2)
-      b.oval(ex, ey, u * 0.022, u * 0.022, b.radial(ex - u * 0.008, ey - u * 0.008, 0, ex, ey, u * 0.026, '#f0d898', '#9a7430', '#3c2a10'))
+      line(c, x, dy - u * 0.2, ex, ey, '#90b4bc', 2)
+      b.oval(ex, ey, u * 0.022, u * 0.022, b.radial(ex - u * 0.008, ey - u * 0.008, 0, ex, ey, u * 0.026, '#e8fcff', '#5c8c98', '#14303c'))
     }
   }
 }
@@ -772,11 +871,11 @@ function containerStack(b, rnd, x, S, cw, ch, levels, cols, haze) {
 }
 function portWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#39434e', '#66727c', '#a0a6a4')
-  clouds(b, rnd, w, 0, S * 0.4, 44, u * 0.2, u * 0.75, '#2a323c', 0.7)
-  clouds(b, rnd, w, S * 0.12, S * 0.3, 22, u * 0.2, u * 0.6, '#c4c8c4', 0.34)
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#08102c', '#182c54', '#345474')
+  clouds(b, rnd, w, 0, S * 0.4, 44, u * 0.2, u * 0.75, '#060c24', 0.75)
+  clouds(b, rnd, w, S * 0.12, S * 0.3, 22, u * 0.2, u * 0.6, '#5c84b4', 0.34)
   // Far shore and gantry cranes fading into the rain.
-  ridge(b, rnd, 0, w, S * 0.7, S * 0.07, S, '#77828a', { step: 0.1 })
+  ridge(b, rnd, 0, w, S * 0.7, S * 0.07, S, '#1c3054', { step: 0.1 })
   const crane = (x, hh, col, t) => {
     const top = S - hh
     for (const k of [-1, 1]) {
@@ -792,15 +891,25 @@ function portWall(b, w, S, u, rnd) {
   }
   crane(w * 0.3, S * 0.62, '#6c767e', u * 0.022)
   crane(w * 0.88, S * 0.58, '#727c84', u * 0.02)
-  wash(b, 0, S * 0.4, w, S * 0.4, 0, S * 0.45, 0, S * 0.8, '#9ca2a200', '#9ca2a260')
+  wash(b, 0, S * 0.4, w, S * 0.4, 0, S * 0.45, 0, S * 0.8, '#3c648c00', '#3c648c50')
   const cw = Math.max(u * 0.42, 90),
     ch = cw * 0.38
-  for (let x = -20; x < w; x += cw * 0.86) containerStack(b, rnd, x, S * 0.93, cw * 0.86, ch * 0.86, 1 + Math.floor(rnd() * 3), ['#7e5c54', '#5c7078', '#8e8466', '#5c6664'], 0.42)
-  crane(w * 0.66, S * 0.74, '#53483c', u * 0.032)
+  for (let x = -20; x < w; x += cw * 0.86) containerStack(b, rnd, x, S * 0.93, cw * 0.86, ch * 0.86, 1 + Math.floor(rnd() * 3), ['#c42c1c', '#0c8c94', '#8c2c6c', '#2c7c3c'], 0.2)
+  // A red cargo ship's bow looming over the quay, portholes lit.
+  const sx = w * 0.3,
+    sl = Math.min(u * 1.1, w * 0.62),
+    sh = Math.min(u * 0.34, S * 0.3),
+    deck = S * 0.52
+  path(c, [[sx - sl * 0.5, deck], [sx + sl * 0.62, deck - sh * 0.18], [sx + sl * 0.42, deck + sh], [sx - sl * 0.5, deck + sh]], b.linear(0, deck, 0, deck + sh, '#e8341c', '#a81810', '#4c0808'))
+  line(c, sx - sl * 0.5, deck + sh * 0.6, sx + sl * 0.5, deck + sh * 0.56, '#f4e8d8', sh * 0.09)
+  for (let k = -0.38; k < 0.36; k += 0.13) b.oval(sx + sl * k, deck + sh * 0.32, sh * 0.07, sh * 0.07, '#cceeff', 0, '#4c0808', 2)
+  block(b, sx - sl * 0.4, deck - sh * 0.7, sl * 0.3, sh * 0.62, '#e8e4d8', { shadow: 0 })
+  block(b, sx - sl * 0.3, deck - sh * 1.05, sl * 0.08, sh * 0.36, '#1c94a4', { shadow: 0 })
+  crane(w * 0.66, S * 0.74, '#1ca4a4', u * 0.032)
   for (const side of [0, 1]) {
     for (let i = 0; i < 2; i++) {
       const x = side ? w - (i + 1) * cw * 1.04 : i * cw * 1.04
-      containerStack(b, rnd, x, S, cw * 1.04, ch, 3 - i, ['#7c4434', '#3c5864', '#8c7444', '#4c5854'], 0)
+      containerStack(b, rnd, x, S, cw * 1.04, ch, 3 - i, ['#d83c1c', '#0c6c94', '#a4287c', '#14805c'], 0)
     }
   }
   // Bollards, mooring chain and a flood lamp.
@@ -817,7 +926,7 @@ function portWall(b, w, S, u, rnd) {
   }
   for (const x of [w * 0.18, w * 0.78]) {
     cylinder(b, x - 2, S * 0.3, 4, S * 0.7, '#3c4246')
-    glow(b, x, S * 0.3, u * 0.28, '#ffe4b0', 0.45)
+    glow(b, x, S * 0.3, u * 0.28, '#ffa024', 0.75)
     block(b, x - u * 0.035, S * 0.285, u * 0.07, u * 0.025, '#e8d8b0', { shadow: 0 })
   }
   // Sheeting rain.
@@ -828,8 +937,8 @@ function portWall(b, w, S, u, rnd) {
   }
 }
 function wetConcrete(b, w, h, S, F, u, rnd, mid) {
-  floor(b, w, h, S, rnd, mid, { cols: ['#666a6c', '#4a4e51', '#222528'], tint: 0.1, joint: '#1c1e20b0', pitch: 0.24, rows: 4, gloss: 0.25, rough: 0.22 })
-  for (let i = 0; i < 11; i++) pool(b, rnd() * w, S + (h - S) * rr(rnd, 0.05, 0.55), u * rr(rnd, 0.14, 0.45), u * 0.035, '#bcc6cc', 0.2, false)
+  floor(b, w, h, S, rnd, mid, { cols: ['#344c6c', '#22324c', '#0c1424'], tint: 0.1, joint: '#1c1e20b0', pitch: 0.24, rows: 4, gloss: 0.25, rough: 0.22 })
+  for (let i = 0; i < 11; i++) pool(b, rnd() * w, S + (h - S) * rr(rnd, 0.05, 0.55), u * rr(rnd, 0.14, 0.45), u * 0.035, '#ffa838', 0.22, false)
 }
 
 // ---- 32  Canyon Walkway --------------------------------------------------------------------------
@@ -1006,7 +1115,7 @@ function rack(b, rnd, x, y, rw, rh) {
 }
 function orbitalWall(b, w, S, u, rnd) {
   const { c } = b
-  moduleWall(b, rnd, w, S, u, ['#565e68', '#6c747e', '#454c56'], '#1c222a90')
+  moduleWall(b, rnd, w, S, u, ['#a8480c', '#c45c14', '#7c3008'], '#3c140490')
   // Cupola window with Earth's limb.
   const cx = w * 0.5,
     cy = S * 0.46,
@@ -1022,17 +1131,17 @@ function orbitalWall(b, w, S, u, rnd) {
     c.fillStyle = al('#e4ecff', rr(rnd, 0.2, 0.8))
     c.fillRect(cx - r + rnd() * r * 2, cy - r + rnd() * r, 1.1, 1.1)
   }
-  const er = r * 2.6,
-    ey = cy + er * 0.92
-  const ex = cx - r * 0.3
-  glow(b, ex, ey, er * 1.1, '#3c6ca8', 0.35)
+  const er = r * 1.5,
+    ey = cy + er * 0.62
+  const ex = cx - r * 0.2
+  glow(b, ex, ey, er * 1.1, '#2c8cf0', 0.5)
   c.beginPath()
   c.arc(ex, ey, er, 0, TAU)
-  c.fillStyle = b.radial(ex, ey - er * 0.6, er * 0.1, ex, ey, er, '#27496e', '#2c5a84', '#7aa6c4')
+  c.fillStyle = b.radial(ex, ey - er * 0.6, er * 0.1, ex, ey, er, '#0c3c9c', '#1468c8', '#5cc0f4')
   c.fill()
   c.save()
   c.clip()
-  mottle(b, rnd, cx - r, cy, r * 2, r, 26, r * 0.08, r * 0.35, ['#586a48', '#6c6450', '#44583c'], 0.6)
+  mottle(b, rnd, cx - r, cy, r * 2, r, 26, r * 0.08, r * 0.35, ['#1c8c3c', '#a88c34', '#2c7428'], 0.85)
   for (let i = 0; i < 70; i++) pool(b, cx - r + rnd() * r * 2, cy + rnd() * r * 1.1, r * rr(rnd, 0.06, 0.3), r * rr(rnd, 0.012, 0.05), '#e8eef4', rr(rnd, 0.2, 0.7), false)
   wash(b, cx - r, cy - r, r * 2, r * 2, cx - r, 0, cx + r, 0, '#00000000', '#00000010', '#000008c0')
   c.restore()
@@ -1148,15 +1257,15 @@ function coldFloor(b, w, h, S, F, u, rnd, mid) {
 // ---- 36  Zero-G Laboratory -----------------------------------------------------------------------
 function zeroWall(b, w, S, u, rnd) {
   const { c } = b
-  moduleWall(b, rnd, w, S, u, ['#8c9096', '#b0b2b0', '#80848a'], '#3c424a80')
+  moduleWall(b, rnd, w, S, u, ['#3c1c78', '#5430a0', '#2c145c'], '#10042880')
   // Glovebox in the middle.
   const cx = w * 0.5,
     gw = u * 0.66,
     gh = u * 0.32,
     gy = S * 0.45
   shade(b, cx + 8, gy + gh * 0.7, gw * 0.7, gh * 0.8, 0.35)
-  block(b, cx - gw / 2, gy, gw, gh, '#c4c6c4', { r: 14, shadow: 0 })
-  wash(b, cx - gw * 0.43, gy + gh * 0.1, gw * 0.86, gh * 0.55, 0, gy, 0, gy + gh * 0.65, '#c4d8dc', '#5c747c', '#384c54')
+  block(b, cx - gw / 2, gy, gw, gh, '#5c9c14', { r: 14, shadow: 0 })
+  wash(b, cx - gw * 0.43, gy + gh * 0.1, gw * 0.86, gh * 0.55, 0, gy, 0, gy + gh * 0.65, '#d8ffb0', '#3c9c2c', '#10481c')
   for (let i = 0; i < 6; i++) {
     const x = cx - gw * 0.34 + i * gw * 0.13,
       hh = gh * rr(rnd, 0.12, 0.3)
@@ -1172,14 +1281,14 @@ function zeroWall(b, w, S, u, rnd) {
     for (let i = 0; i < 6; i++) {
       const x = side < 0 ? cx - gw / 2 - u * 0.12 - (i + 1) * rw : cx + gw / 2 + u * 0.12 + i * rw
       if (x + rw < 0 || x > w) continue
-      block(b, x + 2, S * 0.2, rw - 4, S * 0.68, '#b4b6b4', { r: 5, shadow: 0 })
+      block(b, x + 2, S * 0.2, rw - 4, S * 0.68, '#6c48b4', { r: 5, shadow: 0 })
       for (let k = 0; k < 6; k++) {
         const y = S * 0.22 + k * S * 0.108
-        block(b, x + 8, y, rw - 16, S * 0.095, i % 3 === 1 && k < 2 ? '#3c444c' : '#c8cac6', { r: 3, shadow: 0 })
+        block(b, x + 8, y, rw - 16, S * 0.095, i % 3 === 1 && k < 2 ? '#1c0c3c' : '#8c6cd0', { r: 3, shadow: 0 })
         if (i % 3 === 1 && k < 2) {
           for (let j = 0; j < 4; j++) b.oval(x + 16 + j * 9, y + S * 0.047, 2, 2, pick(rnd, ['#8ce0a0', '#e8c870', '#8cc0e8']))
         } else {
-          cylinder(b, x + rw * 0.32, y + S * 0.035, rw * 0.36, 5, '#3c6090', 'h', 0.5)
+          cylinder(b, x + rw * 0.32, y + S * 0.035, rw * 0.36, 5, '#a8f020', 'h', 0.5)
           c.fillStyle = '#e8e4d4'
           c.fillRect(x + 12, y + 4, rw * 0.22, 6)
         }
@@ -1187,10 +1296,20 @@ function zeroWall(b, w, S, u, rnd) {
     }
   }
   // Overhead ducts and a soft even light.
-  cylinder(b, 0, S * 0.1, w, u * 0.045, '#a4a8ac', 'h', 0.5)
+  cylinder(b, 0, S * 0.1, w, u * 0.045, '#7c5cc0', 'h', 0.5)
   for (let x = 0; x < w; x += u * 0.14) line(c, x, S * 0.1, x, S * 0.1 + u * 0.045, '#00000050', 2)
   for (const x of across(w, u * 0.75)) handrail(b, x + u * 0.1, S * 0.92, u * 0.45)
   for (const x of across(w, Math.max(u, 210), 0.5)) panelLight(b, x, S * 0.04, u * 0.4, '#f8fbff', 0.22)
+  // The lab fish, out for a swim in its own ball of water.
+  const fx0 = w * 0.62,
+    fr = Math.min(u * 0.15, S * 0.14),
+    fy0 = S * 0.28
+  glow(b, fx0, fy0, fr * 2.2, '#40e0ff', 0.25)
+  b.oval(fx0, fy0, fr, fr * 0.94, b.radial(fx0 - fr * 0.35, fy0 - fr * 0.4, 0, fx0, fy0, fr * 1.1, '#e0fcffd0', '#30c0e8a0', '#0c5c9cd0'))
+  b.oval(fx0 + fr * 0.1, fy0 + fr * 0.08, fr * 0.46, fr * 0.28, '#f0308c')
+  path(c, [[fx0 - fr * 0.3, fy0 + fr * 0.08], [fx0 - fr * 0.68, fy0 - fr * 0.18], [fx0 - fr * 0.56, fy0 + fr * 0.08], [fx0 - fr * 0.68, fy0 + fr * 0.34]], '#ff7cc0')
+  b.oval(fx0 + fr * 0.36, fy0 + fr * 0.02, fr * 0.07, fr * 0.07, '#140804')
+  b.oval(fx0 - fr * 0.42, fy0 - fr * 0.48, fr * 0.2, fr * 0.11, '#ffffffc0', -0.6)
   // Things adrift: a tablet, a pouch, a pen, two droplets, each with a soft offset shadow.
   for (const [fx, fy, a, kind] of [[0.36, 0.3, -0.4, 0], [0.64, 0.24, 0.7, 1], [0.58, 0.34, 2.2, 2]]) {
     const x = w * fx,
@@ -1212,25 +1331,25 @@ function zeroWall(b, w, S, u, rnd) {
 // ---- 37  Tropical Conservatory -------------------------------------------------------------------
 function conservatoryWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#a4c0cc', '#d8e0d0', '#b4c4a4')
-  clouds(b, rnd, w, 0, S * 0.3, 10, u * 0.2, u * 0.6, '#f4f6f0', 0.55)
-  glow(b, w * 0.7, S * 0.18, u * 0.9, '#fff0c4', 0.45)
-  for (let x = 0; x < w; x += u * 0.13) foliage(b, rnd, x, S * rr(rnd, 0.52, 0.68), u * 0.16, S * 0.11, 70, ['#90a888', '#9cb492'], u * 0.03)
-  glassFrame(b, rnd, w, S, u, '#788478', Math.max(u * 0.78, 165))
-  wash(b, 0, S * 0.3, w, S * 0.7, 0, S * 0.3, 0, S, '#d4dcc400', '#d4dcc455')
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#062c34', '#0c5c4c', '#14684c')
+  clouds(b, rnd, w, 0, S * 0.3, 10, u * 0.2, u * 0.6, '#ffc870', 0.3)
+  glow(b, w * 0.7, S * 0.18, u * 0.9, '#ffb428', 0.6)
+  for (let x = 0; x < w; x += u * 0.13) foliage(b, rnd, x, S * rr(rnd, 0.52, 0.68), u * 0.16, S * 0.11, 70, ['#107454', '#188060'], u * 0.03)
+  glassFrame(b, rnd, w, S, u, '#04241c', Math.max(u * 0.78, 165))
+  wash(b, 0, S * 0.3, w, S * 0.7, 0, S * 0.3, 0, S, '#2c8c6400', '#2c8c6438')
   // Middle layer: palms.
   for (const x of across(w, u * 0.82, 0.3)) {
     const top = S * rr(rnd, 0.3, 0.46),
       lean = rr(rnd, -u * 0.05, u * 0.05)
-    c.strokeStyle = '#6c6450'
+    c.strokeStyle = '#4c3420'
     c.lineWidth = u * 0.03
     c.beginPath()
     c.moveTo(x, S)
     c.quadraticCurveTo(x - lean, (S + top) / 2, x + lean, top)
     c.stroke()
-    for (let k = 0; k < 9; k++) frond(b, rnd, x + lean, top, -Math.PI / 2 + (k - 4) * 0.52, u * rr(rnd, 0.22, 0.34), pick(rnd, ['#4c6c48', '#5c7c4c', '#6c8a54']), 0.7)
+    for (let k = 0; k < 9; k++) frond(b, rnd, x + lean, top, -Math.PI / 2 + (k - 4) * 0.52, u * rr(rnd, 0.22, 0.34), pick(rnd, ['#0c7c3c', '#189444', '#34a844']), 0.7)
   }
-  for (let x = 0; x < w; x += u * 0.14) foliage(b, rnd, x, S * rr(rnd, 0.78, 0.9), u * 0.14, S * 0.1, 90, ['#304c30', '#426038', '#587844'], u * 0.026)
+  for (let x = 0; x < w; x += u * 0.14) foliage(b, rnd, x, S * rr(rnd, 0.78, 0.9), u * 0.14, S * 0.1, 90, ['#043c24', '#0c5830', '#1c7434'], u * 0.026)
   // Near layer: broad leaves and ferns framing the sides, flowers as the one accent.
   for (const [fx, len] of [[0.03, 0.62], [0.14, 0.4], [0.86, 0.44], [0.97, 0.64]]) {
     for (let k = 0; k < 11; k++) frond(b, rnd, w * fx, S, -Math.PI / 2 + (k - 5) * 0.27, u * len * rr(rnd, 0.6, 1.05), pick(rnd, ['#1c3420', '#28482a', '#365a30']), 0.6)
@@ -1238,13 +1357,31 @@ function conservatoryWall(b, w, S, u, rnd) {
   for (let i = 0; i < 40; i++) {
     const x = rnd() * w,
       y = S * rr(rnd, 0.8, 0.94),
-      r = u * rr(rnd, 0.006, 0.011)
-    b.oval(x, y, r, r, pick(rnd, ['#c87868', '#d89a80', '#e4c4a8']))
+      r = u * rr(rnd, 0.012, 0.022)
+    b.oval(x, y, r, r, pick(rnd, ['#ff2c8c', '#ff60b0', '#a45cff']))
   }
   // Stone planter wall.
   masonry(b, rnd, 0, S * 0.93, w, S * 0.07, u * 0.22, S * 0.07, ['#9c9484', '#a8a090', '#8c8476'], { grout: '#5c564c', r: 3 })
-  shaft(b, w * 0.72, 0, w * 0.46, S, u * 0.08, u * 0.4, '#fff0c0', 0.3)
-  shaft(b, w * 0.88, 0, w * 0.68, S, u * 0.04, u * 0.2, '#fff0c0', 0.22)
+  // The house toucan on its perch, judging.
+  const tx = w * 0.56,
+    ts = Math.min(u * 0.2, S * 0.18),
+    ty = S * 0.42
+  cylinder(b, tx - ts * 1.3, ty + ts * 0.62, ts * 2.4, ts * 0.14, '#8c5c2c', 'h', 0.3)
+  path(c, [[tx - ts * 0.35, ty + ts * 0.4], [tx - ts * 0.75, ty + ts * 1.5], [tx - ts * 0.35, ty + ts * 1.45], [tx - ts * 0.05, ty + ts * 0.55]], '#080810')
+  b.oval(tx - ts * 0.08, ty + ts * 0.08, ts * 0.46, ts * 0.66, '#0c0c14', 0.45)
+  b.oval(tx + ts * 0.16, ty - ts * 0.1, ts * 0.26, ts * 0.34, '#eef6ff', 0.45)
+  b.oval(tx + ts * 0.2, ty - ts * 0.48, ts * 0.34, ts * 0.32, '#0c0c14')
+  c.beginPath()
+  c.moveTo(tx + ts * 0.42, ty - ts * 0.68)
+  c.bezierCurveTo(tx + ts * 1.2, ty - ts * 0.78, tx + ts * 1.6, ty - ts * 0.4, tx + ts * 1.55, ty - ts * 0.12)
+  c.bezierCurveTo(tx + ts * 1.2, ty - ts * 0.36, tx + ts * 0.85, ty - ts * 0.3, tx + ts * 0.44, ty - ts * 0.32)
+  c.closePath()
+  c.fillStyle = b.linear(tx + ts * 0.4, 0, tx + ts * 1.6, 0, '#7ce03c', '#18b4a0', '#e8243c')
+  c.fill()
+  b.oval(tx + ts * 0.3, ty - ts * 0.55, ts * 0.11, ts * 0.11, '#38d0f0')
+  b.oval(tx + ts * 0.32, ty - ts * 0.55, ts * 0.055, ts * 0.055, '#04040c')
+  shaft(b, w * 0.72, 0, w * 0.46, S, u * 0.08, u * 0.4, '#ffc050', 0.3)
+  shaft(b, w * 0.88, 0, w * 0.68, S, u * 0.04, u * 0.2, '#ffc050', 0.22)
 }
 
 // ---- 38  Turbine Hall ----------------------------------------------------------------------------
@@ -1308,7 +1445,7 @@ function turbineFloor(b, w, h, S, F, u, rnd, mid) {
 // ---- 39  Polar Research Station ------------------------------------------------------------------
 function polarWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#1c2c4c', '#46608a', '#98a8c0', '#dcc4bc')
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#04062c', '#101c5c', '#1c3c7c', '#4c3c7c')
   for (let i = 0; i < w * 0.2; i++) {
     c.fillStyle = al('#f0f4ff', rr(rnd, 0.2, 0.7))
     c.fillRect(rnd() * w, rnd() * S * 0.35, 1.2, 1.2)
@@ -1316,14 +1453,14 @@ function polarWall(b, w, S, u, rnd) {
   c.save()
   c.globalCompositeOperation = 'lighter'
   for (let x = 0; x < w; x += 3) {
-    const foot = S * 0.34 + Math.sin(x * 0.008) * S * 0.07 + Math.sin(x * 0.027) * S * 0.02,
-      tall = S * (0.16 + 0.07 * Math.sin(x * 0.045) + 0.03 * rnd())
-    wash(b, x, foot - tall, 3.2, tall + 6, 0, foot - tall, 0, foot + 6, '#4c9c8400', '#4c9c8412', '#7cccae28', '#7cccae00')
+    const foot = S * 0.42 + Math.sin(x * 0.008) * S * 0.07 + Math.sin(x * 0.027) * S * 0.02,
+      tall = S * (0.26 + 0.09 * Math.sin(x * 0.045) + 0.03 * rnd())
+    wash(b, x, foot - tall, 3.2, tall + 6, 0, foot - tall, 0, foot + 6, '#b42cff00', '#a030e83c', '#30ff9c78', '#30ff9c00')
   }
   c.restore()
-  ridge(b, rnd, 0, w, S * 0.68, S * 0.14, S, '#7c8cac', { step: 0.12 })
-  wash(b, 0, S * 0.55, w, S * 0.2, 0, S * 0.55, 0, S * 0.72, '#c8bcc400', '#c8bcc4a0')
-  ridge(b, rnd, 0, w, S * 0.78, S * 0.09, S, b.linear(0, S * 0.68, 0, S, '#c0ccdc', '#8c9cb8'), { step: 0.2, smooth: true })
+  ridge(b, rnd, 0, w, S * 0.68, S * 0.14, S, '#2c3c7c', { step: 0.12 })
+  wash(b, 0, S * 0.55, w, S * 0.2, 0, S * 0.55, 0, S * 0.72, '#3c9c9400', '#3c9c9460')
+  ridge(b, rnd, 0, w, S * 0.78, S * 0.09, S, b.linear(0, S * 0.68, 0, S, '#4c6cac', '#2c4480'), { step: 0.2, smooth: true })
   // Station modules on stilts with warm windows: the accent against the cold.
   const station = (x, y, mw, mh) => {
     shade(b, x + mw * 0.6, S * 0.93, mw * 0.65, u * 0.04, 0.3)
@@ -1331,12 +1468,12 @@ function polarWall(b, w, S, u, rnd) {
       cylinder(b, x + mw * k, y + mh, u * 0.022, S * 0.93 - y - mh, '#4c545c')
       line(c, x + mw * k, y + mh, x + mw * k + u * 0.08, S * 0.93, '#4c545c', 1.4)
     }
-    block(b, x, y, mw, mh, '#9c5844', { r: mh * 0.28, shadow: 0 })
-    cylinder(b, x, y, mw, mh, '#9c584400', 'h', 0.22)
+    block(b, x, y, mw, mh, '#c41c48', { r: mh * 0.28, shadow: 0 })
+    cylinder(b, x, y, mw, mh, '#c41c4800', 'h', 0.22)
     for (let k = 0.1; k < 0.86; k += 0.17) {
       block(b, x + mw * k, y + mh * 0.3, mw * 0.085, mh * 0.3, '#2c3440', { r: 4, shadow: 0 })
-      wash(b, x + mw * k + 2, y + mh * 0.3 + 2, mw * 0.085 - 4, mh * 0.3 - 4, 0, y + mh * 0.3, 0, y + mh * 0.6, '#ffe4ac', '#e8a860')
-      glow(b, x + mw * (k + 0.042), y + mh * 0.45, mh * 0.4, '#ffc474', 0.3)
+      wash(b, x + mw * k + 2, y + mh * 0.3 + 2, mw * 0.085 - 4, mh * 0.3 - 4, 0, y + mh * 0.3, 0, y + mh * 0.6, '#eafcff', '#74c8e8')
+      glow(b, x + mw * (k + 0.042), y + mh * 0.45, mh * 0.4, '#8ce0ff', 0.3)
     }
     pool(b, x + mw * 0.5, y, mw * 0.56, mh * 0.16, '#eef2fa', 0.95, false)
   }
@@ -1353,14 +1490,14 @@ function polarWall(b, w, S, u, rnd) {
   path(c, [[mx, S * 0.3], [mx + u * 0.11, S * 0.32], [mx + u * 0.09, S * 0.34], [mx + u * 0.1, S * 0.37], [mx, S * 0.36]], '#a8483c')
   glow(b, mx, S * 0.3, u * 0.05, '#ff6a50', 0.6)
   // Snow drifts in front.
-  ridge(b, rnd, 0, w, S * 0.94, S * 0.04, S, b.linear(0, S * 0.88, 0, S, '#e4eaf4', '#b4c2d8'), { step: 0.25, smooth: true, rough: 0.04 })
+  ridge(b, rnd, 0, w, S * 0.94, S * 0.04, S, b.linear(0, S * 0.88, 0, S, '#7c9cd4', '#4c64a0'), { step: 0.25, smooth: true, rough: 0.04 })
   speckle(c, rnd, 0, S * 0.88, w, S * 0.12, Math.round(w * 0.5), ['#ffffffa0', '#6c80a060'], 1.2)
 }
 function snowFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  wash(b, 0, S, w, h - S, 0, S, 0, h, '#b8c6da', '#8c9cb8', '#48566e')
+  wash(b, 0, S, w, h - S, 0, S, 0, h, '#4c68a4', '#2c4078', '#101c40')
   mid()
-  mottle(b, rnd, 0, S, w, h - S, 60, 12, u * 0.35, ['#f4f6fc', '#4c5c80'], 0.28)
+  mottle(b, rnd, 0, S, w, h - S, 60, 12, u * 0.35, ['#a8c4ff', '#14204c'], 0.22)
   for (let i = 0; i < 26; i++) {
     const t = rnd(),
       y = S + (h - S) * t,
@@ -1390,10 +1527,10 @@ export const additionalRooms = [
   room(portWall, wetConcrete, 0.34, 0.55),
   room(canyonWall, rockFloor, 0.06),
   room(workshopWall, parquet, 0.2),
-  room(orbitalWall, deckFloor(['#555d66', '#3e454e', '#1c2128'], '#e8f0f6'), 0.26, 0.55),
+  room(orbitalWall, deckFloor(['#5c5460', '#40384c', '#1c1824'], '#ffb060'), 0.26, 0.55),
   room(coldWall, coldFloor, 0.32, 0.55), // 35
-  room(zeroWall, deckFloor(['#8c9094', '#666a70', '#303438'], '#f8fbff'), 0.26, 0.55),
-  room(conservatoryWall, brickFloor(['#8a7a68', '#685a4c', '#342c24'], '#2a241ccc', '#e8ecd0'), 0.2),
+  room(zeroWall, deckFloor(['#3c6c5c', '#24464c', '#101c28'], '#c4ff80'), 0.26, 0.55),
+  room(conservatoryWall, brickFloor(['#8c4434', '#642c28', '#301418'], '#240c0ccc', '#ffc060'), 0.2),
   room(turbineWall, turbineFloor, 0.3, 0.55),
   room(polarWall, snowFloor, 0.14),
 ]

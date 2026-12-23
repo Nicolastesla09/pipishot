@@ -22,12 +22,12 @@ const kindsOf = (l) => {
   return k
 }
 
-test('the campaign has 43 stages over 43 rooms with 43 names in English and Spanish', () => {
+test('the campaign has 43 stages, and 55 rooms with 55 names in English and Spanish', () => {
   assert.equal(TOTAL_LEVELS, 43)
-  assert.equal(LOCATIONS.length, 43)
-  assert.equal(ROOM_NAMES.es.length, 43)
-  assert.equal(new Set(ROOM_NAMES.en).size, 43)
-  assert.equal(new Set(ROOM_NAMES.es).size, 43)
+  assert.equal(LOCATIONS.length, 55)
+  assert.equal(ROOM_NAMES.es.length, 55)
+  assert.equal(new Set(ROOM_NAMES.en).size, 55)
+  assert.equal(new Set(ROOM_NAMES.es).size, 55)
   for (const name of ['Circus Big Top', 'Rooftop at Night', 'Subway Station', 'Spaceship Lab', 'Ice Cave', 'Jungle Temple', 'Ship Deck in a Storm', 'Neon Arcade', 'Factory Floor', 'Moon Base'])
     assert.ok(ROOM_NAMES.en.includes(name), name)
   assert.equal(roomName(13, 'es'), ROOM_NAMES.es[13])

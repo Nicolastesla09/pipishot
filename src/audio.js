@@ -1,5 +1,7 @@
 // Short filtered noise bursts supply the splash, ambient weather, billiards bounce,
 // flush chime, separate from the score chimes, plus mobile haptic vibration feedback.
+import { MOTIFS } from './moods.js'
+
 export class Sounds {
   constructor(enabled, haptics = true) {
     this.on = enabled
@@ -32,6 +34,42 @@ export class Sounds {
     }
     this.quake.gain.setTargetAtTime(0.3 * amount, this.ctx.currentTime, 0.06)
   }
+  // The stage's mood, called every frame; '' when there is none, or the game is not running.
+  mood(name = '') {
+    const live = this.on && this.output && this.ctx?.state === 'running'
+    const wanted = live && MOTIFS[name] ? name : ''
+    if (wanted !== this.moodName) {
+      this.moodName = wanted
+      if (this.drone) {
+        this.drone.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1)
+        for (const osc of this.drone.oscs) osc.stop(this.ctx.currentTime + 0.5)
+        this.drone = null
+      }
+      if (!wanted) return
+      this.motifAt = this.ctx.currentTime + MOTIFS[wanted].first
+      if (wanted === 'horror') this.drone = this.hum([55, 82.6], 0.022)
+    }
+    if (!wanted || this.ctx.currentTime < this.motifAt) return
+    const motif = MOTIFS[wanted]
+    this.motifAt = this.ctx.currentTime + motif.every
+    for (const [freq, delay, dur, volume, type, end = freq] of motif.notes) this.tone(freq, dur, end, volume, delay, type)
+  }
+  // Two low sines left sounding, faded in.
+  hum(freqs, volume) {
+    const c = this.ctx,
+      gain = c.createGain()
+    gain.gain.value = 0
+    gain.gain.setTargetAtTime(volume, c.currentTime, 1.2)
+    gain.connect(this.output)
+    const oscs = freqs.map((freq) => {
+      const osc = c.createOscillator()
+      osc.frequency.value = freq
+      osc.connect(gain)
+      osc.start()
+      return osc
+    })
+    return { gain, oscs }
+  }
   unlock() {
     if (!this.on) return
     try {
@@ -57,6 +95,7 @@ export class Sounds {
     if (!this.on) {
       this.flow(0)
       this.ambientWeather('calm', 0)
+      this.mood('')
     }
   }
   toggleHaptics() {
@@ -205,6 +244,12 @@ export class Sounds {
         )
       }
   }
+  // Two soft knocks of the latch, then a short creak of the hinge.
+  door() {
+    this.tone(130, 0.07, 80, 0.07, 0, 'triangle')
+    this.tone(110, 0.09, 70, 0.06, 0.11, 'triangle')
+    this.tone(380, 0.32, 520, 0.018, 0.22, 'sawtooth')
+  }
   flush() {
     if (!this.on || this.ctx?.state !== 'running') return
     const c = this.ctx,
@@ -248,6 +293,7 @@ export class Sounds {
       click.source.start(t, Math.random(), 0.06)
       this.tone(760, 0.08, 1180, 0.075, 0, 'triangle')
     }
+    if (event === 'door') this.door()
     if (event === 'flush') this.flush()
     if (event === 'drink') {
       this.tone(560, 0.16, 1040, 0.075)

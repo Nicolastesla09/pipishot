@@ -3,6 +3,7 @@ import { quakeAccel, quakeJiggle, lidClosed } from './hazards.js'
 import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
 import { bossTremble } from './boss.js'
 import { urinalOf, porcelain } from './urinal.js'
+import { MATERIALS, impact, levelFixture } from './fixtures.js'
 export const STEP = 1 / 120
 export const G = 9.81
 export const TANK = 200
@@ -23,7 +24,10 @@ const ARCADE_DIMS = { oy: ORIGIN.y, rim: RIM, kx: 1, ky: 1, drain: HALF }
 const realDims = new Map()
 // level.opening is the bowl opening and level.drain the part of it that counts, both in metres.
 export function dimsOf(level) {
-  if (!level?.reality) return ARCADE_DIMS
+  if (!level?.reality) {
+    const f = levelFixture(level)
+    return f ? fixtureDims(f) : ARCADE_DIMS
+  }
   if (level.urinal) return urinalDims(level.urinal, level.drain)
   const opening = level.opening || 0.36,
     drain = level.drain || opening
@@ -33,6 +37,16 @@ export function dimsOf(level) {
     const rim = REAL_RIM_M / REAL_M
     d = { oy: REAL_RELEASE_M / REAL_M, rim, kx: opening / 2 / REAL_M / HALF, ky: rim / RIM, drain: drain / 2 / REAL_M }
     realDims.set(key, d)
+  }
+  return d
+}
+// A fixture: `rim` is the height of its mouth, `floor` where the water collects in it.
+const fixtureDimsCache = new Map()
+function fixtureDims(f) {
+  let d = fixtureDimsCache.get(f.id)
+  if (!d) {
+    d = { ...ARCADE_DIMS, rim: f.aim[1], floor: f.sump[1], aim: f.aim, top: f.top }
+    fixtureDimsCache.set(f.id, d)
   }
   return d
 }
@@ -545,7 +559,8 @@ function contact(x, y, dx, dy, scale, add, profile = CERAMIC_PROFILES.classic) {
 // A urinal. x is relative to the drain hole (widened with level.scale like the bowl). The porcelain is
 // solid from both sides; only what comes down through the hole counts; behind it is the wall.
 function urinal(x, y, dx, dy, dims, scale, add) {
-  for (const run of dims.porcelain) {
+  for (let r = 0; r < dims.porcelain.length; r++) {
+    const run = dims.porcelain[r]
     for (let i = 1; i < run.length; i++) {
       const [x1, y1] = run[i - 1],
         [x2, y2] = run[i]
@@ -558,7 +573,8 @@ function urinal(x, y, dx, dy, dims, scale, add) {
       if (t < 0 || t > 1 || u < 0 || u > 1) continue
       const side = cross < 0 ? 1 : -1,
         length = Math.hypot(sx * scale, sy)
-      add({ t, nx: (side * sy) / length, ny: (-side * sx * scale) / length, type: 'rim' })
+      // Which stretch it struck, for the wet streak drawn there.
+      add({ t, nx: (side * sy) / length, ny: (-side * sx * scale) / length, type: 'rim', run: r, seg: i, u })
     }
   }
   if (dy < 0 && y >= dims.floor && y + dy <= dims.floor) {
@@ -567,6 +583,41 @@ function urinal(x, y, dx, dy, dims, scale, add) {
   }
   const { wall } = dims
   if (x < wall && x + dx >= wall) add({ t: (wall - x) / dx, nx: -1, ny: 0, type: 'wall' })
+}
+
+// A fixture. x is relative to the middle of its mouth, like the toilet's. Its walls are solid from both
+// sides: a hit on the inside (or on the water in it) is caught, one on the outside is a miss.
+function fixtureContact(x, y, dx, dy, f, scale, add) {
+  run(x, y, dx, dy, f.outer, scale, add, false)
+  run(x, y, dx, dy, f.inner, scale, add, true)
+  const pool = f.pool
+  if (pool && dy < 0 && y >= pool[0][1] && y + dy <= pool[0][1]) {
+    const t = (pool[0][1] - y) / dy,
+      at = x + dx * t
+    if (at >= pool[0][0] && at <= pool[1][0]) add({ t, nx: 0, ny: 1, type: 'water', fix: 'pool' })
+  }
+}
+function run(x, y, dx, dy, pts, scale, add, inside) {
+  for (let i = 1; i < pts.length; i++) {
+    const x1 = pts[i - 1][0],
+      y1 = pts[i - 1][1]
+    const sx = pts[i][0] - x1,
+      sy = pts[i][1] - y1,
+      cross = dx * sy - dy * sx
+    if (Math.abs(cross) < 1e-12) continue
+    const t = ((x1 - x) * sy - (y1 - y) * sx) / cross
+    const u = ((x1 - x) * dy - (y1 - y) * dx) / cross
+    if (t < 0 || t > 1 || u < 0 || u > 1) continue
+    const side = cross < 0 ? 1 : -1,
+      length = Math.hypot(sx * scale, sy)
+    const hit = { t, nx: (side * sy) / length, ny: (-side * sx * scale) / length, type: inside ? 'water' : 'rim' }
+    if (inside) {
+      hit.fix = 'wall'
+      hit.seg = i
+      hit.u = u
+    }
+    add(hit)
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -847,8 +898,14 @@ export function fly(d, level, time, player, windScale = 1) {
   const { kx, ky } = dims
   const h = dims.rim + (level.lift || 0)
   const profile = ceramicFor(level.toilet)
+  const fixture = levelFixture(level)
   if (level.urinal) urinal(rel, y, mx, dy, dims, scale, add)
-  else if (rel > -0.95 && rel < 1.3) {
+  else if (fixture) {
+    const lift = level.lift || 0
+    if (rel > fixture.minX - 0.3 && rel < fixture.maxX + 0.3 && Math.min(d.y, y) <= lift + fixture.top + 0.1)
+      fixtureContact(rel, y - lift, mx, dy, fixture, scale, add)
+    if (lift) add(box(rel, y, mx, dy, -0.73, 1.05, lift, 'base'))
+  } else if (rel > -0.95 && rel < 1.3) {
     const top = LID_Y + (level.lift || 0)
     if (dy < 0 && y >= top && d.y <= top && lidClosed(level, time)) {
       const t = (top - y) / dy
@@ -919,9 +976,65 @@ export function predict(
       continue
     }
     if (i % 3 === 2 || hit) path.push({ x: d.x, y: d.y })
-    if (hit) return { path, type: hit.type, age: d.age, bounces: d.bounces || 0 }
+    if (hit) {
+      const result = { path, type: hit.type, age: d.age, bounces: d.bounces || 0 }
+      // On a fixture: what it struck, for working out how much of the stream stays in.
+      if (hit.fix) result.hit = { ...hit, vx: d.vx, vy: d.vy }
+      return result
+    }
   }
   return { path, type: 'out', age: d.age, bounces: d.bounces || 0 }
+}
+
+// What one parcel does where it lands on a fixture: the drops that fly off, ready to be flown, and
+// the volumes that soak in and stay on the wall. They add up to the parcel's own volume.
+export function fixtureSplash(level, d, hit, rand, max = 4) {
+  const mat = hit.fix === 'pool' ? MATERIALS.water : MATERIALS[levelFixture(level).material]
+  const vol = d.vol ?? 1
+  // A splashed drop coming down again is too slow to splash a second time.
+  const out = d.sec
+    ? { absorbed: 0, film: 1, drops: [], theta: 0 }
+    : impact(d.vx, d.vy, hit.nx, hit.ny, mat, rand, mat.film, max)
+  return {
+    mat,
+    theta: out.theta,
+    absorbed: vol * out.absorbed,
+    film: vol * out.film,
+    drops: out.drops.map((s, i) => ({
+      x: d.x + hit.nx * 0.012,
+      y: d.y + hit.ny * 0.012,
+      vx: s.vx,
+      vy: s.vy,
+      age: 0,
+      sec: true,
+      vol: vol * s.share,
+      id: (d.id || 0) * 4 + i,
+      bounces: d.bounces || 0,
+      launchAngle: d.launchAngle,
+    })),
+  }
+}
+
+// The share of one parcel, fired from a standstill, that a fixture would keep: the parcel is flown to
+// its landing and the drops it throws are flown after it.
+export function catchShare(level, time, angle, power, stamina, rand, player, swayScale = 1, speed = 1) {
+  const d = launch(angle, power, stamina, 0, level, time, swayScale, speed)
+  const flight = (drop, t) => {
+    for (let i = 0; i < 540; i++, t += STEP) {
+      const hit = fly(drop, level, t, player)
+      if (hit && !hit.bounced) return [hit, t + STEP]
+    }
+    return [null, t]
+  }
+  const [hit, landed] = flight(d, time)
+  if (!hit?.fix) return { share: 0, theta: 0, type: hit?.type || 'out' }
+  const out = fixtureSplash(level, d, hit, rand)
+  let share = out.absorbed + out.film
+  for (const drop of out.drops) {
+    const [next] = flight(drop, landed)
+    if (next?.fix) share += drop.vol
+  }
+  return { share, theta: out.theta, type: 'water' }
 }
 
 // The drop the read-out follows: one drop from launch until it leaves game.drops, then the newest

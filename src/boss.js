@@ -20,6 +20,68 @@ export const CALM_TIME = 0.5 // and takes this long to turn back
 export const ENTRANCE_TIME = 1.7 // seconds to walk from the door to his urinal
 
 const schedules = new Map()
+// Visit stages (level.boss.kind = 'visit'): he walks in, stops behind the stickman and asks one thing.
+export const VISIT_BLOCK = 4 // seconds the stickman cannot fire
+export const VISIT_WALK = 1.4 // from the door to the stickman, and back
+export const VISIT_HELLO = 4.1 // from the door to the question: time for the stickman to greet him
+export const VISIT_NOD = 0.8 // the goodbye, before he turns for the door
+const FIRST_VISIT = 3 // the door opens
+const VISIT_GAP = 7 // at least this long between two visits
+// level.boss.who: 0-3 bosses, 4 a colleague, then these (art/scenes/man-<who> draws each).
+export const IDEAD = 6 // Mr. Idead, team leader
+export const IT_MAN = 7
+export const CARETAKER = 5
+// The IT man's four lines: the first after this long, then one by one.
+export const IT_SILENCE = 1
+export const IT_STEP = 0.9
+export const BLOCK_ME = IT_SILENCE + 3 * IT_STEP
+export const roleOf = (person) =>
+  person === IDEAD ? 'Idead' : person === IT_MAN ? 'It' : person === CARETAKER ? 'Caretaker' : person >= 4 ? 'Colleague' : 'Boss'
+
+export const visitOf = (boss) => ({ ...boss, kind: 'visit' })
+export const personOf = (boss) => boss.who ?? boss.variant ?? 0
+
+export function visitSchedule(boss) {
+  return Array.from({ length: (boss.level || 1) >= 3 ? 2 : 1 }, (_, i) => {
+    const door = FIRST_VISIT + i * (VISIT_HELLO + VISIT_BLOCK + VISIT_GAP)
+    const stop = door + VISIT_HELLO,
+      free = stop + VISIT_BLOCK,
+      // The IT man leaves as soon as he has blocked himself, without a goodbye.
+      turn = free + (personOf(boss) === IT_MAN ? 0.2 : VISIT_NOD)
+    return { index: i, door, stop, free, turn, gone: turn + VISIT_WALK }
+  })
+}
+
+// A visit stage's clock leaves as much firing time as the same boss's glances would.
+export function visitClock(boss, glanceClock) {
+  const watched = bossSchedule({ ...boss, variant: boss.variant % glances.length })
+    .reduce((sum, [start, end]) => sum + end - start, 0)
+  const visits = visitSchedule(boss)
+  // And never so short that the last visit is cut off.
+  return Math.ceil(Math.max(glanceClock - watched + visits.length * VISIT_BLOCK, visits.at(-1).free + 2) * 10) / 10
+}
+
+const clamp01 = (k) => Math.min(1, Math.max(0, k))
+function visitState(boss, time) {
+  const v = visitSchedule(boss).find((v) => time >= v.door && time < v.gone + 0.3)
+  const state = { entrance: 1, visit: v || null, phase: 'away', looking: false, until: 0, warning: false, door: 0 }
+  if (!v) return state
+  state.phase = time < v.stop ? 'in' : time < v.turn ? 'stay' : time < v.gone ? 'out' : 'away'
+  state.looking = time >= v.stop && time < v.free
+  state.until = state.looking ? v.free : 0
+  state.warning = state.phase === 'in'
+  const k = (time - v.door) / VISIT_WALK
+  state.door = time < v.stop ? clamp01(Math.min(k / 0.15, 1 - (k - 0.6) / 0.3))
+    : time < v.turn ? 0 : clamp01(Math.min((time - v.turn - 0.6) / 0.4, 1 - (time - v.gone) / 0.3))
+  return state
+}
+
+// The next moment small talk must be over by: he turns round, or a visitor comes through the door.
+export function nextAsk(boss, time) {
+  const starts = boss.kind === 'visit' ? visitSchedule(boss).map((v) => v.door) : bossSchedule(boss).map(([s]) => s)
+  return starts.find((s) => s > time) ?? Infinity
+}
+
 export function bossSchedule({ variant, level = 1 }) {
   const key = variant + ':' + level
   let list = schedules.get(key)
@@ -40,7 +102,8 @@ const ease = (k) => k * k * (3 - 2 * k)
 // How far round he is: 0 facing his urinal, 1 facing the player.
 export function bossTurn(boss, time) {
   let turn = 0
-  for (const [start, end] of bossSchedule(boss)) {
+  const turns = boss.kind === 'visit' ? visitSchedule(boss).map((v) => [v.stop, v.free]) : bossSchedule(boss)
+  for (const [start, end] of turns) {
     if (time >= start - WARNING_TIME && time < start) turn = Math.max(turn, 1 - (start - time) / WARNING_TIME)
     else if (time >= start && time < end) turn = 1
     else if (time >= end && time < end + CALM_TIME) turn = Math.max(turn, 1 - (time - end) / CALM_TIME)
@@ -48,8 +111,20 @@ export function bossTurn(boss, time) {
   return ease(turn)
 }
 
+// Gossip is hard not to overhear: how far the stickman's ear is out (0..1), and whether it is the big one.
+export function eavesdrop(boss, time) {
+  if (boss?.kind !== 'visit') return null
+  const person = personOf(boss)
+  const big = person === IT_MAN
+  if (!big && !['Colleague', 'Caretaker'].includes(roleOf(person))) return null
+  const k = Math.max(0, ...visitSchedule(boss).map((v) => clamp01(Math.min(time - v.stop, v.free - time) / 0.3 + 0.01)
+    * (time >= v.stop && time < v.free ? 1 : 0)))
+  return k ? { k, big } : null
+}
+
 export function bossState(boss, time) {
   if (!boss) return null
+  if (boss.kind === 'visit') return visitState(boss, time)
   const schedule = bossSchedule(boss)
   const watching = schedule.find(([start, end]) => time >= start && time < end)
   return {
@@ -69,6 +144,10 @@ export function bossTremble(level, time) {
   const seed = Math.imul((level.tremble | 0) ^ 0x2545f491, 2654435761) >>> 0
   const p = ((seed & 0xffff) / 0x10000) * 2 * Math.PI,
     q = ((seed >>> 16) / 0x10000) * 2 * Math.PI
-  const amplitude = TREMBLE_CALM + (TREMBLE_WATCHED - TREMBLE_CALM) * bossTurn(level.boss, time)
+  // A visitor only unnerves him while he is in the room.
+  const present = level.boss.kind !== 'visit' ? 1
+    : Math.max(0, ...visitSchedule(level.boss).map((v) => clamp01(Math.min(time - v.door, v.gone - time) / 0.3)))
+  if (!present) return 0
+  const amplitude = present * (TREMBLE_CALM + (TREMBLE_WATCHED - TREMBLE_CALM) * bossTurn(level.boss, time))
   return amplitude * (0.62 * Math.sin(33 * time + p) + 0.38 * Math.sin(53 * time + q))
 }

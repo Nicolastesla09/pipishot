@@ -12,6 +12,7 @@ import {
   total,
   characterLevel,
   resetRun,
+  rememberStage,
   canRevive,
   retryRun,
   reloadPenalty,
@@ -35,7 +36,9 @@ import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
 import { pickChatter } from './character.js'
 import { langMenu } from './langmenu.js'
-import { detectLang, normalizeLang, t, weatherMeta, formatNumber } from './i18n.js'
+import { preload, sceneNames } from './scenes.js'
+import { starterLevel, finishStarter, STARTER_STAGES, STARTER_DONE, COACH_SECONDS } from './starter.js'
+import { detectLang, normalizeLang, t, weatherMeta, formatNumber, fixtureName } from './i18n.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -153,7 +156,17 @@ function applyLangUI() {
     zFit.textContent = z.mode === 'fit' ? t(lang, 'zoomFit') : z.percent + '%'
     zFit.setAttribute('aria-pressed', z.mode === 'fit')
   }
-  if (game) {
+  $('skipStarter').textContent = t(lang, 'starterSkip')
+  $('skipStarter').hidden = game?.starter === undefined || data.starter === STARTER_DONE
+  $('notice').classList.toggle('coach', game?.starter !== undefined)
+  if (game?.starter !== undefined) {
+    const pill = t(lang, 'starterPill', { n: game.starter + 1 })
+    $('runScore').textContent = pill
+    $('runStreak').hidden = true
+    $('runBadge').setAttribute('aria-label', pill)
+    $('angle').setAttribute('aria-valuetext', t(lang, 'angleUnit', { n: game.angle }))
+    $('power').setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: game.power }))
+  } else if (game) {
     const score = data.run?.score || 0
     const streak = data.run?.streak || 0
     $('runScore').textContent = t(lang, 'runBadge', { score: formatNumber(score, lang) })
@@ -331,6 +344,11 @@ function updateStageHUD() {
   const block = active ? game.shotBlock : ''
   if (block && trigger != null) releaseToFire = true
   const waiting = !!block
+  // Say why he has stopped, while he is busy overhearing.
+  if (block === 'eavesdropWait' && game.noticeEnd === undefined) {
+    $('notice').textContent = t(lang, block)
+    game.noticeEnd = game.time + 3.8
+  }
   const fireKey = waiting ? 'fireWait' : releaseToFire && active ? 'fireRelease' : 'fire'
   const fireLabel = t(lang, fireKey)
   if (fireLabel !== lastFire) {
@@ -414,7 +432,7 @@ function triggerSupport() {
 function drink() {
   if (paused || game.ended || game.spent === TANK) return
   const used = game.drink()
-  if (used) {
+  if (used && game.starter === undefined) {
     setBottles(data.run, game.bottleTypes)
     save()
   }
@@ -533,14 +551,28 @@ function realityBanner() {
   const el = $('realityBanner')
   clearTimeout(bannerTimer)
   el.hidden = true
-  if (!game.level.reality || game.mop) return
+  if (!game.level.reality || game.mop || game.starter !== undefined) return
   const boss = !!game.level.boss
   el.classList.toggle('boss', boss)
-  el.querySelector('b').textContent = t(lang, boss ? 'bossProTitle' : 'realityCheck')
+  const title = game.level.boss?.kind === 'visit' ? 'visitProTitle' : 'bossProTitle'
+  el.querySelector('b').textContent = t(lang, boss ? title : 'realityCheck')
   el.querySelector('span').textContent = t(lang, boss ? 'bossProMode' : 'realityScale')
   el.querySelector('em').textContent = t(lang, 'realityBonus')
+  // A slim toast right under the HUD, so the men's room stays in view.
+  const under = Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom || 0))
+  el.style.top = Math.round(under + 4) + 'px'
+  el.classList.remove('beside')
+  el.style.maxWidth = ''
   void el.offsetWidth // restart the animation
   el.hidden = false
+  // On a short landscape screen there is no height to spare: it sits in the HUD row, after the chips.
+  if (innerHeight <= 560 && innerWidth > innerHeight) {
+    const row = $('env-hud').getBoundingClientRect()
+    const used = Math.max(0, ...[...$('env-hud').children].map((chip) => chip.getBoundingClientRect().right))
+    el.classList.add('beside')
+    el.style.maxWidth = Math.floor(row.right - used - 8) + 'px' // long wording wraps to two rows
+    el.style.top = Math.round(row.top) + 'px'
+  }
   bannerTimer = setTimeout(() => (el.hidden = true), 2800)
 }
 
@@ -562,18 +594,67 @@ function updateQuakeHUD() {
   el.innerHTML = '<i>' + icon('quake') + '</i><span>' + label + '</span>'
 }
 
-function start(index, keepToilet = false, mop = false, startPaused = false) {
+// Local testing only: #fixture=trough puts every arcade stage on that fixture.
+const testFixture = () =>
+  ['localhost', '127.0.0.1'].includes(location.hostname)
+    ? new URLSearchParams(location.hash.slice(1)).get('fixture')
+    : null
+
+// For trying visit stages: #visit or #visit=6 (who drops by), on localhost only.
+function visitFromHash() {
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return undefined
+  const found = location.hash.match(/^#visit(?:=([0-7]))?$/)
+  return found ? (found[1] === undefined ? true : Number(found[1])) : undefined
+}
+
+// Play Starter step `starter` instead of a campaign stage. Nothing it does reaches the career.
+const startStarter = (step, startPaused = false) => start(step, false, false, startPaused, step)
+// The stage that comes now: the next Starter step while one is left, else the run's own.
+const startNext = () => (data.starter < STARTER_DONE ? startStarter(data.starter) : start(data.run.round || 0, false))
+const starterLosses = [0, 0, 0]
+let lastFlow = -Infinity
+function skipStarter() {
+  // Never while the stream runs, or right after: the finger may be aiming for Fire.
+  if (trigger !== null || game.firing || performance.now() - lastFlow < 600) return
+  audio.play('click')
+  leaveStarter()
+}
+function leaveStarter(startPaused = false) {
+  finishStarter(data, { skipped: true })
+  save()
+  start(data.run.round || 0, false, false, startPaused)
+}
+// A signed-in player with a world score has nothing to practise: move on, at once if he has not
+// fired, else when this step is over.
+async function leaveStarterIfRanked() {
+  const id = account.id
+  const board = await fetchRank(data.pid, undefined, id)
+  if (account?.id !== id || data.starter === STARTER_DONE || !(board?.myScore > 0)) return
+  if (game?.starter === undefined || game.ended || game.spent || game.supportActive) {
+    finishStarter(data, { skipped: true })
+    save()
+    applyLangUI()
+    if (currentDialog) show(currentDialog, true)
+    return
+  }
+  const dialog = currentDialog
+  leaveStarter(paused)
+  if (dialog) show(dialog)
+}
+
+function start(index, keepToilet = false, mop = false, startPaused = false, starter = undefined) {
   disarmNewRun()
   guestOffer = null
   $('notice').textContent = ''
   stop()
   if (modal.open) modal.close()
   document.activeElement?.blur()
-  const nextRoom = levelAt(index, data.seed, lang, data.run.orderVersion, data.run.day).room
+  const practice = starter !== undefined
+  const planned = practice ? starterLevel(starter, lang) : levelAt(index, data.seed, lang, data.run.orderVersion, data.run.day)
   const toilet =
-    mop?.toilet || (keepToilet && lastToilet
+    mop?.toilet || planned.toiletId || (keepToilet && lastToilet
       ? lastToilet
-      : toiletForRoom(nextRoom, lastToilet))
+      : toiletForRoom(planned.room, lastToilet))
   lastToilet = toilet
   game = new Game(index, !matchMedia('(prefers-reduced-motion: reduce)').matches, toilet, {
     seed: data.seed,
@@ -586,11 +667,28 @@ function start(index, keepToilet = false, mop = false, startPaused = false) {
     supports: data.run.supports,
     streak: data.run.streak,
     mop,
+    fixture: testFixture(),
+    // Every step starts with the same full pockets, and nobody drops by while he learns.
+    ...(practice && { starter, bottles: undefined, bottleTypes: undefined, supports: undefined, streak: 0 }),
+    visit: practice ? undefined : visitFromHash(),
   })
+  // Stuck twice on a step: the whole aim line comes on by itself, free.
+  if (practice && starterLosses[starter] >= 2) game.supportActive = true
   game.feedback = (event) => {
     audio.play(event)
   }
   stage = { supports0: game.supports, retried: !!data.run.retried }
+  if (!practice) {
+    rememberStage(data, game.level, toilet)
+    save()
+    // This stage's pictures, if the preload has not fetched them, then the next one's while he plays.
+    const next = levelAt(index + 1, data.seed, lang, data.run.orderVersion, data.run.day)
+    for (const name of [...sceneNames(game.level), ...sceneNames(next)]) preload(name)
+  } else if (starter === STARTER_STAGES - 1) {
+    // The real first stage comes next.
+    const first = levelAt(data.run.round || 0, data.seed, lang, data.run.orderVersion, data.run.day)
+    for (const name of sceneNames(first)) preload(name)
+  }
   paused = startPaused
   drag = null
   currentDialog = null
@@ -632,9 +730,17 @@ function goalHints() {
   if (game.noticeEnd !== undefined) return
   const goal = game.level.goals[0]
   let note, seconds
-  if (!game.goalTold) {
+  if (!game.goalTold && game.starter !== undefined) {
     game.goalTold = true
-    note = t(lang, game.level.urinal ? 'goalNoteDrain' : 'goalNote', { goal })
+    const keys = !matchMedia('(pointer: coarse)').matches
+    note = t(lang, ['starterCoach1' + (keys ? 'Keys' : ''), 'starterCoach2', 'starterCoach3'][game.starter], { goal })
+    seconds = COACH_SECONDS
+  } else if (!game.goalTold) {
+    game.goalTold = true
+    const fixture = game.level.fixture
+    note = fixture
+      ? t(lang, 'goalNoteFixture', { goal, name: fixtureName(fixture, lang) })
+      : t(lang, game.level.urinal ? 'goalNoteDrain' : 'goalNote', { goal })
     seconds = 4
   } else if (!game.halfTold && game.spent >= TANK / 2) {
     game.halfTold = true
@@ -648,6 +754,8 @@ function goalHints() {
 
 // Retry the current stage: same stage and toilet, inventory as it is now, streak lost.
 function retryStage() {
+  // A Starter step is simply played again.
+  if (game.starter !== undefined) return startNext()
   const res = retryRun(data, game)
   if (!res.ok) {
     $('notice').textContent = t(lang, res.reason === 'ended' ? 'retryEndedNote' : 'retryUsedNote')
@@ -730,6 +838,7 @@ function stop() {
   game?.tap(false)
   audio.flow(0)
   audio.rumble(0)
+  audio.mood('')
   fire.classList.remove('held')
 }
 
@@ -1082,7 +1191,7 @@ function action(name) {
   if (AUTH_REQUIRED && accountGate?.open) return
   if ((name === 'sign-out' || name === 'delete-account') && !account) return
   if (currentDialog === 'result' && modal.classList.contains('settling') &&
-    ['next', 'revive', 'newrun', 'ranking'].includes(name)) return
+    ['next', 'revive', 'newrun', 'ranking', ...(game.starter === undefined ? [] : ['retry'])].includes(name)) return
   audio.play('click')
   if (name.startsWith('lang:')) {
     setLanguage(name.slice(5))
@@ -1111,7 +1220,11 @@ function action(name) {
     case 'retry':
       retryStage()
       break
+    case 'skip-starter':
+      leaveStarter()
+      break
     case 'newrun':
+      if (game.starter !== undefined && data.starter < STARTER_DONE) break
       if (currentDialog === 'pause') confirmNewRun(startNewRun)
       else if (currentDialog === 'result' && canRevive(data, game)) confirmNewRun(endOrRestart)
       else endOrRestart()
@@ -1190,7 +1303,11 @@ function action(name) {
       resume()
       break
     case 'next':
-      start(data.run.round, false)
+      // A guest who has just cleared the last step is asked to sign in, with stage 1 waiting.
+      if (accountGate && !account && game.starter === STARTER_STAGES - 1 && game.rating) {
+        start(data.run.round, false, false, true)
+        showAccountGate('starter')
+      } else startNext()
       break
   }
 }
@@ -1225,6 +1342,7 @@ $('support').onclick = (e) => {
 }
 for (const id of ['ranking', 'sound', 'pause']) $(id).onclick = () => action(id)
 $('mop').onclick = pressMop
+$('skipStarter').onclick = skipStarter
 $('runBadge').onclick = () => action('ranking')
 $('srBadge').onclick = () => action('ranking')
 modal.addEventListener('cancel', (e) => {
@@ -1430,7 +1548,7 @@ document.addEventListener('keyup', (e) => {
 })
 function loseFocus() {
   if (!game) return
-  if (!paused && (game.firing || game.drops.length || game.level.move || game.level.timeLimit || game.mop)) show('pause')
+  if (!paused && (game.firing || game.drops.length || game.spray.length || game.level.move || game.level.timeLimit || game.mop)) show('pause')
   game.interruptStream()
   stop()
   drag = null
@@ -1460,7 +1578,26 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) flushAttempt()
 })
 
+// A finished Starter step: the points are only shown, on a copy of the career.
+function finishPractice() {
+  const step = game.starter
+  if (game.rating) {
+    starterLosses[step] = 0
+    const copy = structuredClone(data)
+    copy.run.round = 0
+    game.score = recordWin(copy, game, lang)
+    if (data.starter === step) {
+      if (step === STARTER_STAGES - 1) finishStarter(data)
+      else data.starter++
+      save()
+    }
+  } else starterLosses[step]++
+  audio.play(game.rating ? 'win' : 'lose')
+  show('result')
+}
+
 function finish() {
+  if (game.starter !== undefined) return finishPractice()
   data.run.active = false
   game.sr = recordSr(data, {
     level: game.level,
@@ -1530,7 +1667,7 @@ function govern(now, dt) {
 // used) and keep the saved inventory current, so a reload cannot be used as a free retry.
 function syncActiveRun(now) {
   const run = data.run
-  if (game.ended || game.mop || game.cleared) return
+  if (game.ended || game.mop || game.cleared || game.starter !== undefined) return
   let dirty = false
   if (!run.active) {
     if (game.spent <= 0 && !game.supportActive && !game.level.timeLimit) return
@@ -1563,6 +1700,7 @@ function frame(now) {
   // A near miss at the rim on a Reality Check stage plays in slow motion.
   accumulator += Math.min(0.1, (now - last) / 1000) * (game.slowmo && game.motion ? SLOWMO : 1)
   last = now
+  if (game.firing) lastFlow = now
   if (!paused) {
     while (accumulator >= STEP) {
       game.step()
@@ -1574,6 +1712,7 @@ function frame(now) {
     updateEnvHUD(false)
     if (!game.firing) fire.classList.remove('held')
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
+    audio.mood(game.ended ? '' : game.level.mood)
     draw(game)
     if (game.mop && data.run.cleaning && game.mop.done !== data.run.cleaning.done) {
       data.run.cleaning.done = game.mop.done
@@ -1606,6 +1745,8 @@ const accountCopy = {
     checking: 'Checking your session…', logout: 'Sign out', delete: 'Delete Pew Shot account',
     deleteHelp: 'This deletes your Pew Shot profile, sessions and posted scores. Your Google account and this device’s game progress stay intact.',
     verifyDelete: 'Verify with Google to delete', cancel: 'Cancel',
+    starterTitle: 'Starter cleared!', starterText: 'Sign in to save your score and race in the world ranking.',
+    starterGift: '+1 drink, +1 aim support for your first run', starterPlay: 'Keep playing without saving',
   },
   es: {
     login: 'Inicia sesión en Pew Shot', name: 'Ponle nombre a tu personaje', retry: 'Reintentar',
@@ -1614,6 +1755,8 @@ const accountCopy = {
     checking: 'Comprobando tu sesión…', logout: 'Cerrar sesión', delete: 'Eliminar cuenta de Pew Shot',
     deleteHelp: 'Se eliminarán tu perfil, tus sesiones y tus puntuaciones publicadas en Pew Shot. Conservarás tu cuenta de Google y tu progreso en este dispositivo.',
     verifyDelete: 'Verificar con Google para eliminar', cancel: 'Cancelar',
+    starterTitle: '¡Práctica superada!', starterText: 'Inicia sesión para guardar tu puntuación y competir en la clasificación mundial.',
+    starterGift: '+1 bebida, +1 ayuda de puntería para tu primera partida', starterPlay: 'Seguir sin guardar',
   },
   zh: {
     login: '登录 Pew Shot', name: '给你的火柴人起个名', retry: '重试',
@@ -1622,6 +1765,8 @@ const accountCopy = {
     checking: '正在检查登录状态…', logout: '退出登录', delete: '删除 Pew Shot 账号',
     deleteHelp: '将删除你在 Pew Shot 的资料、登录状态和已发布的成绩。你的 Google 账号和本机游戏进度不受影响。',
     verifyDelete: '通过 Google 验证后删除', cancel: '取消',
+    starterTitle: '新手关通过！', starterText: '登录即可保存成绩，冲击世界排行榜。',
+    starterGift: '首局赠送：饮料 +1，瞄准辅助 +1', starterPlay: '不保存，继续玩',
   },
 }
 const authText = key => accountCopy[lang][key]
@@ -1682,6 +1827,12 @@ function showAccountGate(mode, error = false) {
       claimContext +
       googleSlot + errorText + retryBtn +
       '<button type="button" class="stepped gate-ghost" data-auth="cancel">' + t(lang, 'playGuest') + '</button>',
+    starter:
+      '<h2 id="authTitle">' + authText('starterTitle') + '</h2>' +
+      '<p class="gate-help">' + authText('starterText') + '</p>' +
+      '<p class="gate-context">' + authText('starterGift') + '</p>' +
+      googleSlot + errorText + retryBtn + langSlot +
+      '<button type="button" class="stepped gate-ghost" data-auth="play">' + authText('starterPlay') + '</button>',
     name:
       '<h2 id="authTitle">' + authText('name') + '</h2>' +
       '<form class="name-form gate-form"><label for="firstNickname">' + t(lang, 'worldName') + '</label>' +
@@ -1713,7 +1864,7 @@ function showAccountGate(mode, error = false) {
     }, { align: 'center' }).sync(lang)
   }
   syncModalClasses()
-  if (mode === 'title' || mode === 'login' || mode === 'verify-delete') {
+  if (mode === 'title' || mode === 'login' || mode === 'starter' || mode === 'verify-delete') {
     const purpose = mode === 'verify-delete' ? account?.id : undefined
     googleButton($('googleButton'), lang, result => {
       if (result.error !== undefined) {
@@ -1788,6 +1939,7 @@ function enterAccount(next, { silent = false } = {}) {
   else if (!runOwner || runOwner === 'guest') runOwner = account.id
   guestOffer = null
   save()
+  if (data.starter < STARTER_DONE) leaveStarterIfRanked()
   accountTimer = setTimeout(() => {
     if (account.expiresAt <= Date.now()) showAccountGate('checking')
     checkSession()
@@ -1941,6 +2093,12 @@ accountGate?.addEventListener('submit', async e => {
 })
 
 function bootGame(startPaused = false) {
+  // Starter left to play: nothing of the run is in progress, so there is nothing to settle.
+  if (data.starter < STARTER_DONE) {
+    save()
+    startStarter(data.starter, startPaused)
+    return
+  }
   // A page that was closed or reloaded in the middle of a stage pays for it (see reloadPenalty).
   // The abandoned attempt is settled in SR first (from the accuracy it had reached), then the run
   // penalty applies as before.

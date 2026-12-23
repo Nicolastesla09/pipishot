@@ -177,7 +177,7 @@ const THEMES = {
     { every: 2, ceil: { plaster: ['#b83038', '#d6474e', '#ef6a6e'], panel: ['#f2e4c6', '#d8c49c', '#b09c74', '#7a6a48'], led: ['#ffe27a', '#fff6c8'] }, skirt: ['#c4323a', '#9a2028', '#6c141a'], skirt2: ['#aa282f', '#7c1a20'], skirtLine: '#3a080c', cap: ['#a8841e', '#ffe48a', '#e0b42e', '#fff0b0', '#a8841e'], capLine: '#5a4208' },
   ),
 }
-// Which surface each of the 20 rooms uses: metal on the spaceship, ice in the cold, planks on ships...
+// Which surface each room uses: metal on the spaceship, ice in the cold, planks on ships...
 const ROOM_THEME = {
   0: 'wood', 1: 'neon', 2: 'wood', 3: 'tile', 4: 'sandstone', 5: 'ice', 6: 'ice', 7: 'basalt', 8: 'metal', 9: 'tile',
   10: 'circus', 11: 'neon', 12: 'metal', 13: 'metal', 14: 'ice', 15: 'mossy', 16: 'wood', 17: 'neon', 18: 'metal', 19: 'metal',
@@ -187,6 +187,8 @@ Object.assign(ROOM_THEME, {
   25: 'tile', 26: 'tile', 27: 'circus', 28: 'metal', 29: 'moss',
   30: 'metal', 31: 'wood', 32: 'sandstone', 33: 'wood', 34: 'metal',
   35: 'ice', 36: 'metal', 37: 'moss', 38: 'metal', 39: 'ice', 40: 'wood', 41: 'wood', 42: 'moss',
+  43: 'metal', 44: 'metal', 45: 'wood', 46: 'sandstone', 47: 'wood', 48: 'tile',
+  49: 'wood', 50: 'wood', 51: 'wood', 52: 'tile', 53: 'tile', 54: 'tile',
 })
 export const materialOfRoom = (room) => ROOM_THEME[room] || 'tile'
 let TH = THEMES.tile

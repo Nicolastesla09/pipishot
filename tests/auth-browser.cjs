@@ -21,7 +21,7 @@ async function exercise(browser, touch) {
   })
   await page.addInitScript(() => {
     if (!localStorage.getItem('pipi-duck-1')) localStorage.setItem('pipi-duck-1', JSON.stringify({
-      seed: 145, run: { orderVersion: 2 }, bestScore: 30000, name: 'Local legacy',
+      seed: 145, starter: 3, run: { orderVersion: 2 }, bestScore: 30000, name: 'Local legacy',
       accountWorld: { id: 'fixture-a', completed: { score: 900, streak: 2 } },
     }))
   })
@@ -188,6 +188,137 @@ async function exercise(browser, touch) {
   await page.close()
 }
 
+// The end of Starter: a guest is asked to sign in once, and may walk past; an account is not.
+async function starterEnd(browser) {
+  const errors = []
+  const fresh = async ({ starter = 2, signedIn = false, myScore = 0, locale = 'en-US' } = {}) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale })
+    page.setDefaultTimeout(20000)
+    page.on('pageerror', error => errors.push(error.message))
+    let current = signedIn ? { id: 'fixture-b', name: 'Arcade', expiresAt: Date.now() + 30 * 86400000 } : null
+    await page.addInitScript(([starter]) => {
+      if (!localStorage.getItem('pipi-duck-1'))
+        localStorage.setItem('pipi-duck-1', JSON.stringify({ seed: 145, starter, sound: false, run: { orderVersion: 2 } }))
+    }, [starter])
+    await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: 'window.google={accounts:{id:{ initialize(options){this.options=options},' +
+        ' renderButton(target){const b=document.createElement("button");b.textContent="Google fixture";' +
+        'b.onclick=()=>this.options.callback({credential:"synthetic"});target.append(b)},disableAutoSelect(){} }}}',
+    }))
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname
+      if (path === '/api/auth/google') current = { id: 'fixture-b', name: 'Arcade', expiresAt: Date.now() + 30 * 86400000 }
+      const json = path === '/api/auth/session' || path === '/api/auth/google' ? { account: current }
+        : path === '/api/auth/challenge' ? { clientId: 'synthetic', nonce: 'synthetic' }
+          : { rank: 0, total: 0, top: [], myScore, projectedRank: null }
+      await route.fulfill({ json })
+    })
+    await page.clock.install()
+    await page.goto(process.env.GAME_URL || 'http://127.0.0.1:3104/')
+    await page.clock.runFor(500)
+    return page
+  }
+  const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+  const pill = page => page.locator('#runScore').textContent()
+  const mode = page => page.evaluate(() => {
+    const gate = document.querySelector('#accountGate')
+    return gate.open ? gate.dataset.mode : ''
+  })
+  // Pass the men's room: hold Fire at a known aim, resting while the boss looks.
+  const clearLast = async page => {
+    assert.equal(await pill(page), 'Starter 3/3')
+    await page.locator('#angle').fill('60')
+    await page.locator('#power').fill('66')
+    await page.evaluate(() => document.activeElement.blur())
+    const card = page.locator('dialog[data-mode=result]')
+    let held = false
+    for (let i = 0; i < 700 && !(await card.isVisible()); i++) {
+      const wait = await page.evaluate(() => document.querySelector('#wcSign').dataset.state === 'wait')
+      if (held === wait) {
+        await page.keyboard[wait ? 'up' : 'down']('Space')
+        held = !wait
+      }
+      await page.clock.runFor(100)
+    }
+    await page.keyboard.up('Space')
+    await card.waitFor()
+    await page.clock.runFor(700)
+    await page.waitForTimeout(650)
+    await page.locator('#panel [data-action=next]').click()
+    await page.clock.runFor(300)
+  }
+  const onStageOne = async (page, extra) => {
+    const data = await saved(page)
+    assert.deepEqual([data.starter, data.run.round, data.run.bottles, data.run.supports], [3, 0, extra, extra])
+    assert.equal(await mode(page), '')
+    assert.doesNotMatch(await pill(page), /Starter/)
+    // Stage 1 is running, not paused: the stream drains the tank.
+    await page.evaluate(() => document.activeElement.blur())
+    await page.keyboard.down('Space')
+    await page.clock.runFor(1500)
+    await page.keyboard.up('Space')
+    assert.notEqual((await page.locator('#tank').innerText()).trim(), '100%')
+  }
+  const gate = page => page.locator('#accountGate')
+
+  for (const way of ['button', 'escape', 'sign-in']) {
+    const page = await fresh()
+    await gate(page).locator('[data-auth=play]').click()
+    await page.clock.runFor(300)
+    await clearLast(page)
+    assert.equal(await mode(page), 'starter')
+    const text = await gate(page).innerText()
+    for (const line of [/Starter cleared!/i, /save your score/, /\+1 drink, \+1 aim support/, /Keep playing without saving/i])
+      assert.match(text, line)
+    if (way === 'button') {
+      await gate(page).locator('.lang-btn').click()
+      await gate(page).locator('[role=option][data-lang=es]').click()
+      assert.equal(await mode(page), 'starter', 'a language change keeps the card')
+      assert.match(await gate(page).innerText(), /Seguir sin guardar/i)
+      await gate(page).locator('.lang-btn').click()
+      await gate(page).locator('[role=option][data-lang=en]').click()
+      await page.clock.runFor(300)
+      if (process.env.SCREENSHOT_DIR) {
+        await page.screenshot({ path: process.env.SCREENSHOT_DIR + 'starter_signin_390x844.png' })
+        await page.setViewportSize({ width: 1280, height: 720 })
+        await page.clock.runFor(300)
+        await page.screenshot({ path: process.env.SCREENSHOT_DIR + 'starter_signin_1280x720.png' })
+      }
+      await gate(page).locator('[data-auth=play]').click()
+    } else if (way === 'escape') await page.keyboard.press('Escape')
+    else await gate(page).locator('#googleButton button').click()
+    await gate(page).waitFor({ state: 'hidden' })
+    await page.clock.runFor(300)
+    await onStageOne(page, 4)
+    if (way === 'sign-in') assert.equal((await saved(page)).runOwner, 'fixture-b')
+    await page.close()
+  }
+  // Signed in already: no card.
+  let page = await fresh({ signedIn: true })
+  await gate(page).waitFor({ state: 'hidden' })
+  await page.clock.runFor(300)
+  await clearLast(page)
+  await onStageOne(page, 4)
+  await page.close()
+  // An account with a world score has nothing to practise.
+  page = await fresh({ starter: 0, signedIn: true, myScore: 500 })
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pipi-duck-1')).starter === 3)
+  await page.clock.runFor(300)
+  await onStageOne(page, 3)
+  await page.close()
+  // Skipping shows no card.
+  page = await fresh({ starter: 0 })
+  await gate(page).locator('[data-auth=play]').click()
+  await page.clock.runFor(800)
+  await page.locator('#skipStarter').click()
+  await page.clock.runFor(300)
+  await onStageOne(page, 3)
+  await page.close()
+  assert.deepEqual(errors, [])
+  console.log('PASS Starter sign-in card and accounts')
+}
+
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
@@ -196,6 +327,7 @@ async function exercise(browser, touch) {
   try {
     await exercise(browser, false)
     await exercise(browser, true)
+    await starterEnd(browser)
   } finally {
     await browser.close()
   }

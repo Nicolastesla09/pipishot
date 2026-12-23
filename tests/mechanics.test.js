@@ -618,7 +618,7 @@ test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses
   assert.equal(reloadPenalty(mid), 'lost')
   assert.deepEqual(mid.run, {
     round: 0,
-    orderVersion: 2,
+    orderVersion: 3,
     score: 0,
     streak: 0,
     bottles: 3,

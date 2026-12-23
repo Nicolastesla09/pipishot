@@ -1,10 +1,12 @@
 import { dayKey, isDayKey, REALITY_BONUS } from './reality.js'
 import { realityTitle } from './titles.js'
 import { settledPuddles } from './liquid.js'
-import { FULL_CAMPAIGN_ORDER, TOTAL_LEVELS } from './levels.js'
+import { PLACES_ORDER, isFullCampaign, openingDeal, TOTAL_LEVELS } from './levels.js'
+import { placeKey } from './places.js'
 import { TANK } from './physics.js'
 import { cleanName, newPid, validPid } from './world.js'
 import { EVOLUTION_NAMES, drinkMeta, formatNumber, normalizeLang, t } from './i18n.js'
+import { isNewcomer, STARTER_DONE } from './starter.js'
 
 
 export const MAX_ITEMS = 5
@@ -151,7 +153,7 @@ export function allEvolutions(lang = 'en') {
 function defaultRun() {
   return {
     round: 0,
-    orderVersion: FULL_CAMPAIGN_ORDER,
+    orderVersion: PLACES_ORDER,
     score: 0,
     streak: 0,
     bottles: START_ITEMS,
@@ -187,9 +189,50 @@ export function reviveRun(data, game) {
   return { ok: true, index: game.index }
 }
 
+// What the career has shown lately, kept across runs: places ('r12', 'w5'), layouts ('l:12') and what
+// was aimed at ('t:squat', 'f:ice') and the three together ('c:r12|t|12'), the newest last, 40 of each
+// kind at most.
+export const SEEN_KEPT = 40
+const SEEN_KEY = /^(r\d{1,2}|w\d{1,2}|l:[a-z0-9-]{1,20}|[tf]:[a-z]{1,12}|c:[rw]\d{1,2}\|[a-z]{1,12}\|[a-z0-9-]{1,20})$/
+const kindOf = (key) => (/^[rw]/.test(key) ? 'place' : key[0] === 'l' ? 'layout' : key[0] === 'c' ? 'stage' : 'target')
+function trimSeen(keys) {
+  const count = {}
+  return keys.reduceRight((kept, key) => {
+    const kind = kindOf(key)
+    if ((count[kind] = (count[kind] || 0) + 1) <= SEEN_KEPT) kept.unshift(key)
+    return kept
+  }, [])
+}
+// Call when a stage starts. A retry of the stage just shown adds nothing.
+export function rememberStage(data, level, toilet) {
+  const keys = [placeKey(level)]
+  if (level.layout) keys.push('l:' + level.layout)
+  if (!level.boss) keys.push(level.fixture ? 'f:' + level.fixture : 't:' + toilet)
+  if (level.layout) keys.push(`c:${placeKey(level)}|${level.urinal || level.fixture || toilet}|${level.layout}`)
+  const seen = data.seen || []
+  const last = (kind) => [...seen].reverse().find((key) => kindOf(key) === kind)
+  data.seen = trimSeen([...seen, ...keys.filter((key) => key !== last(kindOf(key)))])
+}
+
+// Of a few seeds, the one whose opening stages the career has met least: first no stage it has played
+// (same place, target and layout), then places, layouts, and toilets and fixtures, the latest seen
+// weighing most.
+function freshSeed(seen = []) {
+  const weight = (keys) => keys.reduce((sum, key) => sum + seen.lastIndexOf(key) + 1, 0)
+  let best, least
+  for (let n = 0; n < 24; n++) {
+    const seed = Math.floor(Math.random() * 0x7fffffff) || 1
+    const opening = openingDeal(seed)
+    const score = [weight(opening.stages), weight(opening.places), weight(opening.layouts), weight(opening.targets)]
+    const at = least ? score.findIndex((v, i) => v !== least[i]) : 0
+    if (!least || (at !== -1 && score[at] < least[at])) [best, least] = [seed, score]
+  }
+  return best
+}
+
 export function resetRun(data) {
   data.run = defaultRun()
-  data.seed = Math.floor(Math.random() * 0x7fffffff) || 1
+  data.seed = freshSeed(data.seen)
   return data.run
 }
 
@@ -216,7 +259,7 @@ export function reloadPenalty(data) {
   const run = data.run
   if (!run?.active) return null
   run.active = false
-  const keepCampaign = run.orderVersion === FULL_CAMPAIGN_ORDER && run.round < TOTAL_LEVELS
+  const keepCampaign = isFullCampaign(run.orderVersion) && run.round < TOTAL_LEVELS
   if (!run.retried || keepCampaign) {
     run.streak = 0
     run.retried = true
@@ -257,7 +300,7 @@ export function career(stored) {
   const run =
     rawRun && typeof rawRun === 'object'
       ? {
-          orderVersion: rawRun.orderVersion === FULL_CAMPAIGN_ORDER ? FULL_CAMPAIGN_ORDER : 1,
+          orderVersion: isFullCampaign(rawRun.orderVersion) ? rawRun.orderVersion : 1,
           round: Math.max(0, Number.isInteger(rawRun.round) ? rawRun.round : 0),
           score: Math.max(0, Number.isSafeInteger(rawRun.score) ? rawRun.score : 0),
           streak: Math.max(0, Number.isInteger(rawRun.streak) ? rawRun.streak : 0),
@@ -292,7 +335,12 @@ export function career(stored) {
   const name = cleanName(stored?.name)
   const pid = validPid(stored?.pid) ? stored.pid : newPid()
   const realityClears = Number.isSafeInteger(stored?.realityClears) && stored.realityClears > 0 ? stored.realityClears : 0
-  return { best, records, seed, run, bestScore, bestStreak, name, pid, ...sr, attempt, realityClears }
+  const seen = trimSeen(Array.isArray(stored?.seen) ? stored.seen.filter((key) => typeof key === 'string' && SEEN_KEY.test(key)) : [])
+  // The next Starter stage to play (STARTER_DONE: none left).
+  const starter = Number.isInteger(stored?.starter) && stored.starter >= 0 && stored.starter <= STARTER_DONE
+    ? stored.starter
+    : isNewcomer(stored) ? 0 : STARTER_DONE
+  return { best, records, seed, run, bestScore, bestStreak, name, pid, ...sr, attempt, realityClears, seen, starter }
 }
 
 export const total = (data) => data.records.reduce((n, r) => n + r.points, 0)

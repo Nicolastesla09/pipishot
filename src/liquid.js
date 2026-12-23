@@ -1,4 +1,5 @@
 import { STEP, G, RIM, targetX, clamp, weatherOf, dimsOf } from './physics.js'
+import { impact, toiletSurface } from './fixtures.js'
 
 // Secondary water has its own life cycle. It can transfer volume into a
 // puddle but can never be counted a second time by the scoring system.
@@ -33,6 +34,7 @@ export const readPuddles = (list) => (Array.isArray(list) ? list : [])
   .map(({ x, volume }) => ({ x, volume, radius: puddleRadius(volume) }))
 
 function bounce(d) {
+  if (d.runoff) d.runoff = 2 // it has reached the floor
   d.y = 0.012
   d.vy = Math.abs(d.vy) * (0.12 + d.seed * 0.16)
   d.vx *= 0.18 + d.seed * 0.26
@@ -44,11 +46,18 @@ function bounce(d) {
 
 export function spill(g, d, hit, mat = null) {
   const seed = 0.5 + Math.sin(34.52 * d.id + 0.8) * 0.5
-  const bead = { x: d.x, y: d.y, vx: d.vx, vy: d.vy, seed, volume: 1, age: 0, state: 'air', trace: [] }
+  // A splashed drop carries only its own share.
+  const bead = { x: d.x, y: d.y, vx: d.vx, vy: d.vy, seed, volume: d.sec ? d.vol : 1, age: 0, state: 'air', trace: [] }
+  // A fixture: off its outside it just drips down.
+  if (g.level.fixture && hit.type === 'rim') {
+    if (g.beads.length >= 180) return
+    Object.assign(bead, { x: d.x + hit.nx * 0.025, vx: d.vx * 0.05 + hit.nx * 0.12, vy: -0.05 })
+  } else
   // A urinal: what lands inside the basin drains away; off its outside or the wall it drips down.
   if (g.level.urinal && (hit.type === 'rim' || hit.type === 'wall')) {
     if (hit.type === 'rim' && d.y >= dimsOf(g.level).floor && d.x > targetX(g.level, g.time) + dimsOf(g.level).front) return
     Object.assign(bead, { x: d.x + hit.nx * 0.025, vx: d.vx * 0.05 + hit.nx * 0.12, vy: -0.05 })
+    Object.assign(bead, { runoff: 1, from: [bead.x, bead.y] })
   } else if (hit.type === 'floor') bounce(bead)
   else if (hit.type === 'self') {
     bead.vx = 0.08 * d.vx + hit.nx * 0.27
@@ -69,11 +78,14 @@ export function spill(g, d, hit, mat = null) {
       const ry = d.vy - 2 * dot * ny
       const baseAngle = Math.atan2(ry, rx)
       const count = Math.max(1, Math.min(bounceCount, Math.round((speed / 3.4) * (1 - absorb) * bounceCount)))
+      // The way they leave follows the same impact as on the fixtures (looks only).
+      const flung = impact(d.vx, d.vy, nx, ny, toiletSurface(g.level.toilet), Math.random).drops
       for (let i = 0; i < count; i++) {
         const randA = (Math.random() - 0.5) * Math.PI * 0.78 * scatter
         const randS = 0.35 + Math.random() * 0.5
         const mag = Math.min(4.6, speed * rest * (0.22 + 0.26 * randS))
-        const ang = baseAngle + randA
+        const out = flung.length ? flung[i % flung.length] : null
+        const ang = out ? Math.atan2(out.vy, out.vx) + randA * 0.5 : baseAngle + randA
         g.beads.push({
           x: d.x + nx * 0.025,
           y: Math.max(0.03, d.y + ny * 0.025),

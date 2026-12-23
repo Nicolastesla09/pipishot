@@ -4,6 +4,55 @@ import { windAt } from './physics.js'
 import { prng } from './paint.js'
 import { drawNewRoom } from './rooms2.js'
 import { filmGrain } from './materials.js'
+import { picture } from './scenes.js'
+import { glow, shade, block } from './materials.js'
+
+// Rooms 43 and up are pictures (2160 x 1200: the back wall above row 900, the floor below), loaded on
+// demand. Until one arrives, or without the files, a painted room of the same mood stands in.
+const STAND_INS = { 43: 11, 44: 21, 45: 33, 46: 22, 47: 27, 48: 35, 49: 40, 50: 32, 51: 17, 52: 12, 53: 25, 54: 23 }
+function paintPicture(c, img, w, h, seam) {
+  // The wall keeps its proportions and covers the screen above the seam; the floor fills the rest.
+  const k = Math.max(w / 2160, seam / 900)
+  const wide = 2160 * k,
+    left = (w - wide) / 2
+  c.drawImage(img, 0, 0, 2160, 900, left, seam - 900 * k, wide, 900 * k + 1)
+  c.drawImage(img, 0, 900, 2160, 300, left, seam, wide, h - seam)
+}
+
+// Painted over the aquarium picture: lantern jellyfish and an old green diving helmet on the sill.
+function aquarium(b, w, seam) {
+  const { c } = b
+  const u = Math.max(120, Math.min(seam, w * 0.55))
+  c.lineCap = 'round'
+  for (const [x, y, r, col, lit] of [[w * 0.66, seam * 0.3, u * 0.1, '#8c4cff', '#c8a4ff'], [w * 0.5, seam * 0.47, u * 0.055, '#ff3f8e', '#ff9ac4'], [w * 0.8, seam * 0.5, u * 0.04, '#1cc8c0', '#a4fff0']]) {
+    glow(b, x, y, r * 3, col, 0.3)
+    c.strokeStyle = col
+    c.lineWidth = Math.max(1, r * 0.09)
+    c.beginPath()
+    for (let k = -3; k <= 3; k++) {
+      c.moveTo(x + k * r * 0.24, y)
+      c.bezierCurveTo(x + k * r * 0.5, y + r * 0.8, x - k * r * 0.05, y + r * 1.3, x + k * r * 0.34, y + r * (2.1 - Math.abs(k) * 0.2))
+    }
+    c.stroke()
+    c.beginPath()
+    c.moveTo(x - r, y)
+    c.bezierCurveTo(x - r, y - r * 1.35, x + r, y - r * 1.35, x + r, y)
+    c.quadraticCurveTo(x, y - r * 0.28, x - r, y)
+    c.fillStyle = b.radial(x - r * 0.3, y - r * 0.7, 0, x, y - r * 0.3, r * 1.25, lit, col, col + 'b0')
+    c.fill()
+  }
+  const x = w * 0.4,
+    r = u * 0.12,
+    y = seam - r * 0.95
+  const brass = b.linear(x - r, y - r, x + r, y + r, '#a4f0dc', '#2c9484', '#0c3c38')
+  shade(b, x + r * 0.3, seam, r * 1.5, r * 0.3, 0.55)
+  block(b, x - r * 0.95, y + r * 0.55, r * 1.9, r * 0.42, '#1c6c64', { r: r * 0.12, shadow: 0 })
+  b.oval(x, y, r * 0.82, r * 0.8, brass)
+  b.oval(x + r * 0.08, y, r * 0.44, r * 0.42, '#0c3c38')
+  b.oval(x + r * 0.08, y, r * 0.34, r * 0.32, b.radial(x - r * 0.1, y - r * 0.14, 0, x, y, r * 0.45, '#bff4ff', '#1c7c9c', '#06283c'))
+  for (const k of [-0.7, 0.7]) b.oval(x + r * k, y - r * 0.05, r * 0.15, r * 0.19, '#1c6c64', 0, '#c8e8e8', 2)
+  b.oval(x, y - r * 0.82, r * 0.2, r * 0.09, '#2c9484')
+}
 
 // Each background has its own wall-floor junction.
 // Use the same vanishing line at every window size.
@@ -12,9 +61,10 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
   b.c.fillStyle = '#245f5c'
   b.c.fillRect(0, 0, w, h)
   const seam = Math.round(floor - scale * 0.6)
-  if (room >= 4) {
-    drawNewRoom(c, w, h, seam, floor, room)
-  } else {
+  const scene = room in STAND_INS ? picture('room-' + room) : null
+  if (scene) paintPicture(c, scene, w, h, seam)
+  else if (room >= 4) drawNewRoom(c, w, h, seam, floor, STAND_INS[room] ?? room)
+  else {
     if (!img.naturalWidth) return
     const upright = !room && img.naturalHeight > img.naturalWidth
     // Source rows for each room in the atlas. Render the back wall and
@@ -33,6 +83,7 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
       c.fillStyle = ['', '#0c043633', '#5219201f', '#0719341d'][room]
       c.fillRect(0, 0, w, h)
     }
+    if (room === 3) aquarium(b, w, seam)
   }
   // HUD scrim and vignette. Photographic rooms keep their teal grade; code-painted rooms get a
   // neutral, lighter one so their own colour temperature survives.
@@ -275,8 +326,8 @@ export function sunlight(b, m, t, room, level) {
     }
 
     // Layer 3: Tumbling windborne particles (leaves in outdoor rooms, sand in desert, lint indoors)
-    const outdoorFoliage = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32, 40]).has(room)
-    const desert = room === 4 || weather === 'sandstorm'
+    const outdoorFoliage = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32, 40, 49]).has(room)
+    const desert = room === 4 || room === 46 || weather === 'sandstorm'
     const debrisCount = Math.min(10, Math.max(5, Math.round(4 + absWind * 1.1)))
     for (let i = 0; i < debrisCount; i++) {
       const sp = 0.18 + absWind * 0.075

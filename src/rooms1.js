@@ -147,28 +147,28 @@ function pine(c, x, y, h, col) {
 }
 function alpineWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#8fa2b1', '#c3cbcf', '#e3ddd2')
-  clouds(b, rnd, w, 0, S * 0.35, 14, u * 0.25, u * 0.8, '#eef0ee', 0.5)
-  const peaks = ridge(b, rnd, 0, w, S * 0.56, S * 0.3, S, '#93a5b3', { step: 0.14 })
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#1c2264', '#5c3c8c', '#cc6458')
+  clouds(b, rnd, w, 0, S * 0.35, 14, u * 0.25, u * 0.8, '#ff9c88', 0.4)
+  const peaks = ridge(b, rnd, 0, w, S * 0.56, S * 0.3, S, '#4a3a80', { step: 0.14 })
   // Snow on the far summits.
   c.save()
   path(c, [...peaks, [w, S], [0, S]], '#00000000')
   c.clip()
-  wash(b, 0, S * 0.2, w, S * 0.2, 0, S * 0.26, 0, S * 0.42, '#eef3f6d0', '#eef3f600')
+  wash(b, 0, S * 0.2, w, S * 0.2, 0, S * 0.26, 0, S * 0.42, '#ff9474e8', '#ff947400')
   c.restore()
-  wash(b, 0, S * 0.38, w, S * 0.3, 0, S * 0.38, 0, S * 0.64, '#dfe3e200', '#dfe3e2b0')
-  ridge(b, rnd, 0, w, S * 0.66, S * 0.2, S, '#6a8292', { step: 0.18 })
-  wash(b, 0, S * 0.5, w, S * 0.28, 0, S * 0.5, 0, S * 0.74, '#d2dad900', '#d2dad9a8')
-  for (const [y, hh, col, step] of [[0.78, 0.13, '#4d6672', 0.035], [0.9, 0.2, '#2e444c', 0.055]]) {
+  wash(b, 0, S * 0.38, w, S * 0.3, 0, S * 0.38, 0, S * 0.64, '#c46c8c00', '#c46c8c70')
+  ridge(b, rnd, 0, w, S * 0.66, S * 0.2, S, '#3c2c6c', { step: 0.18 })
+  wash(b, 0, S * 0.5, w, S * 0.28, 0, S * 0.5, 0, S * 0.74, '#a45c8c00', '#a45c8c58')
+  for (const [y, hh, col, step] of [[0.78, 0.13, '#155c5c', 0.035], [0.9, 0.2, '#08393c', 0.055]]) {
     for (let x = 0; x < w; x += u * rr(rnd, step * 0.6, step * 1.6)) {
       pine(c, x, S * (y + 0.05 * Math.sin(x * 0.013 + y * 9)) + rr(rnd, 0, 6), S * hh * rr(rnd, 0.6, 1.25), col)
     }
     c.fillStyle = col
     c.fillRect(0, S * (y + 0.04), w, S)
-    wash(b, 0, S * (y - 0.08), w, S * 0.2, 0, S * (y - 0.08), 0, S * (y + 0.1), '#c8d4d400', '#c8d4d466', '#c8d4d400')
+    wash(b, 0, S * (y - 0.08), w, S * 0.2, 0, S * (y - 0.08), 0, S * (y + 0.1), '#8c5c9c00', '#8c5c9c38', '#8c5c9c00')
   }
   // Timber frame around the picture window.
-  const timber = ['#6b4a32', '#5e402b', '#77543a']
+  const timber = ['#7c2c20', '#6a2018', '#8c3824']
   const mw = Math.max(10, u * 0.055),
     pitch = Math.max(u * 0.95, 190)
   for (let x = w / 2 - pitch * 0.5 - Math.ceil(w / pitch) * pitch; x < w + pitch; x += pitch) {
@@ -176,11 +176,11 @@ function alpineWall(b, w, S, u, rnd) {
     wash(b, x + mw / 2, 0, 5, S, x + mw / 2, 0, x + mw / 2 + 5, 0, '#00000055', '#00000000')
   }
   for (const [y, t] of [[0.2, 0.04], [0.78, 0.035]]) {
-    block(b, -4, S * y, w + 8, S * t, '#5e402b', { shadow: 0 })
+    block(b, -4, S * y, w + 8, S * t, '#6a2018', { shadow: 0 })
     grain(c, 0, S * y, w, S * t, 0.16, 14, 1)
   }
   boards(b, rnd, 0, S * 0.84, w, S * 0.16, u * 0.11, timber)
-  block(b, -4, S * 0.82, w + 8, S * 0.035, '#8a6242', { shadow: 0 })
+  block(b, -4, S * 0.82, w + 8, S * 0.035, '#9c5444', { shadow: 0 })
   // Cedar soaking tubs and a warm lamp.
   for (const x of [w * 0.14, w * 0.86]) {
     const tw = u * 0.3,
@@ -192,19 +192,53 @@ function alpineWall(b, w, S, u, rnd) {
     b.oval(x, S - th, tw / 2, u * 0.022, '#8fa6ac', 0, '#a8754c', 3)
     for (let i = 0; i < 9; i++) pool(b, x + rr(rnd, -tw, tw) * 0.4, S - th - rr(rnd, 0, u * 0.2), u * 0.07, u * 0.05, '#f0f4f2', 0.14, false)
   }
+  // A stag on the ledge, black against the last of the light, looking out over the valley.
+  const dx = w * 0.56,
+    dh = Math.min(u * 0.3, S * 0.27),
+    df = S * 0.79
+  glow(b, dx, df - dh * 0.6, dh * 1.5, '#ff7c9c', 0.4)
+  c.fillStyle = '#12081e'
+  c.strokeStyle = '#12081e'
+  c.lineCap = 'round'
+  c.beginPath()
+  c.ellipse(dx, df - dh * 0.5, dh * 0.36, dh * 0.18, -0.06, 0, TAU)
+  c.fill()
+  path(c, [[dx + dh * 0.18, df - dh * 0.6], [dx + dh * 0.4, df - dh * 0.98], [dx + dh * 0.54, df - dh * 0.9], [dx + dh * 0.36, df - dh * 0.44]], '#12081e')
+  path(c, [[dx + dh * 0.38, df - dh * 1.02], [dx + dh * 0.7, df - dh * 0.9], [dx + dh * 0.68, df - dh * 0.82], [dx + dh * 0.42, df - dh * 0.84]], '#12081e')
+  c.lineWidth = dh * 0.055
+  c.beginPath()
+  for (const [a, k] of [[-0.3, -0.34], [-0.18, -0.22], [0.18, 0.24], [0.3, 0.3]]) {
+    c.moveTo(dx + dh * a, df - dh * 0.46)
+    c.lineTo(dx + dh * k, df)
+  }
+  c.stroke()
+  // Antlers.
+  c.lineWidth = dh * 0.035
+  c.beginPath()
+  for (const s of [-1, 1]) {
+    const ax = dx + dh * 0.46,
+      ay = df - dh * 1.0
+    c.moveTo(ax, ay)
+    c.quadraticCurveTo(ax + s * dh * 0.3, ay - dh * 0.12, ax + s * dh * 0.3, ay - dh * 0.46)
+    c.moveTo(ax + s * dh * 0.22, ay - dh * 0.13)
+    c.lineTo(ax + s * dh * 0.44, ay - dh * 0.24)
+    c.moveTo(ax + s * dh * 0.3, ay - dh * 0.28)
+    c.lineTo(ax + s * dh * 0.14, ay - dh * 0.42)
+  }
+  c.stroke()
   lantern(b, w * 0.3, S * 0.36, u * 0.028)
   lantern(b, w * 0.7, S * 0.36, u * 0.028)
 }
 function alpineFloor(b, w, h, S, F, u, rnd, mid) {
-  floor(b, w, h, S, rnd, mid, { cols: ['#596366', '#444d51', '#22282b'], tint: 0.16, joint: '#161b1ecc', pitch: 0.17, gloss: 0.3 })
-  pool(b, w * 0.5, S + (F - S) * 0.45, u * 1.2, u * 0.16, '#d8e6ee', 0.16)
+  floor(b, w, h, S, rnd, mid, { cols: ['#4c4668', '#352f50', '#1a1630'], tint: 0.16, joint: '#161b1ecc', pitch: 0.17, gloss: 0.3 })
+  pool(b, w * 0.5, S + (F - S) * 0.45, u * 1.2, u * 0.16, '#ff9c7c', 0.2)
 }
 
 // ---- 6  Arctic Ice Chamber: cut snow blocks around an opening onto the aurora --------------------
 function arcticWall(b, w, S, u, rnd) {
   const { c } = b
-  masonry(b, rnd, 0, 0, w, S, u * 0.27, S * 0.11, ['#7d9db0', '#87a7b9', '#7393a8', '#91aebd'], { grout: '#4c6a80', gap: 2, jitter: 0.25, r: 5, lit: 0.3, dark: 0.16 })
-  mottle(b, rnd, 0, 0, w, S, Math.round(w / 12), 14, u * 0.2, ['#e8f4fa', '#2c4a64', '#a8c8da'], 0.2)
+  masonry(b, rnd, 0, 0, w, S, u * 0.27, S * 0.11, ['#1c6c94', '#24789c', '#155c84', '#2c84a4'], { grout: '#0c3c5c', gap: 2, jitter: 0.25, r: 5, lit: 0.3, dark: 0.16 })
+  mottle(b, rnd, 0, 0, w, S, Math.round(w / 12), 14, u * 0.2, ['#bff4ff', '#062c4c', '#4cc0d8'], 0.18)
   grain(c, 0, 0, w, S, 0.12, 2)
   // Cold daylight falls from above, deep blue pools toward the edges.
   wash(b, 0, 0, w, S, 0, 0, 0, S, '#06121fd8', '#0a1c2e70', '#0a1c2e10')
@@ -214,7 +248,7 @@ function arcticWall(b, w, S, u, rnd) {
   c.save()
   arch(c, cx, oy, ow, S)
   c.clip()
-  wash(b, cx - ow / 2, oy, ow, S - oy, 0, oy, 0, S, '#071426', '#15324c', '#3f6a7e')
+  wash(b, cx - ow / 2, oy, ow, S - oy, 0, oy, 0, S, '#050a2c', '#14205c', '#1c4c74')
   for (let i = 0; i < ow * 0.25; i++) {
     c.fillStyle = al('#dce8ff', rr(rnd, 0.2, 0.8))
     c.fillRect(cx - ow / 2 + rnd() * ow, oy + rnd() * S * 0.4, 1.1, 1.1)
@@ -225,13 +259,31 @@ function arcticWall(b, w, S, u, rnd) {
     const t = (x - cx) / ow,
       foot = S * 0.47 + Math.sin(t * 7) * S * 0.06 + Math.sin(t * 19) * S * 0.015,
       tall = S * (0.2 + 0.09 * Math.sin(t * 31) + 0.05 * rnd())
-    wash(b, x, foot - tall, 3.2, tall + 6, 0, foot - tall, 0, foot + 6, '#5ab89600', '#5ab8961c', '#8fe0b83a', '#8fe0b800')
+    wash(b, x, foot - tall, 3.2, tall + 6, 0, foot - tall, 0, foot + 6, '#e83cb800', '#d038c84c', '#3cf09c70', '#3cf09c00')
   }
   c.globalCompositeOperation = 'source-over'
-  ridge(b, rnd, cx - ow / 2, cx + ow / 2, S * 0.72, S * 0.18, S, '#5d7d92', { step: 0.14 })
-  ridge(b, rnd, cx - ow / 2, cx + ow / 2, S * 0.86, S * 0.14, S, b.linear(0, S * 0.7, 0, S, '#b8d0dc', '#6c8ea4'), { step: 0.2 })
-  wash(b, cx - ow / 2, S * 0.84, ow, S * 0.16, 0, S * 0.84, 0, S, '#dbe9f000', '#dbe9f0cc')
+  ridge(b, rnd, cx - ow / 2, cx + ow / 2, S * 0.72, S * 0.18, S, '#285478', { step: 0.14 })
+  ridge(b, rnd, cx - ow / 2, cx + ow / 2, S * 0.86, S * 0.14, S, b.linear(0, S * 0.7, 0, S, '#306890', '#1c4468'), { step: 0.2 })
+  wash(b, cx - ow / 2, S * 0.84, ow, S * 0.16, 0, S * 0.84, 0, S, '#8cc4dc00', '#8cc4dc30')
   c.restore()
+  // A penguin with a storm lantern, waiting its turn.
+  const px = cx + ow * 0.05,
+    ph = Math.min(u * 0.34, S * 0.36),
+    foot = S - ph * 0.04
+  shade(b, px, foot, ph * 0.55, ph * 0.09, 0.5)
+  b.oval(px, foot - ph * 0.42, ph * 0.29, ph * 0.43, '#0a0e1c')
+  b.oval(px - ph * 0.03, foot - ph * 0.38, ph * 0.19, ph * 0.33, '#e4f0f8')
+  b.oval(px, foot - ph * 0.8, ph * 0.19, ph * 0.18, '#0a0e1c')
+  for (const k of [-0.09, 0.05]) {
+    b.oval(px + ph * k, foot - ph * 0.83, ph * 0.04, ph * 0.045, '#ffffff')
+    b.oval(px + ph * (k - 0.008), foot - ph * 0.825, ph * 0.018, ph * 0.022, '#0a0e1c')
+  }
+  path(c, [[px - ph * 0.08, foot - ph * 0.76], [px - ph * 0.3, foot - ph * 0.71], [px - ph * 0.05, foot - ph * 0.69]], '#ff9a1c')
+  for (const k of [-0.13, 0.13]) b.oval(px + ph * k, foot - ph * 0.01, ph * 0.1, ph * 0.035, '#ff9a1c')
+  const lx = px - ph * 0.45
+  glow(b, lx, foot - ph * 0.18, ph * 0.9, '#40f0a0', 0.5)
+  block(b, lx - ph * 0.09, foot - ph * 0.3, ph * 0.18, ph * 0.28, '#1c7c6c', { r: 3, shadow: 0 })
+  wash(b, lx - ph * 0.055, foot - ph * 0.25, ph * 0.11, ph * 0.16, 0, foot - ph * 0.25, 0, foot - ph * 0.09, '#eafff4', '#5cf0b0')
   c.strokeStyle = '#d8ecf688'
   c.lineWidth = 3
   arch(c, cx, oy, ow, S)
@@ -249,11 +301,11 @@ function arcticWall(b, w, S, u, rnd) {
   for (let x = -20; x < w; x += u * 0.3) {
     pool(b, x + rr(rnd, 0, 40), S, u * rr(rnd, 0.18, 0.34), u * rr(rnd, 0.04, 0.08), '#e6f2f8', 0.9, false)
   }
-  glow(b, cx, S * 0.55, u * 1.3, '#9fd8d0', 0.14)
+  glow(b, cx, S * 0.55, u * 1.3, '#5cf0b0', 0.2)
 }
 function arcticFloor(b, w, h, S, F, u, rnd, mid) {
   const { c } = b
-  wash(b, 0, S, w, h - S, 0, S, 0, h, '#a9c3d1', '#6f91a8', '#314f68')
+  wash(b, 0, S, w, h - S, 0, S, 0, h, '#24688c', '#144468', '#0a2c4c')
   mid()
   mottle(b, rnd, 0, S, w, h - S, 50, 14, u * 0.35, ['#ffffff', '#35607e'], 0.22)
   speckle(c, rnd, 0, S, w, h - S, Math.min(1600, w * 1.2), ['#ffffffa0', '#2a506c50'], 1.2)
@@ -351,22 +403,23 @@ function saunaFloor(b, w, h, S, F, u, rnd, mid) {
 // ---- 8  Gale Rooftop: storm light over a layered city --------------------------------------------
 function galeWall(b, w, S, u, rnd) {
   const { c } = b
-  wash(b, 0, 0, w, S, 0, 0, 0, S, '#35424f', '#6b7884', '#a9aca8', '#c9bda8')
-  clouds(b, rnd, w, 0, S * 0.3, 40, u * 0.2, u * 0.7, '#28323e', 0.75)
-  clouds(b, rnd, w, S * 0.14, S * 0.26, 24, u * 0.15, u * 0.55, '#d4d2cc', 0.4)
-  glow(b, w * 0.24, S * 0.45, u * 0.9, '#ffe2bc', 0.3)
+  wash(b, 0, 0, w, S, 0, 0, 0, S, '#1c1a54', '#5c2870', '#b8442c', '#dc7c24')
+  clouds(b, rnd, w, 0, S * 0.3, 40, u * 0.2, u * 0.7, '#2c1450', 0.7)
+  clouds(b, rnd, w, S * 0.14, S * 0.26, 24, u * 0.15, u * 0.55, '#ffb050', 0.4)
+  glow(b, w * 0.14, S * 0.56, u * 1.1, '#ffa42c', 0.55)
+  b.oval(w * 0.14, S * 0.56, u * 0.075, u * 0.075, '#ffe490')
   const ws = Math.max(2, u * 0.008)
-  skyline(b, rnd, w, S * 0.66, S, S * 0.05, S * 0.26, u * 0.07, u * 0.16, '#929aa0', '#f6ead0', 0.02, ws)
-  wash(b, 0, S * 0.45, w, S * 0.3, 0, S * 0.45, 0, S * 0.72, '#b8b4aa00', '#b8b4aa88')
-  skyline(b, rnd, w, S * 0.77, S, S * 0.06, S * 0.34, u * 0.09, u * 0.2, '#626e79', '#ffe0a8', 0.07, ws * 1.2)
-  wash(b, 0, S * 0.6, w, S * 0.25, 0, S * 0.6, 0, S * 0.82, '#9aa0a200', '#9aa0a270')
-  skyline(b, rnd, w, S * 0.9, S, S * 0.06, S * 0.24, u * 0.14, u * 0.3, '#3b4650', '#ffd690', 0.14, ws * 1.6)
+  skyline(b, rnd, w, S * 0.66, S, S * 0.05, S * 0.26, u * 0.07, u * 0.16, '#8c3c60', '#ffd070', 0.02, ws)
+  wash(b, 0, S * 0.45, w, S * 0.3, 0, S * 0.45, 0, S * 0.72, '#d0642c00', '#d0642c70')
+  skyline(b, rnd, w, S * 0.77, S, S * 0.06, S * 0.34, u * 0.09, u * 0.2, '#4c2460', '#ffb83c', 0.07, ws * 1.2)
+  wash(b, 0, S * 0.6, w, S * 0.25, 0, S * 0.6, 0, S * 0.82, '#8c344c00', '#8c344c60')
+  skyline(b, rnd, w, S * 0.9, S, S * 0.06, S * 0.24, u * 0.14, u * 0.3, '#241440', '#ffc850', 0.14, ws * 1.6)
   // Concrete parapet, rooftop plant and a glass balustrade.
   const py = S * 0.86
-  wash(b, 0, py, w, S - py, 0, py, 0, S, '#8b8a84', '#6c6b67', '#48484a')
+  wash(b, 0, py, w, S - py, 0, py, 0, S, '#8c5448', '#683c3c', '#3c2430')
   grain(c, 0, py, w, S - py, 0.22, 2)
   mottle(b, rnd, 0, py, w, S - py, Math.round(w / 30), 8, u * 0.12, ['#2a2c2e', '#c8c4b8'], 0.2)
-  block(b, -4, py - S * 0.022, w + 8, S * 0.028, '#a3a29c', { shadow: 0 })
+  block(b, -4, py - S * 0.022, w + 8, S * 0.028, '#e89448', { shadow: 0 })
   for (const x of [w * 0.12, w * 0.83]) {
     const aw = u * 0.3,
       ah = u * 0.18
@@ -382,8 +435,33 @@ function galeWall(b, w, S, u, rnd) {
   wash(b, 0, rt, w, py - rt, 0, rt, w, py, '#cfe0e82c', '#cfe0e808', '#cfe0e822', '#cfe0e80a')
   for (let x = u * 0.2; x < w; x += u * 0.42) cylinder(b, x, rt, 4, py - rt, '#8a9096', 'v', 0.5)
   cylinder(b, 0, rt - 4, w, 5, '#9aa0a6', 'h', 0.5)
+  // The old water tower, freshly painted: teal tank, red roof, a gold band; lit from the low sun.
+  const tx = w * 0.56,
+    tw = Math.min(u * 0.5, w * 0.34),
+    top = S * 0.27,
+    th = Math.min(tw * 0.85, S * 0.28)
+  for (const k of [-0.4, 0.4]) {
+    cylinder(b, tx + tw * k - u * 0.014, top + th, u * 0.028, py - top - th, '#3c1c2c', 'v', 0.3)
+  }
+  c.strokeStyle = '#3c1c2c'
+  c.lineWidth = Math.max(2, u * 0.012)
+  c.beginPath()
+  for (let y = top + th; y < py - th * 0.3; y += th * 0.45) {
+    c.moveTo(tx - tw * 0.4, y)
+    c.lineTo(tx + tw * 0.4, y + th * 0.45)
+    c.moveTo(tx + tw * 0.4, y)
+    c.lineTo(tx - tw * 0.4, y + th * 0.45)
+  }
+  c.stroke()
+  wash(b, tx - tw / 2, top, tw, th, tx - tw / 2, 0, tx + tw / 2, 0, '#48e0c0', '#12847c', '#083c48')
+  c.fillStyle = '#00000038'
+  for (let k = 1; k < 9; k++) c.fillRect(tx - tw / 2 + (tw * k) / 9, top, 1.5, th)
+  wash(b, tx - tw / 2, top + th * 0.38, tw, th * 0.24, tx - tw / 2, 0, tx + tw / 2, 0, '#fff4ec', '#c8bcc8', '#5c4c6c')
+  b.oval(tx, top + th * 0.5, th * 0.17, th * 0.17, '#c42c24', 0, '#fff4ec', 2)
+  path(c, [[tx - tw * 0.58, top], [tx, top - th * 0.48], [tx + tw * 0.58, top]], b.linear(tx - tw * 0.58, 0, tx + tw * 0.58, 0, '#ff6c3c', '#c42c24', '#6c141c'))
+  for (const k of [0, 1]) cylinder(b, tx - tw * 0.54, top + th * k - 3, tw * 1.08, 6, '#3c1c2c', 'h', 0.4)
   // Windsock straining in the gale.
-  const mx = w * 0.64,
+  const mx = w * 0.82,
     my = S * 0.46
   cylinder(b, mx, my, 3, py - my, '#5c6268')
   for (let i = 0; i < 5; i++) {
@@ -393,8 +471,8 @@ function galeWall(b, w, S, u, rnd) {
   }
 }
 function galeFloor(b, w, h, S, F, u, rnd, mid) {
-  floor(b, w, h, S, rnd, mid, { cols: ['#6c7073', '#505458', '#282b2f'], tint: 0.13, joint: '#1c1e22cc', pitch: 0.2, rows: 6, gloss: 0.3 })
-  for (let i = 0; i < 7; i++) pool(b, rnd() * w, S + (h - S) * rr(rnd, 0.1, 0.5), u * rr(rnd, 0.15, 0.45), u * 0.035, '#c6d0d8', 0.2, false)
+  floor(b, w, h, S, rnd, mid, { cols: ['#80504c', '#54343c', '#2a1a28'], tint: 0.13, joint: '#1c1e22cc', pitch: 0.2, rows: 6, gloss: 0.3 })
+  for (let i = 0; i < 7; i++) pool(b, rnd() * w, S + (h - S) * rr(rnd, 0.1, 0.5), u * rr(rnd, 0.15, 0.45), u * 0.035, '#ffa848', 0.24, false)
 }
 
 // ---- 9  Underground Pool Hall --------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import { WIDTH, ORIGIN, clamp, standY } from './physics.js'
+import { levelFixture } from './fixtures.js'
 
 export const MOP_PASSES = 3
 export const MOP_PASS_TIME = 1.1
@@ -17,7 +18,10 @@ export const mopEntranceTime = (level) => APPROACH_TIME + (standY(level) ? DROP_
 // Furthest floor point the mop can touch: the face of a wall, the raised toilet's
 // platform, or the pedestal under the bowl (at the near end of a moving bowl's travel).
 export function mopLimit(level) {
-  const toilet = level.x - (level.move || 0) - (level.lift ? 0.75 : 0.2) * (level.scale || 1)
+  const fixture = levelFixture(level)
+  // A fixture reaches the floor with its whole foot.
+  const front = level.lift ? 0.75 : fixture ? -fixture.minX : 0.2
+  const toilet = level.x - (level.move || 0) - front * (level.scale || 1)
   return Math.min(toilet, level.wall ? level.wall[0] - 0.26 : Infinity, WIDTH - 0.1)
 }
 

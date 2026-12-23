@@ -1,12 +1,15 @@
-import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX, bladderPressure, dimsOf, REAL_G, REAL_M } from './physics.js'
+import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX, bladderPressure, dimsOf, REAL_G, REAL_M, fixtureSplash } from './physics.js'
+import { MATERIALS, fixtureOf, levelFixture, impact, addFilm, stepFilms, arcNear } from './fixtures.js'
 import { flowMlPerS, physiqueFactor, CAPACITY_ML } from './bio.js'
 import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopPlan, mopStroke, mopSweep, mopWipe } from './mop.js'
 import { bodyCollider, stepPose } from './rig.js'
+import { starterLevel, COACH_SECONDS } from './starter.js'
 import { spill, stepLiquid, readPuddles } from './liquid.js'
 import { levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
-import { pickMood, pickSpeech, pickChatter } from './character.js'
-import { bossState } from './boss.js'
+import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime } from './character.js'
+import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
+import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, IDEAD, IT_MAN, IT_SILENCE, IT_STEP } from './boss.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
 import { quakeState, lidState, ghostAlpha } from './hazards.js'
@@ -28,6 +31,8 @@ export const SUPPORTS = START_ITEMS
 export const MIN_BURST = 10
 export const MAX_SHIFTS = 2 // the bowl/wind may jump at most twice per stage (3rd and 6th burst)
 export const MAX_LEAKS = 16 // rim splash-back can add at most 8% of the tank
+export const MAX_SPRAY = 96 // splashed drops in the air at once on a fixture stage
+const MAX_FX = 160
 export { MOP_PASSES, MOP_PASS_TIME, MOP_PASS_MAX } from './mop.js'
 export { MAX_ITEMS }
 
@@ -38,9 +43,29 @@ export class Game {
     this.lang = normalizeLang(opts.lang)
     this.rankPoints = opts.points || 0
     this.evolution = characterLevel(this.rankPoints, this.lang)
-    this.level = { ...levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day), windShift: 0, xShift: 0 }
-    this.toilet = toilet || defaultToilet(index)
+    // A Starter stage stands in for the campaign's.
+    this.starter = opts.starter
+    const planned = opts.starter === undefined
+      ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day)
+      : starterLevel(opts.starter, this.lang)
+    this.level = { ...planned, windShift: 0, xShift: 0 }
+    this.toilet = toilet || this.level.toiletId || defaultToilet(index)
     this.level.toilet = this.toilet
+    // opts.visit (tests, localhost): a men's-room stage played as a visit; a number also picks who.
+    if (this.level.boss && opts.visit !== undefined && opts.visit !== false) {
+      this.level.boss = visitOf(this.level.boss)
+      if (typeof opts.visit === 'number') this.level.boss.who = opts.visit
+    }
+    if (this.level.boss?.kind === 'visit') this.level.timeLimit = visitClock(this.level.boss, this.level.timeLimit)
+    this.forceFamily = opts.family
+    // An arcade stage can stand on a fixture instead: it has no lid and it does not slide about.
+    const fixture = this.level.reality ? null : fixtureOf(opts.fixture || this.level.fixture)
+    if (fixture) {
+      this.level.fixture = fixture.id
+      delete this.level.lid
+      delete this.level.move
+    } else delete this.level.fixture
+    this.resetSplash()
     this.aspect = 1
     this.zone = ''
     this.reaction = this.selfHits = 0
@@ -77,12 +102,13 @@ export class Game {
     this.endQuote = ''
     this.speech = { text: '', until: 0, priority: 0, started: 0 }
     this.lastBankFeedback = -2
-    this.angle = 48
+    const [angle, power] = this.level.aim || [48, 68]
+    this.angle = angle
     this.tilt = this.angle
     this.kick = this.kickSpeed = 0
     this.wetSpots = []
     this.impact = -1
-    this.power = 68
+    this.power = power
     this.motion = motion
     this.time = 0
     this.ticks = 0
@@ -111,11 +137,22 @@ export class Game {
     this.selfStains = []
     this.dogOut = false
     this.pestOut = false
-    this.ask = null // the boss's question while he is turned round
+    this.ask = null // what the boss or a visitor is saying
+    this.wantAsk = false
+    this.later = null // the stickman's reply, held until the other bubble is gone
+    this.lag = 0 // how far real time has run ahead of game time in slow motion
+    this.visit = null // the visit under way: { index, family, asked, parted }
     this.soClose = null // the marker at the drain hole after a near miss
     this.asking = false
     this.mop = null
     if (opts.mop) this.startMop(opts.mop.done || 0, opts.mop.puddles, opts.mop.scale)
+  }
+  // Splashed drops in the air, wet streaks on the wall and, for a fixture, where the water has gone.
+  resetSplash() {
+    this.spray = []
+    this.films = []
+    this.tally = { absorbed: 0, film: 0, lost: 0 }
+    this.lastCrown = -1
   }
   get dogBlocked() {
     return !!this.level.dog && dogBlocks(this.level.dog, this.time)
@@ -135,7 +172,7 @@ export class Game {
       : this.dogBlocked
         ? 'dogWait'
         : this.bossState?.looking
-          ? 'bossWait'
+          ? this.level.boss.kind !== 'visit' ? 'bossWait' : personOf(this.level.boss) === IT_MAN ? 'eavesdropWait' : 'visitWait'
           : this.pestBlocked
             ? 'pestWait'
             : ''
@@ -158,16 +195,120 @@ export class Game {
   get drunkText() {
     return this.drunkLevel ? drunkLabel(this.drunkLevel) : ''
   }
-  // Short in-stage remark (never over a more important line, rate limited). Returns whether it spoke.
-  say(category, { priority = 2, duration = 2.8, cool = 3.4 } = {}) {
+  // The clock bubbles are read on: real seconds, so slow motion cannot stretch them.
+  get talk() {
+    return this.time + this.lag
+  }
+  // Is his bubble, or the stickman's, still being read?
+  get askUp() {
+    const a = this.ask
+    return !!a && (this.talk < a.until || (a.kind === 'ask' && !!this.bossState?.looking))
+  }
+  get talking() {
+    return !!this.speech.text && this.talk < this.speech.until
+  }
+  // Short in-stage remark: one bubble at a time, never cut short (except by a priority 4 line), and
+  // small talk is skipped when it could not be read before the next question. Returns whether it spoke.
+  say(category, { priority = 2, duration = 2.8, cool = 3.4, reply = false, greet = false } = {}) {
     if (this.ended || this.cleared || this.endQuote) return false
-    if (this.time - this.lastSay < cool && priority < 4) return false
-    if (this.speech.text && this.time < this.speech.until && this.speech.priority > priority) return false
+    if (!reply && priority < 4 && this.talk - this.lastSay < cool) return false
+    // In Starter nothing talks over the coach line; only the boss's own question and the clock do.
+    if (this.starter !== undefined && priority < 4 && this.time < COACH_SECONDS) return false
+    // A visitor's line is never cut; the boss's gives way to a priority 4 line only.
+    if (this.askUp && (priority < 4 || this.ask.kind !== 'glance')) {
+      if (priority >= 3) this.later = { category, priority, duration, expires: this.time + 8 }
+      return false
+    }
+    if (this.talking && !(priority >= 4 && priority > this.speech.priority)) return false
+    if (priority < 3 && this.speech.text && this.talk < this.speech.until + 1.5) return false
     const text = pickChatter(category, this.lang, this.lineRand)
     if (!text) return false
-    this.speech = { text, until: this.time + duration, priority, started: this.time }
-    this.lastSay = this.time
+    duration = Math.max(duration, readTime(text, this.lang))
+    if (priority < 4 && !greet && this.level.boss && !this.mop && nextAsk(this.level.boss, this.time) - this.time < duration) return false
+    if (this.askUp) this.ask.until = this.talk
+    this.speech = { text, until: this.talk + duration, priority, started: this.talk }
+    this.lastSay = this.talk
     return true
+  }
+  // His question, goodbye or idead.
+  asks(kind, category, least = 0) {
+    const text = pickChatter(category, this.lang, this.lineRand)
+    const length = Math.max(least, readTime(text, this.lang))
+    this.ask = { kind, text, started: this.talk, until: this.talk + length }
+  }
+  // Visit stages: the door, the question, the goodbye, and who follows Mr. Idead in.
+  stepVisit() {
+    const boss = this.level.boss,
+      state = this.bossState,
+      v = state.visit
+    if (!v) return
+    const person = personOf(boss),
+      role = roleOf(person),
+      idead = person === IDEAD,
+      it = person === IT_MAN
+    if (this.visit?.index !== v.index) {
+      // Mr. Idead brings the family on his second visit, or every other time he drops by.
+      const family = idead && (this.forceFamily ?? (v.index > 0 ||
+        (visitSchedule(boss).length === 1 && pickFamilyTurn(this.lineRand))))
+      this.visit = { index: v.index, family, asked: false, parted: false, left: false }
+      this.feedback('door')
+      // The stickman says who it is, while he walks in.
+      this.greet('greet' + role)
+    }
+    if (state.phase === 'stay' && !this.visit.asked) {
+      this.visit.asked = true
+      // Only the hurry call can still be up: it is said again after him.
+      if (this.talking && this.speech.priority === 4) this.said.hurry = false
+      this.speech.until = Math.min(this.speech.until, this.talk)
+      if (it) {
+        // He stares first. The bubble then grows a line at a time.
+        this.ask = { kind: 'ask', text: '...', lines: pickItSet(v.index === 0, this.lang, this.lineRand), shown: 0,
+          started: this.talk, until: this.talk + 30 }
+      } else {
+        const category = this.visit.family ? 'ideadFamily'
+          : idead ? 'ideadAsk' : role === 'Colleague' || role === 'Caretaker' ? 'visitColleagueAsk' : 'visitBossAsk'
+        this.asks('ask', category, 4)
+      }
+    }
+    const ask = this.ask
+    if (ask?.lines) {
+      const n = Math.min(4, Math.max(0, Math.floor((this.time - v.stop - IT_SILENCE) / IT_STEP + 1 + 1e-6)))
+      if (n > ask.shown) {
+        ask.shown = n
+        ask.text = ask.lines.slice(0, n).join('\n')
+        // Once the last line is out, the whole of it stays long enough to read.
+        if (n === 4) ask.until = this.talk + readTime(ask.lines.join(' '), this.lang)
+      }
+    }
+    if (this.time >= v.free && !this.visit.parted) {
+      this.visit.parted = true
+      if (!it) this.asks('bye', idead ? 'ideadBye' : 'visitBye')
+      if (!(this.later?.priority >= 4))
+        this.later = { category: idead ? 'ideadReply' : 'visitReply', priority: 3, duration: 0, expires: this.time + 8 }
+    }
+    if (state.phase === 'out' && !this.visit.left) {
+      this.visit.left = true
+      this.feedback('door')
+    }
+  }
+  // Hello to whoever walks in; if something else is still being said, it follows.
+  greet(category) {
+    if (!this.say(category, { priority: 3, greet: true }))
+      this.later = { category, priority: 3, duration: 0, expires: this.time + 6 }
+  }
+  // Once his bubble is gone: the question that had to wait, then the stickman's reply if still apt.
+  stepTalk() {
+    if (this.wantAsk && !this.talking) {
+      this.wantAsk = false
+      this.asks('glance', 'bossAsk', (this.bossState?.until || this.time) + 0.7 - this.time)
+    }
+    const next = this.later
+    if (!next || this.askUp || this.talking) return
+    this.later = null
+    const stale = this.time > next.expires || (/Block$/.test(next.category) && !this.shotBlock) ||
+      (next.category === 'hurry' && this.timeLeft < 1)
+    if (!stale)
+      this.say(next.category, { priority: next.priority, duration: next.duration, reply: true, greet: /^greet/.test(next.category) })
   }
   // A jibe at the player's skill: once per kind per stage, well spaced, and (at priority 2) never
   // over the boss, hurry-up or intro lines.
@@ -211,11 +352,13 @@ export class Game {
     this.selfStains = []
     this.lastTaunt = -99
     this.beads = []
+    this.resetSplash()
     this.time = 0
     this.began = undefined
     this.speech = { text: '', until: 0, priority: 0, started: 0 }
     this.lastSay = -99
-    this.ask = null
+    this.ask = this.later = this.visit = null
+    this.wantAsk = false
     this.asking = false
     this.say('revive', { priority: 4, duration: 2.6 })
   }
@@ -256,7 +399,7 @@ export class Game {
     return stars(this.hits, this.level.goals)
   }
   get accuracy() {
-    return Math.min(100, Math.floor((this.hits * 100) / TANK))
+    return Math.min(100, Math.floor((this.hits * 100) / TANK + 1e-6))
   }
   get buffActive() {
     return this.time < this.buffUntil
@@ -294,11 +437,13 @@ export class Game {
   endSpeech(category) {
     this.endKind = category
     this.endQuote = pickSpeech(category, this.lang, this.lineRand)
-    this.speech = { text: this.endQuote, until: this.time + 6, priority: 5, started: this.time }
+    this.ask = this.later = null
+    this.wantAsk = false
+    this.speech = { text: this.endQuote, until: this.talk + Math.max(6, readTime(this.endQuote, this.lang)), priority: 5, started: this.talk }
   }
   // Which pool the end-of-stage quote comes from. It is still one quote per stage.
   get winKind() {
-    if (this.level.boss) return 'bossBeaten'
+    if (this.level.boss && this.level.boss.kind !== 'visit') return 'bossBeaten'
     if (this.bankHits > 0) return 'bank'
     if (this.bursts <= 1 && this.wetSpots.length <= 2) return 'perfect'
     if (this.streak >= 2) return 'streak'
@@ -455,7 +600,8 @@ export class Game {
     this.lastDeny = this.time
     this.flashEmote('shocked', 1.1)
     this.feedback('deny')
-    if (!this.timeUp) {
+    // In front of a visitor he can only stare.
+    if (!this.timeUp && !(this.level.boss?.kind === 'visit' && !this.pestBlocked)) {
       const cat = this.level.boss ? 'bossBlock' : this.pestBlocked ? 'pestBlock' : 'dogBlock'
       this.say(cat, { priority: 3, duration: 2.2, cool: 2.4 })
     }
@@ -463,7 +609,7 @@ export class Game {
   // Splash-back: drops landing on either inner lip (front or back) of the rim realistically split:
   // some deflect inward into the bowl, others mist outward. Total inward leaks stay capped at 8%.
   rimLeak(d, hit) {
-    if (this.level.urinal || this.leaks >= MAX_LEAKS || hit.type !== 'rim') return false
+    if (this.level.urinal || this.level.fixture || this.leaks >= MAX_LEAKS || hit.type !== 'rim') return false
     const dims = dimsOf(this.level) // rel is in arcade bowl units, like the porcelain profile
     const rel = (d.x - targetX(this.level, this.time + (hit.t || 0) * STEP)) / (this.level.scale || 1) / dims.kx
     if (d.y < dims.rim + (this.level.lift || 0) - 0.03 * dims.ky || d.vy >= 0 || hit.ny < 0.35) return false
@@ -520,7 +666,68 @@ export class Game {
       })
     }
   }
+  // A parcel lands inside a fixture: what splashes flies on, the rest is caught here and now.
+  catchOn(d, hit) {
+    const out = fixtureSplash(this.level, d, hit, this.rand, Math.min(4, MAX_SPRAY - this.spray.length))
+    for (const drop of out.drops) this.spray.push(drop)
+    this.tally.absorbed += out.absorbed
+    this.tally.film += out.film
+    if (this.motion && hit.fix === 'wall' && out.mat.absorb < 0.8) {
+      const f = levelFixture(this.level)
+      addFilm(this.films, f.inner, hit.seg, hit.u, arcNear(f.inner, f.sump), out.film, out.mat)
+    }
+    return { ...d, vol: out.absorbed + out.film }
+  }
+  // The crown a steep hit throws off water.
+  crown(d) {
+    if (!this.motion || this.fx.length > MAX_FX || this.time - this.lastCrown < 0.07) return
+    if (-d.vy < 1.6 * Math.abs(d.vx)) return
+    this.lastCrown = this.time
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 ? 1 : -1
+      this.fx.push({
+        x: d.x + side * 0.03,
+        y: d.y + 0.01,
+        vx: side * (0.35 + Math.random() * 0.7),
+        vy: (0.7 + Math.random() * 0.9) * (this.level.fixture ? 1.7 : 1), // up out of a pot
+        color: i < 4 ? '#ffe27a' : '#fffbe0',
+        life: 0.16 + Math.random() * 0.14,
+        surface: d.y - 0.03,
+        size: 0.8 + Math.random() * 0.7,
+      })
+    }
+  }
+  // Men's room: the porcelain throws a little spray back and keeps a wet streak (looks only).
+  porcelainSplash(d, hit) {
+    if (!this.motion || hit.seg === undefined) return
+    const mat = MATERIALS.porcelain
+    const run = dimsOf(this.level).porcelain[hit.run]
+    addFilm(this.films, run, hit.seg, hit.u, arcNear(run, [0, 0]), d.vol ?? 1, mat)
+    if (this.fx.length > MAX_FX) return
+    for (const s of impact(d.vx, d.vy, hit.nx, hit.ny, mat, Math.random).drops)
+      this.fx.push({
+        x: d.x + hit.nx * 0.01,
+        y: d.y + hit.ny * 0.01,
+        vx: s.vx * 0.6,
+        vy: s.vy * 0.6,
+        color: '#ffe57a',
+        life: 0.14 + Math.random() * 0.14,
+        surface: 0,
+        size: 0.6 + Math.random() * 0.5,
+      })
+  }
   splash(d, hit) {
+    if (this.level.fixture) {
+      if (hit.fix) d = this.catchOn(d, hit)
+      else {
+        this.tally.lost += d.vol ?? 1
+        // A splashed drop that got out only wets the floor.
+        if (d.sec) {
+          if (hit.type === 'floor') spill(this, d, hit)
+          return
+        }
+      }
+    }
     if (hit.type === 'rim' && this.rimLeak(d, hit)) {
       hit = { ...hit, type: 'water', leaked: true }
       this.leaks += d.vol ?? 1
@@ -604,13 +811,16 @@ export class Game {
         this.nearMiss = { x: d.x, y: d.y }
       }
     }
-    if (hit.type === 'out') return
+    if (hit.type === 'out' || d.sec) return
+    if (this.level.urinal && hit.type === 'rim') this.porcelainSplash(d, hit)
+    if (wet) this.crown(d)
     if (this.time - (this.lastSplash || 0) > 0.09) {
       this.feedback(wet ? 'splash' : 'miss')
       this.lastSplash = this.time
     }
     if (!wet) spill(this, d, hit, mat)
-    if (!this.motion) return
+    // Inside a fixture the splashed drops are the splash; loose sparks would sit on its front wall.
+    if (!this.motion || hit.fix) return
     const speed = Math.hypot(d.vx, d.vy)
     const colors = wet
       ? ['#46c4ec', '#b9f5ff', '#fff']
@@ -648,7 +858,7 @@ export class Game {
           size: 0.75 + Math.random() * 0.6,
         })
       }
-    } else if (hit.type === 'rim' && hit.ny > 0.35) {
+    } else if (hit.type === 'rim' && hit.ny > 0.35 && !this.level.fixture) {
       const tx = targetX(this.level, this.time + (hit.t || 0) * STEP)
       const rel = (d.x - tx) / (this.level.scale || 1)
       if (Math.abs(rel) <= 0.58) {
@@ -701,15 +911,14 @@ export class Game {
   // Dog, clock and chatter, once per step while the stage is live.
   stepEvents() {
     if (this.cleared) return
-    if (this.level.boss) {
-      // Every time he turns round he asks about work.
+    if (this.level.boss?.kind === 'visit') this.stepVisit()
+    else if (this.level.boss) {
+      // Every time he turns round he asks about work, unless his last question is still up.
       const boss = this.bossState
-      if (boss.looking && !this.asking) {
-        const text = pickChatter('bossAsk', this.lang, this.lineRand)
-        this.ask = { text, started: this.time, until: Math.max(this.time + 2, boss.until + 0.7) }
-      }
+      if (boss.looking && !this.asking && !this.askUp) this.wantAsk = true
       this.asking = boss.looking
     }
+    this.stepTalk()
     const dog = this.level.dog
     if (dog) {
       const out = dogPosition(dog, this.time) > 0.5
@@ -751,11 +960,13 @@ export class Game {
       this.aimBad = absurdAim(this) ? this.aimBad + 1 : 0
       if (this.aimBad >= 3) this.taunt('tauntAim')
     } else if (!this.firing) this.aimBad = 0
-    if (!this.said.intro && this.time > 0.6) {
+    // In the boss's men's room the greeting comes at once, so it is read before he first turns.
+    if (!this.said.intro && this.time > (this.level.boss && this.level.boss.kind !== 'visit' ? 0 : 0.6)) {
       this.said.intro = true
       const hard =
         this.index >= 8 &&
         ((lvl.bumpers?.length || 0) >= 2 || lvl.rope || Math.abs(lvl.wind || 0) >= 4 || (lvl.wall && lvl.bumpers))
+      if (lvl.boss && lvl.boss.kind !== 'visit') this.greet('greet' + roleOf(personOf(lvl.boss)))
       const cat = lvl.drunk >= 0.67
         ? 'drunkHeavy'
         : lvl.drunk
@@ -763,7 +974,7 @@ export class Game {
           : lvl.dog
             ? 'dog'
             : lvl.boss
-              ? 'boss'
+              ? '' // greeted above, or at the door
               : lvl.pest
                 ? 'pest'
                 : hard
@@ -774,6 +985,10 @@ export class Game {
     if (lvl.timeLimit && !this.said.hurry && this.timeLeft < 5 && this.time > 0) {
       this.said.hurry = true
       this.say('hurry', { priority: 4, duration: 2.4 })
+    }
+    // The stage's mood, when he has nothing else to say.
+    if (MOOD_LINES[lvl.mood] && this.time >= (this.said.mood ?? MOOD_FIRST) && !this.talking) {
+      if (this.say(MOOD_LINES[lvl.mood], { priority: 1, duration: 3.4 })) this.said.mood = this.time + MOOD_EVERY
     }
     if (!this.said.low && this.spent >= 150 && this.accuracy < lvl.goals[0] * 0.7) {
       this.said.low = true
@@ -791,7 +1006,7 @@ export class Game {
     if (this.firing) this.emit()
     stepLiquid(this)
     let collider = null
-    const player = this.drops.length
+    const player = this.drops.length || this.spray.length
       ? (x, y, dx, dy) => (collider || (collider = bodyCollider(this)))(x, y, dx, dy)
       : null
     const windScale = this.activeWindShield
@@ -804,6 +1019,14 @@ export class Game {
       if (hit) this.splash(d, hit)
       return !hit
     })
+    if (this.spray.length)
+      this.spray = this.spray.filter((d) => {
+        const hit = fly(d, this.level, this.time, player, windScale)
+        if (!hit || hit.bounced) return true
+        this.splash(d, hit)
+        return false
+      })
+    if (this.films.length) stepFilms(this.films, STEP)
     const gravity = G * (weatherOf(this.level).gravity || 1)
     this.fx = this.fx.filter((d) => {
       d.x += d.vx * STEP
@@ -813,14 +1036,15 @@ export class Game {
       return d.life > 0 && d.y > (d.surface || 0)
     })
     this.time = ++this.ticks * STEP
+    if (this.slowmo && this.motion) this.lag += STEP / SLOWMO - STEP
     if (this.cleared) {
       this.settle = (this.settle || 0) + STEP
-      if ((!this.drops.length && this.settle > 0.72) || this.settle > 1.25) {
+      if ((!this.drops.length && !this.spray.length && this.settle > 0.72) || this.settle > 1.25) {
         this.ended = true
         // Stars earned by the drops still in flight: the result card gets a flawless-clear quote.
         if (this.rating === 3 && this.endKind !== 'perfect' && this.endKind !== 'bossBeaten') this.endSpeech('perfect')
       }
-    } else if ((this.spent === TANK || this.timeUp) && !this.drops.length) {
+    } else if ((this.spent === TANK || this.timeUp) && !this.drops.length && !this.spray.length) {
       if (!this.endMood) {
         this.endMood = pickMood(false)
         this.endSpeech(this.loseKind)

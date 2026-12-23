@@ -126,6 +126,17 @@ button.held:not(:disabled) {
 #gloom[hidden] {
   display: none;
 }
+/* The horror light sinking: a plain dark sheet between the room and the players. */
+#moodshade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+#moodshade[hidden] {
+  display: none;
+}
 #scene {
   cursor: crosshair;
   touch-action: none;
@@ -4438,75 +4449,148 @@ dialog .big.guest-cta {
   color: #bfdde1;
 }
 
-/* Reality Check: the big banner before a life-size stage, and its note on the result card. */
+/* Reality Check and boss stages: a slim toast under the HUD (main.js sets its top). */
 #realityBanner {
   position: fixed;
   z-index: 6;
   left: 50%;
-  top: 40%;
   width: max-content;
-  max-width: 92vw;
+  max-width: 94vw;
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 14px 26px 16px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 7px;
+  padding: 6px 14px;
   text-align: center;
-  border-radius: 22px;
+  line-height: 1.25;
+  border-radius: 14px;
   background: rgba(14, 20, 30, 0.94);
-  border: 3px solid var(--gold);
+  border: 1.5px solid var(--gold);
   box-shadow: var(--shadow);
   pointer-events: none;
+  transform: translateX(-50%);
   animation: reality-in 2.8s both;
 }
 #realityBanner[hidden] {
   display: none;
 }
+#realityBanner.beside {
+  left: auto;
+  right: 16px;
+  padding: 2px 9px;
+  column-gap: 5px;
+  line-height: 1.15;
+  transform: none;
+}
+#realityBanner.beside b {
+  font-size: 12.5px;
+}
+#realityBanner.beside span,
+#realityBanner.beside em {
+  font-size: 11.5px;
+}
+#realityBanner.beside span::before,
+#realityBanner.beside em::before {
+  margin-right: 5px;
+}
 #realityBanner b {
-  font-size: clamp(24px, 6.4vw, 54px);
+  font-size: 18px;
   font-weight: 900;
   color: var(--gold);
-  line-height: 1.1;
 }
 #realityBanner span {
-  font-size: clamp(14px, 2.6vw, 22px);
+  font-size: 14px;
   font-weight: 700;
   color: #e8f4f8;
 }
 #realityBanner em {
   font-style: normal;
   font-weight: 900;
-  font-size: clamp(13px, 2.2vw, 19px);
+  font-size: 14px;
   color: #7fe0ff;
+}
+#realityBanner span::before,
+#realityBanner em::before {
+  content: '\00b7';
+  margin-right: 7px;
+  color: #8fc3ca;
+}
+@media (max-width: 740px), (max-height: 560px) {
+  #realityBanner b {
+    font-size: 14px;
+  }
+  #realityBanner span,
+  #realityBanner em {
+    font-size: 12.5px;
+  }
+}
+/* Two short rows on narrow phones: the title, then the rest. */
+@media (max-width: 400px) {
+  #realityBanner b {
+    flex-basis: 100%;
+  }
+  #realityBanner span::before {
+    content: none;
+  }
 }
 @keyframes reality-in {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(1.8) rotate(-4deg);
+    translate: 0 -4px;
   }
-  12% {
+  10%,
+  88% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(0.94) rotate(1.5deg);
-  }
-  18%,
-  84% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1) rotate(0);
+    translate: 0 0;
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -62%) scale(0.96);
+    translate: 0 -4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   #realityBanner {
     animation: none;
-    transform: translate(-50%, -50%);
   }
 }
 .reality-note {
   margin: 0;
   color: var(--gold);
   font-weight: 700;
+}
+
+/* Starter: the way out sits under the stage pill, far from Fire. */
+#skipStarter {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--outline);
+  border-radius: 99px;
+  background: var(--glass);
+  color: #f2f7f9;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#skipStarter[hidden] {
+  display: none;
+}
+.deck > #notice.coach {
+  font-size: max(12px, min(1vw, 17px));
+  width: max-content;
+  text-align: center;
+}
+/* The Starter card: the points on one line, and its one tile as wide as the card. */
+/* Sized from its own column, so the longest wording stays on one line on any screen. */
+.result.starter .score-hero {
+  container-type: inline-size;
+}
+dialog[data-mode='result'] .result.starter .score-hero p strong {
+  font-size: clamp(13px, 7cqw, 30px);
+}
+.result.starter .result-tiles {
+  grid-template-columns: minmax(0, 1fr);
 }

@@ -25,11 +25,13 @@ async function load(browser, opts = {}, offline = false, mockedErrors = []) {
     await p.evaluate(() => { Math.random = () => 145.5 / 0x7fffffff })
     await p.context().setOffline(true)
     await p.setContent(fs.readFileSync('./dist/index.html', 'utf8'))
+    // Nothing can be saved here, so a newcomer it is: leave Starter the way a player would.
+    await p.locator('#skipStarter').click()
   } else {
     await p.route('**/api/**', route => route.fulfill({ json: { rank: 0, total: 0, myScore: 0, top: [] } }))
     await p.addInitScript(() => {
       if (!localStorage.getItem('pipi-duck-1')) {
-        localStorage.setItem('pipi-duck-1', JSON.stringify({ seed: 145, run: { orderVersion: 2 } }))
+        localStorage.setItem('pipi-duck-1', JSON.stringify({ seed: 145, starter: 3, run: { orderVersion: 2 } }))
       }
     })
     await p.goto(url)
@@ -379,7 +381,7 @@ async function desktop(browser) {
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await remaining(), 100)
   const reset = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
-  assert.equal(reset.run.orderVersion, 2)
+  assert.equal(reset.run.orderVersion, 3)
   assert.notEqual(reset.seed, 145)
   // Use a reproducible opening for the fixed-angle win assertions below.
   await setSave(p, {
@@ -519,6 +521,137 @@ async function offline(browser) {
   await capture(p, 'offline')
   console.log('Self-contained HTML, offline and no persistent storage, won level 1 OK')
   await p.close()
+}
+// Every room and men's room paints, from its stand-in and then from its picture, and a career on a
+// picture stage fetches it from the server.
+async function scenes(browser) {
+  const { build } = await import('esbuild')
+  const bundle = await build({
+    stdin: {
+      contents: `import { paintRoom } from './src/room.js'
+        import { paintRestroom } from './src/bossroom.js'
+        import { picture } from './src/scenes.js'
+        import { levelAt } from './src/levels.js'
+        import { FIXTURES } from './src/fixtures.js'
+        import { fixtureSprite } from './src/fixtureart.js'
+        window.kit = { paintRoom, paintRestroom, picture, levelAt, FIXTURES, fixtureSprite }`,
+      resolveDir: '.',
+    },
+    bundle: true, write: false, format: 'iife',
+  })
+  const p = await load(browser, { viewport: { width: 1280, height: 720 } })
+  await p.addScriptTag({ content: bundle.outputFiles[0].text })
+  const painted = await p.evaluate(async () => {
+    const { paintRoom, paintRestroom, picture, levelAt } = window.kit
+    const loaded = async (name) => {
+      for (let i = 0; i < 200 && !picture(name); i++) await new Promise((r) => setTimeout(r, 20))
+      return !!picture(name)
+    }
+    const mens = []
+    for (let i = 0; mens.length < 14 && i < 43; i++) {
+      const level = levelAt(i, 5, 'en', 3)
+      if (level.boss) mens.push(level)
+    }
+    let count = 0
+    for (const [w, h] of [[390, 844], [1280, 720]]) {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d')
+      const ground = h - 130
+      const shot = () => c.canvas.toDataURL()
+      for (let room = 0; room < 55; room++) {
+        paintRoom(c, document.querySelector(room ? '#rooms' : '#sky'), w, h, ground, h / 6, room)
+        count++
+        if (room < 43 || w > 390) continue
+        const standIn = shot()
+        if (!(await loaded('room-' + room))) throw new Error('no picture for room ' + room)
+        paintRoom(c, null, w, h, ground, h / 6, room)
+        if (shot() === standIn) throw new Error('the picture of room ' + room + ' is not used')
+      }
+      for (const level of mens) {
+        const m = { w, h, ground, sx: 90, sy: 90, u: 90, X: (x) => w / 2 + (x - 4) * 90, Y: (y) => ground - y * 90 }
+        if (!paintRestroom(c, m, level)) throw new Error('men\'s room ' + level.boss.look)
+        count++
+        if (level.boss.look >= 3 && !(await loaded('wc-' + level.boss.look))) throw new Error('no picture ' + level.boss.look)
+        paintRestroom(c, m, level)
+      }
+    }
+    return count
+  })
+  assert.equal(painted, 2 * (55 + 14))
+  // Every fixture picture is served, loads, and is what the game is handed, both layers or neither.
+  const fixtures = await p.evaluate(async () => {
+    const { picture, FIXTURES, fixtureSprite } = window.kit
+    const done = []
+    for (const f of FIXTURES) {
+      const names = [f.id + '-back', f.id + '-front']
+      for (let i = 0; i < 200 && !names.map((n) => picture(n)).every(Boolean); i++) await new Promise((r) => setTimeout(r, 20))
+      const sprite = fixtureSprite(f.id)
+      const used = [sprite.back, sprite.front].map((el) => (el.src || '').split('/scenes/')[1])
+      if (used.join() !== names.map((n) => n + '.webp').join()) throw new Error(f.id + ' draws ' + used)
+      done.push(...names)
+    }
+    return done
+  })
+  assert.equal(fixtures.length, 24)
+  for (const name of fixtures) assert.equal((await p.request.get(url + 'scenes/' + name + '.webp')).status(), 200, name)
+  for (const [name, status] of [['room-43', 200], ['wc-13', 200], ['wc-1', 404], ['room-55', 404]])
+    assert.equal((await p.request.get(url + 'scenes/' + name + '.webp')).status(), status, name)
+  // In the game: a picture room and a fetched men's room, on a phone and a desktop.
+  const { levelAt } = await import('../src/levels.js')
+  const find = (test) => {
+    for (let seed = 1; seed < 500; seed++)
+      for (let round = 0; round < 43; round++) {
+        const level = levelAt(round, seed, 'en', 3, DAY)
+        if (test(level, round)) return { seed, round, level }
+      }
+  }
+  for (const [name, stage] of [
+    ['room', find((l, i) => i > 2 && !l.boss && !l.reality && l.room >= 43)],
+    ['wc', find((l) => l.boss && l.boss.look >= 3)],
+  ]) {
+    for (const [width, height] of [[390, 844], [1280, 720]]) {
+      await p.setViewportSize({ width, height })
+      const fetched = []
+      const seen = (r) => r.url().includes('/scenes/') && fetched.push(r.url().split('/scenes/')[1])
+      p.on('request', seen)
+      await setSave(p, { seed: stage.seed, sound: false, run: { orderVersion: 3, round: stage.round, day: DAY } })
+      await p.waitForTimeout(900)
+      p.off('request', seen)
+      const file = name === 'room' ? `room-${stage.level.room}.webp` : `wc-${stage.level.boss.look}.webp`
+      assert.ok(fetched.includes(file), `${file} in ${fetched}`)
+      const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+      assert.ok(saved.seen.length, 'the stage is remembered')
+      await capture(p, `scene_${name}_${width}x${height}`)
+    }
+  }
+  await p.close()
+  // On a fixture stage the game draws the two pictures; with one of them missing, neither.
+  const stage = find((l) => !l.boss && !l.reality && l.fixture)
+  const layers = [stage.level.fixture + '-back.webp', stage.level.fixture + '-front.webp']
+  for (const missing of [null, layers[1]]) {
+    const q = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+    q.on('pageerror', (e) => errors.push(e.message))
+    await q.route('**/api/**', (route) => route.fulfill({ json: { rank: 0, total: 0, myScore: 0, top: [] } }))
+    if (missing) await q.route('**/scenes/' + missing, (route) => route.fulfill({ status: 404 }))
+    await q.addInitScript((save) => {
+      localStorage.setItem('pipi-duck-1', JSON.stringify(save))
+      window.drawn = new Set()
+      const draw = CanvasRenderingContext2D.prototype.drawImage
+      CanvasRenderingContext2D.prototype.drawImage = function (source, ...rest) {
+        if (this.canvas.id === 'scene') window.drawn.add(source.src ? source.src.split('/scenes/')[1] || 'page' : 'painted')
+        return draw.call(this, source, ...rest)
+      }
+    }, { seed: stage.seed, starter: 3, sound: false, run: { orderVersion: 3, round: stage.round, day: DAY } })
+    await q.goto(url)
+    await q.waitForTimeout(1500)
+    await q.evaluate(() => window.drawn.clear())
+    await q.waitForTimeout(500)
+    const drawn = await q.evaluate(() => [...window.drawn])
+    for (const file of layers) assert.equal(drawn.includes(file), !missing, `${file} drawn with ${missing} missing: ${drawn}`)
+    if (missing) assert.ok(drawn.includes('painted'), 'the drawing stands in: ' + drawn)
+    await capture(q, 'fixture_' + (missing ? 'drawn' : 'picture'))
+    await q.close()
+  }
+  console.log('Every room and men\'s room paints; pictures are served, fetched and drawn OK')
 }
 // Reality Check: the banner, the reframed life-size stage and the velocity chip, which arcade stages
 // never show.
@@ -726,9 +859,194 @@ async function newRunSafety(browser) {
   await p.close()
   console.log('Result card settle, no New Run after a win and two-tap New Run OK')
 }
+// Visitors, their bubbles and name tags, and the slim banner under the HUD.
+async function visitor(browser) {
+  const { visitSchedule, visitOf } = await import('../src/boss.js')
+  const { VISIT, CHATTER } = await import('../src/character.js')
+  const { wrapSpeech } = await import('../src/wrap.js')
+  const meets = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
+  // VISITOR_SIZE=320x568 runs one screen alone.
+  const sizes = [[390, 844], [1280, 720], [320, 568], [568, 320]]
+  for (const [width, height] of sizes.filter((s) => !process.env.VISITOR_SIZE || s.join('x') === process.env.VISITOR_SIZE)) {
+    const size = width + 'x' + height
+    const mobile = width < 700
+    const p = await load(browser, { viewport: { width, height }, isMobile: mobile, hasTouch: mobile })
+    // Paused from the start: the game only moves when the test says so.
+    await p.clock.install({ time: new Date('2025-01-01T10:00:00Z') })
+    await p.clock.pauseAt(new Date('2025-01-01T10:00:01Z'))
+    const open = async (who, round, lang = 'en') => {
+      await p.goto(url + '#visit=' + who)
+      await setSave(p, { seed: 145, sound: false, lang, run: { orderVersion: 2, round, day: DAY } })
+      await p.evaluate(() => document.fonts.ready)
+    }
+    // Game time is driven by hand, so every moment of a visit can be stopped at.
+    let now = 0
+    const to = async (time) => {
+      await p.clock.runFor(Math.round((time - now) * 1000))
+      now = time
+    }
+    const read = () => p.evaluate(() => {
+      const d = document.querySelector('#scene').dataset
+      const banner = document.querySelector('#realityBanner')
+      const r = banner.getBoundingClientRect()
+      return {
+        speech: d.speech ? JSON.parse(d.speech) : null,
+        goal: d.goalTag ? JSON.parse(d.goalTag) : null,
+        banner: banner.hidden ? null : [r.left, r.top, r.right, r.bottom],
+        hud: Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s).getBoundingClientRect().bottom)),
+      }
+    })
+    // Nothing covers anything: bubble on screen and off his face, tag and banner clear of it.
+    const clear = async (label) => {
+      const s = await read()
+      const { said, tag, head } = s.speech || {}
+      const face = head && [head[0] - 14, head[1] + 8, head[0] + 14, head[1] + 34]
+      const goal = s.goal && [s.goal.x, s.goal.y, s.goal.x + s.goal.width, s.goal.y + s.goal.height]
+      if (said) {
+        const box = said.box
+        assert.ok(box && box[0] >= 0 && box[2] <= width && box[1] >= s.hud && box[3] <= height, label + ' bubble on screen ' + box)
+        assert.ok(!meets(box, face), label + ' bubble covers his face ' + box + ' ' + face)
+        if (tag) assert.ok(!meets(box, tag.box), label + ' tag under the bubble')
+        if (goal) assert.ok(!meets(box, goal), label + ' goal tag under the bubble')
+      }
+      if (s.banner) {
+        const [left, top, right, bottom] = s.banner
+        assert.ok(left >= 0 && right <= width && (top >= s.hud || (height <= 560 && width > height)), label + ' banner place ' + s.banner + ' hud ' + s.hud)
+        assert.ok(bottom - top <= (width <= 400 ? 60 : 44), label + ' banner height ' + (bottom - top))
+        for (const [name, other] of [['bubble', said?.box], ['goal tag', goal], ['face', face]])
+          if (other) assert.ok(!meets(s.banner, other), label + ' banner covers the ' + name + ' ' + s.banner + ' ' + other)
+      }
+      // The stickman leaves a quarter of a unit of wall in front of a visitor's nose, and a visitor's
+      // words hang right over his own head.
+      // The tag sits above his head; on a low or very narrow screen with a bubble in the way, behind him.
+      if (s.speech?.tag)
+        assert.ok(s.speech.tag.box[3] <= s.speech.him[1] + 1 || ((height < 400 || width < 360) && s.speech.tag.box[2] <= s.speech.him[0]),
+          label + ' tag ' + s.speech.tag.box + ' ' + s.speech.him)
+      if (said?.who === 'visitor') {
+        const [x, top, nose] = s.speech.him
+        const over = said.box[3] <= top + (height < 400 ? 8 : 2) && said.box[0] < x && said.box[2] > x
+        // A low screen may have no room over his head: then the bubble is beside it, clear of his face.
+        assert.ok(over || (height < 400 && said.box[2] <= x - (nose - x)), label + ' bubble over him ' + said.box + ' ' + s.speech.him)
+      }
+      return s
+    }
+    const apart = async (label) => {
+      const { him, back, u } = (await read()).speech
+      assert.ok(back - him[2] >= 0.25 * u, label + ' stands clear of the stickman: ' + (back - him[2]) / u)
+    }
+    // The banner slides in by CSS, on the real clock: hold it at its settled frame.
+    const strip = async (label, name) => {
+      const banner = p.locator('#realityBanner')
+      await banner.evaluate((el) => el.getAnimations().forEach((a) => ((a.currentTime = 1200), a.pause())))
+      assert.ok((await read()).banner, label + ' banner up')
+      await clear(label)
+      await capture(p, name)
+    }
+    const who = async (person, round, name) => {
+      await open(person, round)
+      now = 0
+      const [v] = visitSchedule(visitOf({ level: round === 2 ? 1 : 5, variant: 0, who: person }))
+      await to(1)
+      await strip(size + ' ' + name + ' banner', 'visit_' + name + '_banner_' + size)
+      await to(v.door + 1)
+      let s = await clear(size + ' ' + name + ' greeting')
+      assert.equal(s.speech.said.who, 'stickman', name + ' greets')
+      assert.ok(s.speech.tag, 'name tag')
+      await capture(p, 'visit_' + name + '_greeting_' + size)
+      return v
+    }
+    // A boss: walking in, asking, answering.
+    let v = await who(0, 2, 'boss')
+    await to(v.stop + 1.5)
+    let s = await clear(size + ' boss asks')
+    assert.equal(s.speech.said.who, 'visitor')
+    assert.ok(VISIT.en.visitBossAsk.includes(s.speech.said.text))
+    assert.equal(await p.locator('#fire').getAttribute('aria-disabled'), 'true')
+    await apart(size + ' boss')
+    await capture(p, 'visit_boss_asking_' + size)
+    // After his goodbye has been read, the stickman answers.
+    await to(v.free + 4)
+    s = await clear(size + ' answer')
+    assert.equal(s.speech.said.who, 'stickman')
+    assert.ok(VISIT.en.visitReply.includes(s.speech.said.text), s.speech.said.text)
+    await capture(p, 'visit_boss_answering_' + size)
+    // A colleague: the small ear.
+    v = await who(4, 2, 'colleague')
+    await to(v.stop + 2)
+    await clear(size + ' colleague')
+    await apart(size + ' colleague')
+    await capture(p, 'visit_colleague_ear_' + size)
+    // The IT man: silence, then four lines, and the big ear.
+    v = await who(7, 2, 'it')
+    await to(v.stop + 0.6)
+    assert.equal((await read()).speech.said.text, '...')
+    await apart(size + ' IT')
+    await capture(p, 'visit_it_staring_' + size)
+    await to(v.stop + 3.1)
+    assert.equal((await read()).speech.said.text, 'Block AI.\nBlock Skynet.\nBlock all.')
+    await capture(p, 'visit_it_dim_' + size)
+    await to(v.stop + 3.85)
+    await clear(size + ' IT')
+    await capture(p, 'visit_it_denied_' + size)
+    await to(v.free + 1)
+    await capture(p, 'visit_it_leaving_' + size)
+    // Mr. Idead: the bulb, the gravestone and, on his second visit, the family.
+    await open(6, 19)
+    now = 0
+    const [first, second] = visitSchedule(visitOf({ level: 4, variant: 0, who: 6 }))
+    await to(first.stop + 0.8)
+    const idead = await clear(size + ' idead')
+    assert.ok(VISIT.en.ideadAsk.includes(idead.speech.said.text), idead.speech.said.text)
+    await capture(p, 'visit_idead_bulb_' + size)
+    await apart(size + ' idead')
+    await to(first.stop + 3.5)
+    await capture(p, 'visit_idead_grave_' + size)
+    await to(second.stop + 1.5)
+    const family = await clear(size + ' family')
+    assert.ok(VISIT.en.ideadFamily.includes(family.speech.said.text), family.speech.said.text)
+    await capture(p, 'visit_idead_family_' + size)
+    // Glance stages greet him too.
+    await p.goto(url)
+    await setSave(p, { seed: 145, sound: false, run: { orderVersion: 2, round: 2, day: DAY } })
+    now = 0
+    await to(0.6)
+    s = await clear(size + ' glance greeting')
+    assert.ok(VISIT.en.greetBoss.includes(s.speech.said.text) && s.speech.tag.text === 'Boss', JSON.stringify(s.speech))
+    await capture(p, 'visit_glance_greeting_' + size)
+    await to(4.2)
+    await clear(size + ' glance question')
+    for (const lang of ['es', 'zh']) {
+      await open(6, 2, lang)
+      now = 0
+      await to(1)
+      await strip(size + ' ' + lang + ' banner', 'visit_banner_' + lang + '_' + size)
+      await to(visitSchedule(visitOf({ level: 1, variant: 0 }))[0].stop + 1.5)
+      await clear(size + ' ' + lang + ' asks')
+      await capture(p, 'visit_idead_asking_' + lang + '_' + size)
+    }
+    // Every line fits three rows of the bubble, at the size the screen gets.
+    if (width === 320) {
+      const lines = ['en', 'es', 'zh'].flatMap((lang) => [
+        ...Object.entries(VISIT[lang]).filter(([key]) => key !== 'itSet').flatMap(([, list]) => list),
+        ...Object.values(CHATTER[lang]).flat(),
+      ])
+      const long = await p.evaluate(([lines, source]) => {
+        const wrap = new Function('return ' + source)()
+        const c = document.createElement('canvas').getContext('2d')
+        c.font = '800 15px "Be Vietnam Pro", "PingFang SC", "Noto Sans CJK SC", sans-serif'
+        return lines.filter((line) => wrap(line, 304 - 22, (s) => c.measureText(s).width).length > 3)
+      }, [lines, wrapSpeech.toString()])
+      assert.deepEqual(long, [], 'more than three rows at 320 px')
+    }
+    await p.close()
+  }
+  console.log('Visitors, greetings, name tags, the IT man, Mr. Idead and the slim banner OK')
+}
 async function realityCheck(browser) {
   const p = await load(browser, { viewport: { width: 1280, height: 649 } })
+  // Paused, so a slow machine cannot let the banner's 2.8 s run out while it is being measured.
   await p.clock.install()
+  await p.clock.pauseAt(Date.now() + 1000)
   const open = async (round, lang = 'en', more = {}) => {
     await setSave(p, { seed: 145, sound: false, lang, run: { orderVersion: 2, round, day: DAY, ...more } })
     await p.evaluate(() => document.fonts.ready)
@@ -997,7 +1315,8 @@ async function langMenu(browser) {
   console.log('Language menu: one line, listbox, touch and keyboard, dismissal and persistence OK')
 }
 async function setSave(page, data) {
-  await page.evaluate((value) => localStorage.setItem('pipi-duck-1', JSON.stringify(value)), data)
+  // Past Starter unless the check says otherwise.
+  await page.evaluate((value) => localStorage.setItem('pipi-duck-1', JSON.stringify(value)), { starter: 3, ...data })
   await page.reload()
 }
 async function savedLevels(browser) {
@@ -1565,6 +1884,266 @@ async function publishShare(browser) {
   console.log('Save timeout, Retry, share while saving, clipboard, card download and titled Top 20 OK')
 }
 
+// Starter: a fresh browser practises three steps that leave the career untouched.
+async function starter(browser) {
+  const sizes = [[390, 844], [320, 568], [568, 320], [1280, 720]]
+  const fresh = async (opts = { viewport: { width: 390, height: 844 } }, blocked = false) => {
+    const p = await browser.newPage(opts)
+    p.setDefaultTimeout(30000)
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.on('console', (e) => e.type() === 'error' && errors.push(e.text()))
+    await p.route('**/api/**', route => route.fulfill({ json: { rank: 0, total: 0, myScore: 0, top: [] } }))
+    if (blocked) await p.addInitScript(() => {
+      Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new Error('blocked') }
+    })
+    await p.clock.install()
+    await p.goto(url)
+    await p.evaluate(() => document.fonts.ready)
+    await p.clock.runFor(300)
+    return p
+  }
+  const p = await fresh()
+  const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+  const keys = ['run', 'seed', 'best', 'records', 'sr', 'srGames', 'srHist', 'seen', 'bestScore', 'bestStreak', 'attempt']
+  const career = async () => { const data = await save(); return keys.map((k) => data[k] ?? null) }
+  const start = await career()
+  const pill = () => p.locator('#runScore').textContent()
+  const note = () => p.locator('#notice').innerText()
+  const skip = p.locator('#skipStarter')
+  const card = p.locator('dialog[data-mode=result]')
+  const open = () => p.evaluate(() => document.querySelector('dialog').open)
+  const reload = async () => {
+    await p.reload()
+    await p.evaluate(() => document.fonts.ready)
+    await p.clock.runFor(300)
+  }
+  // Hold Fire until the card opens, resting while the boss looks.
+  const fire = async (angle, power) => {
+    await p.locator('#angle').fill(String(angle))
+    await p.locator('#power').fill(String(power))
+    await p.evaluate(() => document.activeElement.blur())
+    let held = false
+    for (let i = 0; i < 700 && !(await open()); i++) {
+      const wait = await p.evaluate(() => {
+        const sign = document.querySelector('#wcSign')
+        return !sign.hidden && sign.dataset.state === 'wait'
+      })
+      if (held === wait) {
+        await p.keyboard[wait ? 'up' : 'down']('Space')
+        held = !wait
+      }
+      await p.clock.runFor(100)
+    }
+    await p.keyboard.up('Space')
+    assert.ok(await open(), 'the step ended: ' + JSON.stringify(await p.evaluate(() => [document.activeElement.outerHTML.slice(0, 60), document.querySelector('#fire').textContent.trim(), document.body.className, document.querySelector('#power').value, document.querySelector('#runScore').textContent, document.querySelector('#tip').textContent, document.querySelector('#tank').textContent, document.querySelector('#notice').textContent, document.querySelector('#wcSign').dataset.state, document.querySelector('#angle').value])))
+    await p.clock.runFor(700)
+    await p.waitForTimeout(650)
+  }
+  // The skip button covers nothing, on any screen, in any language.
+  const fits = async (step) => {
+    for (const lang of ['en', 'es', 'zh']) {
+      await p.evaluate((value) => {
+        const data = JSON.parse(localStorage.getItem('pipi-duck-1'))
+        localStorage.setItem('pipi-duck-1', JSON.stringify({ ...data, lang: value }))
+      }, lang)
+      for (const [width, height] of sizes) {
+        await p.setViewportSize({ width, height })
+        await reload()
+        const found = await p.evaluate(() => {
+          const rect = (el) => el.getBoundingClientRect()
+          const button = rect(document.querySelector('#skipStarter'))
+          const hit = ['#logo', '#runBadge', '#tip', '#ranking', '#sound', '#pause', '#tank', '#support', '#drink', '#lang', '#zoom', '#fire', '#angle', '#power', '#wind', '#wcSign']
+            .filter((id) => {
+              const el = document.querySelector(id)
+              if (!el || !el.getClientRects().length) return false
+              const r = rect(el)
+              return r.left < button.right - 1 && r.right > button.left + 1 && r.top < button.bottom - 1 && r.bottom > button.top + 1
+            })
+          const coach = document.querySelector('#notice')
+          return { hit, width: button.width, height: button.height, left: button.left, right: button.right,
+            screen: innerWidth, font: parseFloat(getComputedStyle(coach).fontSize), coach: rect(coach).width }
+        })
+        const where = `step ${step} ${lang} ${width}x${height} ${JSON.stringify(found)}`
+        assert.deepEqual(found.hit, [], where)
+        assert.ok(found.height >= 44, where)
+        assert.ok(found.left >= 0 && found.right <= found.screen, where)
+        assert.ok(found.coach <= found.screen && found.font >= 12, where)
+        if (lang === 'en') await capture(p, `starter${step}_${width}x${height}`)
+      }
+    }
+    await p.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem('pipi-duck-1'))
+      localStorage.setItem('pipi-duck-1', JSON.stringify({ ...data, lang: 'en' }))
+    })
+    await p.setViewportSize({ width: 390, height: 844 })
+    await reload()
+  }
+
+  assert.equal((await save()).starter, 0)
+  assert.equal(await pill(), 'Starter 1/3')
+  assert.match(await note(), /Drag to aim.*30% in the bowl/)
+  await p.clock.runFor(5000)
+  assert.match(await note(), /Drag to aim/, 'the coach line stays six seconds')
+  await fits(1)
+
+  // A reload in the middle of a step brings the same step back, with no penalty.
+  await p.keyboard.down('Space')
+  await p.clock.runFor(1500)
+  await reload()
+  await p.keyboard.up('Space')
+  assert.equal(await pill(), 'Starter 1/3')
+  assert.deepEqual(await career(), start)
+  assert.doesNotMatch(await note(), /SR|reload/i)
+
+  // Lost twice: the aim line comes on by itself, and no support is spent.
+  for (let loss = 0; loss < 2; loss++) {
+    assert.equal(await p.locator('#support').evaluate((el) => el.classList.contains('active')), false)
+    await fire(5, 100)
+    const text = await card.innerText()
+    assert.match(text, /Try again/i)
+    assert.match(text, /Nothing lost, this is practice/i)
+    assert.doesNotMatch(text, /\bSR\b|New Run|Ranking|Share|Revive/i)
+    assert.deepEqual(await career(), start)
+    await p.locator('#panel [data-action=retry]').click()
+    await p.clock.runFor(200)
+    assert.equal(await pill(), 'Starter 1/3')
+  }
+  assert.equal(await p.locator('#support').evaluate((el) => el.classList.contains('active')), true)
+  assert.equal((await save()).run.supports, 3)
+
+  // The pause card offers the way out in place of New Run.
+  await p.locator('#pause').click()
+  assert.equal(await p.locator('#panel [data-action=newrun]').count(), 0)
+  assert.match(await p.locator('#panel [data-action=skip-starter]').innerText(), /Skip Starter/i)
+  await p.locator('#panel [data-action=resume]').first().click()
+  await p.keyboard.press('n')
+  assert.equal(await pill(), 'Starter 1/3')
+
+  const aims = [[48, 68], [48, 68], [60, 66]]
+  for (let step = 0; step < 3; step++) {
+    assert.equal(await pill(), `Starter ${step + 1}/3`)
+    if (step) {
+      assert.match(await note(), step === 1 ? /Wind bends/ : /Boss turns round/)
+      await fits(step + 1)
+    }
+    if (step === 2) {
+      // The men's room as it opens: the boss is named, no strip banner, the opening aim is set.
+      await reload()
+      const seen = await p.evaluate(() => ({
+        speech: JSON.parse(document.querySelector('#scene').dataset.speech),
+        banner: document.querySelector('#realityBanner').hidden,
+        aim: [document.querySelector('#angle').value, document.querySelector('#power').value],
+      }))
+      assert.equal(seen.speech.tag?.text, 'Boss')
+      assert.equal(seen.speech.said, null, 'nothing talks over the coach line')
+      assert.equal(seen.banner, true)
+      assert.deepEqual(seen.aim, ['54', '68'])
+    }
+    await fire(...aims[step])
+    const text = await card.innerText()
+    // Practice points on one line, and the one tile as wide as the card's column.
+    const shape = await p.evaluate(() => {
+      const line = document.querySelector('.result.starter .score-hero p')
+      const tiles = document.querySelector('.result.starter .result-tiles')
+      return { height: line.getBoundingClientRect().height, font: parseFloat(getComputedStyle(line.querySelector('strong')).fontSize),
+        fits: line.scrollWidth <= line.clientWidth + 1,
+        tile: tiles.firstElementChild.getBoundingClientRect().width, tiles: tiles.getBoundingClientRect().width }
+    })
+    assert.ok(shape.height < shape.font * 1.8 && shape.fits, JSON.stringify(shape))
+    assert.ok(shape.tile > shape.tiles - 2, JSON.stringify(shape))
+    // On every screen, with the longest wording: whole, and inside its box.
+    for (const [width, height] of sizes) {
+      await p.setViewportSize({ width, height })
+      const wide = await p.evaluate(() => {
+        const strong = document.querySelector('.result.starter .score-hero strong')
+        const said = strong.textContent
+        strong.textContent = 'Puntos de práctica: 9.999'
+        const box = strong.closest('.score-hero').getBoundingClientRect(), r = strong.getBoundingClientRect()
+        const found = { lines: strong.getClientRects().length, left: r.left - box.left, right: box.right - r.right }
+        strong.textContent = said
+        return found
+      })
+      assert.ok(wide.lines === 1 && wide.left >= -1 && wide.right >= -1, `${width}x${height} ${JSON.stringify(wide)}`)
+      if (step === 0) await capture(p, `starter_pass_${width}x${height}`)
+    }
+    await p.setViewportSize({ width: 390, height: 844 })
+    assert.match(text, new RegExp(`Starter ${step + 1}/3 done`, 'i'))
+    assert.match(text, /Practice points: \d/i)
+    assert.match(text, step === 2 ? /Start the real game/i : /Next/i)
+    assert.doesNotMatch(text, /\bSR\b|New Run|Ranking|Share|Revive/i)
+    await capture(p, `starter${step + 1}_pass`)
+    // A language change keeps the card.
+    if (step === 0) {
+      await reload()
+      assert.equal(await pill(), 'Starter 2/3', 'a cleared step stays cleared')
+      continue
+    }
+    if (step < 2) assert.deepEqual(await career(), start)
+    await p.locator('#panel [data-action=next]').click()
+    await p.clock.runFor(200)
+  }
+  let data = await save()
+  assert.equal(data.starter, 3)
+  assert.deepEqual([data.run.round, data.run.score, data.run.bottles, data.run.supports, data.srGames || 0], [0, 0, 4, 4, 0])
+  assert.equal(await skip.isHidden(), true)
+  assert.equal(await p.locator('#support span').innerText(), '4')
+  await reload()
+  assert.equal(await skip.isHidden(), true)
+  await p.close()
+
+  // Starter rooms fetch no picture; the last step fetches what stage 1 will need.
+  const { levelAt } = await import('../src/levels.js')
+  const { sceneNames } = await import('../src/scenes.js')
+  let seed = 1
+  while (!sceneNames(levelAt(0, seed, 'en', 3, DAY)).length) seed++
+  const wanted = sceneNames(levelAt(0, seed, 'en', 3, DAY)).map((name) => name + '.webp').sort()
+  for (const step of [0, 1, 2]) {
+    const s = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    const fetched = []
+    s.on('pageerror', (e) => errors.push(e.message))
+    s.on('request', (r) => r.url().includes('/scenes/') && fetched.push(r.url().split('/scenes/')[1]))
+    await s.route('**/api/**', route => route.fulfill({ json: { rank: 0, total: 0, myScore: 0, top: [] } }))
+    await s.addInitScript((data) => localStorage.setItem('pipi-duck-1', JSON.stringify(data)),
+      { seed, starter: step, run: { orderVersion: 3, day: DAY } })
+    await s.goto(url)
+    await s.waitForTimeout(800)
+    assert.deepEqual(fetched.sort(), step === 2 ? wanted : [], 'pictures on step ' + (step + 1))
+    await s.close()
+  }
+
+  // Skipping: never while the stream runs or just after, once however fast it is pressed.
+  const q = await fresh()
+  const button = q.locator('#skipStarter')
+  await q.keyboard.down('Space')
+  await q.clock.runFor(500)
+  await button.click()
+  await q.keyboard.up('Space')
+  await button.click()
+  await q.clock.runFor(100)
+  assert.equal(await q.locator('#runScore').textContent(), 'Starter 1/3')
+  await q.clock.runFor(800)
+  const box = await button.boundingBox()
+  await q.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount: 2 })
+  await q.clock.runFor(300)
+  data = await q.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+  assert.deepEqual([data.starter, data.run.round, data.run.bottles, data.run.supports], [3, 0, 3, 3])
+  assert.equal(await button.isHidden(), true)
+  await q.close()
+
+  // With storage blocked Starter still plays and can be left.
+  const r = await fresh(undefined, true)
+  assert.equal(await r.locator('#runScore').textContent(), 'Starter 1/3')
+  await r.keyboard.down('Space')
+  await r.clock.runFor(1000)
+  await r.keyboard.up('Space')
+  await r.clock.runFor(800)
+  await r.locator('#skipStarter').click()
+  await r.clock.runFor(300)
+  assert.equal(await r.locator('#skipStarter').isHidden(), true)
+  await r.close()
+  console.log('Starter: three practice steps, nothing counted, loss help, skip and blocked storage OK')
+}
+
 // Aim support draws its label only once the line reaches the bowl: sweep the aim until it says so.
 async function aimSupport(browser) {
   const p = await load(browser, { viewport: { width: 390, height: 844 } })
@@ -1596,7 +2175,7 @@ async function aimSupport(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, aimSupport }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

@@ -3,7 +3,7 @@
 // angle and integer Power or rest; it drinks when pressure sags, and uses no other support.
 import { Game } from '../src/game.js'
 import { bodyCollider } from '../src/rig.js'
-import { TANK, predict, targetX } from '../src/physics.js'
+import { TANK, predict, targetX, catchShare } from '../src/physics.js'
 
 // Play an already built game until it ends (or `seconds` of game time pass).
 export function play(g, seconds = 110) {
@@ -21,7 +21,27 @@ export function play(g, seconds = 110) {
         : [15, 30, 45, 50, 55, 65]
   // A boss search is long, so the last aim is kept while it still finds the drain hole.
   let held = null
+  // A fixture is often a wall, so "close to the middle" means nothing: take the aim that keeps most.
+  const steady = () => 0.5
+  const kept = ({ angle, power }) =>
+    catchShare(l, g.time, angle, power, g.stamina, steady, player, g.activeSwayScale, g.activeSpeedBuff).share
+  const searchFixture = () => {
+    if (held && kept(held) >= 0.9) return held
+    let best = 0.3,
+      found = null
+    for (let angle = 30; angle <= 60; angle += 3)
+      for (let power = 45; power <= 95; power += 3) {
+        // Nearer the middle of the range wins a tie, away from the edges of the window.
+        const score = kept({ angle, power }) - Math.abs(angle - 45) / 2000 - Math.abs(power - 68) / 2000
+        if (score > best) {
+          best = score
+          found = { angle, power }
+        }
+      }
+    return (held = found)
+  }
   const aim = () => {
+    if (l.fixture) return searchFixture()
     if (held && predict(l, g.time, held.angle, held.power, g.stamina, player, g.activeSwayScale, g.activeSpeedBuff, g.activeWindShield).type === 'water') return held
     const found = search()
     if (l.urinal) held = found

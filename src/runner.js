@@ -230,6 +230,8 @@ function head(b, p, t) {
   ribbon(b, t, p.wind, 1, pal)
   oval(-31.5, -8, 5.4, 5.6, radial(-34, -10, 0, -31.5, -8, 5.6, ...pal.knot), 0, pal.bandStroke, 0.9)
 
+  // He has no ears, except for gossip: one pops out on the visitor's side and wiggles.
+  const ear = p.eavesdrop
   // Clean iconic matte-white sticker-man head with soft understated bottom-right shade
   const headFill = radial(
     -12,
@@ -244,6 +246,16 @@ function head(b, p, t) {
     [1, '#c8cdd4'],
   )
   oval(0, 0, 32.4, 32.5, headFill, 0, ink, 2.5)
+  if (ear) {
+    const size = (ear.big ? 1 : 0.55) * ear.k
+    c.save()
+    c.translate(-30, 6)
+    c.rotate(Math.sin(t * 11) * 0.16)
+    c.scale(size, size)
+    oval(-9, 0, 15, 21, '#f6d9cc', 0, ink, 2.5 / Math.max(0.4, size))
+    stroke('M-6 -12 C-20 -14 -22 10 -8 11 C-13 4 -4 2 -9 -4', ink, 2.2 / Math.max(0.4, size))
+    c.restore()
+  }
   c.save()
   c.beginPath()
   c.arc(0, 0, 32.4, 0, Math.PI * 2)
@@ -320,6 +332,14 @@ function head(b, p, t) {
       stroke('M-40 -14 l-9 -4 M-42 -2 l-10 1 M-37 10 l-8 6', ink, 2.2)
     }
     c.restore()
+  } else if (mood === 'eavesdrop') {
+    // Curious: wide eyes sliding toward the gossip, brows up, a small round mouth.
+    oval(1, 1, 6.5, 7.5, '#fff', 0, ink, 2)
+    oval(19, 1, 6.5, 7.5, '#fff', 0, ink, 2)
+    oval(-2, 2, 3, 3.6, ink)
+    oval(16, 2, 3, 3.6, ink)
+    stroke('M-6 -9 Q0 -14 7 -11 M13 -11 Q20 -15 26 -10', ink, 2.6)
+    oval(10, 19, 3.5, 4, ink)
   } else if (mood === 'ecstatic') {
     // Clean joyful ^ ^ sticker eyes + small open smile
     stroke('M5 7 Q9.5 1 14 7 M19 6 Q23.5 0 28 6', ink, 2.6)

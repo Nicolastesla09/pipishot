@@ -1,10 +1,12 @@
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
-import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS } from './dog.js'
+import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS, PLACE_DOG_ROOMS } from './dog.js'
 import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
 import { hashUnit } from './hazards.js'
 import { realityPick, realityLevel } from './reality.js'
 import { ORIGIN, REAL_M } from './physics.js'
 import { urinalLevel, bossLayout, URINALS, BOSS_LAYOUTS as URINAL_LAYOUTS } from './urinal.js'
+import { SPACE_ROOMS, PLACES, ROPE_PLACES, LOOK_COUNT, MOODS, placesFor, roomMoods, lookMoods } from './places.js'
+import { TOILETS, toiletPool } from './toilets.js'
 
 // Boss stages are life size and give 25 s to finish; dog stages have their own (see DOG_TIME_LIMIT).
 export const BOSS_TIME_LIMIT = 25
@@ -12,7 +14,7 @@ export const BOSS_TIME_LIMIT = 25
 /* =================================================================================================
  * LEVEL DATA REFERENCE (everything below is plain JSON; physics is a pure function of (level, time))
  *
- * Common   { room 0-19, weather, x (bowl centre, m), goals:[g1,g2,g3] (generated, see randomGoals),
+ * Common   { room 0-54, weather, x (bowl centre, m), goals:[g1,g2,g3] (generated, see randomGoals),
  *            guide (preview length, m), wind, gust, gustRate, phase, lift, move, rate, wall:[x,top],
  *            bumpers:[...], rope:{...}, space?:true }
  *   Goals: first star >= 50%, g1 ramps 50..62 with stage number, g2 = min(85, g1+15), g3 = min(95, g1+28).
@@ -23,6 +25,11 @@ export const BOSS_TIME_LIMIT = 25
  *           12 Subway Station, 13 Spaceship Lab, 14 Ice Cave, 15 Jungle Temple, 16 Ship Deck in a Storm,
  *           17 Neon Arcade, 18 Factory Floor, 19 Moon Base.  Rooms 13 and 19 are star-field rooms:
  *           `space` is set for them automatically (no low-gravity dust, no climate tint).
+ *           20-39 are office washrooms and outdoor or working places (see i18n.js), 40 Bamboo Stilt
+ *           House, 41 Japanese House, 42 Haunted Restroom. 43-54 are pictures loaded on demand
+ *           (scenes.js): 43 Stadium, 44 Airport Gate, 45 Grand Library, 46 Pharaoh's Tomb, 47 Old Cinema,
+ *           48 Supermarket Aisle, 49 Barn, 50 Pirate Cave, 51 Bowling Alley, 52 Night Laundromat,
+ *           53 Barber Shop, 54 Swimming Pool.
  *
  * Climates  weather: 'calm'|'wind'|'sandstorm'|'fog'|'cold'|'heat'  (existing) and
  *   'rain'      drag 0.128, speed x0.985, hand sway 0.7 deg, +0.9 m/s^2 downward push
@@ -71,12 +78,24 @@ export const BOSS_TIME_LIMIT = 25
  *           same constraint and brings a boss about every third stage.
  *           RESTROOM_STAGES overlay seven more men's-room stages on the campaign, between the bosses.
  *
- * Boss      level.boss = { variant: 0-2 (glance schedule and outfit), level: 1-5 (glance intensity) }
+ * Dealt     Order version 3 (PLACES_ORDER) plays the layouts of version 2 but deals more per stage:
+ *           room (places.js: none twice in a campaign, none from the last 30 stages in endless), mood
+ *           ('comic'|'calm'|'sad'|'horror'), layout (its name, for the career's memory), and on arcade
+ *           stages either toiletId or fixture (a urinal-type fixture, see FIXTURES). Stages 1-7 play
+ *           a variation of the gentle layouts. Versions 1 and 2 are frozen: saved runs continue on them.
+ *
+ * Boss      level.boss = { variant: 0-2 (glance schedule), level: 1-5 (glance intensity) }, and in
+ *           version 3 also look: 0-13 (which men's room), who (which man; otherwise the variant stands
+ *           for both) and, now and then, kind: 'visit' (he only comes to talk; who 0-7, else 0-3;
+ *           6 is Mr. Idead, 7 the IT man).
  * ================================================================================================= */
 
 // Levels are a deterministic function of (stage index, career seed), including on retry.
 export const TOTAL_LEVELS = 43
 export const FULL_CAMPAIGN_ORDER = 2
+export const PLACES_ORDER = 3
+// Versions that shuffle the whole campaign together.
+export const isFullCampaign = (orderVersion) => orderVersion === FULL_CAMPAIGN_ORDER || orderVersion === PLACES_ORDER
 export const ROOM_COUNT = ROOM_NAMES.en.length
 
 export const LOCATIONS = ROOM_NAMES.en
@@ -95,9 +114,6 @@ export const WEATHER_META = {
   humid: { ...weatherMeta('humid', 'en') },
 }
 export const WEATHER_KINDS = Object.keys(WEATHER_META)
-
-// Star-field rooms: no floating dust and no climate tint over the sky.
-const SPACE_ROOMS = new Set([13, 19, 34, 36])
 
 // ---- Boss stages ---------------------------------------------------------------------------------
 // Bosses only visit indoor workplaces: the three office washrooms, plus Factory Floor, Clock Workshop,
@@ -512,7 +528,238 @@ function getOrder(seed, orderVersion) {
 export const shuffleOrder = (seed) => [...getOrder(seed, 1)]
 // Which campaign slot (0-39) the career `seed` serves at stage `index`.
 export function campaignSlot(index, seed = 0, orderVersion = 1) {
-  return getOrder(seed, orderVersion)[index]
+  return getOrder(seed, orderVersion === PLACES_ORDER ? FULL_CAMPAIGN_ORDER : orderVersion)[index]
+}
+
+// ---- The deal (version 3) ------------------------------------------------------------------------
+// Which urinal-type fixtures fit which places (drawn and simulated by fixtures.js). The first four fit
+// anywhere, so every place has at least four.
+export const ANYWHERE_FIXTURES = ['cornucopia', 'nautilus', 'gramophone', 'waterfall']
+const FIXTURE_PLACES = {
+  trough: [2, 9, 10, 12, 18, 31, 38, 43, 44, 48, 49, 51],
+  ice: [5, 6, 14, 24, 35, 39, 48, 54],
+  tyre: [8, 12, 18, 21, 28, 31, 33, 38, 44, 52],
+  haybale: [0, 4, 10, 22, 27, 32, 40, 43, 49],
+  gargoyle: [11, 14, 15, 22, 42, 45, 46, 47, 50],
+  well: [0, 1, 2, 4, 5, 8, 11, 15, 16, 22, 29, 30, 32, 37, 40, 41, 43, 49],
+  treetrunk: [0, 1, 2, 5, 15, 24, 29, 30, 37, 39, 40, 41, 50],
+  cauldron: [7, 14, 15, 17, 23, 27, 33, 42, 46, 50, 53],
+}
+export const FIXTURES = [...ANYWHERE_FIXTURES, ...Object.keys(FIXTURE_PLACES)]
+export const fixtureSuits = (id, room) => ANYWHERE_FIXTURES.includes(id) || !!FIXTURE_PLACES[id]?.includes(room)
+export const FIXTURE_GAP = 10 // no fixture twice within this many fixture stages
+export const TOILET_GAP = 6 // nor a toilet within this many toilet stages
+const RECENT_STAGES = 30 // endless shows no place again within this many stages
+export const CAMPAIGN_VISITS = 6 // men's-room stages of a campaign where the man only talks
+export const IDEAD = 6 // Mr. Idead: two of those visits, and about every third one in endless
+export const IT_MAN = 7 // one of them, and about every fifth one in endless; never next to Mr. Idead
+
+// Gentle layouts for stages 1-7, varied so two careers do not open alike: the climate of the slot
+// they replace, one still obstacle or none, and a little wind, lift and distance.
+export const EARLY_VARIANTS = 24
+export function earlyLayout(weather, n) {
+  const shape = [
+    {},
+    // A floating jet cannot clear a wall under low gravity, so it gets a ceiling to bank off.
+    weather === 'lowgrav' ? { bumpers: [ceil(4.1)] } : { wall: [6, 2.1] },
+    { bumpers: [ceil(4.2)] },
+    { bumpers: [back(4.2)] },
+    { bumpers: [cush(6.2, 4.1, 9.6, 3.8)] },
+    { bumpers: [cush(7, 4.25, 11.1, 3.9)] },
+  ][n % 6]
+  const row = Math.floor(n / 6)
+  const strength = weather === 'wind' ? 2 + 0.2 * (n % 4) : weather === 'calm' || weather === 'lowgrav' ? 0 : 0.8 + 0.2 * (n % 4)
+  return {
+    weather,
+    x: [9.15, 9.3, 9.45, 9.38][row],
+    ...shape,
+    ...(strength && { wind: Math.round((row % 2 ? strength : -strength) * 10) / 10 }),
+    ...(weather === 'wind' && { gust: 0.6, gustRate: 1.4 }),
+    ...(n % 4 === 3 && n % 6 !== 5 && { lift: 0.35 }),
+  }
+}
+
+const pickOf = (list, random) => list[Math.floor(random() * list.length)]
+// One of `list` not among the last `span` of `history`; if all are, the one used longest ago.
+function freshPick(list, history, span, random) {
+  const last = list.map((id) => history.lastIndexOf(id))
+  const fresh = list.filter((_, i) => last[i] === -1 || last[i] < history.length - span)
+  return fresh.length ? pickOf(fresh, random) : list[last.indexOf(Math.min(...last))]
+}
+const comboKey = (place, target, layout) => `${place}|${target}|${layout}`
+// Whether a stage may not take `mood` after `moods`: never one mood three times running.
+const repeats = (moods, mood) => moods.length > 1 && moods.at(-1) === mood && moods.at(-2) === mood
+// The moods the last four stages went without, the longest missing first: the next stage should bring
+// one, so that every eight stages in a row have all four.
+const overdue = (moods) =>
+  MOODS.filter((m) => !moods.slice(-4).includes(m)).sort((a, b) => moods.lastIndexOf(a) - moods.lastIndexOf(b))
+
+// A toilet or a fixture for an arcade stage in `room`.
+function dealTarget(history, stage, random) {
+  const { room, place, layout, wantFixture, canFixture } = stage
+  const unseen = (target) => !history.combos.has(comboKey(place, target, layout))
+  const recent = history.toilets.slice(-TOILET_GAP)
+  const free = (id) => !recent.includes(id) && unseen(id)
+  let pool = toiletPool(room).filter(free)
+  // A room whose toilets were all just used takes a fixture, if it may.
+  if (wantFixture || (canFixture && !pool.length)) {
+    const recent = history.fixtures.slice(-(FIXTURE_GAP - 1))
+    const fit = FIXTURES.filter((id) => fixtureSuits(id, room) && !recent.includes(id) && unseen(id))
+    if (fit.length) {
+      // The fixtures made for few places go first, so the ones that fit anywhere are left for later.
+      const special = fit.filter((id) => !ANYWHERE_FIXTURES.includes(id))
+      const fixture = pickOf(special.length && random() < 0.75 ? special : fit, random)
+      history.fixtures.push(fixture)
+      return { fixture }
+    }
+  }
+  if (!pool.length) pool = TOILETS.map((t) => t.id).filter(free)
+  const toiletId = pickOf(pool, random)
+  history.toilets.push(toiletId)
+  return { toiletId }
+}
+
+// Which man: never the one met last. Visitors are 0-7, the others 0-3; `special` names Mr. Idead or
+// the IT man, the rest are picked.
+function nextWho(history, visit, special, random) {
+  const others = [...Array(visit ? IDEAD : 4).keys()].filter((who) => who !== history.who)
+  history.visits.push(visit)
+  if (visit) {
+    history.sinceIdead = special === IDEAD ? 0 : history.sinceIdead + 1
+    history.sinceIt = special === IT_MAN ? 0 : history.sinceIt + 1
+  }
+  return (history.who = special ?? pickOf(others, random))
+}
+const remember = (history, place, target, layout, mood) => {
+  history.places.push(place)
+  history.combos.add(comboKey(place, target, layout))
+  history.moods.push(mood)
+}
+
+const MENS_STAGES = [...BOSS_STAGES, ...RESTROOM_STAGES].sort((a, b) => a - b)
+
+// Which men's-room stages (numbered in order) are only visits: never the first, never three running.
+// Two of them are Mr. Idead's: the first by stage 17, the second at least eight stages after it. One is
+// the IT man's, not right before or after one of those.
+function campaignVisits(random) {
+  const later = shuffled([...MENS_STAGES.keys()].slice(1), random)
+  const first = later.find((k) => MENS_STAGES[k] <= 16)
+  const second = later.find((k) => MENS_STAGES[k] - MENS_STAGES[first] >= 8)
+  const visits = new Set([first, second])
+  const room = (k) => {
+    const run = (step) => (visits.has(k + step) ? (visits.has(k + 2 * step) ? 2 : 1) : 0)
+    return !visits.has(k) && run(-1) + run(1) < 2
+  }
+  const it = later.find((k) => room(k) && Math.abs(k - first) > 1 && Math.abs(k - second) > 1)
+  visits.add(it)
+  for (const k of later) if (visits.size < CAMPAIGN_VISITS && room(k)) visits.add(k)
+  return { visits, special: new Map([[first, IDEAD], [second, IDEAD], [it, IT_MAN]]) }
+}
+
+// Moods for the campaign, from what each place can carry. A search, because the rules look back; an
+// overdue mood is tried first. Null when these places cannot satisfy them.
+function campaignMoods(carried, random) {
+  const moods = []
+  let budget = 2000
+  const dfs = (i) => {
+    if (i === carried.length) return true
+    const due = overdue(moods)
+    const order = carried[i]
+      .map((mood) => [mood, due.includes(mood) ? random() - 2 : random()])
+      .sort((a, b) => a[1] - b[1])
+    for (const [mood] of order) {
+      if ((!i && mood === 'horror') || repeats(moods, mood) || --budget < 0) continue
+      moods.push(mood)
+      // All four in every eight stages from stage 4 on.
+      if ((i < 10 || MOODS.every((m) => moods.lastIndexOf(m) > i - 8)) && dfs(i + 1)) return true
+      moods.pop()
+    }
+    return false
+  }
+  return dfs(0) ? moods : null
+}
+
+const dealCache = new Map()
+// Everything version 3 decides for the campaign, stage by stage.
+function campaignDeal(seed) {
+  if (dealCache.has(seed)) return dealCache.get(seed)
+  if (dealCache.size > 32) dealCache.clear()
+  const random = makeRng(Math.imul(seed | 0, 2654435761) ^ 0x3c6ef372)
+  const looks = shuffled([...Array(LOOK_COUNT).keys()], random)
+  const variants = shuffled([...Array(EARLY_VARIANTS).keys()], random)
+  const { visits, special } = campaignVisits(random)
+  const history = { places: [], moods: [], fixtures: [], toilets: [], combos: new Set(), visits: [], sinceIdead: 0, sinceIt: 0 }
+  const deals = Array.from({ length: TOTAL_LEVELS }, () => null)
+  MENS_STAGES.forEach((index, k) => {
+    const visit = visits.has(k)
+    deals[index] = { room: OFFICE_ROOMS[looks[k] % 3], look: looks[k], who: nextWho(history, visit, special.get(k), random), visit, layout: 'b' + k }
+  })
+  const open = []
+  for (let index = 0; index < TOTAL_LEVELS; index++) {
+    if (deals[index]) continue
+    const slot = campaignSlot(index, seed, PLACES_ORDER)
+    const def = CAMPAIGN[slot]
+    const deal = (deals[index] = { layout: String(slot), move: !!def.move })
+    if (index < EARLY_STAGES && def.weather !== 'storm' && def.weather !== 'sandstorm') {
+      deal.variant = variants.pop()
+      deal.layout = `e-${def.weather}-${deal.variant}`
+      deal.move = false
+    }
+    open.push([index, placesFor(def.weather, deal.variant === undefined && !!def.rope)])
+  }
+  // The layouts that suit the fewest rooms choose first, so none is left without one.
+  open.sort((a, b) => a[1].length - b[1].length)
+  let moods = null
+  // Now and then the rooms drawn cannot carry the moods in turn: draw them again.
+  for (let tries = 0; !moods && tries < 30; tries++) {
+    const bag = shuffled(PLACES, random)
+    const used = new Set()
+    for (const [index, fit] of open) {
+      const room = bag.find((r) => !used.has(r) && fit.includes(r)) ?? fit[0]
+      used.add(room)
+      deals[index].room = room
+    }
+    moods = campaignMoods(deals.map((d) => (d.look === undefined ? roomMoods(d.room) : lookMoods(d.look))), random)
+  }
+  // Half of the arcade stages from stage 3 get a fixture, never one with a moving bowl.
+  const arcade = [...deals.keys()].filter((index) => index >= BOSS_STAGES[0] && deals[index].look === undefined)
+  let wanted = Math.round(arcade.length / 2)
+  let able = arcade.filter((index) => !deals[index].move).length
+  deals.forEach((deal, index) => {
+    deal.mood = moods[index]
+    if (deal.look !== undefined)
+      return remember(history, 'w' + deal.look, bossSpot(index, 0)[0], deal.layout, deal.mood)
+    const place = 'r' + deal.room
+    const stage = { room: deal.room, place, layout: deal.layout }
+    if (index < BOSS_STAGES[0]) {
+      // The warm-up is on a toilet, now and then on the easy horn.
+      if (random() < 0.2 && !history.fixtures.length) history.fixtures.push((deal.fixture = 'cornucopia'))
+      else Object.assign(deal, dealTarget(history, stage, random))
+    } else {
+      const wantFixture = !deal.move && random() * able < wanted
+      if (!deal.move) able--
+      Object.assign(deal, dealTarget(history, { ...stage, wantFixture, canFixture: !deal.move }, random))
+      if (deal.fixture && wanted > 0) wanted--
+    }
+    remember(history, place, deal.fixture || deal.toiletId, deal.layout, deal.mood)
+  })
+  const dealt = { deals, history }
+  dealCache.set(seed, dealt)
+  return dealt
+}
+// What a new career shows in its first `count` stages, for the memory kept across runs.
+export function openingDeal(seed, count = 8) {
+  const deals = campaignDeal(seed).deals.slice(0, count)
+  const arcade = deals.filter((d) => d.look === undefined)
+  return {
+    places: deals.map((d) => (d.look === undefined ? 'r' + d.room : 'w' + d.look)),
+    layouts: arcade.map((d) => 'l:' + d.layout),
+    targets: arcade.map((d) => (d.fixture ? 'f:' + d.fixture : 't:' + d.toiletId)),
+    stages: deals.map((d, i) =>
+      d.look === undefined
+        ? `c:r${d.room}|${d.fixture || d.toiletId}|${d.layout}`
+        : `c:w${d.look}|${bossSpot(i, seed)[0]}|${d.layout}`),
+  }
 }
 
 function cloneLevel(def, lang = 'en') {
@@ -608,18 +855,75 @@ const ROPE_BASES = [18, 27, 28, 29, 32]
 const ROPE_ROOMS = [10, 11, 15, 8]
 
 const chains = new Map()
-function endlessChain(seed, index) {
-  let chain = chains.get(seed)
+// `dealt` is the version 3 chain: the same layouts, with the rest dealt from the career so far.
+function endlessChain(seed, index, dealt = false) {
+  const key = `${dealt}:${seed}`
+  let chain = chains.get(key)
   if (!chain) {
     if (chains.size > 8) chains.clear()
-    chains.set(seed, (chain = []))
+    let history = null
+    if (dealt) {
+      const h = campaignDeal(seed).history
+      history = { ...h, places: [...h.places], moods: [...h.moods], fixtures: [...h.fixtures], toilets: [...h.toilets], combos: new Set(h.combos), visits: [...h.visits] }
+    }
+    chains.set(key, (chain = { levels: [], history }))
   }
   const first = CAMPAIGN.length
-  while (chain.length <= index - first) {
-    const prev = chain.length ? chain[chain.length - 1] : rawLevel(first - 1, seed)
-    chain.push(makeEndless(first + chain.length, seed, prev))
+  const { levels, history } = chain
+  while (levels.length <= index - first) {
+    const at = first + levels.length
+    const prev = levels.length ? levels[levels.length - 1] : rawLevel(first - 1, seed)
+    levels.push(makeEndless(at, seed, prev, history))
   }
-  return chain[index - first]
+  return levels[index - first]
+}
+// The stream that deals is its own, so the layouts are those of version 2.
+const dealRng = (index, seed) => makeRng(Math.imul(index + 1009, 2246822519) ^ Math.imul(seed | 0, 3266489917))
+
+// A room for an endless stage: one the climate suits, not shown lately and, when a mood is overdue,
+// one that can carry it.
+function dealRoom(history, weather, roped, random) {
+  const keys = placesFor(weather, roped).map((r) => 'r' + r)
+  const recent = history.places.slice(-RECENT_STAGES)
+  const due = overdue(history.moods)[0]
+  // The few places a tightrope or low gravity can use are left to them while others are to be had.
+  const scarce = (r) => (!roped && ROPE_PLACES.has(r)) || (weather !== 'lowgrav' && (r === 3 || r === 14))
+  let list = keys.filter((k) => !recent.includes(k))
+  const carrying = list.filter((k) => roomMoods(+k.slice(1)).includes(due))
+  if (carrying.length) list = carrying
+  const spare = list.filter((k) => !scarce(+k.slice(1)))
+  if (spare.length) list = spare
+  return +freshPick(list.length ? list : keys, history.places, RECENT_STAGES, random).slice(1)
+}
+function dealMood(history, carried, random) {
+  const due = overdue(history.moods).find((m) => carried.includes(m))
+  if (due) return due
+  const free = carried.filter((m) => !repeats(history.moods, m))
+  return pickOf(free.length ? free : carried, random)
+}
+// An endless men's room: not among the last visited, and not one that had this urinal and layout.
+function dealBoss(history, level, ordinal, random) {
+  const layout = 'b' + (ordinal % BOSS_LAYOUTS.length)
+  const urinal = URINALS[ordinal % URINALS.length].id
+  const all = [...Array(LOOK_COUNT).keys()].map((n) => 'w' + n)
+  const unseen = all.filter((k) => !history.combos.has(comboKey(k, urinal, layout)))
+  const due = overdue(history.moods)[0]
+  const recent = history.places.slice(-RECENT_STAGES)
+  const carrying = unseen.filter((k) => !recent.includes(k) && lookMoods(+k.slice(1)).includes(due))
+  const place = freshPick(carrying.length ? carrying : unseen.length ? unseen : all, history.places, RECENT_STAGES, random)
+  const look = +place.slice(1)
+  const visit = !(history.visits.at(-1) && history.visits.at(-2)) && random() < 0.5
+  level.room = OFFICE_ROOMS[look % 3]
+  level.layout = layout
+  level.mood = dealMood(history, lookMoods(look), random)
+  const special =
+    !visit ? undefined
+    : history.sinceIdead >= 2 && history.who !== IT_MAN ? IDEAD
+    : history.sinceIt >= 4 && history.who !== IDEAD ? IT_MAN
+    : undefined
+  const who = nextWho(history, visit, special, random)
+  level.boss = { ...level.boss, look, who, ...(visit && { kind: 'visit' }) }
+  remember(history, place, urinal, layout, level.mood)
 }
 
 // Endless bosses come about every third stage (gaps of 2 to 4), counted on from the campaign's last one.
@@ -649,10 +953,14 @@ function makeEndlessBoss(index, seed, prev, ordinal, random) {
   }
 }
 
-function makeEndless(index, seed, prev) {
+function makeEndless(index, seed, prev, history) {
   const random = makeRng(((index + 73) ^ 0xc43b92 ^ Math.imul(seed | 0, 2654435761)) | 0)
   const ordinal = endlessBoss(index, seed)
-  if (ordinal !== -1) return makeEndlessBoss(index, seed, prev, ordinal, random)
+  if (ordinal !== -1) {
+    const level = makeEndlessBoss(index, seed, prev, ordinal, random)
+    if (history) dealBoss(history, level, ordinal, dealRng(index, seed))
+    return level
+  }
   const roped = random() < 0.12
   const pickFrom = (list) => list[Math.floor(random() * list.length)]
   // A low-gravity layout cannot be re-rolled into another climate: if the previous stage was
@@ -665,7 +973,9 @@ function makeEndless(index, seed, prev) {
   const weather = pickFrom(COMPAT[base.weather].filter((w) => w !== prev.weather))
   const allRooms = [...Array(20).keys(), 40, 41, 42]
   const roomPool = roped ? ROPE_ROOMS : random() < 0.75 ? ROOMS_FOR[weather] : allRooms
-  const room = pickFrom(roomPool.filter((r) => r !== prev.room))
+  let room = pickFrom(roomPool.filter((r) => r !== prev.room))
+  const own = history && dealRng(index, seed)
+  if (history) room = dealRoom(history, weather, !!base.rope, own)
   const jitter = (v, k) => Math.round((v + (random() - 0.5) * 2 * k) * 100) / 100
   // The curated wind direction stays: a layout balanced for a headwind is not the same stage as a tailwind.
   const scale = index / (index + 24)
@@ -716,10 +1026,30 @@ function makeEndless(index, seed, prev) {
   } else if (hazard >= 0.09 && hazard < 0.18) def.lid = { seed: 1 + Math.floor(random() * 1e6) }
   def.guide = guideFor(index)
   def.goals = randomGoals(index, seed)
+  if (history) {
+    def.layout = String(from)
+    def.mood = dealMood(history, roomMoods(room), own)
+    const place = 'r' + room
+    Object.assign(def, dealTarget(history, { room, place, layout: def.layout, wantFixture: !def.move && own() < 0.8, canFixture: !def.move }, own))
+    remember(history, place, def.fixture || def.toiletId, def.layout, def.mood)
+  }
   return def
 }
 
+// A campaign stage as version 3 deals it.
+function dealtLevel(index, seed) {
+  const { room, look, who, visit, mood, layout, variant, fixture, toiletId } = campaignDeal(seed).deals[index]
+  let level = rawLevel(index, seed, FULL_CAMPAIGN_ORDER)
+  if (variant !== undefined) level = { ...earlyLayout(level.weather, variant), goals: level.goals, guide: level.guide }
+  level = { ...level, room, mood, layout, ...(fixture && { fixture }), ...(toiletId && { toiletId }) }
+  if (level.boss) level.boss = { ...level.boss, look, who, ...(visit && { kind: 'visit' }) }
+  if (SPACE_ROOMS.has(room)) delete level.quake
+  return level
+}
+
 function rawLevel(index, seed = 0, orderVersion = 1) {
+  if (orderVersion === PLACES_ORDER)
+    return index < CAMPAIGN.length ? dealtLevel(index, seed) : endlessChain(seed, index, true)
   const goals = randomGoals(index, seed)
   if (index < CAMPAIGN.length) {
     if (RESTROOM_STAGES.includes(index)) return restroomLevel(index, seed, orderVersion, goals)
@@ -737,12 +1067,16 @@ function rawLevel(index, seed = 0, orderVersion = 1) {
 // are served life size too.
 export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = null) {
   const level = arcadeLevel(index, seed, lang, orderVersion)
-  if (level.boss) return urinalLevel(level, index, ...bossSpot(index, seed), seed, REAL_M, ORIGIN.x)
-  return realityPick(day, index) ? realityLevel(level, index, REAL_M, ORIGIN.x) : level
+  // The life-size stages are built anew: they keep what version 3 dealt, bar the fixture.
+  const dealt = level.mood && { mood: level.mood, layout: level.layout }
+  if (level.boss) return { ...urinalLevel(level, index, ...bossSpot(index, seed), seed, REAL_M, ORIGIN.x), ...dealt }
+  if (!realityPick(day, index)) return level
+  return { ...realityLevel(level, index, REAL_M, ORIGIN.x), ...dealt, ...(level.toiletId && { toiletId: level.toiletId }) }
 }
 function arcadeLevel(index, seed, lang, orderVersion) {
   const level = cloneLevel(rawLevel(index, seed, orderVersion), lang)
-  const fullCampaign = index < TOTAL_LEVELS && orderVersion === FULL_CAMPAIGN_ORDER
+  const fullCampaign = index < TOTAL_LEVELS && isFullCampaign(orderVersion)
+  const dogRooms = orderVersion === PLACES_ORDER ? PLACE_DOG_ROOMS : DOG_ROOMS
   if (level.boss) {
     level.boss = { ...level.boss }
     level.timeLimit = BOSS_TIME_LIMIT
@@ -751,7 +1085,7 @@ function arcadeLevel(index, seed, lang, orderVersion) {
   const warmUp = index < BOSS_STAGES[0]
   if (warmUp) {
     // No dog, pest or drunk before the first boss.
-  } else if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : DOG_ROOMS.has(level.room) && hasDog(index, seed)) {
+  } else if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : dogRooms.has(level.room) && hasDog(index, seed)) {
     level.dog = dogOf(index, seed)
     level.timeLimit = DOG_TIME_LIMIT
   } else if (PEST_ROOMS[level.room]) {
@@ -853,11 +1187,12 @@ function campaignDogs(seed, orderVersion) {
   const key = `${orderVersion}:${seed}`
   if (dogOrders.has(key)) return dogOrders.get(key)
   if (dogOrders.size > 32) dogOrders.clear()
-  const fullCampaign = orderVersion === FULL_CAMPAIGN_ORDER
+  const fullCampaign = isFullCampaign(orderVersion)
+  const dogRoom = orderVersion === PLACES_ORDER
+    ? (index) => PLACE_DOG_ROOMS.has(campaignDeal(seed).deals[index].room)
+    : (index) => DOG_ROOMS.has(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)
   const eligible = []
-  for (let index = fullCampaign ? BOSS_STAGES[0] : 14; index < TOTAL_LEVELS; index++) {
-    if (DOG_ROOMS.has(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)) eligible.push(index)
-  }
+  for (let index = fullCampaign ? BOSS_STAGES[0] : 14; index < TOTAL_LEVELS; index++) if (dogRoom(index)) eligible.push(index)
   const dogs = new Set(eligible.filter((index) => hasDog(index, seed, fullCampaign ? 0 : undefined)))
   // Reserve a dog before the last slot so the endless boundary stays unchanged.
   const reserve = (indexes) => {
@@ -875,7 +1210,7 @@ function campaignDogs(seed, orderVersion) {
     else {
       // A few legacy orders have every late dog room under a visit: the latest earlier one takes the dog.
       for (let index = 13; index >= BOSS_STAGES[0]; index--)
-        if (open(index) && DOG_ROOMS.has(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)) {
+        if (open(index) && dogRoom(index)) {
           dogs.add(index)
           break
         }

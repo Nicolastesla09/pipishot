@@ -3,6 +3,116 @@ const rows = (text) => text.trim().split('\n')
 
 // In-stage remarks (plus `drink` on the drink toast and `idle` on the pause card).
 export const chatter = {
+  // The stage's mood (moods.js): said now and then, between everything else.
+  moodComic: rows(`
+Is that a duck? That's a duck.
+Great, the pigeon has opinions.
+Even the toilet roll is on the move.
+Audience today. No pressure.
+I'm fabulous and so is my aim.
+Somebody cue the drum roll.
+Ya ya, very serious business.
+Nobody laugh. It affects the arc.
+The duck rates this a solid six.
+That bird is taking notes.
+Funny room. Funnier if I miss.
+I feel like the star of a sitcom.
+Roll on by, mate. Occupied.
+Quack to you too.
+Today I pee with jazz hands.
+This floor has seen comedy.
+Stop staring, feathery manager.
+Best. Break. Ever.
+If I slip, edit it out.
+My stream has comic timing.
+Great great. Excellent. I'm phin.
+Who ordered the bouncy music?
+Clowns to the left, bowl to the right.
+I came to wee and to entertain.
+Laughing and aiming don't mix.
+Somebody lost a duck. Finders keepers.
+`),
+  moodCalm: rows(`
+Breathe in. Breathe out. Tinkle.
+Just me and the dust in the light.
+Quiet. I could live here.
+No meetings. No pings. Bliss.
+Slow is smooth. Smooth goes in.
+The light's nice from this side.
+Even my bladder feels mindful.
+One drop at a time. Lovely.
+Peace and porcelain.
+Nothing urgent. Except this.
+I hear my own thoughts. Odd.
+Gentle arc, gentle soul.
+Today the floor and I are friends.
+Ahh. This is the good part.
+Still air, steady hands.
+If anyone asks, I'm meditating.
+The dust isn't in a hurry either.
+Soft focus. Hard focus. Bowl.
+Could use a little flute music.
+Calm man, clean tiles.
+My heart rate says nap time.
+Nobody knows I'm here. Perfect.
+Flow like water. Well, like this.
+Mi good. Mi very good.
+No rush, the toilet's patient.
+`),
+  moodSad: rows(`
+Even my stream is leaving me.
+Everything I love goes down a drain.
+It's raining. Me too.
+That lamp is trying its best. Same.
+Goodbye, coffee. We had one hour.
+Nobody has ever cheered me for this.
+The bowl is empty. I relate.
+I miss the water already.
+One drop, alone, on the tiles.
+My aim and my dreams: both short.
+Flickering, like my motivation.
+I used to hit things. Big things.
+Even the petals go where they like.
+Sad song, weak bladder.
+Some splash. Some never arrive.
+Monday lives in my kidneys.
+I'd cry, but I'm saving fluids.
+The tank drains. So does youth.
+She never liked how I aimed.
+Lonely room. Loud tinkle.
+At least the floor accepts me.
+What goes up must miss the bowl.
+I'll write a poem about this. Badly.
+Cold tiles. Colder salary.
+Flush me along with my hopes.
+`),
+  moodHorror: rows(`
+Did the shadow just wave?
+I'm whispering. It can hear.
+Those eyes are not on the guest list.
+Don't look at the corner. Just pee.
+The light blinked. I didn't.
+Something creaked. Not my knees.
+Please let that be the pipes.
+I came alone. I think.
+If I finish fast, it can't get me.
+Shh. Quiet stream. Stealth mode.
+That is the longest OT I've seen.
+My bladder has stopped on its own.
+Who's there? Occupied! OCCUPIED.
+The bowl whispered my name.
+Never pee after midnight, they said.
+Is that my shadow? I'm over here.
+Stay calm. Aim true. Run after.
+The drain is humming. Why.
+One more creak and I go sideways.
+Ghosts don't splash. Right?
+I refuse to turn around.
+Scary room. Braver bladder.
+Mum, the toilet is looking at me.
+Cold neck. Warm leg. Oh no.
+Hurry up, before it queues.
+`),
   confused: rows(`
 Well, this is awkward.
 Hang on, where did that go?
@@ -810,5 +920,295 @@ I deserve a raise for that.
 No witnesses. No minutes.
 Sorry boss, not sorry.
 Corporate espionage, but damper.
+`),
+}
+
+// Visit stages: questions, the stickman's answers, goodbyes and Mr. Idead (an idead is an idea that goes
+// straight into the ground; the word is his own and is not translated).
+export const visit = {
+  visitBossAsk: rows(`
+Got a minute? Just a quick one.
+Did you finish that report yet?
+Why is your camera always off?
+Can you hear me from there?
+Is this a good time? Great.
+How's the stream, I mean, project?
+Shall we count this as overtime?
+Have you seen my stapler anywhere?
+Are you free this weekend? Entirely?
+Who ate my yoghurt on Tuesday?
+Ever thought about working standing up?
+Is that your third coffee today?
+Can you print this for me?
+Did you read my midnight email?
+Where do you see yourself today?
+Do you know my wifi password?
+Is the client still annoyed?
+Could you cover reception at lunch?
+How's your mum? Still making cakes?
+Will the slides be ready soon?
+Fancy joining the fire drill committee?
+Did you approve your own leave?
+What rhymes with quarterly synergy?
+Do these trousers look managerial?
+Who keeps reheating fish upstairs?
+Can you do Christmas this year?
+Is your desk always that tidy?
+Quick one: what do you do?
+Did you book my dentist thing?
+Have you tried typing any faster?
+Are we still calling it agile?
+Can I borrow twenty till payday?
+Remember my birthday is on Friday?
+Is the meeting room free now?
+Did the printer say anything to you?
+Why are there ducks in accounts?
+Do you golf? You should golf.
+Can your project survive without money?
+Is it me, or Mondays again?
+How long have you been stood there?
+Any plans to finish anything soon?
+Did you water the office plant?
+`),
+  visitColleagueAsk: rows(`
+Did you hear about Karen's parrot?
+Coming for drinks on Thursday?
+Can I borrow your charger later?
+Have you seen the new intern's hat?
+Is the coffee machine dead again?
+Did you sign the birthday card?
+Want to hear about my allergies?
+Was that your lunch in there?
+Do you know any good plumbers?
+Are you doing the charity run?
+Did you watch the match last night?
+Can you keep a tiny secret?
+Who parked in my spot today?
+Is it cold in here, or me?
+Can you swap shifts on Friday?
+Want to buy some raffle tickets?
+Did the boss seem odd to you?
+How do you spell "necessary" again?
+Is your chair squeaky too?
+Have you tried the soup today?
+Do I look tired? Be honest.
+Could you feed my goldfish Sunday?
+What's your star sign, out of interest?
+Did you get my cat video?
+Are you using your stapler now?
+Can we carpool from next week?
+Seen any good documentaries about moss?
+Is that a new haircut?
+Did you know otters hold hands?
+Who's collecting for Dave's leaving do?
+Shall I show you my holiday photos?
+Mind if I practise my speech?
+Do you reckon the lift is haunted?
+Are biscuits a breakfast, legally speaking?
+How's the diet going, champ?
+Can I vent about spreadsheets quickly?
+Fancy joining my five-a-side team?
+Is it Wednesday? Feels like Wednesday.
+Did you take the last teabag?
+What did you get for question four?
+You okay? You look very focused.
+Quick question while you're not busy?
+`),
+  visitReply: rows(`
+Ya ya.
+That's right.
+Great great.
+Excellent.
+Yes, I'm phin.
+Mi good.
+How am I doing?
+Ya ya, that's right.
+Great great, mi very excellent.
+How am I today, boss?
+Me is very phin, ya ya.
+You are welcome, thank me.
+I miss me too, boss.
+Yes yes, you are me too.
+Me agree with you about me.
+Sorry for your welcome.
+Ya ya, I will do you.
+Nice to meet me.
+Long time no me.
+Excellent, I am so you.
+No problem, your problem.
+Me busy. You also me busy.
+That's right, very wrong.
+Great great, what did me say?
+I am fine, and me?
+Have a nice me.
+Ya ya, same to me.
+Mi finish report yesterday tomorrow.
+Yes, I'm phin. Very phin phin.
+Don't worry, be me.
+You say, me forget. Excellent.
+Me think so you think.
+Good question for you, ya ya.
+I call me back later.
+Mi good, mi very good good.
+Happy birthday to me, boss.
+You look handsome, I mean me.
+Yes, no, great great.
+Excellent idea of mine, yours.
+Ya ya, me understand nothing excellent.
+Take care of myself, you too.
+That's right, I'm you fan.
+My pleasure is your pleasure me.
+Mi good, how is I?
+`),
+  visitBye: rows(`
+Right, I'll leave you to it.
+Cheers then. Good luck in there.
+Anyway. Lovely chatting.
+Catch you by the kettle.
+Don't forget to wash them.
+No rush. Well, some rush.
+See you at the meeting.
+Carry on. You're doing great.
+I'll let you crack on.
+Ta. Mind the puddle.
+Toodle-oo. Aim high, mate.
+Right-o. Back to it.
+Laters. Keep it tidy.
+Bye. This never happened.
+`),
+  ideadAsk: rows(`
+New stage, new idead!
+Can you find my cousin a job?
+Heard your family works at ABC Corp?
+Let's schedule a meeting about this pee.
+What if the urinal had a dashboard?
+Pee in sprints, not streams.
+What if meetings had more meetings?
+We monetise the queue. Thoughts?
+A urinal, but make it open-plan.
+Can ABC Corp sponsor your aim?
+Lend me your weekend. For synergy.
+Unlimited holiday, taken only at night.
+Let's gamify the hand dryer.
+Replace chairs with motivation. Big savings.
+Can you train my nephew for free?
+An app that reminds you to remember.
+Pitch this to your dad's boss?
+We rebrand Monday as Pre-Friday.
+Standing desks, but for sitting.
+What if we pivot to soup?
+Could you write my self-review?
+Loyalty cards for using the loo.
+Ask ABC Corp if they need me.
+One password for the whole company!
+Daily stand-ups. Every hour. Forever.
+We sell the echo in here.
+Can my dog intern with you?
+Blockchain, but it's just a notebook.
+Let's outsource our lunch break.
+Meetings in the dark save power.
+Would ABC Corp buy this tile?
+A KPI for every single drop.
+Your salary, but paid in exposure.
+Could you fix my aunt's printer?
+Hot-desking, but the desks are warm.
+We A/B test the toilet paper.
+Name the mop Employee of Month.
+Casual Friday, but formally, on Tuesday.
+Get your uncle to invest in me?
+Slides about slides. Very meta.
+A podcast, recorded right here.
+Charge staff rent for their chairs.
+Swap the lift for team building.
+Can you babysit our quarterly targets?
+An AI that attends lunch for you.
+My brother needs a reference. Yours.
+Let's circle back to the circle.
+`),
+  ideadFamily: rows(`
+I brought the whole family to pee!
+Say hello to the family, everyone!
+Family day! They all need to go.
+Meet my relatives. They're bursting.
+Team building, but with my family.
+My family loves your office toilets!
+`),
+  ideadReply: rows(`
+Rest in peace, idead.
+That idead was born underground.
+Ya ya, idead go sleep now.
+Great great, very dead.
+Excellent. Me dig the hole.
+That's right, idead not right.
+Yes, I'm phin. Idead not phin.
+Me sorry for your lost idead.
+Idead say bye bye to me.
+Good idead, bad good.
+Ya ya, me forget it already.
+Mi good. Idead mi no good.
+You are genius, I mean me.
+Me cry great great tears.
+Excellent. Never do, ya ya.
+Flower for idead, thank me.
+`),
+  ideadBye: rows(`
+I'll circle back with more ideads!
+Hold that thought. I've got worse.
+To the whiteboard! Idead time!
+Don't steal my ideads, yeah?
+Ping me. I'll bring twelve more.
+Great session. Very idead-generative.
+Think about it. Forever, ideally.
+`),
+  greetBoss: rows(`
+Morning, boss!
+Hi boss, how am I doing?
+Hello boss, yes, I'm phin.
+Boss! Ya ya, great great.
+Good night morning, boss!
+Hey boss, mi good!
+Boss, you are welcome to me.
+Excellent to see me, boss!
+`),
+  greetIdead: rows(`
+Hey, Mr. Idead!
+Hi Mr. Idead, how am I?
+Mr. Idead! Ya ya, excellent.
+Morning, Mr. Idead. Mi good!
+Leader Mr. Idead! Great great!
+Yo, Mr. Idead, I'm phin!
+`),
+  greetColleague: rows(`
+Hi, colleague...
+Hey colleague, how am I doing?
+Colleague! Long time no me.
+Yo colleague, mi good.
+Hello colleague, ya ya.
+Ah, my colleague. Great great...
+Colleague, yes, I'm phin.
+Hi colleague, nice to meet me.
+`),
+  greetCaretaker: rows(`
+Hello, caretaker!
+Caretaker, how am I doing?
+Hi caretaker, mi good, ya ya.
+Good day caretaker, great great!
+Caretaker! You clean me excellent.
+Ya ya, morning, caretaker.
+`),
+  greetIt: rows(`
+Hi IT man, how am I doing?
+`),
+  itSet: rows(`
+Block AI.|Block Skynet.|Block all.|Block me.
+Block Wi-Fi.|Block toilet.|Block flush.|Block boss.
+Block email.|Block printer.|Block Monday.|Block meetings.
+Block Bluetooth.|Block coffee.|Block lunch.|Block chairs.
+Block USB.|Block cats.|Block memes.|Block joy.
+Block Karen.|Block reply all.|Block fonts.|Block sunlight.
+Block passwords.|Block your password.|Block new password.|Block old password.
+Block ticket.|Block ticket system.|Block ticket ticket.|Block you.
+Block cloud.|Block real clouds.|Block rain.|Block weekend.
+Block soap.|Block hand dryer.|Block door.|Block leaving.
 `),
 }

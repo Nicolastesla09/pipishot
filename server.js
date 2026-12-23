@@ -2,7 +2,17 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs'
 const port = Number(process.env.PORT) || 3000
 createServer((req, res) => {
-  if (!['/', '/index.html'].includes(req.url.split('?')[0])) {
+  const path = req.url.split('?')[0]
+  // Only the exact names of the on-demand pictures.
+  const scene = path.match(/^\/scenes\/((?:room-(?:4[3-9]|5[0-4])|wc-(?:[3-9]|1[0-3])|(?:cornucopia|nautilus|trough|waterfall|gramophone|ice|tyre|haybale|gargoyle|well|treetrunk|cauldron)-(?:back|front))\.webp)$/)
+  if (scene) {
+    readFile(new URL('./dist/scenes/' + scene[1], import.meta.url), (e, webp) => {
+      if (e) return res.writeHead(404).end()
+      res.writeHead(200, { 'Content-Type': 'image/webp' }).end(webp)
+    })
+    return
+  }
+  if (!['/', '/index.html'].includes(path)) {
     res.writeHead(404).end()
     return
   }

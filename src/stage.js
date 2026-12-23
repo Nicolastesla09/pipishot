@@ -9,12 +9,17 @@ import { pose, cleaningPose, bodyCollider } from './rig.js'
 import { paintRoom, sunlight, foregroundWeather, contact, weatherTint } from './room.js'
 import { drawBumpers, obstruction } from './bumpers.js'
 import { drawRope } from './circus.js'
-import { floorWater, aim, stream } from './water.js'
+import { floorWater, aim, stream, films } from './water.js'
+import { levelFixture } from './fixtures.js'
+import { fixtureSprite } from './fixtureart.js'
 import { toiletSprite } from './toilets.js'
-import { drawBoss, bossHead } from './bossart.js'
+import { drawBoss, figureBox, bulbRadius, bulbBeside } from './bossart.js'
+import { personOf, roleOf, IDEAD, VISIT_BLOCK, IT_SILENCE, IT_STEP } from './boss.js'
 import { paintRestroom, drawRestroom } from './bossroom.js'
+import { onPicture, sceneNames } from './scenes.js'
 import { scene, urinalOf } from './urinal.js'
 import { drawDog } from './dogart.js'
+import { gradeMood, drawMood, shadeAlpha } from './moods.js'
 import { drawPests } from './pests.js'
 import { quakeState, lidState, gloomAlpha } from './hazards.js'
 import { shakeOffset, drawLid, drawGhost, drawQuakeProps, paintGloom } from './hazardart.js'
@@ -30,6 +35,7 @@ const banner = document.querySelector('header')
 const envHud = document.querySelector('#env-hud') || document.querySelector('#wind')
 const backdrop = document.querySelector('#backdrop')
 const gloom = document.querySelector('#gloom')
+const moodShade = document.querySelector('#moodshade')
 // The scene canvas is transparent: the static room lives on its own layer beneath it,
 // so no full-screen background blit happens per frame.
 const c = canvas.getContext('2d')
@@ -63,6 +69,9 @@ let w,
   qualityCap = 2,
   sizedAt = 0
 let safeTop = 0
+// ... and lower while the banner is up: nothing is drawn under it.
+let ceiling = 0
+const toast = document.querySelector('#realityBanner')
 let lastGame
 export function getZoom() {
   return { mode: zoomMode, factor: userZoom, percent: Math.round(userZoom * 100) }
@@ -85,11 +94,15 @@ export function setZoom(action) {
   }
   return getZoom()
 }
+let paintedMood
 function changeRoom(index, level = lastGame?.level) {
   paintedRoom = ''
   paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, ground, baseY, index)
   // Rain, snow, storm and humidity darken or veil the room once, on the static layer.
   if (!level?.space) weatherTint(background, w, h, level?.weather)
+  gradeMood(background, w, h, level?.mood, level?.room)
+  paintedMood = level?.mood
+  if (moodShade) moodShade.hidden = level?.mood !== 'horror'
   gloom.hidden = !level?.ghost
   if (level?.ghost) {
     // Soft darkness needs no detail: a third of the CSS size is plenty.
@@ -148,6 +161,7 @@ function scheduleResize(repaint = false) {
 const observer = new ResizeObserver(() => scheduleResize())
 for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
 for (const el of [room, atlas, upright, bowl, ...document.querySelectorAll('img[id^="wc-"]')]) el.addEventListener('load', () => scheduleResize(true))
+onPicture((name) => lastGame && sceneNames(lastGame.level).includes(name) && scheduleResize(true))
 document.fonts.ready.then(() => resize())
 resize()
 // Lower the pixel-density ceiling (never raised again) when the device cannot keep up.
@@ -212,9 +226,10 @@ function urinalMetrics(g) {
 let paintedRoom = ''
 function restroom(m, g) {
   const { rest } = m
-  const key = [g.level.boss.variant, g.level.urinal, g.level.x, g.level.drain, g.level.scale, w, h, dpr, ground, rest.sx, rest.sy].join()
+  const key = [g.level.boss.variant, g.level.boss.look, g.level.urinal, g.level.x, g.level.drain, g.level.scale, g.level.mood, w, h, dpr, ground, rest.sx, rest.sy].join()
   if (key !== paintedRoom) {
-    paintedRoom = paintRestroom(background, rest, g.level) ? key : ''
+    const grade = (c) => gradeMood(c, w, h, g.level.mood, g.level.boss.look, true)
+    paintedRoom = paintRestroom(background, rest, g.level, grade) ? key : ''
   }
   const transform = m.push > 1
     ? `matrix(${m.push}, 0, 0, ${m.push}, ${w / 2 - (w / 2) * m.push - m.shift}, ${ground * (1 - m.push)})`
@@ -230,6 +245,8 @@ function metrics(g) {
   // or firing never shifts or pumps the scene.
   let stagePeak = 2.85
   if (g.level.lift) stagePeak = Math.max(stagePeak, g.level.lift + 2.15)
+  const fixture = levelFixture(g.level)
+  if (fixture) stagePeak = Math.max(stagePeak, (g.level.lift || 0) + fixture.top + 0.75)
   if (g.level.wall) stagePeak = Math.max(stagePeak, g.level.wall[1] + 0.65)
   if (g.level.bumpers) {
     for (const bm of g.level.bumpers) stagePeak = Math.max(stagePeak, bumperTop(bm) + 0.35)
@@ -321,40 +338,80 @@ function drawActor(m, g, t, p, actorTime) {
 }
 // A comic speech bubble whose tail points down at (anchorX, anchorY). `lane` = [from, to] keeps it in
 // that part of the screen.
-function drawBubble(b, m, g, speech, anchorX, anchorY, lane, fill = '#fffffff2') {
+// `timer` (0..1 left) draws a bar under the text for the seconds he is costing.
+// With `right`, it must stay left of that, centred on the speaker: false if the text will not fit there.
+// A `whisper` (the horror mood) is italic in a dashed bubble.
+function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer = 0, right = 0, whisper = false) {
   const { text, until, started = 0 } = speech
-  const age = g.time - started
-  const remain = until - g.time
+  const age = g.talk - started
+  const remain = until - g.talk
   const alpha = clamp(Math.min(age / 0.16, remain / 0.32), 0, 1)
-  if (alpha <= 0.02) return
+  if (alpha <= 0.02) return true
   const { u, w } = m
-  const [from, to] = lane || [10, w - 10]
-  const fontSize = Math.round(clamp(u * 0.135, 11, 14))
+  const [from, to] = [8, right ? Math.min(w - 8, right) : w - 8]
+  if (right && to - from < 130) return false
+  // Large enough to read at a glance: 15 px on phones (either way up), 16 px or more on desktop.
+  const fontSize = w < 700 || m.h < 500 ? 15 : Math.round(clamp(u * 0.135, 16, 18))
   c.save()
   c.globalAlpha = alpha
-  c.font = `800 ${fontSize}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+  c.font = `${whisper ? 'italic 700' : '800'} ${fontSize}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+  // The narrowest screens, and a column of four (the IT man), are set tighter to fit over a head.
+  const tight = w < 360 || text.split('\n').length > 2
   const padX = 11,
-    padY = 7
-  const rows = wrapSpeech(text, Math.min(to - from, 270) - padX * 2, (s) => c.measureText(s).width)
-  const lineH = fontSize + 4
-  const bw = Math.min(to - from, Math.max(...rows.map((r) => c.measureText(r).width)) + padX * 2)
-  const bh = fontSize + padY * 2 + (rows.length - 1) * lineH
-  const above = anchorY - bh - 12
+    padY = tight ? 5 : 7
+  const measure = (s) => c.measureText(s).width
+  const wrap = (width) => text.split('\n').flatMap((line) => wrapSpeech(line, width - padX * 2, measure))
+  let room = Math.min(to - from, fontSize > 15 ? 340 : 280),
+    rows = wrap(room)
+  // At most three lines (the IT man's four are four): widen the bubble instead.
+  while (rows.length > Math.max(3, text.split('\n').length) && room < to - from) {
+    room = Math.min(to - from, room + 24)
+    rows = wrap(room)
+  }
+  if (right && rows.length > Math.max(3, text.split('\n').length)) {
+    c.restore()
+    return false
+  }
+  const lineH = fontSize + (tight ? 2 : 4)
+  let bw, bh, above
+  const size = () => {
+    bw = Math.min(to - from, Math.max(...rows.map((r) => measure(r))) + padX * 2)
+    bh = fontSize + padY * 2 + (rows.length - 1) * lineH + (timer ? 9 : 0)
+    above = anchorY - bh - 12
+  }
+  size()
   const sideX = Math.min(anchorX + 54, w - bw - 10)
   const beside = m.h <= 560 && m.w > m.h && g.level.rope &&
-    above < safeTop && sideX >= anchorX + 30
-  const bx = beside ? sideX : clamp(anchorX - bw * 0.25, from, to - bw)
-  const by = Math.max(safeTop, above)
+    above < ceiling && sideX >= anchorX + 30
+  // On a low screen there may be no room over a head: then it goes behind him, where nothing is,
+  // wrapped narrower if need be.
+  const reach = 40 * (u / 100)
+  let behind = false
+  if (!beside && g.level.boss && above < ceiling - 8) {
+    const free = anchorX - reach - from
+    const narrow = free >= 120 ? wrap(Math.min(room, free)) : null
+    if (narrow && narrow.length <= Math.max(3, text.split('\n').length)) {
+      rows = narrow
+      size()
+      behind = bw <= free
+    }
+  }
+  const bx = beside ? sideX : behind ? anchorX - reach - bw : clamp(anchorX - bw * (right ? 0.5 : 0.25), from, to - bw)
+  const by = Math.max(ceiling, above)
   const tailX = clamp(anchorX, bx + 14, bx + bw - 14)
   const tail = beside
     ? [[bx + 1, by + 8], [bx - 9, by + 13], [bx + 1, by + 18]]
+    : behind
+    ? [[bx + bw - 1, by + 8], [bx + bw + 9, by + 16], [bx + bw - 1, by + 20]]
     : [[tailX - 6, by + bh - 1], [tailX + 2, by + bh + 9], [tailX + 8, by + bh - 1]]
 
   // Drop shadow & comic speech bubble
   c.shadowColor = '#04121966'
   c.shadowBlur = 10
   c.shadowOffsetY = 3
+  if (whisper) c.setLineDash([4, 4])
   b.box(bx, by, bw, bh, 12, fill, '#10242c', 2)
+  c.setLineDash([])
   c.shadowBlur = 0
   c.shadowOffsetY = 0
   // Comic tail
@@ -377,11 +434,64 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, lane, fill = '#fffffff2')
   c.textBaseline = 'middle'
   rows.forEach((row, i) =>
     c.fillText(row, bx + padX, by + padY + fontSize * 0.5 + i * lineH + 0.5, bw - padX * 2))
+  if (timer) {
+    b.box(bx + padX, by + bh - 9, bw - padX * 2, 4, 2, '#10242c33')
+    b.box(bx + padX, by + bh - 9, (bw - padX * 2) * timer, 4, 2, '#d5482f')
+  }
   c.restore()
   bubbles.push([bx, by, bx + bw, by + bh + 9])
+  return true
 }
 // Where the last frame's bubbles were, so the goal tag can step out of their way.
 let bubbles = []
+
+// The line a full, steady stream takes with the current aim, for keeping the goal tag clear of it.
+// Sway and a draining tank shift it only a little, so it is worked out once per setting.
+let flight = null
+function flightPath(g) {
+  const key = `${g.index}|${g.angle}|${g.power}|${g.level.windShift || 0}|${g.level.xShift || 0}`
+  if (flight?.game !== g || flight.key !== key)
+    flight = { game: g, key, path: predict(g.level, g.time, g.angle, g.power, 100).path }
+  return flight.path
+}
+// The spot nearest to (cx, cy) where a tag of that size is crossed neither by the stream nor by a
+// speech bubble: it only ever steps up from a candidate, and may step sideways.
+function clearSpot(m, g, cx, cy, bw, bh, edge) {
+  const path = flightPath(g)
+  const pad = Math.max(10, m.u * 0.1)
+  const rise = (x) => {
+    let y = cy
+    for (let pass = 0; pass < 6; pass++) {
+      const before = y
+      for (let i = 1; i < path.length; i++) {
+        const x1 = m.X(path[i - 1].x),
+          x2 = m.X(path[i].x)
+        const left = Math.max(x - pad, Math.min(x1, x2)),
+          right = Math.min(x + bw + pad, Math.max(x1, x2))
+        if (left > right) continue
+        const y1 = m.Y(path[i - 1].y),
+          y2 = m.Y(path[i].y)
+        const at = (px) => (x2 === x1 ? y1 : y1 + ((y2 - y1) * (px - x1)) / (x2 - x1))
+        const low = at(left),
+          high = at(right)
+        if (Math.max(low, high) + pad > y && Math.min(low, high) - pad < y + bh) y = Math.min(low, high) - pad - bh
+      }
+      for (const [left, above, right, below] of bubbles)
+        if (x < right && x + bw > left && y < below && y + bh > above) y = above - bh - 4
+      if (y === before) break
+    }
+    return y
+  }
+  let best = null
+  for (const shift of [0, 0.6, -0.6, 1.2, -1.2, 2, -2]) {
+    const x = Math.round(clamp(cx + shift * bw, edge, m.w - bw - edge))
+    const y = Math.round(rise(x))
+    // Running out of screen costs far more than standing to one side.
+    const cost = Math.abs(x - cx) * 1.5 + Math.abs(y - cy) + (y < ceiling ? 1e4 + ceiling - y : 0)
+    if (!best || cost < best.cost) best = { x, y: Math.max(ceiling, y), cost }
+  }
+  return best
+}
 // A small tag over the toilet saying how much it takes to pass. The canvas keeps its text and box in
 // `data-goal-tag`, so the browser checks can read it.
 function drawGoalTag(m, g, tx) {
@@ -398,20 +508,25 @@ function drawGoalTag(m, g, tx) {
     c.font = `900 ${size}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
     const bw = Math.max(tight ? 56 : 64, Math.ceil(c.measureText(text).width) + (tight ? 12 : 18)),
       bh = size + 15
-    // Above the highest porcelain of the urinal, or above the tank of the toilet.
-    const top = g.level.urinal
+    // Above the highest porcelain of the urinal or fixture, or above the tank of the toilet.
+    const fixture = levelFixture(g.level)
+    const top = fixture
+      ? m.Y((g.level.lift || 0) + fixture.top + 0.42)
+      : g.level.urinal
       ? m.Y(Math.max(...urinalOf(g.level.urinal).back.map((p) => p[1])) / REAL_M)
       : m.Y((g.level.lift || 0) + dimsOf(g.level).rim * 2.1)
     // On a men's-room stage it starts at the wall, clear of the stickman's head.
     const at = g.level.urinal ? tx + (urinalOf(g.level.urinal).wall / REAL_M) * g.level.scale : tx
     const edge = tight ? 2 : 8
-    const x = Math.round(clamp(m.X(at) - (g.level.urinal ? 0 : bw / 2), edge, m.w - bw - edge))
-    let y = Math.round(clamp(top - bh - 8, safeTop, m.ground - bh))
+    let x = Math.round(clamp(m.X(at) - (g.level.urinal ? 0 : bw / 2), edge, m.w - bw - edge))
+    let y = Math.round(clamp(top - bh - 8, ceiling, m.ground - bh))
     // On phones the aim and the stream cross that spot: hang it above his speech instead, if there is room.
     const high = Math.round(m.Y(2.06) - bh - 64)
-    if (tight && high >= safeTop) y = high
-    for (const [left, above, right, below] of bubbles)
-      if (x < right && x + bw > left && y < below && y + bh > above) y = Math.round(below + 4)
+    if (tight && high >= ceiling) y = high
+    if (fixture) ({ x, y } = clearSpot(m, g, x, y, bw, bh, edge))
+    else
+      for (const [left, above, right, below] of bubbles)
+        if (x < right && x + bw > left && y < below && y + bh > above) y = Math.round(below + 4)
     c.globalAlpha = 0.88
     b.box(x, y, bw, bh, bh / 2, '#12171e', done ? '#5ec9a8' : fresh ? '#e2b84a' : '#4a8296', 1.5)
     b.box(x + 10, y + bh - 8, bw - 20, 3, 1.5, '#ffffff33')
@@ -426,23 +541,88 @@ function drawGoalTag(m, g, tx) {
   }
   if (canvas.dataset.goalTag !== text) canvas.dataset.goalTag = text
 }
-// The boss's question and the stickman's remarks. When both are up they take a half of the screen each.
+// What the boss or a visitor says, or else the stickman's remark: one bubble at a time. Then the name
+// tag of whoever has just walked in. The canvas keeps the boxes in `data-speech` for the browser checks.
 function drawSpeech(m, g, p) {
   bubbles = []
-  const ask = g.ask && !g.cleared && g.time < g.ask.until ? g.ask : null
-  const own = g.speech?.text && g.time < g.speech.until ? g.speech : null
-  const half = m.w / 2
-  if (ask) {
-    const [x, y] = bossHead(m, g)
-    drawBubble(b, m, g, ask, x, y - 30 * (m.u / 100), own && m.w < 700 ? [8, half - 4] : null, '#fff3c4f7')
-  }
-  if (!own) return
   const { X, Y, u } = m
   const factor = u / 100
-  drawBubble(b, m, g, own,
+  const head = () => [
     X(p.mop?.x ?? originOf(g.level, g.time).x) + p.head[0] * factor,
     Y(p.mop?.y ?? standY(g.level)) + (p.head[1] - 42) * factor,
-    ask && m.w < 700 ? [half + 4, m.w - 8] : null)
+  ]
+  let said = null
+  const him = g.level.boss ? figureBox(m, g) : null
+  const tagged = him ? nameTag(g) : 0
+  if (!g.cleared && g.askUp) {
+    const visit = g.level.boss.kind === 'visit'
+    // Right over his own head, above the name tag or Mr. Idead's light bulb.
+    const bulb = personOf(g.level.boss) === IDEAD && !bulbBeside(m)
+    const over = him.top - (tagged ? 22 : 0) - (bulb ? bulbRadius(u) * 2.6 : 0)
+    const state = visit && g.bossState
+    const timer = state?.looking ? clamp((state.until - g.time) / VISIT_BLOCK, 0, 1) : 0
+    // Clear of the stickman's head; where there is no room for that, above both heads instead.
+    // Where room is short (the narrowest screens, the IT man's column) it may reach over the headband's
+    // tails, which still leaves the face clear.
+    const right = head()[0] - (g.ask.lines || m.w < 360 ? 0.5 : STICK_REACH) * u
+    if (!drawBubble(b, m, g, g.ask, him.x, over, '#fff3c4f7', timer, right))
+      drawBubble(b, m, g, g.ask, him.x, Math.min(over, head()[1]), '#fff3c4f7', timer)
+    said = { who: 'visitor', text: g.ask.text }
+  } else if (g.talking) {
+    drawBubble(b, m, g, g.speech, ...head(), undefined, 0, 0, g.level.mood === 'horror')
+    said = { who: 'stickman', text: g.speech.text }
+  }
+  if (said && bubbles[0]) said.box = bubbles[0].map(Math.round)
+  const tag = tagged ? drawNameTag(m, g, him, tagged) : null
+  const data = him
+    ? JSON.stringify({
+        said, tag, head: head().map(Math.round), u: Math.round(u),
+        him: [him.x, him.top, him.nose].map(Math.round), back: Math.round(head()[0] - STICK_REACH * u),
+      })
+    : ''
+  if (canvas.dataset.speech !== data) canvas.dataset.speech = data
+}
+// How far behind the middle of his head the stickman's headband and biggest ear reach, in units.
+const STICK_REACH = 0.85
+// Who has just walked in, and his rank, for the first few seconds: how strongly it shows (0..1).
+function nameTag(g) {
+  if (g.cleared || g.ended) return 0
+  const state = g.bossState
+  const since = g.level.boss.kind === 'visit' ? state.visit && g.time - state.visit.door : g.time
+  return since === null || since === undefined || since > 3 ? 0 : clamp((3 - since) / 0.3, 0, 1)
+}
+// A small tag just above his head.
+function drawNameTag(m, g, him, alpha) {
+  const text = t(g.lang, 'role' + roleOf(personOf(g.level.boss)))
+  c.save()
+  c.font = '900 13px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
+  const bw = c.measureText(text).width + 14,
+    bh = 20
+  let x = Math.round(clamp(him.x - bw / 2, 4, m.w - bw - 4)),
+    y = Math.round(him.top - bh - 2)
+  // On a low screen a bubble can reach down to there: then the tag goes behind his chest.
+  if (bubbles.some(([left, top, right, bottom]) => x < right && x + bw > left && y < bottom && y + bh > top)) {
+    x = Math.round(Math.max(4, him.x - (him.nose - him.x) - bw))
+    y = Math.round(him.top + (him.nose - him.x) * 2)
+  }
+  c.globalAlpha = alpha
+  b.box(x, y, bw, bh, 10, '#12171ef2', '#ffd23f', 1.5)
+  c.fillStyle = '#ffe9a3'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillText(text, x + bw / 2, y + bh / 2 + 0.5)
+  c.restore()
+  return { text, box: [x, y, x + Math.round(bw), y + bh] }
+}
+// "Block all": the lights go dim once, for a moment. Never with motion off.
+function drawBlocked(m, g) {
+  if (!g.motion || !g.ask?.lines || !g.visit) return
+  const v = g.bossState?.visit
+  if (!v) return
+  const k = (g.time - v.stop - IT_SILENCE - 2 * IT_STEP) / 0.8
+  if (k <= 0 || k >= 1) return
+  c.fillStyle = 'rgba(3,6,10,' + (0.55 * Math.sin(Math.PI * k)).toFixed(3) + ')'
+  c.fillRect(0, 0, m.w, m.h)
 }
 // A ring closing on the drain hole, and a word about it.
 function drawSoClose(m, g) {
@@ -524,7 +704,7 @@ function drawBowl(m, g, t, tx, lift) {
   // Calibrated to the projected opening (260,342) and base (y=590) of the 640px render.
   const k = (foot - rimY) / 248
   // A life-size bowl is the same porcelain, its width set by the opening in metres.
-  const xfactor = k * (sx / u) * bowlScale(u / sx) * (dims.kx / dims.ky)
+  const xfactor = k * (sx / u) * bowlScale(u / sx) * (level.widen || 1) * (dims.kx / dims.ky)
   const img = [sprite, X(tx) - 260 * xfactor, rimY - 342 * k, 640 * xfactor, 640 * k, foot]
   if (!lift) {
     drawCachedFloorLight(sprite, img[1], img[2], img[3], img[4], foot, 0.31, 0.24)
@@ -558,6 +738,63 @@ function drawBowl(m, g, t, tx, lift) {
     b.oval(waterX, rimY, rx, Math.max(1.5, rx * 0.2), '#7fe0ff55', 0, '#1f8fd0', 1.6)
   }
 }
+// A fixture is drawn in two layers, so the stream goes into it: this is where either one lands.
+function fixtureBox(m, level, f, tx) {
+  const { x0, y0, x1, y1 } = f.sprite,
+    lift = level.lift || 0
+  const left = m.X(tx + x0 * level.scale),
+    top = m.Y(lift + y1)
+  return [left, top, m.X(tx + x1 * level.scale) - left, m.Y(lift + y0) - top]
+}
+function drawFixtureBack(m, g, f, tx, t) {
+  const level = g.level
+  const sprite = fixtureSprite(f.id)
+  if (!sprite) return
+  const box = fixtureBox(m, level, f, tx)
+  const foot = m.Y(level.lift || 0),
+    mid = box[0] + box[2] / 2
+  contact(b, mid, foot - 2, box[2] * 0.62, m.u * 0.1, 0.56)
+  contact(b, mid, foot - 3, box[2] * 0.45, m.u * 0.045, 0.9)
+  c.drawImage(sprite.back, ...box)
+  if (!f.pool) return
+  // The level in the pot, seen through its mouth and under the near lip: it creeps up as it fills.
+  const [[x0, y0], [x1, y1]] = f.mouth
+  const rise = 0.07 * Math.min(1, (g.tally.film + g.tally.absorbed) / TANK)
+  const cx = m.X(tx + ((x0 + x1) / 2) * level.scale),
+    cy = m.Y((level.lift || 0) + (y0 + y1) / 2 - 0.06 + rise),
+    rx = ((x1 - x0) / 2) * 0.84 * m.sx * level.scale
+  b.oval(cx, cy, rx, m.u * 0.045, '#ffc31a88', 0, '#ffe66ecc', 1.5)
+  b.oval(cx + rx * 0.35 * Math.sin(2 * t), cy - m.u * 0.008, rx * 0.16, m.u * 0.007, '#fffbe0cc')
+}
+function drawFixtureFront(m, g, f, tx, t) {
+  const level = g.level
+  const sprite = fixtureSprite(f.id)
+  if (!sprite) return
+  const box = fixtureBox(m, level, f, tx)
+  c.drawImage(sprite.front, ...box)
+  const { X, Y, u, sx } = m
+  const lift = level.lift || 0
+  if (f.id === 'waterfall') {
+    // The film of water running down the glass.
+    const tall = 0.48
+    for (let i = 0; i < 7; i++) {
+      const phase = (t * (0.9 + 0.13 * (i % 3)) + i * 0.37) % 1
+      const px = -0.26 + i * 0.085,
+        top = 1.16 + i * 0.012 - phase * tall
+      b.stroke(`M${X(tx + px * level.scale)} ${Y(lift + top)} v${u * 0.09}`, '#e9fdff88', Math.max(1, u * 0.012))
+    }
+  }
+  if (level.ghost) {
+    // The same space the toilet's ghost is drawn in (640 px sprite, opening at 260,342).
+    const k = (Y(lift) - Y(lift + 0.81)) / 248,
+      xfactor = k * (sx / u) * bowlScale(u / sx)
+    c.save()
+    c.translate(X(tx) - 260 * xfactor, Y(lift + 0.81) - 342 * k)
+    c.scale(xfactor, k)
+    drawGhost(c, level, g.time)
+    c.restore()
+  }
+}
 function mopSparkle(b, m, p, t) {
   if (!p.mop?.contact) return
   const { X, Y, u } = m
@@ -577,10 +814,10 @@ export function draw(g) {
   if (!baseX) return
   const moved = !!lastGame?.level.urinal !== !!g.level.urinal
   if (moved) backdrop.style.transformOrigin = backdrop.style.transform = ''
-  if (moved || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather)
+  if (moved || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather || paintedMood !== g.level.mood)
     changeRoom(g.level.room, g.level)
   g.aspect = baseY / baseX
-  g.level.scale = bowlScale(g.aspect)
+  g.level.scale = bowlScale(g.aspect) * (g.level.widen || 1)
   const m = metrics(g)
   lastGame = g
   const level = g.level,
@@ -635,6 +872,9 @@ export function draw(g) {
   c.setTransform(dpr, 0, 0, dpr, qx * dpr, qy * dpr)
   c.lineJoin = 'round'
   c.lineCap = 'round'
+  // No sinking light in the men's room: its sheet would dim the urinals too.
+  if (moodShade && level.mood === 'horror') moodShade.style.opacity = level.urinal ? '0' : shadeAlpha(level.mood, g.time, g.motion).toFixed(2)
+  drawMood(c, m, g)
   sunlight(b, m, t, level.room, level)
   floorWater(b, m, g)
   // On elevated rooms the final fade cuts back to the wire under cover.
@@ -646,7 +886,9 @@ export function draw(g) {
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
   if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false, level.room)
+  const fixture = levelFixture(level)
   if (level.urinal) drawRestroom(b, m, g, t)
+  else if (fixture) drawFixtureBack(m, g, fixture, tx, t)
   else drawBowl(m, g, t, tx, lift)
   if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
   if (!g.mop) drawDog(b, m, g, t)
@@ -655,12 +897,17 @@ export function draw(g) {
   mopSparkle(b, m, p, t)
   drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
+  ceiling = toast && !toast.hidden ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
   // Under the aim arc and the stream, so it never hides them.
   drawGoalTag(m, g, tx)
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }
-  stream(b, m, g)
+  stream(b, m, g, fixture && (() => {
+    films(b, m, g)
+    drawFixtureFront(m, g, fixture, tx, t)
+  }))
+  if (!fixture && g.films.length) films(b, m, g)
   if (g.trickPop && g.time < g.trickPop.until && g.motion) {
     const tp = g.trickPop
     const life = clamp((g.time - tp.started) / (tp.until - tp.started), 0, 1)
@@ -678,6 +925,7 @@ export function draw(g) {
     c.restore()
   }
   if (g.soClose && g.time < g.soClose.until) drawSoClose(m, g)
+  drawBlocked(m, g)
   if (!g.mop) drawSpeech(m, g, p)
   if (returning) {
     c.fillStyle = 'rgba(5,15,20,' + Math.sin(Math.PI * returnProgress).toFixed(3) + ')'
