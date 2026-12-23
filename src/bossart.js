@@ -3,11 +3,11 @@
 // pockets. His views are rendered by tools/restroom.py; one suit per boss variant.
 import { ORIGIN, REAL_M, clamp, originOf } from './physics.js'
 import { urinalOf, scene } from './urinal.js'
-import { bossTurn, personOf, visitSchedule, IDEAD, IT_MAN, BLOCK_ME, VISIT_WALK, IT_SILENCE, RELATIVES } from './boss.js'
+import { bossTurn, personOf, castOf, visitSchedule, IDEAD, IT_MAN, BLOCK_ME, VISIT_WALK, IT_SILENCE, RELATIVES } from './boss.js'
 import { sheet, ready, place, bossPicture, headPicture, shrink, footOf } from './restroomart.js'
 import { roomTone } from './bossroom.js'
 import {
-  personSize, drawPerson, walkFrame, turnFrame, urinalFrame, mouthFrame, blinking, PASSING, TURN_TIME,
+  PEOPLE, personSize, drawPerson, walkFrame, turnFrame, urinalFrame, mouthFrame, blinking, PASSING, TURN_TIME,
 } from './people.js'
 import { personSheet } from './scenes.js'
 
@@ -34,12 +34,27 @@ function stance(m, g) {
   return { x, y: m.ground - footOf(depth) * metre, k: metre * shrink(depth), depth, walk, e, turn, look, state, room }
 }
 // Where he stands (feet) and how large he looks there.
-export const figureSpot = (m, g) => (g.level.boss.kind === 'visit' ? visitorAt : stance)(m, g)
+export const figureSpot = (m, g) => {
+  if (g.level.boss.group) {
+    const all = groupAt(m, g)
+    return all[(g.ask?.by || 0) % all.length] // whoever has the word
+  }
+  return (g.level.boss.kind === 'visit' ? visitorAt : stance)(m, g)
+}
 // Where the top of his head is and where his nose ends: tags, bubbles and the light bulb go by these.
 export function figureBox(m, g) {
   const s = figureSpot(m, g)
-  const size = sizeOf(personOf(g.level.boss))
-  return { x: s.x, top: s.y - size.top * s.k, nose: s.x + size.nose * s.k }
+  const size = sizeOf(s.person ?? personOf(g.level.boss))
+  const box = { x: s.x, top: s.y - size.top * s.k, nose: s.x + size.nose * s.k }
+  if (!g.level.boss.group) return box
+  // A group: the words hang over the speaker, the tag over them all, the nose is the foremost.
+  const all = groupAt(m, g)
+  return {
+    ...box,
+    nose: all[0].x + sizeOf(all[0].person).nose * all[0].k,
+    mid: all.reduce((sum, p) => sum + p.x, 0) / all.length,
+    crown: Math.min(...all.map((p) => p.y - sizeOf(p.person).top * p.k)),
+  }
 }
 // His height and reach in metres: of his own picture once it is here, else of the old sprites.
 const OLD_SIZE = { top: 1.37, nose: 0.2 }
@@ -96,6 +111,141 @@ function oldFigure(b, m, g, person, s, { walking, stride, turn, look, talking, m
   const y = s.y - Math.abs(step) * 0.02 * s.k
   place(c, heads, headPicture(look, talking), s.x, y + nod * s.k, kx, s.k)
   place(c, body, bossPicture(turn, walking ? step : null), s.x, y, kx, s.k)
+  c.restore()
+}
+// ---- Company: the dev team in a row, or the two flatterers ------------------------------------------
+const ROW = 0.5 // world units between two developers
+function groupAt(m, g) {
+  const boss = g.level.boss,
+    devs = boss.group === 'devs'
+  const metre = m.u / REAL_M
+  const room = scene(g.level, ORIGIN.x, REAL_M)
+  const door = m.X(room.door)
+  const lead = m.X(originOf(g.level, g.time).x) - BACK * m.u
+  // The leader chirps from the free urinal, closer in where the screen is narrow.
+  const front = urinalOf(g.level.urinal).under.at(-1)[0]
+  const at0 = m.X(room.bossDrain) + (-front / REAL_M) * m.sx * (g.level.scale || 1) + 0.19 * metre
+  const stall = Math.max(0.3 * metre, Math.min(at0, lead - 0.55 * m.u))
+  const count = devs && m.w >= 700 ? castOf(boss).length : 2
+  const v = visitSchedule(boss)[0]
+  // Side by side at the left: the colleague stands by his leader, not by the stickman.
+  const beside = Math.min(lead, Math.max(stall, 0.45 * metre) + 0.62 * m.u)
+  // Nobody leaves the screen at the left: room for the widest of his pictures there, either way round.
+  const rest = metre * shrink(0)
+  const inside = (person, spot) => {
+    const atlas = PEOPLE.get(person)
+    return atlas ? Math.max(spot, 2 + (Math.max(...[...atlas.frames.values()].map((f) => Math.max(f.ax, f.w - f.ax))) / atlas.ppm) * rest) : spot
+  }
+  return castOf(boss).slice(0, count).map((person, i) => {
+    const spot = inside(person, devs ? lead - i * ROW * m.u : i === 0 ? beside : stall)
+    const late = 0.25 * i
+    let walk = 1,
+      moving = false,
+      from = door
+    if (g.time >= v.turn) {
+      walk = 1 - clamp((g.time - v.turn) / VISIT_WALK, 0, 1)
+      moving = true
+    } else if (g.time < v.door + late + VISIT_WALK) {
+      walk = clamp((g.time - v.door - late) / VISIT_WALK, 0, 1)
+      moving = true
+    }
+    const depth = (i && devs ? 0.12 * i : 0) + (0.85 - (i && devs ? 0.12 * i : 0)) * (1 - clamp(walk * 1.8, 0, 1))
+    const x = from + (spot - from) * ease(walk)
+    // Walking sheets face left: turned round for going right.
+    const right = g.time >= v.turn ? from > spot : spot > from
+    return { person, x, y: m.ground - footOf(depth) * metre, k: metre * shrink(depth), depth, walk, moving, right, spot, door, late }
+  })
+}
+
+// Which picture a member of a group is in, and whether it is turned round (the sheets face right).
+function groupFrame(g, own, s, i, v, speaking) {
+  const devs = g.level.boss.group === 'devs'
+  if (s.moving) {
+    const out = g.time >= v.turn
+    return { name: stepping(g, own, s, out ? s.spot : s.door, out ? 0 : DOOR_DEPTH), mirror: !s.right }
+  }
+  // The leader is to the left of his colleague: one faces right, the other left.
+  const mirror = !devs && i === 0
+  if (speaking) {
+    // Until they plot, the leader only looks round from his urinal.
+    if (!devs && i === 1 && g.time < v.stop) return { name: 'urinal-look' }
+    return { name: g.motion ? mouthFrame(g.ask.text, g.talk - g.ask.started) : 'talk-small', mirror }
+  }
+  if (!devs) return i === 1 && g.time < v.stop ? { name: 'urinal-wall' } : { name: 'smirk', mirror }
+  const arrived = g.time - v.door - s.late - VISIT_WALK
+  if (g.motion && arrived >= 0 && arrived < TURN_TIME) return { name: turnFrame(1 - arrived / TURN_TIME) }
+  if (g.time < v.stop) return { name: g.motion && blinking(g.time, s.person) ? 'talk-blink' : 'talk-rest' }
+  // In a meeting about him: hand to chin, and now and then an arm goes up to air.
+  if (g.motion && (g.time * 0.3 + i * 0.45) % 1.4 > 1.1) return { name: 'armpit' }
+  return { name: 'stare-' + (g.motion ? Math.floor(g.time * 0.8 + i) % 2 : 0) }
+}
+
+// The left and right edge of each member as last painted, for the browser checks.
+export let spans = []
+function drawGroup(b, m, g) {
+  const boss = g.level.boss,
+    devs = boss.group === 'devs'
+  const state = g.bossState,
+    v = visitSchedule(boss)[0]
+  spans = []
+  if (!state.visit || state.phase === 'away') return
+  const all = groupAt(m, g)
+  const speaker = g.askUp && g.ask.by !== undefined ? g.ask.by % all.length : -1
+  const talking = speaker >= 0 && g.talk - g.ask.started < 3
+  // The farthest first.
+  for (let i = all.length - 1; i >= 0; i--) {
+    const s = all[i]
+    if (s.walk <= 0) continue
+    const speaking = talking && speaker === i
+    const alpha = s.walk < 0.12 ? s.walk / 0.12 : 1
+    // Nodding along, now one, now another.
+    const nod = devs && g.motion && !s.moving && g.time >= v.stop ? Math.max(0, Math.sin(g.time * 3.1 + i * 2.1)) ** 6 * 0.025 : 0
+    const own = personSheet(s.person)
+    const { name, mirror } = own ? groupFrame(g, own, s, i, v, speaking) : {}
+    if (name?.startsWith('urinal')) arc(b, m, g, s.x, s.k, scene(g.level, ORIGIN.x, REAL_M).bossDrain)
+    if (own) {
+      person(b, g, 'group' + i, own, name, s, { mirror, alpha, sy: (s.moving ? 1 : breath(g, s.person)) - nod })
+      const f = own.atlas.frames.get(name) || own.atlas.frames.get('talk-rest')
+      const left = s.x - ((mirror ? f.w - f.ax : f.ax) / own.atlas.ppm) * s.k
+      spans.push([Math.round(left), Math.round(left + (f.w / own.atlas.ppm) * s.k)])
+    } else
+      oldFigure(b, m, g, s.person, s, {
+        walking: s.moving, stride: s.walk, turn: s.moving ? 0 : 1, look: s.moving ? 0 : 1,
+        talking: speaking && (!g.motion || Math.sin(g.time * 15) > -0.2),
+        mirror: s.moving ? s.right : !devs && i === 0, nod, alpha,
+      })
+  }
+  if (state.warning) warning(b, m, g, all[0].x, all[0].y - sizeOf(all[0].person).top * all[0].k - 42)
+  if (devs && g.time >= v.stop) haze(b, m, g, all.at(-1).x - 0.4 * m.u, m.X(originOf(g.level, g.time).x) - 0.35 * m.u)
+}
+// The smell of a long sprint: green puffs drifting up, only ever behind the stickman, so the target,
+// the aim line and the stream stay clear.
+function haze(b, m, g, from, to) {
+  const { c, oval } = b
+  const t = g.motion ? g.time : 0
+  c.save()
+  c.beginPath()
+  c.rect(0, 0, to, m.ground)
+  c.clip()
+  for (let i = 0; i < 9; i++) {
+    const phase = (t * 0.17 + i * 0.37) % 1
+    const x = from + (to - from) * ((i * 0.29 + phase * 0.5) % 1),
+      y = m.ground - (0.55 + 1.3 * ((i * 0.13 + phase) % 1)) * m.u,
+      r = m.u * (0.14 + 0.1 * phase)
+    const alpha = 0.34 * Math.sin(Math.PI * clamp((i * 0.13 + phase) % 1, 0.08, 0.92))
+    oval(x, y, r * 1.3, r, b.radial(x, y, 0, x, y, r * 1.3, `rgba(120,190,60,${alpha.toFixed(3)})`, 'rgba(120,190,60,0)'))
+  }
+  c.strokeStyle = 'rgba(96,150,40,0.6)'
+  c.lineWidth = Math.max(1.5, m.u * 0.018)
+  c.lineCap = 'round'
+  for (let i = 0; i < 3; i++) {
+    const x = from + (to - from) * (0.25 + 0.3 * i),
+      y = m.ground - (1.45 + 0.12 * Math.sin(t * 2 + i)) * m.u
+    c.beginPath()
+    c.moveTo(x, y)
+    c.bezierCurveTo(x - 0.1 * m.u, y - 0.1 * m.u, x + 0.1 * m.u, y - 0.18 * m.u, x, y - 0.3 * m.u)
+    c.stroke()
+  }
   c.restore()
 }
 
@@ -341,6 +491,7 @@ function warning(b, m, g, x, y) {
 
 export function drawBoss(b, m, g) {
   if (!g.level.urinal || !g.bossState) return
+  if (g.level.boss.group) return drawGroup(b, m, g)
   if (g.level.boss.kind === 'visit') return drawVisitor(b, m, g)
   const who = personOf(g.level.boss)
   const own = personSheet(who),

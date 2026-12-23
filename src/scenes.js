@@ -3,7 +3,7 @@
 // (offline, or the page saved on its own) the callers paint a stand-in.
 import { levelFixture } from './fixtures.js'
 import { PEOPLE, personName } from './people.js'
-import { personOf, RELATIVES, IDEAD } from './boss.js'
+import { personOf, castOf, RELATIVES, IDEAD } from './boss.js'
 
 // A stage needs at most five (a men's room and, for Mr. Idead's family, four men), and the next one is
 // fetched while he plays: ten in use, with room to spare so neither stage's pictures are ever dropped.
@@ -17,7 +17,8 @@ export const fixtureLayers = (id) => [id + '-back', id + '-front']
 export function sceneNames(level) {
   if (level.boss && level.urinal) {
     const person = personOf(level.boss)
-    const men = level.boss.kind === 'visit' && person === IDEAD ? [person, ...RELATIVES] : [person]
+    const men = level.boss.group ? castOf(level.boss)
+      : level.boss.kind === 'visit' && person === IDEAD ? [person, ...RELATIVES] : [person]
     return [...(lookOf(level) >= 3 ? ['wc-' + lookOf(level)] : []), ...men.map(personName).filter(Boolean)]
   }
   const fixture = levelFixture(level)

@@ -13,7 +13,7 @@ import { floorWater, aim, stream, films } from './water.js'
 import { levelFixture } from './fixtures.js'
 import { fixtureSprite } from './fixtureart.js'
 import { toiletSprite } from './toilets.js'
-import { drawBoss, figureBox, bulbRadius, bulbBeside } from './bossart.js'
+import { drawBoss, figureBox, bulbRadius, bulbBeside, spans } from './bossart.js'
 import { personOf, roleOf, IDEAD, VISIT_BLOCK, IT_SILENCE, IT_STEP } from './boss.js'
 import { paintRestroom, drawRestroom } from './bossroom.js'
 import { onPicture, sceneNames } from './scenes.js'
@@ -120,6 +120,7 @@ function resize(repaint = false) {
   const nextW = canvas.clientWidth
   const nextH = canvas.clientHeight
   if (!nextW || !nextH) return
+  measureControls()
   const meterTop = deck.getBoundingClientRect().top
   const bannerBottom = banner.getBoundingClientRect().bottom
   const nextGround = Math.round(meterTop - clamp(nextH * 0.017, 4, 20))
@@ -160,6 +161,19 @@ function scheduleResize(repaint = false) {
 }
 const observer = new ResizeObserver(() => scheduleResize())
 for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
+// The controls lying over the scene, in canvas pixels: no bubble goes under them. They are read from
+// layout only when the stage resizes or one of them comes, goes or changes size.
+let controls = []
+const controlEls = document.querySelectorAll('#srBadge, #runBadge, .stat.goal, #ranking, #sound, #pause, #lang, #zoom, #env-hud > *')
+function measureControls() {
+  const o = canvas.getBoundingClientRect()
+  controls = [...controlEls]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width && r.height)
+    .map((r) => [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top])
+}
+const controlObserver = new ResizeObserver(measureControls)
+for (const el of [canvas, envHud, ...controlEls]) if (el) controlObserver.observe(el)
 for (const el of [room, atlas, upright, bowl, ...document.querySelectorAll('img[id^="wc-"]')]) el.addEventListener('load', () => scheduleResize(true))
 onPicture((name) => lastGame && sceneNames(lastGame.level).includes(name) && scheduleResize(true))
 document.fonts.ready.then(() => resize())
@@ -391,6 +405,12 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
     rows = wrap(room)
     size()
   }
+  // Tall company leaves little over its heads: wider, with a line less.
+  if (g.level.boss?.group && above < ceiling && rows.length > 1) {
+    room = Math.min(to - from, 460)
+    rows = wrap(room)
+    size()
+  }
   if (right && rows.length > Math.max(3, text.split('\n').length)) {
     c.restore()
     return false
@@ -400,7 +420,9 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
     above < ceiling && sideX >= anchorX + 30
   // On a low screen there may be no room over a head: then it goes behind him, where nothing is,
   // wrapped narrower if need be.
-  const reach = 40 * (u / 100)
+  // In company the speaker may stand well back: behind him then means a full nose's length.
+  const company = g.level.boss?.group && g.askUp && !g.cleared && figureBox(m, g)
+  const reach = Math.max(40 * (u / 100) + 2, company ? company.nose - company.x + 2 : 0)
   let behind = false
   if (!beside && g.level.boss && above < ceiling - 8) {
     const free = anchorX - reach - from
@@ -411,16 +433,45 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
       behind = bw <= free
     }
   }
-  const bx = beside ? sideX : behind ? anchorX - reach - bw : clamp(anchorX - bw * (right ? 0.5 : 0.25), from, to - bw)
-  const by = Math.max(ceiling, above)
+  let bx, by
+  const place = () => {
+    bx = beside ? sideX : behind ? anchorX - reach - bw : clamp(anchorX - bw * (right ? 0.5 : 0.25), from, to - bw)
+    by = Math.max(ceiling, anchorY - bh - 12)
+  }
+  place()
+  // Never under a control: it slides sideways; failing that it takes one more line; failing that too
+  // it drops below them.
+  const under = (x) => controls.filter(([l, t, r, bottom]) => x < r + 4 && x + bw > l - 4 && by < bottom + 4 && by + bh + 9 > t - 4)
+  const slide = () => [bx, ...controls.flatMap(([l, , r]) => [l - 4 - bw, r + 4])]
+    .filter((x) => x >= 8 && x + bw <= w - 8 && !under(x).length)
+    .sort((p, q) => Math.abs(p - bx) - Math.abs(q - bx))[0]
+  const home = bx
+  if (under(bx).length) {
+    let x = slide()
+    if (x === undefined) {
+      let narrow = rows
+      for (let width = bw - 12; width >= 120 && narrow.length <= rows.length; width -= 12) narrow = wrap(width)
+      if (narrow.length > rows.length) {
+        rows = narrow
+        size()
+        place()
+        x = slide()
+      }
+    }
+    if (x === undefined) by = Math.max(...under(bx).map((box) => box[3])) + 4
+    else bx = x
+  }
+  // The tail stays with the speaker, leaning towards him if the bubble had to move.
+  const moved = Math.abs(bx - home) > 0.5
   const tailX = clamp(anchorX, bx + 14, bx + bw - 14)
   // Where there is little room left over his head, the tail is shorter.
   const tip = clamp(anchorY, by + bh + 3, by + bh + 9)
-  const tail = beside
+  const side = moved && bx + bw > anchorX ? null : beside ? 'left' : behind ? 'right' : null
+  const tail = side === 'left'
     ? [[bx + 1, by + 8], [bx - 9, by + 13], [bx + 1, by + 18]]
-    : behind
+    : side === 'right'
     ? [[bx + bw - 1, by + 8], [bx + bw + 9, by + 16], [bx + bw - 1, by + 20]]
-    : [[tailX - 6, by + bh - 1], [tailX + 2, tip], [tailX + 8, by + bh - 1]]
+    : [[tailX - 6, by + bh - 1], [clamp(anchorX, tailX - 24, tailX + 24) + 2, tip], [tailX + 8, by + bh - 1]]
 
   // Drop shadow & comic speech bubble
   c.shadowColor = '#04121966'
@@ -584,6 +635,7 @@ function drawSpeech(m, g, p) {
     const right = head()[0] - (g.ask.lines || m.w < 360 ? 0.5 : STICK_REACH) * u
     if (!drawBubble(b, m, g, g.ask, him.x, over, '#fff3c4f7', timer, right))
       drawBubble(b, m, g, g.ask, him.x, Math.min(over, head()[1]), '#fff3c4f7', timer)
+    if (g.ask.chirp && bubbles[0]) notes(g, bubbles[0])
     said = { who: 'visitor', text: g.ask.text }
   } else if (g.talking) {
     drawBubble(b, m, g, g.speech, ...head(), undefined, 0, 0, g.level.mood === 'horror')
@@ -593,11 +645,28 @@ function drawSpeech(m, g, p) {
   const tag = tagged ? drawNameTag(m, g, him, tagged) : null
   const data = him
     ? JSON.stringify({
-        said, tag, head: head().map(Math.round), u: Math.round(u),
-        him: [him.x, him.top, him.nose].map(Math.round), back: Math.round(head()[0] - STICK_REACH * u),
+        said, tag, head: head().map(Math.round), u: Math.round(u), people: g.level.boss.group ? spans : undefined,
+        him: [him.x, him.top, him.nose].map(Math.round), by: g.askUp ? g.ask.by : undefined, back: Math.round(head()[0] - STICK_REACH * u),
       })
     : ''
   if (canvas.dataset.speech !== data) canvas.dataset.speech = data
+}
+// Little notes beside a flatterer's words.
+function notes(g, [left, top, right]) {
+  const t = g.motion ? g.time : 0
+  c.save()
+  c.fillStyle = '#ffe36a'
+  c.strokeStyle = '#3b2a05'
+  c.lineWidth = 3
+  c.font = '900 17px "Be Vietnam Pro", "Noto Sans Symbols 2", sans-serif'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  for (const [i, x] of [left + 4, right - 4, right - 26].entries()) {
+    const y = top - 6 - 5 * Math.sin(t * 5 + i * 2.2)
+    c.strokeText(i % 2 ? '\u266b' : '\u266a', x, y)
+    c.fillText(i % 2 ? '\u266b' : '\u266a', x, y)
+  }
+  c.restore()
 }
 // How far behind the middle of his head the stickman's headband and biggest ear reach, in units.
 const STICK_REACH = 0.85
@@ -610,24 +679,42 @@ function nameTag(g) {
 }
 // A small tag just above his head.
 function drawNameTag(m, g, him, alpha) {
-  const text = t(g.lang, 'role' + roleOf(personOf(g.level.boss)))
+  const { group } = g.level.boss
+  const text = t(g.lang, group ? (group === 'devs' ? 'roleDevs' : 'roleFlat') : 'role' + roleOf(personOf(g.level.boss)))
   c.save()
   c.font = '900 13px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
-  const bw = c.measureText(text).width + 14,
+  let rows = [text],
+    bw = c.measureText(text).width + 14,
     bh = 20
-  let x = Math.round(clamp(him.x - bw / 2, 4, m.w - bw - 4)),
-    y = Math.round(him.top - bh - 2)
+  let x = Math.round(clamp((him.mid ?? him.x) - bw / 2, 4, m.w - bw - 4)),
+    y = Math.round((him.crown ?? him.top) - bh - 2)
   // On a low screen a bubble can reach down to there: then the tag goes behind his chest.
-  if (bubbles.some(([left, top, right, bottom]) => x < right && x + bw > left && y < bottom && y + bh > top)) {
-    x = Math.round(Math.max(4, him.x - (him.nose - him.x) - bw))
-    y = Math.round(him.top + (him.nose - him.x) * 2)
+  const met = bubbles.filter(([left, top, right, bottom]) => x < right && x + bw > left && y < bottom && y + bh > top)
+  if (met.length) {
+    // A company's tag is wide and their heads high: it goes over the words where there is room.
+    const over = Math.round(Math.min(...met.map((box) => box[1]))) - bh - 2
+    if (group && over >= ceiling) y = over
+    else {
+      // Too wide for the room behind him: a company's tag goes on two lines there.
+      if (group && bw > him.x - 4) {
+        rows = text.split(/ (?=& |y )|(?=和)/)
+        bw = Math.max(...rows.map((row) => c.measureText(row).width)) + 14
+        bh = 6 + 14 * rows.length
+      }
+      x = Math.round(Math.max(4, him.x - (him.nose - him.x) - bw))
+      y = Math.round(him.top + (him.nose - him.x) * 2)
+      // A long greeting can hang that low too: then under it.
+      if (group)
+        for (const [left, top, right, bottom] of met)
+          if (x < right && x + bw > left && y < bottom && y + bh > top) y = Math.round(bottom) + 2
+    }
   }
   c.globalAlpha = alpha
   b.box(x, y, bw, bh, 10, '#12171ef2', '#ffd23f', 1.5)
   c.fillStyle = '#ffe9a3'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
-  c.fillText(text, x + bw / 2, y + bh / 2 + 0.5)
+  rows.forEach((row, i) => c.fillText(row, x + bw / 2, y + 10.5 + i * 14))
   c.restore()
   return { text, box: [x, y, x + Math.round(bw), y + bh] }
 }

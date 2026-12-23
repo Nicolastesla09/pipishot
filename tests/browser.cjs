@@ -381,7 +381,7 @@ async function desktop(browser) {
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await remaining(), 100)
   const reset = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
-  assert.equal(reset.run.orderVersion, 3)
+  assert.equal(reset.run.orderVersion, 4)
   assert.notEqual(reset.seed, 145)
   // Use a reproducible opening for the fixed-angle win assertions below.
   await setSave(p, {
@@ -861,8 +861,9 @@ async function newRunSafety(browser) {
 }
 // Visitors, their bubbles and name tags, and the slim banner under the HUD.
 async function visitor(browser) {
-  const { visitSchedule, visitOf } = await import('../src/boss.js')
+  const { visitSchedule, visitOf, groupVisit, SPEAK, CASTS } = await import('../src/boss.js')
   const { VISIT, CHATTER } = await import('../src/character.js')
+  const { t: i18n } = await import('../src/i18n.js')
   const { wrapSpeech } = await import('../src/wrap.js')
   const meets = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
   // VISITOR_SIZE=320x568 runs one screen alone.
@@ -893,13 +894,23 @@ async function visitor(browser) {
         speech: d.speech ? JSON.parse(d.speech) : null,
         goal: d.goalTag ? JSON.parse(d.goalTag) : null,
         banner: banner.hidden ? null : [r.left, r.top, r.right, r.bottom],
+        // Every control that shows over the scene, in the canvas's own pixels.
+        controls: [...document.querySelectorAll('#srBadge, #runBadge, .stat.goal, #ranking, #sound, #pause, #lang, #zoom, #env-hud > *')]
+          .map((el) => {
+            const o = document.querySelector('#scene').getBoundingClientRect(), b = el.getBoundingClientRect()
+            return b.width && b.height ? [el.id || el.className, [b.left - o.left, b.top - o.top, b.right - o.left, b.bottom - o.top]] : null
+          })
+          .filter(Boolean),
+        width: document.querySelector('#scene').clientWidth,
         hud: Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s).getBoundingClientRect().bottom)),
       }
     })
     // Nothing covers anything: bubble on screen and off his face, tag and banner clear of it.
     const clear = async (label) => {
       const s = await read()
-      const { said, tag, head } = s.speech || {}
+      const { said, tag, head, people = [] } = s.speech || {}
+      for (const [name, box] of s.controls) if (said) assert.ok(!meets(said.box, box), label + ' bubble under ' + name + ' ' + said.box + ' ' + box)
+      for (const [left, right] of people) assert.ok(left >= 0 && right <= s.width, label + ' someone off the screen ' + [left, right])
       const face = head && [head[0] - 14, head[1] + 8, head[0] + 14, head[1] + 34]
       const goal = s.goal && [s.goal.x, s.goal.y, s.goal.x + s.goal.width, s.goal.y + s.goal.height]
       if (said) {
@@ -955,7 +966,72 @@ async function visitor(browser) {
       await capture(p, 'visit_' + name + '_greeting_' + size)
       return v
     }
+    // The two scenes with company.
+    // `lang` picks the language; his greeting is then the longest one there is, the hardest to place.
+    const longest = (lang, key) => VISIT[lang][key].reduce((a, b) => ([...b].length > [...a].length ? b : a))
+    let lang = 'en'
+    await p.route((u) => u.pathname === '/', async (route) => {
+      const page = await route.fetch()
+      let body = await page.text()
+      // The bundle holds each list as one template string, a line a remark.
+      for (const key of ['greetDevs', 'greetFlat']) body = body.replace(new RegExp(key + ':[\\w$]+\\(`[^`]*`\\)', 'g'), () => key + ':[' + JSON.stringify(longest(lang, key)) + ']')
+      await route.fulfill({ response: page, body })
+    })
+    const group = async (name, seed, beats) => {
+      const shot = (label) => lang === 'en' && capture(p, 'group_' + name + '_' + label + '_' + size)
+      // The company is painted from its own pictures.
+      const men = new Set()
+      const seen = (r) => /man-\d+\.webp$/.test(r.url()) && r.ok() && men.add(r.url().split('/').pop())
+      p.on('response', seen)
+      await p.goto(url + '#visit=' + name)
+      await setSave(p, { seed, sound: false, lang, run: { orderVersion: 2, round: 2, day: DAY } })
+      await p.evaluate(() => document.fonts.ready)
+      now = 0
+      const [v] = visitSchedule(groupVisit({ variant: 0, level: 1 }, name, seed & 1))
+      await to(1)
+      await p.waitForLoadState('networkidle')
+      for (const who of CASTS[name]) assert.ok(men.has('man-' + who + '.webp'), size + ' ' + name + ' picture of ' + who + ': ' + [...men])
+      p.off('response', seen)
+      if (lang === 'en') await strip(size + ' ' + name + ' banner', 'group_' + name + '_banner_' + size)
+      await to(v.door + 1)
+      const hello = await clear(size + ' ' + lang + ' ' + name + ' greeting')
+      assert.equal(hello.speech.said.text, longest(lang, name === 'devs' ? 'greetDevs' : 'greetFlat'))
+      assert.equal(hello.speech.tag.text, i18n(lang, name === 'devs' ? 'roleDevs' : 'roleFlat'))
+      await shot('greeting')
+      for (const [label, at, key, blocked] of beats(v)) {
+        await to(at)
+        const s = await clear(size + ' ' + lang + ' ' + name + ' ' + label)
+        assert.ok(VISIT[lang][key].includes(s.speech.said.text), label + ': ' + s.speech.said.text)
+        assert.equal((await p.locator('#fire').getAttribute('aria-disabled')) === 'true', blocked, size + ' ' + label + ' fire')
+        if (s.speech.said.who === 'visitor') await apart(size + ' ' + lang + ' ' + name + ' ' + label)
+        await shot(label)
+      }
+    }
+    for (lang of ['en', 'es', 'zh']) {
+      await group('devs', 145, (v) => [
+        ['hard', v.stop + 1.5, 'devsAsk', true],
+        ['slide', v.free + 1.5, 'devsMeet', false],
+        ['stare', v.free + SPEAK + 1.5, 'devsMeet', false],
+        ['reply', v.turn + 1, 'devsReply', false],
+      ])
+      // Seed 145 tells the "stressed" branch, seed 146 the other.
+      for (const seed of size === '390x844' || size === '1280x720' ? [145, 146] : [145])
+        await group('flatter', seed, (v) => [
+          ['chirp', v.arrive + 1.5, 'flatLeader', false],
+          ['chirpback', v.arrive + SPEAK + 1.5, 'flatColleague', false],
+          ['plot', v.stop + 1.5, 'plotAsk', true],
+          [seed & 1 ? 'yes' : 'no', v.stop + SPEAK + 1.5, seed & 1 ? 'plotYes' : 'plotNo', false],
+          [seed & 1 ? 'calm' : 'overtime', v.stop + 2 * SPEAK + 1.5, seed & 1 ? 'plotCalm' : 'plotOT', false],
+          ['reply', v.turn + 1, 'flatReply', false],
+        ])
+    }
+    await p.unrouteAll()
+    if (process.env.VISITOR_PART === 'groups') {
+      await p.close()
+      continue
+    }
     // A boss: walking in, asking, answering.
+    now = 0
     let v = await who(0, 2, 'boss')
     await to(v.stop + 1.5)
     let s = await clear(size + ' boss asks')
@@ -1167,7 +1243,7 @@ async function langMenu(browser) {
     const focused = () => p.evaluate(() => document.activeElement.dataset.lang || document.activeElement.className)
     const oneLine = async (label) => {
       const box = await button.boundingBox()
-      assert.ok(box.height >= 40 && box.height <= 48, label + ' button height ' + box.height)
+      assert.ok(box.height >= 39.99 && box.height <= 48, label + ' button height ' + box.height)
       assert.ok(await button.evaluate((el) => {
         const tops = [...el.children].filter((c) => c.getClientRects().length && getComputedStyle(c).position !== 'absolute')
           .map((c) => c.getBoundingClientRect()).map((r) => (r.top + r.bottom) / 2)

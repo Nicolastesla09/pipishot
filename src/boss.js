@@ -42,7 +42,40 @@ export const roleOf = (person) =>
 export const visitOf = (boss) => ({ ...boss, kind: 'visit' })
 export const personOf = (boss) => boss.who ?? boss.variant ?? 0
 
+// Two scenes have company (level.boss.group). The first of each cast stands nearest the stickman.
+export const CASTS = {
+  devs: [8, 9, 10], // the dev team, straight from a long sprint
+  flatter: [4, 2], // a colleague and the leader, chirping
+}
+export const castOf = (boss) => CASTS[boss.group] || [personOf(boss)]
+export const groupVisit = (boss, group, plot = 0) =>
+  ({ ...boss, kind: 'visit', group, who: CASTS[group].at(group === 'devs' ? 0 : 1), ...(group === 'flatter' && { plot }) })
+export const SPEAK = 3.9 // seconds from one line of a group to the next: the longest takes 3.86 to read
+
+// A group drops in once. `script`: what is said when, and by which of the cast. The block is the meeting
+// that opens with "This task is hard" for the dev team, and the secret plot for the flatterers.
+function groupSchedule(boss) {
+  const devs = boss.group === 'devs'
+  const door = devs ? FIRST_VISIT : FIRST_VISIT - 1
+  const arrive = door + VISIT_HELLO
+  const stop = devs ? arrive : arrive + 2 * SPEAK,
+    free = stop + VISIT_BLOCK
+  const line = (at, key, by) => ({ at, key, by })
+  const script = devs
+    ? [line(stop, 'devsAsk', 0), line(free, 'devsMeet', 1), line(free + SPEAK, 'devsMeet', 2)]
+    : [
+        line(arrive, 'flatLeader', 1),
+        line(arrive + SPEAK, 'flatColleague', 0),
+        line(stop, 'plotAsk', 1),
+        line(stop + SPEAK, boss.plot ? 'plotYes' : 'plotNo', 0),
+        line(stop + 2 * SPEAK, boss.plot ? 'plotCalm' : 'plotOT', 1),
+      ]
+  const turn = script.at(-1).at + SPEAK
+  return [{ index: 0, door, arrive, stop, free, turn, gone: turn + VISIT_WALK, script }]
+}
+
 export function visitSchedule(boss) {
+  if (boss.group) return groupSchedule(boss)
   return Array.from({ length: (boss.level || 1) >= 3 ? 2 : 1 }, (_, i) => {
     const door = FIRST_VISIT + i * (VISIT_HELLO + VISIT_BLOCK + VISIT_GAP)
     const stop = door + VISIT_HELLO,
@@ -59,7 +92,9 @@ export function visitClock(boss, glanceClock) {
     .reduce((sum, [start, end]) => sum + end - start, 0)
   const visits = visitSchedule(boss)
   // And never so short that the last visit is cut off.
-  return Math.ceil(Math.max(glanceClock - watched + visits.length * VISIT_BLOCK, visits.at(-1).free + 2) * 10) / 10
+  // A group's scene runs out in full, with room for the last word after it.
+  const end = boss.group ? visits.at(-1).gone + 5 : visits.at(-1).free + 2
+  return Math.ceil(Math.max(glanceClock - watched + visits.length * VISIT_BLOCK, end) * 10) / 10
 }
 
 const clamp01 = (k) => Math.min(1, Math.max(0, k))
@@ -67,7 +102,7 @@ function visitState(boss, time) {
   const v = visitSchedule(boss).find((v) => time >= v.door && time < v.gone + 0.3)
   const state = { entrance: 1, visit: v || null, phase: 'away', looking: false, until: 0, warning: false, door: 0 }
   if (!v) return state
-  state.phase = time < v.stop ? 'in' : time < v.turn ? 'stay' : time < v.gone ? 'out' : 'away'
+  state.phase = time < (v.arrive ?? v.stop) ? 'in' : time < v.turn ? 'stay' : time < v.gone ? 'out' : 'away'
   state.looking = time >= v.stop && time < v.free
   state.until = state.looking ? v.free : 0
   state.warning = state.phase === 'in'
@@ -114,9 +149,9 @@ export function bossTurn(boss, time) {
 
 // Gossip is hard not to overhear: how far the stickman's ear is out (0..1), and whether it is the big one.
 export function eavesdrop(boss, time) {
-  if (boss?.kind !== 'visit') return null
+  if (boss?.kind !== 'visit' || boss.group === 'devs') return null
   const person = personOf(boss)
-  const big = person === IT_MAN
+  const big = person === IT_MAN || boss.group === 'flatter'
   if (!big && !['Colleague', 'Caretaker'].includes(roleOf(person))) return null
   const k = Math.max(0, ...visitSchedule(boss).map((v) => clamp01(Math.min(time - v.stop, v.free - time) / 0.3 + 0.01)
     * (time >= v.stop && time < v.free ? 1 : 0)))
@@ -140,6 +175,7 @@ export function bossState(boss, time) {
 // because it depends only on the stage seed and the clock. It grows as the boss turns round.
 export const TREMBLE_CALM = 0.5
 export const TREMBLE_WATCHED = 1.8
+const STARED = 0.8 // on top of the calm wobble
 export function bossTremble(level, time) {
   if (level?.tremble == null || !level.boss) return 0
   const seed = Math.imul((level.tremble | 0) ^ 0x2545f491, 2654435761) >>> 0
@@ -149,6 +185,8 @@ export function bossTremble(level, time) {
   const present = level.boss.kind !== 'visit' ? 1
     : Math.max(0, ...visitSchedule(level.boss).map((v) => clamp01(Math.min(time - v.door, v.gone - time) / 0.3)))
   if (!present) return 0
-  const amplitude = present * (TREMBLE_CALM + (TREMBLE_WATCHED - TREMBLE_CALM) * bossTurn(level.boss, time))
+  // A whole dev team staring at him, after their four seconds, is worse than one man.
+  const stared = level.boss.group === 'devs' && visitSchedule(level.boss).some((v) => time >= v.free && time < v.turn)
+  const amplitude = present * (stared ? STARED : 0) + present * (TREMBLE_CALM + (TREMBLE_WATCHED - TREMBLE_CALM) * bossTurn(level.boss, time))
   return amplitude * (0.62 * Math.sin(33 * time + p) + 0.38 * Math.sin(53 * time + q))
 }

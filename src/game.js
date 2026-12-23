@@ -9,7 +9,7 @@ import { levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
 import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime } from './character.js'
 import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
-import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, IDEAD, IT_MAN, IT_SILENCE, IT_STEP } from './boss.js'
+import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP } from './boss.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
 import { quakeState, lidState, ghostAlpha } from './hazards.js'
@@ -52,9 +52,14 @@ export class Game {
     this.toilet = toilet || this.level.toiletId || defaultToilet(index)
     this.level.toilet = this.toilet
     // opts.visit (tests, localhost): a men's-room stage played as a visit; a number also picks who.
+    // 'devs' and 'flatter' bring the whole group.
     if (this.level.boss && opts.visit !== undefined && opts.visit !== false) {
-      this.level.boss = visitOf(this.level.boss)
-      if (typeof opts.visit === 'number') this.level.boss.who = opts.visit
+      if (typeof opts.visit === 'string') this.level.boss = groupVisit(this.level.boss, opts.visit, (opts.seed || 0) & 1)
+      else {
+        this.level.boss = visitOf(this.level.boss)
+        delete this.level.boss.group
+        if (typeof opts.visit === 'number') this.level.boss.who = opts.visit
+      }
     }
     if (this.level.boss?.kind === 'visit') this.level.timeLimit = visitClock(this.level.boss, this.level.timeLimit)
     this.forceFamily = opts.family
@@ -172,10 +177,17 @@ export class Game {
       : this.dogBlocked
         ? 'dogWait'
         : this.bossState?.looking
-          ? this.level.boss.kind !== 'visit' ? 'bossWait' : personOf(this.level.boss) === IT_MAN ? 'eavesdropWait' : 'visitWait'
+          ? this.blockName
           : this.pestBlocked
             ? 'pestWait'
             : ''
+  }
+  // Why he cannot go while he is watched: by whom, and how.
+  get blockName() {
+    const boss = this.level.boss
+    if (boss.kind !== 'visit') return 'bossWait'
+    if (boss.group === 'devs') return 'breathWait'
+    return boss.group === 'flatter' || personOf(boss) === IT_MAN ? 'eavesdropWait' : 'visitWait'
   }
   interruptStream() {
     this.firing = false
@@ -243,19 +255,21 @@ export class Game {
       v = state.visit
     if (!v) return
     const person = personOf(boss),
-      role = roleOf(person),
-      idead = person === IDEAD,
-      it = person === IT_MAN
+      group = boss.group,
+      role = group ? (group === 'devs' ? 'Devs' : 'Flat') : roleOf(person),
+      idead = !group && person === IDEAD,
+      it = !group && person === IT_MAN
     if (this.visit?.index !== v.index) {
       // Mr. Idead brings the family on his second visit, or every other time he drops by.
       const family = idead && (this.forceFamily ?? (v.index > 0 ||
         (visitSchedule(boss).length === 1 && pickFamilyTurn(this.lineRand))))
-      this.visit = { index: v.index, family, asked: false, parted: false, left: false }
+      this.visit = { index: v.index, family, asked: false, parted: false, left: false, line: 0 }
       this.feedback('door')
       // The stickman says who it is, while he walks in.
       this.greet('greet' + role)
     }
-    if (state.phase === 'stay' && !this.visit.asked) {
+    if (v.script) this.stepScript(v)
+    if (!group && state.phase === 'stay' && !this.visit.asked) {
       this.visit.asked = true
       // Only the hurry call can still be up: it is said again after him.
       if (this.talking && this.speech.priority === 4) this.said.hurry = false
@@ -280,16 +294,29 @@ export class Game {
         if (n === 4) ask.until = this.talk + readTime(ask.lines.join(' '), this.lang)
       }
     }
-    if (this.time >= v.free && !this.visit.parted) {
+    if (!group && this.time >= v.free && !this.visit.parted) {
       this.visit.parted = true
       if (!it) this.asks('bye', idead ? 'ideadBye' : 'visitBye')
       if (!(this.later?.priority >= 4))
         this.later = { category: idead ? 'ideadReply' : 'visitReply', priority: 3, duration: 0, expires: this.time + 8 }
     }
     if (state.phase === 'out' && !this.visit.left) {
+      // A group says no goodbye: he has the last word once they have gone through.
+      if (group) this.later = { category: group === 'devs' ? 'devsReply' : 'flatReply', priority: 3, duration: 0, expires: this.time + 8 }
       this.visit.left = true
       this.feedback('door')
     }
+  }
+  // The next line of a group's scene, when its time comes. The flatterers chirp.
+  stepScript(v) {
+    const next = v.script[this.visit.line]
+    if (!next || this.time < next.at) return
+    this.visit.line++
+    if (this.talking && this.speech.priority === 4) this.said.hurry = false
+    this.speech.until = Math.min(this.speech.until, this.talk)
+    this.asks('line', next.key)
+    Object.assign(this.ask, { by: next.by, chirp: next.key.startsWith('flat') })
+    if (this.ask.chirp) this.feedback('chirp')
   }
   // Hello to whoever walks in; if something else is still being said, it follows.
   greet(category) {

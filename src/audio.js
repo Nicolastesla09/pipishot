@@ -263,6 +263,11 @@ export class Sounds {
     s.gain.exponentialRampToValueAtTime(0.0001, t + dur)
     s.source.start(t, 0, dur)
   }
+  // Two little birds: quick rising whistles.
+  chirp() {
+    for (const [from, to, delay] of [[2100, 3300, 0], [2500, 3700, 0.11], [2200, 3000, 0.27], [2700, 3900, 0.36]])
+      this.tone(from, 0.07, to, 0.035, delay, 'sine')
+  }
   play(event) {
     // Haptics run even when audio is muted so silent mobile users still feel feedback.
     if (event === 'splash') this.vibrate([8], 120)
@@ -294,6 +299,7 @@ export class Sounds {
       this.tone(760, 0.08, 1180, 0.075, 0, 'triangle')
     }
     if (event === 'door') this.door()
+    if (event === 'chirp') this.chirp()
     if (event === 'flush') this.flush()
     if (event === 'drink') {
       this.tone(560, 0.16, 1040, 0.075)

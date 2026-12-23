@@ -27,13 +27,14 @@ const run = (seed) => {
 const campaign = (seed) => run(seed).slice(0, TOTAL_LEVELS)
 const target = (l) => l.urinal || l.fixture || l.toiletId
 
-test('versions 1 and 2 serve byte-identical levels: saved runs continue on them', () => {
-  // Taken from the code before version 3.
+test('versions 1, 2 and 3 serve byte-identical levels: saved runs continue on them', () => {
+  // 1 and 2 taken from the code before version 3, 3 from the code before version 4.
   const before = {
     1: '9367b4a583ac15d476198a419032c056546ff8af302acdb28d4be367c6088039',
     2: 'a91bf283abc87c4ff26581e32e18fcbbcca1e203e9befab41ab5cbe72dfea059',
+    3: 'eb1350f70d3712c6a3c3397eac565a9bbe2f69f2f4bdf83c4fdcf52eee121221',
   }
-  for (const version of [1, 2]) {
+  for (const version of [1, 2, 3]) {
     const hash = createHash('sha256')
     for (const seed of [0, 1, 7, 23, 145, 424242, 2147483646])
       for (let i = 0; i < 160; i++)

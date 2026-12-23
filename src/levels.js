@@ -1,3 +1,4 @@
+import { CASTS } from './boss.js'
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS, PLACE_DOG_ROOMS } from './dog.js'
 import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
@@ -82,7 +83,11 @@ export const BOSS_TIME_LIMIT = 25
  *           room (places.js: none twice in a campaign, none from the last 30 stages in endless), mood
  *           ('comic'|'calm'|'sad'|'horror'), layout (its name, for the career's memory), and on arcade
  *           stages either toiletId or fixture (a urinal-type fixture, see FIXTURES). Stages 1-7 play
- *           a variation of the gentle layouts. Versions 1 and 2 are frozen: saved runs continue on them.
+ *           a variation of the gentle layouts.
+ *
+ * Groups    Order version 4 (GROUPS_ORDER), dealt to new runs, is version 3 with two group scenes: once
+ *           a campaign each, and now and then in endless, a visit becomes level.boss.group 'devs' (who
+ *           8) or 'flatter' (who 2, with plot 0|1). Versions 1-3 are frozen: saved runs continue on them.
  *
  * Boss      level.boss = { variant: 0-2 (glance schedule), level: 1-5 (glance intensity) }, and in
  *           version 3 also look: 0-13 (which men's room), who (which man; otherwise the variant stands
@@ -94,8 +99,10 @@ export const BOSS_TIME_LIMIT = 25
 export const TOTAL_LEVELS = 43
 export const FULL_CAMPAIGN_ORDER = 2
 export const PLACES_ORDER = 3
+export const GROUPS_ORDER = 4
+export const isDealt = (orderVersion) => orderVersion === PLACES_ORDER || orderVersion === GROUPS_ORDER
 // Versions that shuffle the whole campaign together.
-export const isFullCampaign = (orderVersion) => orderVersion === FULL_CAMPAIGN_ORDER || orderVersion === PLACES_ORDER
+export const isFullCampaign = (orderVersion) => orderVersion === FULL_CAMPAIGN_ORDER || isDealt(orderVersion)
 export const ROOM_COUNT = ROOM_NAMES.en.length
 
 export const LOCATIONS = ROOM_NAMES.en
@@ -528,7 +535,7 @@ function getOrder(seed, orderVersion) {
 export const shuffleOrder = (seed) => [...getOrder(seed, 1)]
 // Which campaign slot (0-39) the career `seed` serves at stage `index`.
 export function campaignSlot(index, seed = 0, orderVersion = 1) {
-  return getOrder(seed, orderVersion === PLACES_ORDER ? FULL_CAMPAIGN_ORDER : orderVersion)[index]
+  return getOrder(seed, isDealt(orderVersion) ? FULL_CAMPAIGN_ORDER : orderVersion)[index]
 }
 
 // ---- The deal (version 3) ------------------------------------------------------------------------
@@ -622,7 +629,10 @@ function dealTarget(history, stage, random) {
 // Which man: never the one met last. Visitors are 0-7, the others 0-3; `special` names Mr. Idead or
 // the IT man, the rest are picked.
 function nextWho(history, visit, special, random) {
-  const others = [...Array(visit ? IDEAD : 4).keys()].filter((who) => who !== history.who)
+  // Right after the flatterers, neither of the two comes back alone.
+  const met = history.lastGroup === 'flatter' ? CASTS.flatter : []
+  history.lastGroup = undefined
+  const others = [...Array(visit ? IDEAD : 4).keys()].filter((who) => who !== history.who && !met.includes(who))
   history.visits.push(visit)
   if (visit) {
     history.sinceIdead = special === IDEAD ? 0 : history.sinceIdead + 1
@@ -680,6 +690,67 @@ function campaignMoods(carried, random) {
 }
 
 const dealCache = new Map()
+// Version 4's two group scenes, laid over a version 3 campaign: only who drops in changes. They take
+// two of the visits that are neither Mr. Idead's nor the IT man's, never the first visit and never
+// next to each other; where no two such visits exist, one visit moves to another men's room first.
+function groupDeal(seed) {
+  if (groupCache.has(seed)) return groupCache.get(seed)
+  if (groupCache.size > 32) groupCache.clear()
+  const base = campaignDeal(seed)
+  const random = makeRng(Math.imul(seed | 0, 2654435761) ^ 0x6a09e667)
+  const men = MENS_STAGES.map((index) => ({ ...base.deals[index] }))
+  const first = men.findIndex((d) => d.visit)
+  const special = (d) => d.who === IDEAD || d.who === IT_MAN
+  const pairs = () => {
+    const open = [...men.keys()].filter((k) => k > first && men[k].visit && !special(men[k]))
+    return open.flatMap((a) => open.filter((b) => Math.abs(a - b) > 1).map((b) => [a, b]))
+  }
+  // The man of stage k as an ordinary deal would pick him: unlike both his neighbours and `not`.
+  const another = (k, not = []) =>
+    pickOf([...Array(men[k].visit ? IDEAD : 4).keys()].filter((who) =>
+      who !== men[k - 1]?.who && who !== men[k + 1]?.who && !not.includes(who)), random)
+  if (!pairs().length) {
+    const spare = [...men.keys()].filter((k) => k > first && men[k].visit && !special(men[k]))
+    const run = () => men.some((d, k) => d.visit && men[k + 1]?.visit && men[k + 2]?.visit)
+    const moves = shuffled(spare.flatMap((from) => [...men.keys()].filter((to) => to > first && !men[to].visit).map((to) => [from, to])), random)
+    for (const [from, to] of moves) {
+      men[from].visit = false
+      men[to].visit = true
+      if (!run() && pairs().length) {
+        men[from].who = another(from)
+        men[to].who = another(to)
+        break
+      }
+      men[from].visit = true
+      men[to].visit = false
+    }
+  }
+  const all = pairs()
+  const [flat, devs] = all[Math.floor(random() * all.length)]
+  Object.assign(men[devs], { who: CASTS.devs[0], group: 'devs' })
+  Object.assign(men[flat], { who: CASTS.flatter[1], group: 'flatter', plot: (seed >>> 0) % 2 })
+  for (const k of [flat - 1, flat + 1])
+    if (men[k] && CASTS.flatter.includes(men[k].who)) men[k].who = another(k, CASTS.flatter)
+  const deals = [...base.deals]
+  MENS_STAGES.forEach((index, k) => (deals[index] = men[k]))
+  // Endless goes on from here.
+  const last = men.at(-1)
+  const history = {
+    ...base.history,
+    who: last.who,
+    visits: men.map((d) => d.visit),
+    lastGroup: last.group,
+    groups: true,
+    plots: (seed >>> 0) % 2 + 1,
+    sinceDevs: men.length - 1 - devs,
+    sinceFlat: men.length - 1 - flat,
+  }
+  const dealt = { deals, history }
+  groupCache.set(seed, dealt)
+  return dealt
+}
+const groupCache = new Map()
+
 // Everything version 3 decides for the campaign, stage by stage.
 function campaignDeal(seed) {
   if (dealCache.has(seed)) return dealCache.get(seed)
@@ -856,14 +927,14 @@ const ROPE_ROOMS = [10, 11, 15, 8]
 
 const chains = new Map()
 // `dealt` is the version 3 chain: the same layouts, with the rest dealt from the career so far.
-function endlessChain(seed, index, dealt = false) {
+function endlessChain(seed, index, dealt = 0) {
   const key = `${dealt}:${seed}`
   let chain = chains.get(key)
   if (!chain) {
     if (chains.size > 8) chains.clear()
     let history = null
     if (dealt) {
-      const h = campaignDeal(seed).history
+      const h = (dealt === GROUPS_ORDER ? groupDeal : campaignDeal)(seed).history
       history = { ...h, places: [...h.places], moods: [...h.moods], fixtures: [...h.fixtures], toilets: [...h.toilets], combos: new Set(h.combos), visits: [...h.visits] }
     }
     chains.set(key, (chain = { levels: [], history }))
@@ -921,8 +992,20 @@ function dealBoss(history, level, ordinal, random) {
     : history.sinceIdead >= 2 && history.who !== IT_MAN ? IDEAD
     : history.sinceIt >= 4 && history.who !== IDEAD ? IT_MAN
     : undefined
-  const who = nextWho(history, visit, special, random)
-  level.boss = { ...level.boss, look, who, ...(visit && { kind: 'visit' }) }
+  // Version 4: now and then a group, where an ordinary visitor would have come.
+  let group
+  if (history.groups) {
+    if (visit && !special && !history.lastGroup) {
+      if (history.sinceDevs >= 14) group = 'devs'
+      else if (history.sinceFlat >= 14 && !CASTS.flatter.includes(history.who)) group = 'flatter'
+    }
+    history.sinceDevs = group === 'devs' ? 0 : history.sinceDevs + 1
+    history.sinceFlat = group === 'flatter' ? 0 : history.sinceFlat + 1
+  }
+  const who = nextWho(history, visit, group ? CASTS[group].at(group === 'devs' ? 0 : 1) : special, random)
+  history.lastGroup = group
+  level.boss = { ...level.boss, look, who, ...(visit && { kind: 'visit' }), ...(group && { group }),
+    ...(group === 'flatter' && { plot: history.plots++ % 2 }) }
   remember(history, place, urinal, layout, level.mood)
 }
 
@@ -1037,19 +1120,21 @@ function makeEndless(index, seed, prev, history) {
 }
 
 // A campaign stage as version 3 deals it.
-function dealtLevel(index, seed) {
-  const { room, look, who, visit, mood, layout, variant, fixture, toiletId } = campaignDeal(seed).deals[index]
+function dealtLevel(index, seed, orderVersion) {
+  const deal = (orderVersion === GROUPS_ORDER ? groupDeal : campaignDeal)(seed).deals[index]
+  const { room, look, who, visit, mood, layout, variant, fixture, toiletId, group, plot } = deal
   let level = rawLevel(index, seed, FULL_CAMPAIGN_ORDER)
   if (variant !== undefined) level = { ...earlyLayout(level.weather, variant), goals: level.goals, guide: level.guide }
   level = { ...level, room, mood, layout, ...(fixture && { fixture }), ...(toiletId && { toiletId }) }
-  if (level.boss) level.boss = { ...level.boss, look, who, ...(visit && { kind: 'visit' }) }
+  if (level.boss)
+    level.boss = { ...level.boss, look, who, ...(visit && { kind: 'visit' }), ...(group && { group }), ...(plot !== undefined && { plot }) }
   if (SPACE_ROOMS.has(room)) delete level.quake
   return level
 }
 
 function rawLevel(index, seed = 0, orderVersion = 1) {
-  if (orderVersion === PLACES_ORDER)
-    return index < CAMPAIGN.length ? dealtLevel(index, seed) : endlessChain(seed, index, true)
+  if (isDealt(orderVersion))
+    return index < CAMPAIGN.length ? dealtLevel(index, seed, orderVersion) : endlessChain(seed, index, orderVersion)
   const goals = randomGoals(index, seed)
   if (index < CAMPAIGN.length) {
     if (RESTROOM_STAGES.includes(index)) return restroomLevel(index, seed, orderVersion, goals)
@@ -1076,7 +1161,7 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = nu
 function arcadeLevel(index, seed, lang, orderVersion) {
   const level = cloneLevel(rawLevel(index, seed, orderVersion), lang)
   const fullCampaign = index < TOTAL_LEVELS && isFullCampaign(orderVersion)
-  const dogRooms = orderVersion === PLACES_ORDER ? PLACE_DOG_ROOMS : DOG_ROOMS
+  const dogRooms = isDealt(orderVersion) ? PLACE_DOG_ROOMS : DOG_ROOMS
   if (level.boss) {
     level.boss = { ...level.boss }
     level.timeLimit = BOSS_TIME_LIMIT
@@ -1188,7 +1273,7 @@ function campaignDogs(seed, orderVersion) {
   if (dogOrders.has(key)) return dogOrders.get(key)
   if (dogOrders.size > 32) dogOrders.clear()
   const fullCampaign = isFullCampaign(orderVersion)
-  const dogRoom = orderVersion === PLACES_ORDER
+  const dogRoom = isDealt(orderVersion)
     ? (index) => PLACE_DOG_ROOMS.has(campaignDeal(seed).deals[index].room)
     : (index) => DOG_ROOMS.has(CAMPAIGN[campaignSlot(index, seed, orderVersion)].room)
   const eligible = []

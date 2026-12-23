@@ -1211,4 +1211,129 @@ Bloquea el ticket.|Bloquea los tickets.|Ticket del ticket.|Bloquéate tú.
 Bloquea la nube.|Las nubes también.|Bloquea la lluvia.|Bloquea el finde.
 Bloquea el jabón.|Bloquea el secamanos.|Bloquea la puerta.|Bloquea la salida.
 `),
+  greetDevs: rows(`
+Hola equipo, ¿cómo estoy oliendo?
+Equipo, ¿yo huelo excelente?
+¡Equipo! Ya ya, yo huele great.
+Buenos días, equipo. ¿Qué tal mi nariz?
+Hola equipo, ¿mi huele good?
+¡Ey equipo, estoy oliendo phin!
+`),
+  devsAsk: rows(`
+Esta tarea es difícil.
+Esta tarea es muy difícil.
+Pues... la tarea es difícil.
+Tarea difícil. Muy difícil.
+Este ticket es demasiado difícil.
+¿La tarea? Sigue difícil.
+La miramos. Es difícil.
+Esta tarea no es fácil.
+La verdad, esto es difícil.
+La tarea empeoró esta noche.
+Una tarea. Tan difícil.
+Difícil. La tarea. Lo es.
+`),
+  devsMeet: rows(`
+Siguiente diapositiva.
+¿Todos ven su pantalla?
+Estás en silencio.
+Lo vemos fuera de la reunión.
+¿Puedes ampliar?
+Eso me lo apunto.
+¿Algún bloqueo? ¿Aparte de él?
+¿Se está grabando?
+Luego volvemos a eso.
+¿Compartes otra vez?
+Perdón, tú. No, tú.
+Dos minutos y hacemos la daily.
+En mi máquina funciona.
+¿Eso entra en el alcance?
+¿Estimamos este chorro?
+¿Quién toma notas? Yo no.
+`),
+  devsReply: rows(`
+Reunión cerrada, ya ya.
+Yo pide ticket de aire.
+Great great, ducha también es tarea.
+Puse mi nariz en silencio.
+Excellent sprint. Corran lejos, por favor.
+Sí, estoy phin. Respiro poquito.
+Ustedes huelen muy desplegados.
+Siguiente diapositiva: jabón.
+`),
+  greetFlat: rows(`
+Buenos días, líder. Colega. Ya ya.
+Hola dos jefes, ¿cómo estoy?
+Hola líder y eco del líder.
+Great great, hoy hay dúo.
+¡Líder! ¡Colega! Excellent verme.
+Ya ya, llegó el coro.
+`),
+  flatLeader: rows(`
+Qué amable eres, genio.
+No, TÚ eres el visionario.
+Tus correos me dan escalofríos.
+¡Qué corbata! Muy valiente.
+Se te nota la sinergia, crack.
+Qué bien tecleaste eso.
+Precioso cómo asentías en la reunión.
+Mi adulador favorito. De verdad.
+`),
+  flatColleague: rows(`
+Jefe, hasta su estornudo inspira.
+Sus diapositivas me hicieron llorar.
+¡Qué liderazgo! ¡Hasta en el urinario!
+Apunta usted como un director.
+¿Sus chistes? Oro puro, señor.
+Estoy de acuerdo antes de oírle.
+Usted huele a ascenso.
+Brillante. Lo que fuera. Brillante.
+`),
+  plotAsk: rows(`
+¿Los de abajo están estresados?
+¿El equipo de abajo está estresado?
+¿Nuestros peones andan estresados?
+La gente de abajo, ¿estrés o no?
+¿Alguien ahí abajo tiene estrés?
+`),
+  plotNo: rows(`
+No.
+No, para nada.
+Qué va. Muy tranquilos.
+En absoluto, señor.
+No. Hasta sonrieron.
+`),
+  plotYes: rows(`
+Sí.
+Sí, mucho.
+Sí. Alguien lloró dos veces.
+Lamentablemente, sí, señor.
+Sí. Lloró hasta la planta.
+`),
+  plotOT: rows(`
+¡Genial, horas extra sin pagar!
+Precioso. ¡Horas gratis para todos!
+Perfecto. Fin de semana sin paga.
+¡Excelente! Sumen tres horas gratis.
+Maravilloso. Extras pagadas con gracias.
+`),
+  plotCalm: rows(`
+Ya, ya. Diles que somos familia.
+Cálmalos. La familia no cobra horas.
+Consuélalos. Di "familia" dos veces.
+Palmadita en la cabeza. Di familia.
+Manda un abrazo. Somos familia.
+`),
+  flatReply: rows(`
+Yo no oye nada. Ya ya.
+¿Familia? Yo quiere nómina.
+Great great, mentira muy calentita.
+Mi oreja está en huelga.
+Excellent plan. Para ustedes.
+Sí, estoy phin. Extras no.
+Charla de pájaros, muy cara.
+Yo me reenvía esto a mí.
+Oreja sin paga, todo sin paga.
+That's right. Mal, pero right.
+`),
 }

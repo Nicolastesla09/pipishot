@@ -345,7 +345,7 @@ function updateStageHUD() {
   if (block && trigger != null) releaseToFire = true
   const waiting = !!block
   // Say why he has stopped, while he is busy overhearing.
-  if (block === 'eavesdropWait' && game.noticeEnd === undefined) {
+  if ((block === 'eavesdropWait' || block === 'breathWait') && game.noticeEnd === undefined) {
     $('notice').textContent = t(lang, block)
     game.noticeEnd = game.time + 3.8
   }
@@ -603,8 +603,8 @@ const testFixture = () =>
 // For trying visit stages: #visit or #visit=6 (who drops by), on localhost only.
 function visitFromHash() {
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return undefined
-  const found = location.hash.match(/^#visit(?:=([0-7]))?$/)
-  return found ? (found[1] === undefined ? true : Number(found[1])) : undefined
+  const found = location.hash.match(/^#visit(?:=([0-7]|devs|flatter))?$/)
+  return found ? (found[1] === undefined ? true : /\d/.test(found[1]) ? Number(found[1]) : found[1]) : undefined
 }
 
 // Play Starter step `starter` instead of a campaign stage. Nothing it does reaches the career.

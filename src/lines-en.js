@@ -1211,4 +1211,129 @@ Block ticket.|Block ticket system.|Block ticket ticket.|Block you.
 Block cloud.|Block real clouds.|Block rain.|Block weekend.
 Block soap.|Block hand dryer.|Block door.|Block leaving.
 `),
+  greetDevs: rows(`
+Hi team, how am I smelling?
+Hello team, do I smell great?
+Team! Ya ya, me smells excellent.
+Morning, team. How is my nose?
+Hi team, mi smell good?
+Yo team, I'm smelling phin!
+`),
+  devsAsk: rows(`
+This task is hard.
+This task is very hard.
+So... this task is hard.
+Hard task. Very hard task.
+This ticket is hard. Too hard.
+The task? Still hard.
+We looked. The task is hard.
+This task is not easy.
+Honestly, this task is hard.
+This task got harder overnight.
+One task. So hard.
+Hard. The task. It is.
+`),
+  devsMeet: rows(`
+Next slide.
+Can everyone see his screen?
+You're on mute.
+Let's take this offline.
+Can you zoom in?
+I'll write that down.
+Any blockers? Besides him?
+Is this being recorded?
+Let's circle back to that.
+Could you share again?
+Sorry, you go. No, you.
+Two more minutes, then stand-up.
+Works on my machine.
+Is that in scope?
+Can we estimate this stream?
+Who's taking notes? Not me.
+`),
+  devsReply: rows(`
+Meeting adjourned, ya ya.
+Me need fresh air ticket.
+Great great, shower is also task.
+I have mute my nose.
+Excellent sprint. Please sprint away.
+Yes, I'm phin. Barely breathing.
+You smell very deployed.
+Next slide is soap.
+`),
+  greetFlat: rows(`
+Morning, leader. Morning, colleague. Ya ya.
+Hi two bosses, how am I?
+Hello leader and leader's echo.
+Great great, a duet today.
+Leader! Colleague! Excellent to see me.
+Ya ya, the choir is here.
+`),
+  flatLeader: rows(`
+You are too kind, genius.
+No, YOU are the visionary.
+Your emails give me chills.
+What a tie! So brave.
+Your synergy is showing, superstar.
+You typed that so well.
+Lovely nodding in that meeting.
+My favourite yes-man. Truly.
+`),
+  flatColleague: rows(`
+Boss, even your sneeze inspires.
+Your slides made me cry.
+Such leadership. Even at urinals!
+You aim like a CEO.
+Your jokes? Comedy gold, sir.
+I agree before you speak.
+You smell like a promotion.
+Brilliant. Whatever it was. Brilliant.
+`),
+  plotAsk: rows(`
+Are the folks downstairs stressed?
+Is the team downstairs stressed?
+Are our minions feeling stressed?
+Downstairs people: stressed or not?
+Is anyone down there stressed?
+`),
+  plotNo: rows(`
+No.
+No, not one bit.
+Nope. Very relaxed.
+Not at all, sir.
+No. They even smiled.
+`),
+  plotYes: rows(`
+Yes.
+Yes, very.
+Yes. Someone cried twice.
+Sadly, yes, sir.
+Yes. The plant cried too.
+`),
+  plotOT: rows(`
+Great, unpaid overtime!
+Lovely. Free overtime for all!
+Perfect. Weekend work, no pay.
+Excellent! Add three free hours.
+Wonderful. Overtime, paid in thanks.
+`),
+  plotCalm: rows(`
+There, there. Tell them we're family.
+Calm them. Family doesn't bill hours.
+Soothe them. Say "family" twice.
+Pat their heads. Mention family.
+Send a hug emoji. We're family.
+`),
+  flatReply: rows(`
+I hear nothing. Ya ya.
+Family? Me want pay slip.
+Great great, very warm lie.
+My ear is now on strike.
+Excellent plan. For you.
+Yes, I'm phin. Overtime no.
+Bird talk, very expensive.
+Me forward this to me.
+Unpaid ear, unpaid everything.
+That's right. Wrong, but right.
+`),
 }

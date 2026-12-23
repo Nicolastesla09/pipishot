@@ -339,7 +339,7 @@ for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
 // The same stages played as visits: a visitor stops the stream instead of the glances.
 for (const index of [...BOSS_STAGES, ...RESTROOM_STAGES]) {
   test(`stage ${index + 1} is winnable around its visitors`, () => {
-    for (const [seed, visit] of [[1, true], [23, 7], [145, 6]]) {
+    for (const [seed, visit] of [[1, true], [23, 7], [145, 6], [1, 'devs'], [23, 'flatter'], [146, 'flatter']]) {
       const stage = levelAt(index, seed, 'en', FULL_CAMPAIGN_ORDER)
       const g = solve(index, seed, FULL_CAMPAIGN_ORDER, tierCap(index, stage), visit)
       assert.equal(g.level.boss.kind, 'visit')

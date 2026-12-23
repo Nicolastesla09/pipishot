@@ -332,6 +332,14 @@ function head(b, p, t) {
       stroke('M-40 -14 l-9 -4 M-42 -2 l-10 1 M-37 10 l-8 6', ink, 2.2)
     }
     c.restore()
+  } else if (mood === 'holding') {
+    // Not breathing: eyes screwed shut, cheeks puffed, two fingers clamped on his nose.
+    stroke('M-6 -4 L5 1 L-6 6 M26 -4 L15 1 L26 6', ink, 3)
+    oval(-7, 16, 9, 7, '#f0a9a0', 0, ink, 1.8)
+    oval(27, 16, 9, 7, '#f0a9a0', 0, ink, 1.8)
+    stroke('M4 21 L16 21', ink, 3)
+    oval(13, 9, 4, 8, '#f6d9cc', 0.5, ink, 1.8)
+    oval(20, 11, 4, 8, '#f6d9cc', -0.3, ink, 1.8)
   } else if (mood === 'eavesdrop') {
     // Curious: wide eyes sliding toward the gossip, brows up, a small round mouth.
     oval(1, 1, 6.5, 7.5, '#fff', 0, ink, 2)

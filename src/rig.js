@@ -1,7 +1,7 @@
 import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } from './physics.js'
 
 import { mopPose } from './mop.js'
-import { bossTurn, eavesdrop } from './boss.js'
+import { bossTurn, eavesdrop, visitSchedule } from './boss.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -53,14 +53,18 @@ export function pose(g, t) {
   const loll = drunk && g.motion ? drunk * (0.2 * Math.sin(t * 1.9) + 0.1 * Math.cos(t * 4.3)) : 0
   // Overhearing: he leans toward the visitor, ear out.
   const ear = g.mop ? null : eavesdrop(g.level.boss, t)
-  const fear = (g.bossState?.looking && !ear) || g.pestBlocked ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
+  // In front of the dev team he holds his breath instead.
+  const holding = !g.mop && g.level.boss?.group === 'devs' && !!g.bossState?.looking
+  const fear = (g.bossState?.looking && !ear && !holding) || g.pestBlocked ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
   const pestFear = g.pestBlocked && !zone ? (g.motion ? 1 : 0.6) : 0
   const recoil = g.motion ? g.kick : 0
   // Boss stages: he trembles all the time, and much more while the boss is turned round.
   const scared = g.level.urinal && !g.mop
   // A visitor only unnerves him while he is in the room.
   const alone = g.level.boss?.kind === 'visit' && g.bossState?.phase === 'away'
-  const shake = scared && !alone && g.motion ? 1.1 + 2.2 * bossTurn(g.level.boss, t) : 0
+  // The dev team goes on staring after their four seconds.
+  const stared = g.level.boss?.group === 'devs' && visitSchedule(g.level.boss).some((v) => t >= v.free && t < v.turn)
+  const shake = scared && !alone && g.motion ? 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0) : 0
   const tremor = shake * (0.65 * Math.sin(t * 39) + 0.35 * Math.sin(t * 67))
   const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const body = bodyOf(g.level)
@@ -132,6 +136,7 @@ export function pose(g, t) {
   if (zone) mood = zone
   else if (g.endMood) mood = g.endMood
   else if (ear) mood = 'eavesdrop'
+  else if (holding) mood = 'holding'
   else if (g.bossState?.looking || g.pestBlocked) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
@@ -183,6 +188,7 @@ export function pose(g, t) {
     balance,
     firing: g.firing,
     eavesdrop: ear,
+    holding,
   }
 }
 
