@@ -50,9 +50,8 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     c.rotate(Math.atan2(-m.sy * Math.sin(angle), m.sx * Math.cos(angle)))
     const factor = Math.max(0.56, u / 100)
     c.scale(factor, factor)
-    const arrow = 'M6 0 H21 M15 -6 L21 0 L15 6'
-    stroke(arrow, '#5a241c', 6.8)
-    stroke(arrow, '#ffb839', 4)
+    dotSprites()
+    for (const [x, r] of [[8, 3.6], [17, 2.8], [25, 2]]) c.drawImage(goldDotSprite, x - r * 3, -r * 3, r * 6, r * 6)
     c.restore()
   }
   const gap = Math.max(8, u * (assisted ? 0.2 : 0.18))
@@ -75,7 +74,6 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     c.restore()
   }
   dotSprites()
-  let tip // where the free guide ends, and which way it is going there
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1],
       z = path[i]
@@ -89,15 +87,14 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     const dx = X(z.x) - X(a.x),
       dy = Y(z.y) - Y(a.y)
     const length = Math.hypot(dx, dy)
-    if (length) tip = [X(z.x), Y(z.y), Math.atan2(dy, dx)]
     const meters = Math.hypot(z.x - a.x, z.y - a.y)
     while (step < length) {
       const along = (travelled + (meters * step) / length) / limit
       if (!assisted && along >= 1) break
-      c.globalAlpha = assisted ? 0.92 : clamp(3.25 * (1 - along), 0.6, 1)
+      c.globalAlpha = assisted ? 0.92 : clamp(6 * (1 - along), 0, 1)
       const x = X(a.x) + (dx * step) / length,
         y = Y(a.y) + (dy * step) / length
-      const r = assisted ? radius * 0.85 : radius * (1 - 0.45 * along * along)
+      const r = assisted ? radius * 0.85 : radius * (1 - 0.6 * along * along)
       const s = r * 3
       const sprite = assisted && onTarget ? mintDotSprite : goldDotSprite
       c.drawImage(sprite, x - s, y - s, s * 2, s * 2)
@@ -106,18 +103,6 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     step -= length
     travelled += meters
     if (!assisted && travelled >= limit) break
-  }
-  if (!assisted && tip && !(forecast.type === 'self' && forecast.age < 0.13)) {
-    // An arrowhead, so the direction reads even where the guide is only a few dots long.
-    c.save()
-    c.globalAlpha = 1
-    c.translate(tip[0], tip[1])
-    c.rotate(tip[2])
-    const k = clamp(u / 100, 0.8, 1.5)
-    c.scale(k, k)
-    stroke('M-1 -7 L8 0 L-1 7', CASING, 7.4)
-    stroke('M-1 -7 L8 0 L-1 7', '#ffd21c', 3.6)
-    c.restore()
   }
   if (assisted && path.length > 1) {
     const end = path.at(-1)
