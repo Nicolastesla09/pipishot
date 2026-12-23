@@ -1946,12 +1946,14 @@ dialog[data-mode='pause'] .menu-head .tool {
 .menu-actions .retry:disabled {
   opacity: 0.5;
 }
-dialog[data-mode='pause'] .menu-actions .stepped.newrun.confirm {
+dialog[data-mode='pause'] .menu-actions .stepped.newrun.confirm,
+dialog[data-mode='result'] .secondary .stepped.newrun.confirm {
   background: linear-gradient(180deg, #d94a60, #9c2438);
   border-color: #ff9aa8;
   animation: confirm-pulse 0.9s ease-in-out infinite alternate;
 }
-.menu-actions .newrun.confirm svg {
+.menu-actions .newrun.confirm svg,
+.result-actions .secondary .newrun.confirm svg {
   color: #fff;
 }
 @keyframes confirm-pulse {
@@ -2310,9 +2312,13 @@ dialog[data-mode='result'] .carried {
   margin: 0 -16px;
   padding: 8px 16px 18px;
   background: linear-gradient(180deg, transparent, #0a1f28 20px);
+  /* A double tap must not leave a button's label highlighted. */
+  -webkit-user-select: none;
+  user-select: none;
 }
+/* Clear of the big button's 5px shadow, so a tap meant for it does not land below. */
 .result-actions .secondary {
-  margin-top: 8px;
+  margin-top: 20px;
   gap: 10px;
 }
 .result-actions .secondary button {
@@ -2346,6 +2352,20 @@ dialog[data-mode='result'] .carried {
     animation: none;
   }
 }
+/* Buttons of a card that just opened ignore taps (see settleResult in main.js). */
+dialog.settling .result-actions {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.settling .result-actions > * {
+    animation: actions-in 0.45s ease-out;
+  }
+}
+@keyframes actions-in {
+  from {
+    opacity: 0.25;
+  }
+}
 @keyframes star-pop {
   from {
     opacity: 0;
@@ -2354,7 +2374,8 @@ dialog[data-mode='result'] .carried {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  dialog[data-mode='pause'] .menu-actions .stepped.newrun.confirm {
+  dialog[data-mode='pause'] .menu-actions .stepped.newrun.confirm,
+  dialog[data-mode='result'] .secondary .stepped.newrun.confirm {
     animation: none;
   }
 }

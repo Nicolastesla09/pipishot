@@ -374,6 +374,7 @@ async function desktop(browser) {
   await dialog.waitFor()
   await click('New Run')
   assert.ok(await dialog.isVisible())
+  await p.waitForTimeout(500) // a quicker second tap counts as a double-tap, not a confirmation
   await p.getByRole('button', { name: 'Tap again to confirm' }).click()
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await remaining(), 100)
@@ -595,6 +596,135 @@ async function goalHints(browser) {
   await p.keyboard.up('Space')
   await p.close()
   console.log('Goal notice, scene tag and HUD goal in three languages OK')
+}
+// A fast tapper must not wipe a run from the result card or the pause menu.
+async function newRunSafety(browser) {
+  const p = await load(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  await p.clock.install()
+  const card = p.locator('dialog[data-mode=result]')
+  const button = (action) => p.locator('#panel [data-action=' + action + ']')
+  const run = () => p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).run)
+  const mode = () => p.evaluate(() => {
+    const d = document.querySelector('dialog')
+    return d.open ? d.dataset.mode : ''
+  })
+  // A raw click where the button is, without Playwright waiting for it to accept.
+  const poke = async (action, count = 1) => {
+    const box = await button(action).boundingBox()
+    await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount: count })
+  }
+  const settling = () => p.evaluate(() => document.querySelector('dialog').classList.contains('settling'))
+  const shots = async (name) => {
+    for (const [width, height] of [[390, 844], [320, 568], [568, 320]]) {
+      await p.setViewportSize({ width, height })
+      await p.mouse.move(1, 1) // a hovered key lifts, which would skew the measurement
+      await p.clock.runFor(100)
+      await p.waitForTimeout(250)
+      const size = width + 'x' + height
+      const boxes = await p.evaluate(() => {
+        const rect = (s) => document.querySelector(s).getBoundingClientRect()
+        const big = rect('.result-actions .big'), card = rect('dialog')
+        const small = [...document.querySelectorAll('.result-actions .secondary button')].map((el) => el.getBoundingClientRect())
+        return { top: big.top, bottom: big.bottom, cardTop: card.top, gap: Math.min(...small.map((r) => r.top)) - big.bottom - 5,
+          heights: small.map((r) => r.height), end: Math.max(...small.map((r) => r.bottom)) }
+      })
+      assert.ok(boxes.gap >= 14, size + ' gap under the big button ' + boxes.gap)
+      assert.ok(boxes.top >= boxes.cardTop && boxes.end <= height, size + ' actions cut off ' + JSON.stringify(boxes))
+      assert.ok(boxes.heights.every((h) => h >= (height < 400 ? 38 : 42)), size + ' targets ' + boxes.heights)
+      await capture(p, 'newrun_' + name + '_' + size)
+    }
+    await p.setViewportSize({ width: 390, height: 844 })
+  }
+  const lose = async () => {
+    await setSave(p, { seed: 145, sound: false, run: { orderVersion: 2, bottles: 3, day: DAY } })
+    await p.evaluate(() => document.fonts.ready)
+    await p.locator('#power').press('Home')
+    await p.keyboard.down('Space')
+    for (let i = 0; i < 300 && (await mode()) !== 'result'; i++) await p.clock.runFor(100)
+    assert.equal(await mode(), 'result')
+  }
+
+  // Lost with a revive on offer. The key that was firing is still held as the card opens.
+  await lose()
+  assert.equal(await settling(), true)
+  await p.keyboard.down('Space')
+  await p.keyboard.up('Space')
+  for (const action of ['revive', 'newrun', 'ranking']) await poke(action)
+  await p.keyboard.press('Enter')
+  assert.equal(await mode(), 'result')
+  assert.equal((await run()).bottles, 3, 'taps on a fresh card do nothing')
+  assert.equal(await button('newrun').innerText(), 'New Run')
+  await p.clock.runFor(700)
+  assert.equal(await settling(), false)
+  await shots('lost')
+  const stars = await p.locator('.result .stars').elementHandle()
+  await poke('newrun', 2)
+  assert.equal(await mode(), 'result', 'a double click keeps the run')
+  assert.equal((await run()).bottles, 3)
+  assert.equal(await button('newrun').innerText(), 'Tap again to confirm')
+  assert.ok(await stars.evaluate((el) => el.isConnected), 'the card is not re-rendered')
+  await shots('armed')
+  await p.clock.runFor(3100)
+  assert.equal(await button('newrun').innerText(), 'New Run', 'disarms after 3 s')
+  // Ranking and back: the card settles again, then works.
+  await button('ranking').click()
+  await p.keyboard.press('Escape')
+  await card.waitFor()
+  await p.clock.runFor(700)
+  assert.equal(await settling(), false)
+  await poke('newrun')
+  await p.clock.runFor(600)
+  await poke('newrun')
+  await p.clock.runFor(100)
+  assert.equal(await mode(), '', 'a slow second click starts over')
+  assert.equal(await p.getAttribute('#tank', 'aria-valuenow'), '100')
+
+  // Pause menu: the same double-click guard.
+  await p.keyboard.press('Escape')
+  const seed = () => p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).seed)
+  const before = await seed()
+  await poke('newrun', 2)
+  assert.equal(await mode(), 'pause')
+  assert.equal(await seed(), before)
+  await p.clock.runFor(600)
+  await poke('newrun')
+  await p.clock.runFor(100)
+  assert.equal(await mode(), '')
+  assert.notEqual(await seed(), before)
+
+  // A won card offers no New Run.
+  const { Game } = await import('../src/game.js')
+  const { play } = await import('./bot.js')
+  const bot = new Game(0, false, null, { seed: 145, orderVersion: 2, day: DAY })
+  const plan = []
+  const step = bot.step.bind(bot)
+  let frame = 0
+  bot.step = () => {
+    if (frame++ % 12 === 0) plan.push([bot.angle, bot.power, bot.firing])
+    step()
+  }
+  play(bot)
+  assert.ok(bot.rating >= 1)
+  await setSave(p, { seed: 145, sound: false, run: { orderVersion: 2, day: DAY } })
+  await p.clock.runFor(3000)
+  let held = false
+  for (const [angle, power, firing] of plan) {
+    if ((await mode()) === 'result') break
+    await p.locator('#angle').fill(String(angle))
+    await p.locator('#power').fill(String(power))
+    if (firing !== held) await p.keyboard[firing ? 'down' : 'up']('Space')
+    held = firing
+    await p.clock.runFor(100)
+  }
+  for (let i = 0; i < 80 && (await mode()) !== 'result'; i++) await p.clock.runFor(100)
+  if (held) await p.keyboard.up('Space')
+  await p.locator('.result.won').waitFor()
+  await p.clock.runFor(1500)
+  assert.equal(await button('newrun').count(), 0)
+  assert.equal(await button('next').count(), 1)
+  await shots('won')
+  await p.close()
+  console.log('Result card settle, no New Run after a win and two-tap New Run OK')
 }
 async function realityCheck(browser) {
   const p = await load(browser, { viewport: { width: 1280, height: 649 } })
@@ -1440,7 +1570,7 @@ async function publishShare(browser) {
     executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
   })
   try {
-    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

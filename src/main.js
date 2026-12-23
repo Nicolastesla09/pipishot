@@ -668,25 +668,49 @@ function srNotice(delta, prefix = '') {
   game.noticeEnd = game.time + 3.5
 }
 
-// New run wipes the score, so from the menu it takes two taps within 3 s.
+// New run wipes the score, so it takes two taps within 3 s while there is still a run to lose.
+// A second tap sooner than 450 ms is a double-tap, not a confirmation.
 let newRunArmed = false,
+  newRunArmedAt = 0,
   newRunTimer = 0
 function disarmNewRun() {
   clearTimeout(newRunTimer)
   newRunArmed = false
+  labelResultNewRun()
 }
-function confirmNewRun() {
+// The result card is relabelled in place: a re-render would replay its stars and count-up.
+function labelResultNewRun() {
+  const el = currentDialog === 'result' && $('panel').querySelector('.secondary .newrun')
+  if (!el) return
+  el.classList.toggle('confirm', newRunArmed)
+  el.querySelector('span').textContent = t(lang, newRunArmed ? 'newRunConfirm' : 'newRun')
+}
+function confirmNewRun(proceed) {
   if (newRunArmed) {
+    if (performance.now() - newRunArmedAt < 450) return
     disarmNewRun()
-    startNewRun()
+    proceed()
     return
   }
+  const redraw = () => {
+    if (currentDialog === 'pause') show('pause', true)
+    else labelResultNewRun()
+  }
   newRunArmed = true
+  newRunArmedAt = performance.now()
   newRunTimer = setTimeout(() => {
     newRunArmed = false
-    if (currentDialog === 'pause') show('pause', true)
+    redraw()
   }, 3000)
-  show('pause', true)
+  redraw()
+}
+
+// A fresh result card ignores its buttons briefly: a finger or held key may still be going.
+let settleTimer = 0
+function settleResult(on) {
+  clearTimeout(settleTimer)
+  modal.classList.toggle('settling', on)
+  if (on) settleTimer = setTimeout(() => modal.classList.remove('settling'), 600)
 }
 
 function startNewRun() {
@@ -951,6 +975,7 @@ function show(mode, keep = false) {
   panelLang?.close()
   if (!keep) {
     disarmNewRun()
+    settleResult(mode === 'result')
     if (mode === 'pause') {
       pauseBoard = undefined
       idle = { lang: '', text: '' }
@@ -976,7 +1001,10 @@ function show(mode, keep = false) {
       guestAuth: AUTH_REQUIRED && !account,
     }),
     ranking: () => ranking(displayData(), canSave, lang, world, rankView(false)),
-    result: () => results(game, data, lang, { guestOffer: AUTH_REQUIRED && !account ? guestOffer : null }),
+    result: () => results(game, data, lang, {
+      guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
+      confirmNew: newRunArmed,
+    }),
     publish: () => publishDialog(proposal, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
   }
   const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
@@ -1053,6 +1081,8 @@ function resume() {
 function action(name) {
   if (AUTH_REQUIRED && accountGate?.open) return
   if ((name === 'sign-out' || name === 'delete-account') && !account) return
+  if (currentDialog === 'result' && modal.classList.contains('settling') &&
+    ['next', 'revive', 'newrun', 'ranking'].includes(name)) return
   audio.play('click')
   if (name.startsWith('lang:')) {
     setLanguage(name.slice(5))
@@ -1082,7 +1112,8 @@ function action(name) {
       retryStage()
       break
     case 'newrun':
-      if (currentDialog === 'pause') confirmNewRun()
+      if (currentDialog === 'pause') confirmNewRun(startNewRun)
+      else if (currentDialog === 'result' && canRevive(data, game)) confirmNewRun(endOrRestart)
       else endOrRestart()
       break
     case 'ranking':
@@ -1358,7 +1389,8 @@ document.addEventListener('keydown', (e) => {
   audio.unlock()
   if (paused) {
     if (e.code === 'KeyP' && !e.repeat && currentDialog === 'pause') resume()
-    if (e.repeat && e.code === 'Space') e.preventDefault()
+    // A held key must not press the button that just took focus, or confirm a New Run.
+    if (e.repeat && (e.code === 'Space' || (e.code === 'Enter' && e.target.closest('button')))) e.preventDefault()
     return
   }
   if (game.mop && (!e.target.closest('button') || e.target.closest('#mop')) &&

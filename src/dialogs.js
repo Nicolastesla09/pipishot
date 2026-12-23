@@ -669,11 +669,17 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     : ''
   const secondary = (...buttons) => '<div class="secondary">' + buttons.join('') + '</div>'
   const rankBtn = button('ranking', icon('trophy') + '<span>' + t(lang, 'ranking') + '</span>')
-  const newBtn = button('newrun', icon('flag') + '<span>' + t(lang, 'newRun') + '</span>')
+  // Armed look and label for the lost card's two-tap New Run (main.js also toggles it in place).
+  const newBtn = button(
+    'newrun',
+    icon('flag') + '<span>' + t(lang, view.confirmNew ? 'newRunConfirm' : 'newRun') + '</span>',
+    'newrun' + (view.confirmNew ? ' confirm' : ''),
+  )
   const primary = (action, iconName, label, extra = '') =>
     button(action, icon(iconName) + '<span class="lbl">' + label + '</span>', 'big' + extra)
+  // A won card has no New Run, so a fast tap cannot wipe the run.
   const actions = won
-    ? primary('next', 'play', t(lang, 'nextChallenge')) + secondary(rankBtn, newBtn)
+    ? primary('next', 'play', t(lang, 'nextChallenge')) + secondary(rankBtn)
     : canRevive(data, game)
       ? primary('revive', 'again', t(lang, 'reviveBtn'), ' revive') + secondary(rankBtn, newBtn)
       : primary('newrun', 'flag', t(lang, 'newRun')) + secondary(rankBtn)
