@@ -685,9 +685,9 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
     const next = levelAt(index + 1, data.seed, lang, data.run.orderVersion, data.run.day)
     for (const name of [...sceneNames(game.level), ...sceneNames(next)]) preload(name)
   } else if (starter === STARTER_STAGES - 1) {
-    // The real first stage comes next.
+    // Its men's room wants person 0; the real first stage comes next.
     const first = levelAt(data.run.round || 0, data.seed, lang, data.run.orderVersion, data.run.day)
-    for (const name of sceneNames(first)) preload(name)
+    for (const name of [...sceneNames(game.level), ...sceneNames(first)]) preload(name)
   }
   paused = startPaused
   drag = null

@@ -3,11 +3,18 @@
 // pockets. His views are rendered by tools/restroom.py; one suit per boss variant.
 import { ORIGIN, REAL_M, clamp, originOf } from './physics.js'
 import { urinalOf, scene } from './urinal.js'
-import { bossTurn, personOf, visitSchedule, IDEAD, IT_MAN, BLOCK_ME, VISIT_WALK } from './boss.js'
+import { bossTurn, personOf, visitSchedule, IDEAD, IT_MAN, BLOCK_ME, VISIT_WALK, IT_SILENCE, RELATIVES } from './boss.js'
 import { sheet, ready, place, bossPicture, headPicture, shrink, footOf } from './restroomart.js'
+import { roomTone } from './bossroom.js'
+import {
+  personSize, drawPerson, walkFrame, turnFrame, urinalFrame, mouthFrame, blinking, PASSING, TURN_TIME,
+} from './people.js'
+import { personSheet } from './scenes.js'
 
 const SUITS = 3
 const ease = (k) => k * k * (3 - 2 * k)
+const DOOR_DEPTH = 0.85 // metres behind the stickman's line
+const BULB_FALL = 2.2 // seconds after he stops
 
 // Where his feet are now, how large he looks there, and how far round he and his head are.
 function stance(m, g) {
@@ -20,25 +27,30 @@ function stance(m, g) {
   const stand = m.X(room.bossDrain) + (-front / REAL_M) * m.sx * (level.scale || 1) + 0.19 * metre
   const walk = ease(clamp((e - 0.15) / 0.85, 0, 1))
   const x = m.X(room.door) + (stand - m.X(room.door)) * walk
-  const depth = 0.85 * (1 - clamp(walk * 1.8, 0, 1))
+  const depth = DOOR_DEPTH * (1 - clamp(walk * 1.8, 0, 1))
   const t = g.time
   const turn = e < 1 ? 0 : bossTurn(level.boss, t)
   const look = e < 1 ? 0 : bossTurn(level.boss, t + 0.13) // the head leads
-  return { x, y: m.ground - footOf(depth) * metre, k: metre * shrink(depth), walk, e, turn, look, state, room }
+  return { x, y: m.ground - footOf(depth) * metre, k: metre * shrink(depth), depth, walk, e, turn, look, state, room }
 }
 // Where he stands (feet) and how large he looks there.
 export const figureSpot = (m, g) => (g.level.boss.kind === 'visit' ? visitorAt : stance)(m, g)
 // Where the top of his head is and where his nose ends: tags, bubbles and the light bulb go by these.
 export function figureBox(m, g) {
   const s = figureSpot(m, g)
-  return { x: s.x, top: s.y - TALL * s.k, nose: s.x + NOSE * s.k }
+  const size = sizeOf(personOf(g.level.boss))
+  return { x: s.x, top: s.y - size.top * s.k, nose: s.x + size.nose * s.k }
 }
-// The sprites' height and reach in metres.
-const TALL = 1.37,
-  NOSE = 0.2
+// His height and reach in metres: of his own picture once it is here, else of the old sprites.
+const OLD_SIZE = { top: 1.37, nose: 0.2 }
+function sizeOf(person) {
+  const own = personSheet(person)
+  return own ? personSize(own.atlas, own.img) : OLD_SIZE
+}
+const breath = (g, person) => (g.motion ? 1 + Math.sin(g.time * 2.4 + person) * 0.004 : 1)
 
 // ---- Visit stages: door -> arm's length behind the stickman, facing him -> back out ------------------
-const personSheet = (person) => sheet('boss' + (person % SUITS))
+const oldSheet = (person) => sheet('boss' + (person % SUITS))
 
 // How far behind the stickman he stops, in world units: far enough that the stickman's head, headband
 // and biggest ear leave a quarter of a unit of wall clear in front of his nose.
@@ -62,25 +74,73 @@ function visitorAt(m, g) {
     walk = 1 - clamp((g.time - v.turn) / VISIT_WALK, 0, 1)
     moving = true
   }
-  const depth = 0.85 * (1 - clamp(walk * 1.8, 0, 1))
-  return { x: door + (stand - door) * ease(walk), y: m.ground - footOf(depth) * metre, k: metre * shrink(depth), stand, walk, moving, state, v }
+  const depth = DOOR_DEPTH * (1 - clamp(walk * 1.8, 0, 1))
+  return { x: door + (stand - door) * ease(walk), y: m.ground - footOf(depth) * metre, k: metre * shrink(depth), depth, door, stand, walk, moving, state, v }
 }
 
-// One person, standing or mid stride. `mirror` turns him to walk the other way.
-function figure(b, m, g, person, s, { walking, stride, turn, look, talking, mirror, alpha = 1, nod = 0 }) {
-  const body = personSheet(person),
+const floorShadow = (b, s) =>
+  b.oval(s.x, s.y, 0.3 * s.k, 0.05 * s.k, b.radial(s.x, s.y, 0, s.x, s.y, 0.3 * s.k, 'rgba(6,8,12,0.7)', 'rgba(6,8,12,0)'))
+
+// One person of the old bald sheets, standing or mid stride: until his own picture is here.
+// `mirror` turns him to walk the other way.
+function oldFigure(b, m, g, person, s, { walking, stride, turn, look, talking, mirror, alpha = 1, nod = 0 }) {
+  const body = oldSheet(person),
     heads = sheet('heads')
   if (!ready(body, heads)) return
-  const { c, oval } = b
+  const { c } = b
   const step = walking && g.motion ? Math.sin(stride * Math.PI * 6) : 0
   const kx = mirror ? -s.k : s.k
   c.save()
   c.globalAlpha *= alpha
-  oval(s.x, s.y, 0.3 * s.k, 0.05 * s.k, b.radial(s.x, s.y, 0, s.x, s.y, 0.3 * s.k, 'rgba(6,8,12,0.7)', 'rgba(6,8,12,0)'))
+  floorShadow(b, s)
   const y = s.y - Math.abs(step) * 0.02 * s.k
   place(c, heads, headPicture(look, talking), s.x, y + nod * s.k, kx, s.k)
   place(c, body, bossPicture(turn, walking ? step : null), s.x, y, kx, s.k)
   c.restore()
+}
+
+// A rendered person in frame `name`.
+function person(b, g, slot, own, name, s, { mirror, alpha = 1, sy = 1 } = {}) {
+  const { c } = b
+  c.save()
+  c.globalAlpha *= alpha
+  floorShadow(b, s)
+  drawPerson(c, g, slot, own, name, s.x, s.y, s.k, { mirror, sy, tone: roomTone(g.level) })
+  c.restore()
+}
+// The walk frame for having come from `from` (screen x, metres deep) to where he is: across and forward.
+const stepping = (g, own, s, from, depth) =>
+  g.motion ? walkFrame(own.atlas, Math.abs(s.x - from) / s.k + Math.abs(s.depth - depth)) : PASSING
+
+// Which of his pictures the visitor is in: walking, turning, or standing and talking to the stickman.
+function visitorFrame(g, own, s, who, speaking) {
+  const { state, v } = s
+  const right = s.stand >= s.door // the way he walked in
+  if (s.moving) {
+    const out = state.phase === 'out'
+    return { name: stepping(g, own, s, out ? s.stand : s.door, out ? 0 : DOOR_DEPTH), mirror: out === right }
+  }
+  if (g.motion) {
+    // Walked in leftwards: he turns round to the stickman. About to leave leftwards: he turns first.
+    const arrived = g.time - v.door - VISIT_WALK
+    if (!right && arrived >= 0 && arrived < TURN_TIME) return { name: turnFrame(1 - arrived / TURN_TIME) }
+    const leaving = v.turn - g.time
+    if (right && leaving > 0 && leaving < TURN_TIME) return { name: turnFrame(1 - leaving / TURN_TIME) }
+  }
+  // What only some men's sheets have; a missing frame falls back to talk-rest.
+  const stay = state.phase === 'stay'
+  const has = (name) => own.atlas.frames.has(name)
+  // Mr. Idead: his finger up while the bulb is lit, dejected once it has fallen.
+  const bulb = g.time - v.stop
+  if (who === IDEAD && bulb >= 0) return { name: bulb < BULB_FALL ? 'idea' : 'dejected' }
+  // The IT man stares until he has something to block.
+  if (who === IT_MAN && stay && bulb < IT_SILENCE) return { name: g.motion && blinking(g.time, who) ? 'stare-blink' : 'stare' }
+  if (speaking) return { name: g.motion ? mouthFrame(g.ask.text, g.talk - g.ask.started) : 'talk-small' }
+  // His question asked: a smirk (the colleague at the end of his gossip, the tall boss before he turns
+  // away), or the caretaker gets on with the floor.
+  if (stay && has('smirk')) return { name: 'smirk' }
+  if (stay && has('mop-0')) return { name: 'mop-' + (g.motion ? Math.floor(g.time * 4) % 4 : 0) }
+  return { name: g.motion && blinking(g.time, who) ? 'talk-blink' : 'talk-rest' }
 }
 
 // The peeing arc of whoever uses the free urinal.
@@ -102,7 +162,6 @@ function arc(b, m, g, x, k, drain) {
 }
 
 // Mr. Idead's family follow him in and queue at the free urinal, then leave with him.
-const RELATIVES = [5, 1, 3] // the first in another suit than his, to read apart where they overlap
 function drawFamily(b, m, g, s) {
   const metre = m.u / REAL_M
   const room = scene(g.level, ORIGIN.x, REAL_M)
@@ -129,23 +188,30 @@ function drawFamily(b, m, g, s) {
     }
     if (walk <= 0) continue
     const depth = 0.2 + 0.65 * (1 - clamp(walk * 1.8, 0, 1))
-    const at = { x: door + (spot - door) * ease(walk), y: m.ground - footOf(depth) * metre, k: metre * shrink(depth) }
+    const at = { x: door + (spot - door) * ease(walk), y: m.ground - footOf(depth) * metre, k: metre * shrink(depth), depth }
     if (!i && !moving) arc(b, m, g, at.x, at.k, room.bossDrain)
-    figure(b, m, g, RELATIVES[i], at, { walking: moving, stride: walk, turn: 0, look: 0, talking: false, mirror })
+    const who = RELATIVES[i]
+    const own = personSheet(who, false)
+    if (own) {
+      // They walk left to the urinal and right to the door; their sheets face right.
+      const name = moving ? stepping(g, own, at, g.time >= v.turn ? spot : door, g.time >= v.turn ? 0.2 : DOOR_DEPTH) : 'urinal-wall'
+      person(b, g, 'family' + i, own, name, at, { mirror: moving && !mirror, sy: moving ? 1 : breath(g, who) })
+    } else oldFigure(b, m, g, who, at, { walking: moving, stride: walk, turn: 0, look: 0, talking: false, mirror })
   }
 }
 
 // The light bulb of an idead: it lights over his head, flickers, dies, drops and sinks into the floor
 // where its gravestone then grows.
 export const bulbRadius = (u) => Math.max(10, u * 0.115)
-// On a small screen there is no room over his head for both the bulb and his words: it lights beside it.
-export const bulbBeside = (m) => m.h < 600 || m.w < 360
+// On a small screen, or over a tall man, there is no room for both the bulb and his words: it lights beside
+// his head, whose top is at `top` on screen.
+export const bulbBeside = (m, top) => m.h < 600 || m.w < 360 || top - bulbRadius(m.u) * 2.6 < 220
 // On a short landscape screen his words hang behind his head, so what belongs there goes lower.
 const low = (m) => m.h < 560 && m.w > m.h
 function drawBulb(b, m, g, from, to, since) {
   const { c, oval, box } = b
   const r = bulbRadius(m.u)
-  const fall = g.motion ? clamp((since - 2.2) / 0.6, 0, 1) : 0
+  const fall = g.motion ? clamp((since - BULB_FALL) / 0.6, 0, 1) : 0
   if (fall >= 1) return
   // Two dips while it dies: fewer than three flashes a second.
   const lit = g.motion && since < 1.8 && !(since > 1.2 && since % 0.4 < 0.15)
@@ -202,8 +268,8 @@ function drawVisitor(b, m, g) {
   const { c, box } = b
   const s = visitorAt(m, g)
   const { state, v, k } = s
-  const person = personOf(g.level.boss),
-    idead = person === IDEAD
+  const who = personOf(g.level.boss),
+    idead = who === IDEAD
   const grave = m.X(originOf(g.level, g.time).x) - GRAVE * m.u
   const buried = idead ? g.time - visitSchedule(g.level.boss)[0].stop - (g.motion ? 2.8 : 0) : -1
   if (buried >= 0) drawGrave(b, m, grave, m.ground + 2, g.motion ? ease(clamp(buried / 0.4, 0, 1)) : 1)
@@ -212,19 +278,26 @@ function drawVisitor(b, m, g) {
   const stay = state.phase === 'stay'
   // Once he has arrived he faces the stickman.
   const facing = stay || (state.phase === 'in' && !s.moving)
-  const talking = !!g.askUp && g.ask.kind !== 'glance' && g.ask.text !== '...' && g.talk - g.ask.started < 3 &&
-    (!g.motion || Math.sin(g.time * 15) > -0.2)
+  const speaking = !!g.askUp && g.ask.kind !== 'glance' && g.ask.text !== '...' && g.talk - g.ask.started < 3
+  const talking = speaking && (!g.motion || Math.sin(g.time * 15) > -0.2)
   const bow = stay && g.time >= v.free && g.motion ? Math.sin(Math.PI * clamp((g.time - v.free) / 0.6, 0, 1)) * 0.035 : 0
   // "Block me": for half a second he is a grey silhouette, access denied.
-  const denied = person === IT_MAN && stay && g.time >= v.stop + BLOCK_ME
+  const denied = who === IT_MAN && stay && g.time >= v.stop + BLOCK_ME
+  const alpha = s.walk < 0.12 ? s.walk / 0.12 : 1
+  const own = personSheet(who)
   c.save()
   if (denied) c.filter = 'grayscale(1) brightness(0.55)'
-  figure(b, m, g, person, s, {
-    walking: s.moving, stride: s.walk, turn: facing ? 1 : 0, look: facing ? 1 : 0, talking,
-    mirror: state.phase === 'in' && s.moving, nod: bow,
-    alpha: s.walk < 0.12 ? s.walk / 0.12 : 1,
-  })
-  if (person === IT_MAN) drawLaptop(b, s)
+  if (own) {
+    const { name, mirror } = visitorFrame(g, own, s, who, speaking)
+    person(b, g, 'visitor', own, name, s, { mirror, alpha, sy: (s.moving ? 1 : breath(g, who)) - bow })
+  } else {
+    oldFigure(b, m, g, who, s, {
+      walking: s.moving, stride: s.walk, turn: facing ? 1 : 0, look: facing ? 1 : 0, talking,
+      mirror: state.phase === 'in' && s.moving, nod: bow, alpha,
+    })
+    // The IT man and Mr. Idead bring their own things in their pictures.
+    if (who === IT_MAN) drawLaptop(b, s)
+  }
   c.restore()
   if (denied) {
     c.save()
@@ -239,13 +312,13 @@ function drawVisitor(b, m, g) {
     c.restore()
   }
   // Above his name tag.
-  if (state.warning) warning(b, m, g, s.x, s.y - TALL * k - 42)
-  if (idead && g.time >= v.stop)
-  {
+  const { top } = sizeOf(who)
+  if (state.warning) warning(b, m, g, s.x, s.y - top * k - 42)
+  if (idead && g.time >= v.stop) {
     const r = bulbRadius(m.u)
-    const at = !bulbBeside(m)
-      ? { x: s.x, y: s.y - TALL * k - r * 1.7 }
-      : { x: s.x - NOSE * k - r, y: low(m) ? s.y - 0.6 * k : s.y - TALL * k + r * 1.6 }
+    const at = !bulbBeside(m, s.y - top * k)
+      ? { x: s.x, y: s.y - top * k - r * 1.7 }
+      : { x: s.x - sizeOf(who).nose * k - r, y: low(m) ? s.y - 0.6 * k : s.y - top * k + r * 1.6 }
     drawBulb(b, m, g, at, { x: grave, y: m.ground }, g.time - v.stop)
   }
 }
@@ -269,44 +342,40 @@ function warning(b, m, g, x, y) {
 export function drawBoss(b, m, g) {
   if (!g.level.urinal || !g.bossState) return
   if (g.level.boss.kind === 'visit') return drawVisitor(b, m, g)
-  const body = personSheet(personOf(g.level.boss)),
+  const who = personOf(g.level.boss)
+  const own = personSheet(who),
+    body = oldSheet(who),
     heads = sheet('heads')
-  if (!ready(body, heads)) return
-  const { c, oval } = b
+  if (!own && !ready(body, heads)) return
+  const { c } = b
   const { X, Y, u } = m
   const s = stance(m, g)
   const { state, e, turn, look, k } = s
   const t = g.motion ? g.time : 0
   const walking = e < 1 && s.walk > 0 && s.walk < 0.985
   const step = walking && g.motion ? Math.sin(s.walk * Math.PI * 6) * (1 - s.walk * 0.25) : 0
-  const breath = g.motion ? Math.sin(t * 2.8) * 0.004 : 0
+  const breathe = g.motion ? Math.sin(t * 2.8) * 0.004 : 0
   const talking = state.looking && (!g.motion || Math.sin(t * 15) > -0.2)
 
   // Facing his urinal: the same business as the stickman, quietly.
-  if (e === 1 && turn === 0) {
-    const urinal = urinalOf(g.level.urinal)
-    const fromX = s.x - 0.13 * k,
-      fromY = Y(0) - 0.51 * k,
-      toX = X(s.room.bossDrain),
-      toY = Y((urinal.drainY + 0.02) / REAL_M)
-    c.save()
-    c.strokeStyle = '#eec76299'
-    c.lineWidth = Math.max(1.2, u * 0.012)
-    c.beginPath()
-    c.moveTo(fromX, fromY)
-    c.quadraticCurveTo((fromX + toX) / 2, fromY - u * 0.05, toX, toY)
-    c.stroke()
-    c.restore()
-  }
+  if (e === 1 && turn === 0) arc(b, m, g, s.x, k, s.room.bossDrain)
 
   c.save()
   c.globalAlpha = e < 0.15 ? e / 0.15 : 1
-  oval(s.x, s.y, 0.3 * k, 0.05 * k, b.radial(s.x, s.y, 0, s.x, s.y, 0.3 * k, 'rgba(6,8,12,0.7)', 'rgba(6,8,12,0)'))
-  const y = s.y - Math.abs(step) * 0.02 * k
-  // The head first: the collar covers his neck.
-  place(c, heads, headPicture(look, talking), s.x, y - breath * k, k, k)
-  place(c, body, bossPicture(turn, walking ? step : null), s.x, y, k, k * (1 + breath))
-
+  const y = s.y - Math.abs(step) * 0.02 * s.k
+  if (own) {
+    // He walks left from the door; the sheet faces right. His glance keeps the head's timing.
+    const coming = e < 1 && s.walk < 0.985
+    // The tall boss smirks as he turns away again. The glance itself is over by then.
+    const sly = !coming && !state.looking && !state.warning && look > 0.4 && own.atlas.frames.has('smirk')
+    const name = coming ? stepping(g, own, s, X(s.room.door), DOOR_DEPTH) : sly ? 'smirk' : urinalFrame(look)
+    person(b, g, 'boss', own, name, s, { mirror: coming, sy: coming ? 1 : 1 + breathe })
+  } else {
+    floorShadow(b, s)
+    // The head first: the collar covers his neck.
+    place(c, heads, headPicture(look, talking), s.x, y - breathe * k, k, k)
+    place(c, body, bossPicture(turn, walking ? step : null), s.x, y, k, k * (1 + breathe))
+  }
   c.restore()
-  if (state.warning) warning(b, m, g, s.x, y - TALL * k - 42)
+  if (state.warning) warning(b, m, g, s.x, y - sizeOf(who).top * k - 42)
 }

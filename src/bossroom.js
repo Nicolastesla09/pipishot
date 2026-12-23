@@ -92,6 +92,8 @@ function fixtures(m, level, look, room, kx, ky, ratio) {
   }
   return off
 }
+// The colour this stage's room lays over what stands in it.
+export const roomTone = (level) => roomPicture(level).look.tone
 // Returns false while the sheets are still loading, so the caller can come back.
 // `grade` tints the room before the urinals go in.
 export function paintRestroom(c, m, level, grade) {

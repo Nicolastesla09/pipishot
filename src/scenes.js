@@ -1,11 +1,13 @@
-// Pictures fetched only when a stage needs them: rooms 43-54, the men's rooms 3-13 and the two layers
-// of each arcade fixture, as scenes/*.webp beside the page. Only a few stay decoded. Without the file
+// Pictures fetched only when a stage needs them: rooms 43-54, the men's rooms 3-13, the two layers
+// of each arcade fixture and the rendered people, as scenes/*.webp beside the page. Only a few stay decoded. Without the file
 // (offline, or the page saved on its own) the callers paint a stand-in.
 import { levelFixture } from './fixtures.js'
+import { PEOPLE, personName } from './people.js'
+import { personOf, RELATIVES, IDEAD } from './boss.js'
 
-// A stage needs at most three (its room and two fixture layers), and the next one is fetched while he
-// plays: six in use, with room to spare so that neither stage's pictures are ever dropped.
-export const KEEP = 8
+// A stage needs at most five (a men's room and, for Mr. Idead's family, four men), and the next one is
+// fetched while he plays: ten in use, with room to spare so neither stage's pictures are ever dropped.
+export const KEEP = 12
 const held = new Map() // name -> { img, ok, failed }, the least recently used first
 const listeners = new Set()
 
@@ -13,7 +15,11 @@ export const lookOf = (level) => level.boss.look ?? level.boss.variant % 3
 export const fixtureLayers = (id) => [id + '-back', id + '-front']
 // The pictures a stage is painted from; none when everything it needs is built in.
 export function sceneNames(level) {
-  if (level.boss && level.urinal) return lookOf(level) >= 3 ? ['wc-' + lookOf(level)] : []
+  if (level.boss && level.urinal) {
+    const person = personOf(level.boss)
+    const men = level.boss.kind === 'visit' && person === IDEAD ? [person, ...RELATIVES] : [person]
+    return [...(lookOf(level) >= 3 ? ['wc-' + lookOf(level)] : []), ...men.map(personName).filter(Boolean)]
+  }
   const fixture = levelFixture(level)
   return [...(level.room >= 43 ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : [])]
 }
@@ -40,6 +46,14 @@ export function picture(name) {
   if (typeof Image === 'undefined') return null
   const entry = hold(name)
   return entry.ok ? entry.img : null
+}
+// The image only if it has already arrived: nothing is fetched for it.
+export const loaded = (name) => (held.get(name)?.ok ? held.get(name).img : null)
+// A man's sheet with its atlas, ready to draw, or null. With `fetch` false only one already here is used.
+export function personSheet(person, fetch = true) {
+  const atlas = PEOPLE.get(person)
+  const img = atlas && (fetch ? picture : loaded)(personName(person))
+  return img ? { atlas, img } : null
 }
 // Fetch ahead of the stage that needs it; a picture that failed before gets another try.
 export function preload(name) {

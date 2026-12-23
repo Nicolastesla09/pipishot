@@ -2091,7 +2091,7 @@ async function starter(browser) {
   assert.equal(await skip.isHidden(), true)
   await p.close()
 
-  // Starter rooms fetch no picture; the last step fetches what stage 1 will need.
+  // Starter rooms fetch no picture; the last step fetches the man in it and what stage 1 will need.
   const { levelAt } = await import('../src/levels.js')
   const { sceneNames } = await import('../src/scenes.js')
   let seed = 1
@@ -2107,7 +2107,7 @@ async function starter(browser) {
       { seed, starter: step, run: { orderVersion: 3, day: DAY } })
     await s.goto(url)
     await s.waitForTimeout(800)
-    assert.deepEqual(fetched.sort(), step === 2 ? wanted : [], 'pictures on step ' + (step + 1))
+    assert.deepEqual(fetched.sort(), step === 2 ? [...new Set(['man-0.webp', ...wanted])].sort() : [], 'pictures on step ' + (step + 1))
     await s.close()
   }
 

@@ -41,7 +41,7 @@ const html = read('src/index.html')
   .replace('</html>', '<!--\n' + licenses.replaceAll('--', '- -') + '-->\n</html>')
 mkdirSync('dist', { recursive: true })
 writeFileSync('dist/index.html', html)
-// Pictures the game fetches only when a stage needs them (src/scenes.js): rooms and fixtures.
+// Pictures the game fetches only when a stage needs them (src/scenes.js): rooms, fixtures and people.
 mkdirSync('dist/scenes', { recursive: true })
 for (const dir of ['art/scenes', 'art/fixtures'])
   for (const name of existsSync(dir) ? readdirSync(dir) : [])

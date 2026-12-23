@@ -11,8 +11,8 @@ test('a stage names its place and both layers of its fixture', () => {
   assert.deepEqual(sceneNames({ room: 45, fixture: 'ice' }), ['room-45', 'ice-back', 'ice-front'])
   // Life-size stages keep their own targets; a men's room is one picture.
   assert.deepEqual(sceneNames({ room: 45, fixture: 'ice', reality: true }), ['room-45'])
-  assert.deepEqual(sceneNames({ room: 45, urinal: 'x', boss: { look: 7 } }), ['wc-7'])
-  assert.deepEqual(sceneNames({ room: 45, urinal: 'x', boss: { look: 1 } }), [])
+  assert.deepEqual(sceneNames({ room: 45, urinal: 'x', boss: { look: 7, who: 3 } }), ['wc-7', 'man-3'])
+  assert.deepEqual(sceneNames({ room: 45, urinal: 'x', boss: { look: 1, variant: 0 } }), ['man-0'])
 })
 
 test('every name has its picture', () => {
@@ -22,7 +22,7 @@ test('every name has its picture', () => {
 })
 
 test('the cache holds this stage and the next without fetching anything twice', () => {
-  assert.ok(KEEP >= 6)
+  assert.ok(KEEP >= 10)
   const asked = []
   globalThis.Image = class {
     set src(url) {

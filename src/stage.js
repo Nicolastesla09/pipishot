@@ -348,10 +348,10 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   const alpha = clamp(Math.min(age / 0.16, remain / 0.32), 0, 1)
   if (alpha <= 0.02) return true
   const { u, w } = m
-  const [from, to] = [8, right ? Math.min(w - 8, right) : w - 8]
+  let [from, to] = [8, right ? Math.min(w - 8, right) : w - 8]
   if (right && to - from < 130) return false
   // Large enough to read at a glance: 15 px on phones (either way up), 16 px or more on desktop.
-  const fontSize = w < 700 || m.h < 500 ? 15 : Math.round(clamp(u * 0.135, 16, 18))
+  let fontSize = w < 700 || m.h < 500 ? 15 : Math.round(clamp(u * 0.135, 16, 18))
   c.save()
   c.globalAlpha = alpha
   c.font = `${whisper ? 'italic 700' : '800'} ${fontSize}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
@@ -360,7 +360,8 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   const padX = 11,
     padY = tight ? 5 : 7
   const measure = (s) => c.measureText(s).width
-  const wrap = (width) => text.split('\n').flatMap((line) => wrapSpeech(line, width - padX * 2, measure))
+  let lines = text.split('\n')
+  const wrap = (width) => lines.flatMap((line) => wrapSpeech(line, width - padX * 2, measure))
   let room = Math.min(to - from, fontSize > 15 ? 340 : 280),
     rows = wrap(room)
   // At most three lines (the IT man's four are four): widen the bubble instead.
@@ -368,11 +369,7 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
     room = Math.min(to - from, room + 24)
     rows = wrap(room)
   }
-  if (right && rows.length > Math.max(3, text.split('\n').length)) {
-    c.restore()
-    return false
-  }
-  const lineH = fontSize + (tight ? 2 : 4)
+  let lineH = fontSize + (tight ? 2 : 4)
   let bw, bh, above
   const size = () => {
     bw = Math.min(to - from, Math.max(...rows.map((r) => measure(r))) + padX * 2)
@@ -380,6 +377,24 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
     above = anchorY - bh - 12
   }
   size()
+  // A tall man leaves little over his head. A column then goes two sentences to a line, and on the
+  // narrowest screens the words are set a little smaller, short of the stickman's face.
+  if (above < ceiling - 8 && m.h >= 400 && (lines.length > 2 || w < 360)) {
+    if (lines.length > 2) lines = lines.flatMap((line, i) => (i % 2 ? [] : [line + (lines[i + 1] ? ' ' + lines[i + 1] : '')]))
+    to = right ? Math.min(w - 8, right + 0.3 * u) : w - 8
+    room = Math.min(to - from, 340)
+    if (w < 360) {
+      c.font = c.font.replace(fontSize + 'px', '13px')
+      fontSize = 13
+      lineH = 15
+    }
+    rows = wrap(room)
+    size()
+  }
+  if (right && rows.length > Math.max(3, text.split('\n').length)) {
+    c.restore()
+    return false
+  }
   const sideX = Math.min(anchorX + 54, w - bw - 10)
   const beside = m.h <= 560 && m.w > m.h && g.level.rope &&
     above < ceiling && sideX >= anchorX + 30
@@ -399,11 +414,13 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   const bx = beside ? sideX : behind ? anchorX - reach - bw : clamp(anchorX - bw * (right ? 0.5 : 0.25), from, to - bw)
   const by = Math.max(ceiling, above)
   const tailX = clamp(anchorX, bx + 14, bx + bw - 14)
+  // Where there is little room left over his head, the tail is shorter.
+  const tip = clamp(anchorY, by + bh + 3, by + bh + 9)
   const tail = beside
     ? [[bx + 1, by + 8], [bx - 9, by + 13], [bx + 1, by + 18]]
     : behind
     ? [[bx + bw - 1, by + 8], [bx + bw + 9, by + 16], [bx + bw - 1, by + 20]]
-    : [[tailX - 6, by + bh - 1], [tailX + 2, by + bh + 9], [tailX + 8, by + bh - 1]]
+    : [[tailX - 6, by + bh - 1], [tailX + 2, tip], [tailX + 8, by + bh - 1]]
 
   // Drop shadow & comic speech bubble
   c.shadowColor = '#04121966'
@@ -439,7 +456,7 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
     b.box(bx + padX, by + bh - 9, (bw - padX * 2) * timer, 4, 2, '#d5482f')
   }
   c.restore()
-  bubbles.push([bx, by, bx + bw, by + bh + 9])
+  bubbles.push([bx, by, bx + bw, tip])
   return true
 }
 // Where the last frame's bubbles were, so the goal tag can step out of their way.
@@ -557,7 +574,7 @@ function drawSpeech(m, g, p) {
   if (!g.cleared && g.askUp) {
     const visit = g.level.boss.kind === 'visit'
     // Right over his own head, above the name tag or Mr. Idead's light bulb.
-    const bulb = personOf(g.level.boss) === IDEAD && !bulbBeside(m)
+    const bulb = personOf(g.level.boss) === IDEAD && !bulbBeside(m, him.top)
     const over = him.top - (tagged ? 22 : 0) - (bulb ? bulbRadius(u) * 2.6 : 0)
     const state = visit && g.bossState
     const timer = state?.looking ? clamp((state.until - g.time) / VISIT_BLOCK, 0, 1) : 0
