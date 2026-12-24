@@ -59,6 +59,29 @@ const PALETTES = {
     wrist: ['#c9ab57', '#66562c', '#262011'],
     aura: null,
   },
+  // The two sides of Crossing Streams.
+  gold: {
+    band: ['#a87400', '#ffcf33', '#e6ad14', '#b98200', '#7a5600'],
+    bandStroke: '#3b2a00',
+    bandHi: '#fff2b8',
+    knot: ['#ffdf70', '#b98200', '#5d4300'],
+    ribbon: ['#c48c06', '#ffcf33', '#a87400', '#e6ad14', '#7a5600'],
+    ribbonHi: '#ffffff60',
+    shoe: ['#e6ad14', '#a87400', '#6b4a00', '#3b2a00'],
+    wrist: ['#ffdf70', '#c48c06', '#7a5600'],
+    aura: null,
+  },
+  sky: {
+    band: ['#0a6ea0', '#45c8ff', '#1fa4e0', '#0a78ad', '#064b70'],
+    bandStroke: '#03293d',
+    bandHi: '#d8f5ff',
+    knot: ['#8ee0ff', '#0a78ad', '#06405e'],
+    ribbon: ['#1487bd', '#45c8ff', '#0a6ea0', '#1fa4e0', '#064b70'],
+    ribbonHi: '#ffffff60',
+    shoe: ['#1fa4e0', '#0a6ea0', '#06405e', '#03293d'],
+    wrist: ['#8ee0ff', '#1487bd', '#064b70'],
+    aura: null,
+  },
   prehistoric: {
     band: ['#3d3328', '#6e5c48', '#574838', '#45392c', '#2b231b'],
     bandStroke: '#1f1913',
@@ -794,6 +817,18 @@ export function runner(b, pose, t) {
     } else if (d.vessel === 'can') {
       b.box(-7, -26, 14, 24, 2.5, linear(-7, 0, 7, 0, '#444b54', '#22262c'), ink, 1.3)
       stroke('M-7 -15 H7', '#d9b44a', 2.2)
+    } else if (d.vessel === 'glass') {
+      fill('M-6.5 -25 L6.5 -25 L5 -2 L-5 -2 Z', '#e8f6fbd9', ink, 1.2)
+      fill('M-5.4 -18 L5.4 -18 L4.3 -3.4 L-4.3 -3.4 Z', linear(-5, -18, 5, -3, d.accent, d.color, d.color))
+      stroke('M1.500 -14 L6 -34', '#ff7a90', 1.8)
+    } else if (d.vessel === 'mug') {
+      stroke('M7 -20 Q14 -20 13 -13 Q12 -7 7 -7', '#dfeef4', 2.6)
+      b.box(-8, -24, 15, 22, 2.5, linear(-8, 0, 7, 0, '#ffd45c', d.color), ink, 1.3)
+      for (const [x, r] of [[-5.5, 3.6], [-0.5, 4.4], [4.500, 3.6]]) oval(x, -25, r, r * 0.8, '#fffdf2')
+    } else if (d.vessel === 'carton') {
+      fill('M-6.5 -22 L0 -30 L6.5 -22 Z', '#dfe9ef', ink, 1.2)
+      b.box(-6.5, -22, 13, 20, 1, '#fdfdfb', ink, 1.2)
+      b.box(-6.5, -14, 13, 5, 0, '#4b8fd6')
     } else if (d.vessel === 'horn') {
       fill(
         'M-6 -4 Q-15 -18 -2 -30 L9 -23 Q0 -14 4 -2 Z',
