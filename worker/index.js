@@ -1,5 +1,6 @@
 import { accountSession, authRequired, authRoute, privateJson, sameOriginJson } from './auth.js'
 import { loadChallenge, saveChallenge } from './challenge.js'
+import { openRoom, useRoom } from './room.js'
 import { cleanName } from '../src/nickname.js'
 import { nextTitle } from '../src/titles.js'
 export { cleanName }
@@ -95,6 +96,13 @@ export default {
         if (dare[1] !== undefined) return respond(...(await loadChallenge(dare[1], env.DB)))
         if (enabled && !sameOriginJson(req, env)) return respond({ error: 'origin' }, 403)
         return respond(...(await saveChallenge(req, env.DB)))
+      }
+      const room = req.method === 'POST' && url.pathname.match(/^\/api\/room(?:\/([^/]*))?$/)
+      if (room) {
+        const respond = enabled ? privateJson : json
+        if (!env?.DB) return respond({ error: 'unavailable' }, 503)
+        if (enabled && !sameOriginJson(req, env)) return respond({ error: 'origin' }, 403)
+        return respond(...(await (room[1] === undefined ? openRoom(req, env.DB) : useRoom(room[1], req, env.DB))))
       }
       const read = url.pathname === '/api/rank' && req.method === 'GET'
       const write = url.pathname === '/api/score' && req.method === 'POST'

@@ -1,0 +1,27 @@
+CREATE TABLE IF NOT EXISTS rooms (
+  id TEXT PRIMARY KEY,
+  version INTEGER NOT NULL,
+  mode TEXT NOT NULL,
+  next_mode TEXT NOT NULL,
+  round INTEGER NOT NULL DEFAULT 0,
+  starts_at INTEGER NOT NULL DEFAULT 0,
+  deadline INTEGER NOT NULL DEFAULT 0,
+  seat_a TEXT NOT NULL,
+  seat_b TEXT,
+  gone TEXT NOT NULL DEFAULT '',
+  ready_a INTEGER NOT NULL DEFAULT 0,
+  ready_b INTEGER NOT NULL DEFAULT 0,
+  log_a TEXT NOT NULL DEFAULT '',
+  log_b TEXT NOT NULL DEFAULT '',
+  upto_a INTEGER NOT NULL DEFAULT 0,
+  upto_b INTEGER NOT NULL DEFAULT 0,
+  done_a INTEGER NOT NULL DEFAULT 0,
+  done_b INTEGER NOT NULL DEFAULT 0,
+  seen_a INTEGER NOT NULL DEFAULT 0,
+  seen_b INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rooms_source ON rooms(source, created_at);
+CREATE INDEX IF NOT EXISTS rooms_expiry ON rooms(expires_at);

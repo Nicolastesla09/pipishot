@@ -1,21 +1,26 @@
-// The ghost challenge: a dare made from a real 3 AM night, fetched by link, and measured against.
+// The ghost challenge: a dare made from a real turn, fetched by link, and measured against. 3 AM and
+// every trial can be dared: whatever plays the same from its code and the inputs alone.
 import { SILENT } from './silent.js'
 import { STEP } from './physics.js'
 import { Player } from './replay.js'
 import { DARE_MODE, packLog, unpackLog, readDare, sealDare, openDare, validId } from './dare.js'
+import { isDareable, TRIAL, trialOf, trialResult } from './trial.js'
 import { API } from './world.js'
 
 const TIMEOUT = 8000
-const LONGEST = Math.ceil((SILENT.timeLimit + 12) / STEP)
 
-export const dareOf = (game) => ({ v: SILENT.version, mode: DARE_MODE, log: packLog(game.tape.inputs) })
+const versionOf = (mode) => (mode === DARE_MODE ? SILENT.version : TRIAL.version)
+export const dareOf = (game) => ({ v: versionOf(game.code), mode: game.code, log: packLog(game.tape.inputs) })
 
 // A game that plays the dare's inputs, for the ghost beside him.
 export function rivalOf(dare, lang) {
-  return new Player({ index: 0, motion: true, toilet: null, setup: { silent: true, lang }, luck: SILENT.seed, inputs: unpackLog(dare.log), lines: [] })
+  const night = dare.mode === DARE_MODE
+  return new Player({ index: 0, motion: true, toilet: null, setup: night ? { silent: true, lang } : { trial: dare.mode, lang },
+    luck: SILENT.seed, inputs: unpackLog(dare.log), lines: night ? [] : null })
 }
-// How a night went, in the numbers the card shows, so that the verdict never contradicts them.
+// How a turn went, in the numbers the card shows, so that the verdict never contradicts them.
 export function nightOf(game) {
+  if (game.trial) return { ...trialResult(game), hits: game.hits }
   const { outcome, peak, points, at } = game.silent
   return {
     won: outcome === 'win', outcome, peak: Math.round(peak), points: Math.round(points), hits: game.hits, acc: game.accuracy,
@@ -25,8 +30,10 @@ export function nightOf(game) {
 // The dare played through at once. Null if it never comes to an end.
 export function settleDare(dare) {
   const rival = rivalOf(dare, 'en')
-  for (let i = 0; i < LONGEST && !rival.game.ended; i++) rival.step()
-  return rival.game.silent.outcome ? nightOf(rival.game) : null
+  const { game } = rival
+  const longest = Math.ceil((game.level.timeLimit + 12) / STEP)
+  for (let i = 0; i < longest && !game.ended; i++) rival.step()
+  return game.ended || game.silent?.outcome ? nightOf(game) : null
 }
 export { compareNights } from './nights.js'
 
@@ -53,7 +60,8 @@ export function dareRef(loc) {
   const sealed = loc.hash.match(/^#c=(.+)$/)?.[1]
   return sealed ? { sealed } : null
 }
-// { dare, night }, or { error: 'gone' | 'broken' | 'version' | 'offline' }.
+// { dare, night }, or { error: 'gone' | 'broken' | 'version' | 'offline', mode? }: with a mode, that very
+// puzzle can still be practised.
 export async function fetchDare({ id, sealed }, fetcher = fetch) {
   let dare
   if (sealed) dare = await openDare(sealed)
@@ -68,9 +76,10 @@ export async function fetchDare({ id, sealed }, fetcher = fetch) {
       return { error: error instanceof SyntaxError ? 'broken' : 'offline' }
     }
   }
-  if (!dare) return { error: 'broken' }
+  if (!dare || (dare.mode !== DARE_MODE && (!trialOf(dare.mode) || !isDareable(dare.mode)))) return { error: 'broken' }
+  const mode = dare.mode === DARE_MODE ? {} : { mode: dare.mode }
   // Another version of the rules would play the same inputs to another end.
-  if (dare.v !== SILENT.version) return { error: 'version' }
+  if (dare.v !== versionOf(dare.mode)) return { error: 'version', ...mode }
   const night = settleDare(dare)
-  return night ? { dare, night } : { error: 'broken' }
+  return night ? { dare, night } : { error: 'broken', ...mode }
 }

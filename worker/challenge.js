@@ -9,7 +9,7 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =
 
 // Who is posting, only to slow a flood down: a few bits of a hash that changes daily, shared by many
 // addresses, so it cannot be turned back into one.
-async function sourceOf(req, now) {
+export async function sourceOf(req, now) {
   const text = Math.floor(now / 86400_000) + '|' + (req.headers.get('cf-connecting-ip') || '')
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
   return Array.from(bytes.slice(0, 3), (n) => n.toString(16).padStart(2, '0')).join('')
