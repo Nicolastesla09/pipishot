@@ -160,7 +160,8 @@ export class DuelView {
       }
       const x = this.X(d.x),
         y = this.Y(d.y)
-      if (last && d.n === last.n + 1) jet.lineTo(x, y)
+      // A release and restart can be far apart even with consecutive parcel numbers.
+      if (last && d.n === last.n + 1 && Math.hypot(d.x - last.x, d.y - last.y) <= 0.265) jet.lineTo(x, y)
       else jet.moveTo(x, y), jet.lineTo(x + 0.01, y)
       if (d.n % 9 === 0) marks.push([x, y])
       last = d

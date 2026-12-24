@@ -441,9 +441,14 @@ export function stream(b, m, g, front) {
       x: X(d.x), y: Y(d.y), vx: d.vx * sx, vy: -d.vy * sy, r, frac, id: d.id,
       gap: (speed * sy) / 60,
     }
-    const last = run[run.length - 1]
+    // A detached tip can still start a ribbon, but only with its immediate neighbour.
+    // The virtual outlet repeats the last parcel's id.
+    const last = run[run.length - 1] ?? torn
     const maxGap = press < 0.5 ? sy * 0.17 : sy * 0.265
-    if (last && Math.hypot(p.x - last.x, p.y - last.y) > maxGap) pour()
+    if (last && (p.id > last.id + 1 || Math.hypot(p.x - last.x, p.y - last.y) > maxGap)) {
+      pour()
+      torn = null
+    }
     // Terminal voiding sputters drop by drop; so does the end of a long flight, at uneven places.
     const sputter = press < 0.36 && (!g.level.reality || !g.motion || broken)
     if (sputter || broken) {
@@ -463,6 +468,7 @@ export function stream(b, m, g, front) {
     else {
       // Weightless water that has gathered: a wobbling ball of its own volume.
       pour()
+      torn = null
       const r = u * 0.034 * Math.cbrt(d.vol)
       const wobble = g.motion ? 0.12 * Math.sin(g.time * 7 + d.id) : 0
       drop(X(d.x), Y(d.y), r * (1 - wobble), r * (1 + wobble), d.id)
