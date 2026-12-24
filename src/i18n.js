@@ -463,7 +463,7 @@ export const LOCALE = {
 
 export const UI = {
   en: {
-    pageTitle: 'PipiShot · Precision Aim Game',
+    pageTitle: 'PipiShot · Aim & Pray',
     silentMode: "3 AM",
     silentTitle: "3 AM Silent Mode",
     silentGuide: "Aim for the porcelain, don't wake the house!",
@@ -738,7 +738,7 @@ export const UI = {
     drunk_heavy: 'Hammered',
     drunkNote: 'The stickman is {state}: the stream sways!',
     evoSection: 'Character evolutions',
-    titleTagline: 'Precision aim challenge',
+    titleTagline: 'Aim &amp; Pray',
     playNow: 'Play Now',
     playGuest: 'Continue as guest',
     orSaveRank: 'or sign in to save your world rank',
@@ -759,7 +759,7 @@ export const UI = {
     supportOn: 'ON',
   },
   es: {
-    pageTitle: 'PipiShot · Juego de puntería',
+    pageTitle: 'PipiShot · Apunta y reza',
     silentMode: "3 AM",
     silentTitle: "Modo silencioso 3 AM",
     silentGuide: "¡Apunta a la porcelana, no despiertes a la casa!",
@@ -1034,7 +1034,7 @@ export const UI = {
     drunk_heavy: 'Hecho polvo',
     drunkNote: 'El muñeco está {state}: ¡el chorro se mueve!',
     evoSection: 'Evoluciones del personaje',
-    titleTagline: 'Desafío de puntería',
+    titleTagline: 'Apunta y reza',
     playNow: 'Jugar ahora',
     playGuest: 'Seguir como invitado',
     orSaveRank: 'o inicia sesión para guardar tu ranking mundial',
@@ -1055,7 +1055,7 @@ export const UI = {
     supportOn: 'ON',
   },
   zh: {
-    pageTitle: 'PipiShot · 精准瞄准小游戏',
+    pageTitle: 'PipiShot · 一泡入魂',
     silentMode: "凌晨 3 点",
     silentTitle: "凌晨 3 点静音模式",
     silentGuide: "瞄准瓷壁，别吵醒全家！",
@@ -1330,7 +1330,7 @@ export const UI = {
     drunk_heavy: '烂醉',
     drunkNote: '火柴人{state}了：水柱会晃！',
     evoSection: '角色进化',
-    titleTagline: '精准瞄准挑战',
+    titleTagline: '一泡入魂',
     playNow: '开始游戏',
     playGuest: '以游客身份继续',
     orSaveRank: '或登录保存你的世界排名',

@@ -1,4 +1,22 @@
-# STATE: PipiShot · M5-M9
+# STATE: PipiShot · tab icon and names
+
+## Goal
+Own tab icon and a fun tab name in place of the globe and "Precision Aim Game". No gameplay change, no new sounds, no push, no deploy.
+
+## Checklist
+- [x] `art/favicon.svg`: Pipi, a gold drop flying up-right, dark outline, black eyes, raised brow, smirk, white shine, transparent; drawn on a 64 grid to read at 16 px.
+- [x] `build.js` puts it into `dist/index.html` as a data URI (`FAVICON_DATA` in `src/index.html`), like the other pictures, so it shows offline.
+- [x] Titles: `<title>PipiShot · Aim &amp; Pray</title>`; `pageTitle` in `src/i18n.js` and `src/lang/*.js`: en Aim & Pray, vi Tè Là Trúng, es Apunta y reza, zh 一泡入魂, ja 狙って祈れ, pt Mira e reza, id Jangan meleset!. `applyLangUI()` sets `document.title` at start and on every language change.
+- [x] `titleTagline` on the sign-in gate = the same slogan without the name (en is HTML: `Aim &amp; Pray`); the in-game text logo is unchanged.
+
+## Results (2026-12-24)
+- `npm run build`: 3400 KiB. `node --test tests/packs.test.js`: 4/4. Other suites not run (no permission in this session).
+- Not checked: how the icon looks in a real tab (owner checks in the browser).
+
+## Stopping point
+Done and committed locally.
+
+# Earlier: STATE: PipiShot · M5-M9
 
 ## Goal
 M5 to M9d of PEW_SHOT_CLAUDE.md (outside the repo), on top of M1-M4. Local commits only: no push, no deploy, no production data, no new sounds.

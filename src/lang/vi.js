@@ -51,7 +51,7 @@ export default {
     gold: 'Vàng 24K xước mờ (bắn tung tóe)', smart: 'Gốm nano (văng nhiều)', hover: 'Khiên năng lượng titan', portal: 'Trường lượng tử (văng loạn xạ)',
   },
   ui: {
-    pageTitle: 'PipiShot · Game ngắm chuẩn',
+    pageTitle: 'PipiShot · Tè Là Trúng',
     silentMode: '3 giờ sáng', silentTitle: '3 giờ sáng: im lặng tuyệt đối', silentGuide: 'Ngắm vào thành sứ, đừng đánh thức cả nhà!',
     silentAsk: 'Đi tè mà không ai thức giấc được không?', silentRetry: 'Thử lại', silentLeave: 'Về chiến dịch',
     noiseLabel: 'Tiếng ồn', noiseAria: 'Tiếng ồn {n} trên 100. Tới 80 đèn hành lang bật, tới 100 cửa mở.',
@@ -113,7 +113,7 @@ export default {
     dogNote: 'Có chó canh! Bạn chỉ có {n} giây.', bossWait: 'Chờ sếp quay đi đã', visitWait: 'Khoan: có người đang bắt chuyện', visitProTitle: 'TOA-LÉT CÓ KHÁCH', eavesdropWait: 'Đang hóng chuyện...', breathWait: 'Đang nín thở...',
     roleDevs: 'Đội lập trình', roleFlat: 'Trưởng nhóm & đồng nghiệp', roleBoss: 'Sếp', roleIdead: 'Trưởng nhóm Mr. Idead', roleColleague: 'Đồng nghiệp', roleCaretaker: 'Cô chú lao công', roleIt: 'Anh IT',
     bossNote: 'Sếp tới rồi. Nhắm vào lỗ thoát khi sếp nhìn chỗ khác. 25 giây.', dogWait: 'Chó đang nhìn, chờ nó đi đã', pestWait: 'Có gián bay! Chờ nó đi đã', pestNote: 'Có gián bay! Xả lúc trống. 15 giây.', timeUpNote: 'Hết giờ!',
-    drunk_light: 'ngà ngà', drunk_medium: 'say', drunk_heavy: 'xỉn quắc cần câu', drunkNote: 'Người que đang {state}: tia bị lắc!', evoSection: 'Các cấp nhân vật', titleTagline: 'Thử thách ngắm chuẩn', playNow: 'Chơi ngay',
+    drunk_light: 'ngà ngà', drunk_medium: 'say', drunk_heavy: 'xỉn quắc cần câu', drunkNote: 'Người que đang {state}: tia bị lắc!', evoSection: 'Các cấp nhân vật', titleTagline: 'Tè Là Trúng', playNow: 'Chơi ngay',
     playGuest: 'Chơi với tư cách khách', orSaveRank: 'hoặc đăng nhập để lưu hạng thế giới', guestLabel: 'Khách', signInGoogle: 'Đăng nhập bằng Google', signInToClaim: 'Đăng nhập để nhận hạng #{rank}',
     guestRankBanner: 'Hạng thế giới ước tính <strong>#{rank}</strong> trên {total}! Đăng nhập để có tên trên bảng.', guestWorldPitch: 'Đăng nhập bằng Google để lưu biệt danh và đua hạng thế giới.',
     guestBestEstimate: 'Tốt nhất trên máy: <strong>{score} điểm</strong> · Ước tính <strong>#{rank}</strong> trên {total}', welcomeBack: 'Mừng trở lại, {name}!', loadingSignIn: 'Đang tải đăng nhập Google…',

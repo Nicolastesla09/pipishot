@@ -41,7 +41,7 @@ export default {
     victorian: 'マホガニーと陶器', classic: '釉薬の陶器', gold: '24金ヘアライン(よく跳ねる)', smart: 'ナノセラミック(大きく跳ねる)', hover: 'チタンのエネルギー盾', portal: '量子フィールド(激しく散る)',
   },
   ui: {
-    pageTitle: 'PipiShot · 精密射撃ゲーム',
+    pageTitle: 'PipiShot · 狙って祈れ',
     silentMode: '午前3時', silentTitle: '午前3時 サイレントモード', silentGuide: '陶器の壁を狙え。家族を起こすな！', silentAsk: '家族を起こさずに用を足せる？', silentRetry: 'もう一度', silentLeave: 'キャンペーンに戻る',
     noiseLabel: '騒音', noiseAria: '騒音 {n}/100。80で廊下の明かりがつき、100でドアが開きます。', silentWho: '誰だ、起きてるのは？！',
     silentWinTitle: '誰にも知られることはない。', silentWinWhy: '便器に{acc}%。家は静かなまま。', silentAlarmTitle: '03:17。家族全員、起床。', silentAlarmWhy: '騒音が100に達し、ドアが勢いよく開いた。',
@@ -74,7 +74,7 @@ export default {
     halfNote: '命中{acc}%、クリアには{goal}%', bossProTitle: '上司がトイレにいる', bossProMode: 'プロモード', soClose: '惜しい！', realityClears: '現実チェック達成: {n}', realityTitleNew: '新しい称号: {title}', realityTitle1: '地に足のついた人', realityTitle2: 'まっすぐな射手', realityTitle3: '等身大の伝説', gravityLabel: '重力', quakeCalm: '地震地帯', quakeWarn: '揺れの前ぶれ…', quakeNow: '地震だ！',
     dogNote: '番犬がいる！残り{n}秒だけ。', bossWait: '上司が目をそらすまで待て', visitWait: '待て: 話しかけられている', visitProTitle: 'トイレに来客', eavesdropWait: '聞き耳を立て中...', breathWait: '息を止め中...', roleDevs: '開発チーム', roleFlat: 'リーダーと同僚', roleBoss: '上司', roleIdead: 'チームリーダー Mr. Idead', roleColleague: '同僚', roleCaretaker: '清掃員', roleIt: 'IT担当',
     bossNote: '上司が来た。目をそらしたすきに排水口を狙え。25秒。', dogWait: '犬が見ている。いなくなるまで待て', pestWait: '飛ぶ虫だ！いなくなるまで待て', pestNote: '飛ぶ虫だ！すきを見て撃て。15秒。', timeUpNote: '時間切れ！', drunk_light: 'ほろ酔い', drunk_medium: '酔っぱらい', drunk_heavy: '泥酔', drunkNote: '棒人間は{state}: 水流が揺れる！', evoSection: 'キャラの進化',
-    titleTagline: '精密射撃チャレンジ', playNow: '今すぐ遊ぶ', playGuest: 'ゲストで続ける', orSaveRank: 'またはログインして世界順位を保存', guestLabel: 'ゲスト', signInGoogle: 'Googleでログイン', signInToClaim: 'ログインして #{rank} を獲得', guestRankBanner: '推定世界順位 <strong>#{rank}</strong> ({total}人中)! ログインしてランキングに名前を載せよう。',
+    titleTagline: '狙って祈れ', playNow: '今すぐ遊ぶ', playGuest: 'ゲストで続ける', orSaveRank: 'またはログインして世界順位を保存', guestLabel: 'ゲスト', signInGoogle: 'Googleでログイン', signInToClaim: 'ログインして #{rank} を獲得', guestRankBanner: '推定世界順位 <strong>#{rank}</strong> ({total}人中)! ログインしてランキングに名前を載せよう。',
     guestWorldPitch: 'Googleでログインすると、ニックネームを保存して世界ランキングで競えます。', guestBestEstimate: '端末のベスト: <strong>{score}点</strong> · 推定 <strong>#{rank}</strong> ({total}人中)', welcomeBack: 'おかえり、{name}！', loadingSignIn: 'Googleログインを読み込み中…',
     popRimIn: 'フチからイン！', popBank: 'クッション！', popBankN: 'クッション×{n}！', aimBank: 'クッション×{n}', aimLocked: 'ロックオン', woof: 'ワン！', supportOn: 'オン',
   },

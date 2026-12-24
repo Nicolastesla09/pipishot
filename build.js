@@ -34,6 +34,8 @@ const result = await build({
   },
 })
 const html = read('src/index.html')
+  // The tab icon, Pipi the flying drop, inside the page like every other picture, so it shows offline too.
+  .replace('FAVICON_DATA', url('art/favicon.svg', 'image/svg+xml'))
   .replace('ROOMS_DATA', url('art/rooms.webp', 'image/webp'))
   .replace('SKY_DATA', url('art/bath.webp', 'image/webp'))
   .replace('PORTRAIT_DATA', url('art/portrait.webp', 'image/webp'))
