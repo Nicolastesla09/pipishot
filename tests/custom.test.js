@@ -6,7 +6,9 @@ import { isDareable, trialOf } from '../src/trial.js'
 import { validMode } from '../src/dare.js'
 import { dareOf, fetchDare } from '../src/challenge.js'
 import { sealDare } from '../src/dare.js'
-import { keepBest, readProgress } from '../src/progress.js'
+import { keepBest, loadProgress, readProgress, saveProgress } from '../src/progress.js'
+import { loadBook, saveBook } from '../src/daily.js'
+import { Room } from '../src/online.js'
 import { loadDraft, makerCard, saveDraft } from '../src/maker.js'
 import { loadStream, saveStream, shownBoard, shownName, streamSection } from '../src/streamer.js'
 import { trialName } from '../src/modes.js'
@@ -94,6 +96,26 @@ test('drafts and best scores: only what the game made itself is kept', () => {
   saveDraft('c-1<script>', box)
   assert.equal(loadDraft(box), encode(DEFAULT))
   assert.equal(keepBest(readProgress(null), code, 1500), false, 'a stage of his own is no record')
+})
+
+test('a browser that forbids storage still plays: asking for it throws', () => {
+  const names = ['localStorage', 'sessionStorage']
+  const before = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+  for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, get() { throw new Error('SecurityError') } })
+  try {
+    assert.equal(loadDraft(), encode(DEFAULT))
+    saveDraft(encode(DEFAULT))
+    assert.equal(loadStream().on, false)
+    saveStream({ on: true, cam: 'left' })
+    assert.deepEqual(loadBook().days, {})
+    assert.equal(saveBook(loadBook()), false)
+    assert.equal(loadProgress().run, null)
+    assert.equal(saveProgress(loadProgress()), false)
+    assert.equal(Room.kept(), null)
+    new Room().forget()
+  } finally {
+    names.forEach((name, i) => (before[i] ? Object.defineProperty(globalThis, name, before[i]) : delete globalThis[name]))
+  }
 })
 
 test('the card offers what suits the weather, in every language', () => {

@@ -1268,11 +1268,12 @@ async function langMenu(browser) {
     // ignore the pointer are made hittable, or one painted over the list would go unnoticed.
     const hittable = await p.addStyleTag({ content: '* { pointer-events: auto !important }' })
     assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#lang [role=option]')].map((el) => {
+      el.scrollIntoView({ block: 'nearest' }) // seven rows scroll on a low screen
       const r = el.getBoundingClientRect()
       const clear = [r.left + 6, r.left + r.width / 2, r.right - 6].every((x) =>
         [r.top + 6, r.bottom - 6].every((y) => el.contains(document.elementFromPoint(x, y))))
       return r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && clear
-    })), [true, true, true], size + ' options')
+    })), Array(7).fill(true), size + ' options')
     await hittable.evaluate((el) => el.remove())
 
     for (const [code, html, angle] of [['es', 'es', 'Ángulo'], ['zh', 'zh-CN', '角度']]) {
@@ -1344,11 +1345,12 @@ async function langMenu(browser) {
     await p.waitForTimeout(250)
     if (width === 360) await capture(p, 'lang_pause_360x740')
     assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.pause-lang [role=option]')].map((el) => {
+      el.scrollIntoView({ block: 'nearest' })
       const r = el.getBoundingClientRect()
       const d = el.closest('dialog').getBoundingClientRect()
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       return r.height >= 44 && r.left >= d.left && r.right <= d.right && r.top >= d.top && r.bottom <= d.bottom && el.contains(hit)
-    })), [true, true, true], size + ' pause options')
+    })), Array(7).fill(true), size + ' pause options')
     await p.keyboard.press('Escape')
     assert.equal(await pauseButton.getAttribute('aria-expanded'), 'false')
     assert.equal(await card.isVisible(), true, size + ' Esc keeps the pause menu')
@@ -1374,10 +1376,14 @@ async function langMenu(browser) {
       assert.equal(await p.locator('dialog').isVisible(), false)
     }
     await p.keyboard.press('Enter')
+    for (const code of ['vi', 'ja', 'pt', 'id', 'en']) {
+      await p.keyboard.press('ArrowDown')
+      assert.equal(await focused(), code)
+    }
+    await p.keyboard.press('ArrowUp')
+    assert.equal(await focused(), 'id')
     await p.keyboard.press('ArrowDown')
-    assert.equal(await focused(), 'en')
-    await p.keyboard.press('ArrowUp')
-    await p.keyboard.press('ArrowUp')
+    await p.keyboard.press('ArrowDown')
     assert.equal(await focused(), 'es')
     await p.keyboard.press('Enter')
     assert.equal(await expanded(), 'false')

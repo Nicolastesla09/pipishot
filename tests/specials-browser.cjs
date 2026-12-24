@@ -39,7 +39,7 @@ test('every special opens from the hub, shows its rule and its sign, and plays',
   await p.keyboard.press('Escape')
   await press(p, 'modes')
   assert.equal(await screen(p), 'modes')
-  assert.equal(await p.locator('.hub-list button').count(), SPECIALS.length)
+  assert.equal(await p.locator('.hub-list [data-action^="play:t-"]').count(), SPECIALS.length)
   await shot(p, 'hub')
   for (const name of SPECIALS) {
     await press(p, 'play:t-' + name)

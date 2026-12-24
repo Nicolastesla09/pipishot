@@ -3008,7 +3008,7 @@ dareFrom = dareRef(location) || (unproven ? { id: '' } : null)
 const invited = roomRef(location)
 if (invited !== null) {
   startApart('t-boss', true)
-  const seat = Room.kept(sessionStorage)
+  const seat = Room.kept()
   roomView.code = invited
   withRoom((r) => (seat?.id === invited ? r.resume(seat) : r.join(invited)))
 } else if (dareFrom) {

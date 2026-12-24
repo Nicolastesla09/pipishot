@@ -31,7 +31,7 @@ export function roundOf(state) {
 
 export class Room {
   // `onChange(room)` after every answer, and when one does not come.
-  constructor({ fetcher = (...a) => fetch(...a), storage = sessionStorage, onChange = () => {}, clock = Date.now, wait = (...a) => setTimeout(...a), drop = (id) => clearTimeout(id) } = {}) {
+  constructor({ fetcher = (...a) => fetch(...a), storage, onChange = () => {}, clock = Date.now, wait = (...a) => setTimeout(...a), drop = (id) => clearTimeout(id) } = {}) {
     Object.assign(this, { fetcher, storage, onChange, clock, wait, drop })
     this.id = null
     this.seat = null
@@ -91,12 +91,12 @@ export class Room {
   // The seat is kept for this tab, so a reload finds the way back. Results are part of it.
   keep() {
     try {
-      this.storage.setItem(ROOM_KEY, JSON.stringify({ id: this.id, seat: this.seat, results: this.results.map(({ round, by }) => ({ round, by })) }))
+      ;(this.storage || sessionStorage).setItem(ROOM_KEY, JSON.stringify({ id: this.id, seat: this.seat, results: this.results.map(({ round, by }) => ({ round, by })) }))
     } catch {}
   }
   static kept(storage) {
     try {
-      const { id, seat, results } = JSON.parse(storage.getItem(ROOM_KEY)) || {}
+      const { id, seat, results } = JSON.parse((storage || sessionStorage).getItem(ROOM_KEY)) || {}
       if (validRoom(id) && /^[a-z2-7]{24}$/.test(seat)) return { id, seat, results: (Array.isArray(results) ? results : []).filter((r) => Number.isInteger(r?.round) && [-1, 0, 1].includes(r.by)) }
     } catch {}
     return null
@@ -194,7 +194,7 @@ export class Room {
     this.id = this.state = this.mine = null
     this.results = []
     try {
-      this.storage.removeItem(ROOM_KEY)
+      ;(this.storage || sessionStorage).removeItem(ROOM_KEY)
     } catch {}
   }
   get wins() {

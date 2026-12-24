@@ -42,16 +42,16 @@ export function settleStage(p, won) {
   return 'over'
 }
 
-export function loadProgress(storage = localStorage) {
+export function loadProgress(storage) {
   try {
-    return readProgress(JSON.parse(storage.getItem(MODES_KEY)))
+    return readProgress(JSON.parse((storage || localStorage).getItem(MODES_KEY)))
   } catch {
     return readProgress(null)
   }
 }
-export function saveProgress(p, storage = localStorage) {
+export function saveProgress(p, storage) {
   try {
-    storage.setItem(MODES_KEY, JSON.stringify(p))
+    ;(storage || localStorage).setItem(MODES_KEY, JSON.stringify(p))
     return true
   } catch {
     return false

@@ -61,9 +61,7 @@ test('invite, play at the same time, lose the line in the middle, come back, agr
     await aim(p, 55, 40)
     await p.keyboard.down('Space')
   }
-  await a.waitForTimeout(3000)
-  await shot(a, 'a-plays')
-  await shot(b, 'b-plays')
+  await a.waitForTimeout(2500)
   assert.deepEqual(await clash(a), [])
   assert.deepEqual(await clash(b), [])
   assert.equal(await a.locator('#rival').isVisible(), true)
@@ -73,6 +71,7 @@ test('invite, play at the same time, lose the line in the middle, come back, agr
   await b.locator('#line:not([hidden])').waitFor({ timeout: 15000 })
   assert.equal(await b.locator('#line').innerText(), duo('en', 'roomOffline'))
   await shot(b, 'offline')
+  await shot(a, 'a-plays')
   const kept = db.prepare('SELECT upto_b FROM rooms').get().upto_b
   await Promise.all([at(a, 'room'), at(b, 'room')])
   for (const p of [a, b]) await p.keyboard.up('Space')

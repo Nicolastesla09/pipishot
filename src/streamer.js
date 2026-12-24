@@ -5,16 +5,16 @@ import { duo } from './duo-i18n.js'
 
 export const STREAM_KEY = 'pipishot-stream-1'
 export const CAMS = ['left', 'right', 'none']
-export function loadStream(storage = localStorage) {
+export function loadStream(storage) {
   let raw = null
   try {
-    raw = JSON.parse(storage.getItem(STREAM_KEY))
+    raw = JSON.parse((storage || localStorage).getItem(STREAM_KEY))
   } catch {}
   return { on: raw?.on === true, cam: CAMS.includes(raw?.cam) ? raw.cam : 'left' }
 }
-export function saveStream(stream, storage = localStorage) {
+export function saveStream(stream, storage) {
   try {
-    storage.setItem(STREAM_KEY, JSON.stringify(stream))
+    ;(storage || localStorage).setItem(STREAM_KEY, JSON.stringify(stream))
   } catch {}
 }
 

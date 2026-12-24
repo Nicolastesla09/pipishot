@@ -61,16 +61,17 @@ export function dailyText(book, day, url, today = dayKey()) {
   return ['PipiShot ' + day, marks + (best ? ' ' + best.score : '') + (streak > 1 ? ' \ud83d\udd25' + streak : ''), url].join('\n')
 }
 
-export function loadBook(storage = localStorage) {
+// Just asking for the storage of a browser that forbids it throws, so it is only asked for inside.
+export function loadBook(storage) {
   try {
-    return readBook(JSON.parse(storage.getItem(DAILY_KEY)))
+    return readBook(JSON.parse((storage || localStorage).getItem(DAILY_KEY)))
   } catch {
     return readBook(null)
   }
 }
-export function saveBook(book, storage = localStorage) {
+export function saveBook(book, storage) {
   try {
-    storage.setItem(DAILY_KEY, JSON.stringify(book))
+    ;(storage || localStorage).setItem(DAILY_KEY, JSON.stringify(book))
     return true
   } catch {
     return false

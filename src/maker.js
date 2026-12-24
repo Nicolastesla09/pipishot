@@ -8,16 +8,16 @@ import { duo } from './duo-i18n.js'
 import { CLIMATES, decode, DEFAULT, DISTANCES, encode, GOALS, OBSTACLES, roomsFor, SIZES, TIMES, TWISTS } from './custom.js'
 
 export const MAKER_KEY = 'pipishot-maker-1'
-export function loadDraft(storage = localStorage) {
+export function loadDraft(storage) {
   try {
-    const code = storage.getItem(MAKER_KEY)
+    const code = (storage || localStorage).getItem(MAKER_KEY)
     if (decode(code)) return code
   } catch {}
   return encode(DEFAULT)
 }
-export function saveDraft(code, storage = localStorage) {
+export function saveDraft(code, storage) {
   try {
-    storage.setItem(MAKER_KEY, code)
+    ;(storage || localStorage).setItem(MAKER_KEY, code)
   } catch {}
 }
 
