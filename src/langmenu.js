@@ -1,11 +1,10 @@
 // Language picker: one compact button that opens a small listbox. The HUD, the title screen and
 // the pause menu share it; the choice itself is handled by the caller's onSelect.
 import { icon } from './icons.js'
-import { LANGS, LANG_NAMES, t } from './i18n.js'
+import { part } from './lang/index.js'
+import { HTML_LANG, LANGS, LANG_NAMES, SHORT_CODES, t } from './i18n.js'
 
-const OPTION_NAMES = { en: 'English', es: 'Español', zh: '简体中文' }
-const SHORT_CODES = { en: 'EN', es: 'ES', zh: '中文' }
-const HTML_LANG = { en: 'en', es: 'es', zh: 'zh-CN' }
+const OPTION_NAMES = { ...LANG_NAMES, zh: '简体中文', ...part('full') }
 const EDGE = 8
 // Taps here would shoot or start an aim drag, so the tap that closes the list stops short of them.
 const GAME_INPUTS = '#fire, #scene'
@@ -33,6 +32,7 @@ export function langMenu(root, onSelect, { align } = {}) {
   function open() {
     // Open towards whichever side has room, so the list always stays on screen.
     const box = button.getBoundingClientRect()
+    list.style.maxHeight = ''
     const width = list.offsetWidth
     const height = list.offsetHeight
     const towardsEnd = box.left + box.width / 2 > innerWidth / 2 || box.left + width > innerWidth - EDGE
@@ -45,9 +45,12 @@ export function langMenu(root, onSelect, { align } = {}) {
     // A card can scroll down to reveal the list, but never up past its own top.
     const fitsAbove = above >= height + EDGE * 2
     root.dataset.side = below < height + EDGE * 2 && fitsAbove ? 'up' : 'down'
+    // Over the game nothing scrolls but the list itself.
+    if (!card && root.dataset.side === 'down') list.style.maxHeight = Math.max(110, below - EDGE * 2) + 'px'
     root.classList.add('open')
     button.setAttribute('aria-expanded', 'true')
     options[LANGS.indexOf(current)].focus({ preventScroll: true })
+    options[LANGS.indexOf(current)].scrollIntoView({ block: 'nearest' })
     if (card && root.dataset.side === 'down') list.scrollIntoView({ block: 'nearest' })
     document.addEventListener('pointerdown', onOutside, true)
     document.addEventListener('keydown', onKey, true)

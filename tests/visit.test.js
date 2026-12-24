@@ -7,12 +7,12 @@ import { bossSchedule, visitSchedule, visitClock, visitOf, eavesdrop, bossTrembl
 import { BOSS_STAGES, RESTROOM_STAGES, levelAt } from '../src/levels.js'
 import { STEP } from '../src/physics.js'
 import { pose } from '../src/rig.js'
-import { t } from '../src/i18n.js'
+import { LANGS, t } from '../src/i18n.js'
 
-const LANGS = ['en', 'es', 'zh']
 const words = (s) => s.split(/\s+/).filter(Boolean).length
 const chars = (s) => [...s.replace(/\s/g, '')].length
-const short = (s, lang) => (lang === 'zh' ? chars(s) <= 13 : words(s) <= 7)
+// Characters in Chinese and Japanese, syllables in Vietnamese, words elsewhere.
+const short = (s, lang) => ({ zh: chars(s) <= 13, ja: chars(s) <= 18, vi: words(s) <= 11 })[lang] ?? words(s) <= 7
 // A game on a men's-room stage; BOSS_STAGES[4] is boss level 5, so two visits.
 const make = (opts = {}, index = BOSS_STAGES[0]) => new Game(index, false, null, { seed: 1, orderVersion: 2, ...opts })
 const run = (g, until, each = () => {}) => {
@@ -29,7 +29,7 @@ test('read time: a moment to notice, then each word or Chinese character, within
   assert.equal(readTime('word '.repeat(40), 'es'), 6.5)
 })
 
-test('visit lines: enough of them, all short enough to read within the block, in three languages', () => {
+test('visit lines: enough of them, all short enough to read within the block, in every language', () => {
   const least = { visitBossAsk: 40, visitColleagueAsk: 40, visitReply: 40, visitBye: 12, ideadAsk: 45, ideadReply: 15, ideadBye: 6 }
   for (const lang of LANGS) {
     for (const [key, list] of Object.entries(VISIT[lang])) {
@@ -45,7 +45,7 @@ test('visit lines: enough of them, all short enough to read within the block, in
     for (const set of VISIT[lang].itSet) {
       const lines = set.split('|')
       assert.equal(lines.length, 4, set)
-      for (const line of lines) assert.ok(lang === 'zh' ? chars(line) <= 8 : words(line) <= 3, `${lang}: ${line}`)
+      for (const line of lines) assert.ok({ zh: chars(line) <= 8, ja: chars(line) <= 10, vi: words(line) <= 5 }[lang] ?? words(line) <= 3, `${lang}: ${line}`)
     }
   }
   assert.deepEqual(VISIT.en.itSet[0].split('|'), ['Block AI.', 'Block Skynet.', 'Block all.', 'Block me.'])

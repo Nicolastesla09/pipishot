@@ -1,4 +1,6 @@
 // Strings for the save/share dialog and the title ladder. Unknown languages fall back to English.
+import { part } from './lang/index.js'
+
 const TEXT = {
   en: {
     save: 'Save to ranking', saving: 'Saving…', saved: 'Saved to the ranking', retry: 'Retry',
@@ -74,6 +76,10 @@ export const TITLE_NAMES = {
     '百发百中之神',
   ],
 }
+
+Object.assign(TEXT, part('share'))
+Object.assign(TITLE_NAMES, part('titles'))
+export const SHARE_TEXT = TEXT
 
 export function st(lang, key, vars = {}) {
   let s = (TEXT[lang] || TEXT.en)[key] ?? TEXT.en[key]

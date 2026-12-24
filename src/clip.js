@@ -5,11 +5,12 @@ import { Replay } from './replay.js'
 import { MOMENTS } from './moments.js'
 import { draw, film, openStudio, closeStudio } from './stage.js'
 import { rt } from './replay-i18n.js'
+import { FONT } from './fonts.js'
+import { badgeOf, paintFace } from './badges.js'
 import { wrapSpeech } from './wrap.js'
 import { logo } from './icons.js'
 
 export const CLIP = { width: 720, height: 1280, fps: 30 }
-const FONT = '"Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
 
 // What this browser can really write, best first: H.264 opens everywhere. A bare "video/mp4" may hold
 // anything, so it is only tried last.
@@ -38,7 +39,7 @@ function lettering(c, text, x, y, size, color) {
 }
 
 // The punchline appears with the moment, so what led to it is seen first.
-export function paintWords(c, replay, facts, lang, always = false) {
+export function paintWords(c, replay, facts, lang, always = false, badge = null) {
   const { width, height } = CLIP
   c.save()
   c.textAlign = 'center'
@@ -54,7 +55,9 @@ export function paintWords(c, replay, facts, lang, always = false) {
       if ((rows.length <= 2 && rows.every((row) => c.measureText(row).width <= width - 90)) || size <= 40) break
     }
     rows.forEach((row, i) => lettering(c, row, width / 2, 120 + i * size * 1.14, size, '#ffd91f'))
-    lettering(c, facts, width / 2, 120 + rows.length * size * 1.14 + 6, 36, '#ffffff')
+    const under = 120 + rows.length * size * 1.14 + 6
+    lettering(c, facts, width / 2, under, 36, '#ffffff')
+    if (badge) paintBadge(c, badge, lang, under + 34)
   }
   if (mark.complete && mark.naturalWidth) {
     const w = 190,
@@ -63,6 +66,30 @@ export function paintWords(c, replay, facts, lang, always = false) {
     c.drawImage(mark, (width - w) / 2, height - h - 36, w, h)
   }
   c.restore()
+}
+
+// The turn's title on a plate, with the face that goes with it.
+function paintBadge(c, id, lang, top) {
+  const text = rt(lang, 'b_' + id)
+  let size = 42
+  for (; size > 24; size -= 2) {
+    c.font = '900 ' + size + 'px ' + FONT
+    if (c.measureText(text).width <= CLIP.width - 250) break
+  }
+  const wide = c.measureText(text).width + 128,
+    left = (CLIP.width - wide) / 2
+  c.beginPath()
+  c.roundRect(left, top, wide, 84, 42)
+  c.fillStyle = '#0b0f16e6'
+  c.fill()
+  c.lineWidth = 4
+  c.strokeStyle = '#ffd91f'
+  c.stroke()
+  paintFace(c, id, left + 14, top + 3, 76)
+  c.textAlign = 'left'
+  c.fillStyle = '#ffffff'
+  c.fillText(text, left + 100, top + 44)
+  c.textAlign = 'center'
 }
 
 // True figures of the turn, for the line under the punchline.
@@ -140,7 +167,7 @@ export class Theatre {
     if (!m) return
     const { zoom } = MOMENTS[replay.moment.kind]
     film(this.out, m, { x: replay.moment.x, y: replay.moment.y, zoom, push: replay.push })
-    paintWords(this.out, replay, factsOf(this.game, this.lang()), this.lang(), always)
+    paintWords(this.out, replay, factsOf(this.game, this.lang()), this.lang(), always, badgeOf(this.game))
   }
   // Wind to the start, a slice per frame. False if something else took over meanwhile.
   async wind(run) {

@@ -321,7 +321,7 @@ async function starterEnd(browser) {
 
 ;(async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
+    executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync),
     args: ['--no-sandbox', '--disable-dev-shm-usage'],
   })
   try {

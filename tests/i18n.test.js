@@ -1,16 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as i18n from '../src/i18n.js'
+import { REPLAY_TEXT } from '../src/replay-i18n.js'
+import { TRIAL_TEXT } from '../src/trial-i18n.js'
+import { SHARE_TEXT, TITLE_NAMES } from '../src/share-i18n.js'
 
 const { detectLang, normalizeLang, UI, LANGS, LANG_NAMES } = i18n
 
 test('detectLang picks the first supported browser language, else English', () => {
-  assert.equal(detectLang(['vi-VN', 'en-US']), 'en')
-  assert.equal(detectLang(['vi-VN']), 'en')
-  assert.equal(detectLang(['vi', 'es-ES']), 'es')
+  assert.equal(detectLang(['vi-VN', 'en-US']), 'vi')
+  assert.equal(detectLang(['en-US', 'vi-VN']), 'en')
+  assert.equal(detectLang(['pt-BR']), 'pt')
+  assert.equal(detectLang(['pt-PT', 'en']), 'pt')
+  assert.equal(detectLang(['id-ID']), 'id')
+  assert.equal(detectLang(['in-ID']), 'id')
+  assert.equal(detectLang(['ko', 'ja-JP']), 'ja')
   assert.equal(detectLang(['fr-FR', 'es-MX', 'en']), 'es')
   assert.equal(detectLang(['en-GB']), 'en')
-  assert.equal(detectLang(['de', 'ja']), 'en')
+  assert.equal(detectLang(['de', 'fr']), 'en')
   assert.equal(detectLang([]), 'en')
 })
 
@@ -22,13 +29,16 @@ test('menu strings exist in every language', () => {
   }
 })
 
-test('English, Spanish and Chinese ship; a stored Vietnamese choice falls back to English', () => {
-  assert.deepEqual(LANGS, ['en', 'es', 'zh'])
-  assert.deepEqual(Object.keys(LANG_NAMES), ['en', 'es', 'zh'])
-  assert.equal(normalizeLang('vi'), 'en')
-  assert.equal(normalizeLang('es'), 'es')
+test('seven languages ship; a stored choice of any other falls back to English', () => {
+  assert.deepEqual(LANGS, ['en', 'es', 'zh', 'vi', 'ja', 'pt', 'id'])
+  assert.deepEqual(Object.keys(LANG_NAMES), LANGS)
+  for (const code of LANGS) assert.equal(normalizeLang(code), code)
+  assert.equal(normalizeLang('fr'), 'en')
   assert.equal(normalizeLang(undefined), 'en')
-  assert.equal(UI.vi, undefined)
+  assert.equal(i18n.HTML_LANG.pt, 'pt-BR')
+  assert.equal(i18n.oneDecimal(3.14, 'vi'), '3,1')
+  assert.equal(i18n.oneDecimal(3.14, 'ja'), '3.1')
+  assert.equal(i18n.formatNumber(12345, 'vi'), '12.345')
 })
 
 test('every Chinese browser locale picks zh', () => {
@@ -52,14 +62,14 @@ const same = (en, other, path) => {
   assert.deepEqual(slots(other), slots(en), path)
 }
 
-test('every EN string exists in ES and ZH', () => {
-  const tables = Object.entries(i18n).filter(([, v]) => v && typeof v === 'object' && 'en' in v && !Array.isArray(v))
+test('every EN string exists in every other language', () => {
+  const tables = Object.entries({ ...i18n, REPLAY_TEXT, TRIAL_TEXT, SHARE_TEXT, TITLE_NAMES }).filter(([, v]) => v && typeof v === 'object' && 'en' in v && !Array.isArray(v))
   assert.ok(tables.length >= 9)
   for (const [name, table] of tables) {
     if (typeof table.en === 'string') {
       for (const code of LANGS) assert.ok(table[code], name + '.' + code)
       continue
     }
-    for (const code of ['es', 'zh']) same(table.en, table[code], name + '.' + code)
+    for (const code of LANGS.slice(1)) same(table.en, table[code], name + '.' + code)
   }
 })

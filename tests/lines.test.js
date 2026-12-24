@@ -4,6 +4,7 @@ import { CHATTER, SPEECH, pickChatter } from '../src/character.js'
 import { createPicker } from '../src/picker.js'
 import { Game } from '../src/game.js'
 import { wrapSpeech } from '../src/wrap.js'
+import { LANGS } from '../src/i18n.js'
 
 const BIG = ['win', 'lose', 'perfect']
 const NEEDED = ['win', 'lose', 'perfect', 'barely', 'nearMiss', 'streak', 'bank', 'bossBeaten',
@@ -19,7 +20,7 @@ const seeded = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647
 test('every category has a large pool of distinct lines in every language', () => {
   const keys = Object.keys({ ...CHATTER.en, ...SPEECH.en }).sort()
   for (const key of NEEDED) assert.ok(keys.includes(key), key)
-  for (const lang of ['en', 'es', 'zh']) {
+  for (const lang of LANGS) {
     const all = { ...CHATTER[lang], ...SPEECH[lang] }
     assert.deepEqual(Object.keys(all).sort(), keys, lang)
     for (const key of keys) {
@@ -97,10 +98,10 @@ test('end-of-stage quote follows how the stage went', () => {
 test('speech bubbles wrap words and Chinese characters instead of squeezing', () => {
   const measure = (s) => [...s].length * 10
   for (const text of ['The quick brown stickman jumps over the lazy porcelain bowl today',
-    '马桶表示我在这儿呢你到底在看哪里啊兄弟，醒醒。']) {
+    '马桶表示我在这儿呢你到底在看哪里啊兄弟，醒醒。', 'ちょっと待って、「便器」がこっちを見ている気がする。ヒャッ！']) {
     const rows = wrapSpeech(text, 120, measure)
     assert.ok(rows.length > 1)
-    for (const row of rows) assert.ok(measure(row) <= 130 && !/^[，。！？]/.test(row), row)
+    for (const row of rows) assert.ok(measure(row) <= 130 && !/^[，。！？、」ッャっょ]|「$/.test(row), row)
     assert.equal(rows.join('').replace(/\s/g, ''), text.replace(/\s/g, ''))
   }
   assert.deepEqual(wrapSpeech('稳了！', 120, measure), ['稳了！'])

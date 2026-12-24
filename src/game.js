@@ -4,6 +4,9 @@ import { flowMlPerS, physiqueFactor, CAPACITY_ML } from './bio.js'
 import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopPlan, mopStroke, mopSweep, mopWipe } from './mop.js'
 import { bodyCollider, stepPose } from './rig.js'
 import { starterLevel, COACH_SECONDS } from './starter.js'
+import { trialOf } from './trial.js'
+import { tt } from './trial-i18n.js'
+import { SHAKE, bidetState, crosses, gather, setOff, staggerState, wet as soakFloor } from './specials.js'
 import { SILENT, NINJA, silentLevel, zoneOf, addNoise, calmDown, outcomeOf, seeded } from './silent.js'
 import { momentOf, better } from './moments.js'
 import { spill, stepLiquid, readPuddles } from './liquid.js'
@@ -17,6 +20,7 @@ import { pestState } from './pests.js'
 import { quakeState, lidState, ghostAlpha } from './hazards.js'
 import { defaultToilet, toiletMaterial } from './toilets.js'
 import { normalizeLang, roomName, t } from './i18n.js'
+import { BREWS, brewFactors, freshBrew, markDrop, pour, stepBrew } from './bar.js'
 import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
 
 export const BOOST = 35
@@ -58,6 +62,17 @@ export class Game {
       opts = { lang: opts.lang, rand: opts.rand, lineRand: opts.lineRand, bottles: 0, supports: 0 }
       this.luck = SILENT.seed
     }
+    // A trial: room, toilet, pockets, physique and luck all come from its code.
+    const trial = silent ? null : trialOf(opts.trial)
+    if (trial) {
+      toilet = trial.toilet
+      opts = { lang: opts.lang, rand: opts.rand, lineRand: opts.lineRand, bottleTypes: trial.bottles, supports: trial.supports }
+      // At the open bar only the mystery bottle has luck in it, and that is new each time.
+      if (trial.rule !== 'free') this.luck = trial.seed
+    }
+    this.bar = trial?.rule === 'free'
+    this.trial = trial ? { rule: trial.rule } : undefined
+    this.code = silent ? '3am' : trial?.code
     this.silent = silent ? { noise: 0, peak: 0, points: 0, met: false, lit: false, outcome: '', over: 0, at: 0 } : undefined
     this.seed = silent ? SILENT.seed : opts.seed || 0
     this.lang = normalizeLang(opts.lang)
@@ -67,10 +82,19 @@ export class Game {
     this.starter = opts.starter
     const planned = silent
       ? silentLevel(roomName(SILENT.room, this.lang))
+      : trial
+      ? { ...trial.level, name: roomName(trial.level.room, this.lang) }
       : opts.starter === undefined
         ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day)
         : starterLevel(opts.starter, this.lang)
     this.level = { ...planned, windShift: 0, xShift: 0 }
+    const { devices, slick } = this.level
+    if (this.bar) this.level.brew = freshBrew(this.luck)
+    if (devices || slick) this.level.events = []
+    if (devices?.some((it) => it.act === 'dog')) this.level.dog = { calls: this.level.events }
+    // Special rules: until when he is soaked, until when he has lost control, and what happened.
+    this.soaked = this.accident = 0
+    this.feats = { slips: 0, soaks: 0, dodges: 0, parries: 0, accidents: 0, chains: 0, caught: 0 }
     this.toilet = toilet || this.level.toiletId || defaultToilet(index)
     this.level.toilet = this.toilet
     // opts.visit (tests, localhost): a men's-room stage played as a visit; a number also picks who.
@@ -197,9 +221,10 @@ export class Game {
   }
   // A line is chosen once. A replay reads it back, and leaves the memory of what was said alone.
   choose(pick) {
-    if (this.replayed) return this.replayed.lines[this.lineAt++]
+    if (this.replayed?.lines) return this.replayed.lines[this.lineAt++]
     const line = pick()
-    this.tape.lines.push(line)
+    // A dare brings inputs but no words: its ghost thinks of its own.
+    if (!this.replayed) this.tape.lines.push(line)
     return line
   }
   // The one thing worth seeing again.
@@ -239,7 +264,9 @@ export class Game {
           ? this.blockName
           : this.pestBlocked
             ? 'pestWait'
-            : ''
+            : this.time < this.soaked
+              ? 'soakWait'
+              : ''
   }
   // Why he cannot go while he is watched: by whom, and how.
   get blockName() {
@@ -304,7 +331,8 @@ export class Game {
   }
   // His question, goodbye or idead.
   asks(kind, category, least = 0) {
-    const text = this.choose(() => pickChatter(category, this.lang, this.lineRand))
+    // The special boss always opens with the same question.
+    const text = this.choose(() => category === 'bossFinal' ? tt(this.lang, category) : pickChatter(category, this.lang, this.lineRand))
     const length = Math.max(least, readTime(text, this.lang))
     this.ask = { kind, text, started: this.talk, until: this.talk + length }
   }
@@ -387,7 +415,9 @@ export class Game {
   stepTalk() {
     if (this.wantAsk && !this.talking) {
       this.wantAsk = false
-      this.asks('glance', 'bossAsk', (this.bossState?.until || this.time) + 0.7 - this.time)
+      const first = !this.said.ask && this.level.boss.ask
+      this.said.ask = true
+      this.asks('glance', first || 'bossAsk', (this.bossState?.until || this.time) + 0.7 - this.time)
     }
     const next = this.later
     if (!next || this.askUp || this.talking) return
@@ -494,10 +524,10 @@ export class Game {
     return this.time < this.buffUntil
   }
   get activeSwayScale() {
-    return this.evolution.swayScale * (this.buffActive ? this.swayBuff : 1)
+    return this.evolution.swayScale * (this.buffActive ? this.swayBuff : 1) * (this.bar ? this.brews.sway : 1)
   }
   get activeSpeedBuff() {
-    const drink = this.buffActive ? this.speedBuff : 1
+    const drink = (this.buffActive ? this.speedBuff : 1) * (this.bar ? this.brews.speed : 1)
     // Reality Check: drink and physique change the driving pressure, speed goes with its square root.
     return this.level.reality ? drink * Math.sqrt(physiqueFactor(this.evolution?.bulk ?? 1)) : drink
   }
@@ -505,7 +535,10 @@ export class Game {
     return this.time < this.nearUntil
   }
   get activeWindShield() {
-    return this.buffActive ? this.windShield : 1
+    return (this.buffActive ? this.windShield : 1) * (this.bar ? this.brews.wind : 1)
+  }
+  get brews() {
+    return brewFactors(this.level, this.time)
   }
   get activePower() {
     const pFactor = this.stamina >= 20 ? 0.61 + 0.0039 * this.stamina : 0.34 + 0.0174 * this.stamina
@@ -517,8 +550,11 @@ export class Game {
     )
   }
   setLang(lang) {
-    this.note('l', normalizeLang(lang))
-    this.lang = normalizeLang(lang)
+    const code = normalizeLang(lang)
+    // The turn is over: nothing is played again from here, but the card quotes him in the new language.
+    if (!this.ended) this.note('l', code)
+    else if (this.endKind && code !== this.lang) this.endQuote = this.speech.text = pickSpeech(this.endKind, code)
+    this.lang = code
     this.level.name = roomName(this.level.room, this.lang)
     this.evolution = characterLevel(this.rankPoints, this.lang)
   }
@@ -586,10 +622,24 @@ export class Game {
     this.feedback('drink')
     return true
   }
+  // A drink from the open bar, at any time while water is in play: with a full tank it only works, and with
+  // an empty one it saves the turn. Null when it cannot be had.
+  serve(id) {
+    if (!this.bar || !Object.hasOwn(BREWS, id) || this.ended || this.cleared || this.endMood) return null
+    this.note('k', id)
+    const drink = pour(this.level, id, this.time)
+    // Another drink may have pushed the beer out, and the room it made with it.
+    this.spent = Math.max(drink.floor, Math.min(this.spent, TANK) - drink.refill)
+    this.lastDrink = { id: drink.id, ...BREWS[drink.id] }
+    this.drinkAnim = DRINK_DURATION
+    this.feedback('drink')
+    return drink
+  }
   triggerAntiProbe() {
     // Probing the aim with many short bursts is punished, but sparingly: the crosswind and the bowl
     // jump only on the 3rd and 6th burst (at most MAX_SHIFTS per stage), and by a smaller amount.
-    if (this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
+    // A trial keeps still: every drop already costs score there.
+    if (this.trial || this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
     this.shifts++
     this.probed = true
     const roll = this.fate
@@ -630,7 +680,7 @@ export class Game {
       drop.vol = vol
     }
     this.drops.push({ ...drop, id: this.parcels++, launchAngle: this.angle, pressure })
-    if (this.spent === 0) this.began = this.time
+    if (this.spent === 0 && !(this.bar && this.began !== undefined)) this.began = this.time
     this.lastShot = this.time
     this.spent = this.spent + vol > TANK - 1e-6 ? TANK : this.spent + vol
     if (this.burstLock > 0) this.burstLock--
@@ -638,6 +688,7 @@ export class Game {
     this.cooldown = this.level.reality
       ? fill >= 0.09 ? 2 : 2 + (this.parcels % 3 === 0 ? 2 : 0)
       : fill >= 0.22 ? 2 : fill >= 0.09 ? 3 : 4 + (this.spent % 3 === 0 ? 3 : 0)
+    if (this.bar) this.cooldown *= this.brews.slow
     if (this.spent >= TANK) {
       this.firing = false
       this.releasing = false
@@ -651,6 +702,7 @@ export class Game {
   }
   tap(on) {
     if (on || this.firing) this.note('t', on ? 1 : 0)
+    if (this.accident) return // nothing he can do about it now
     if (this.cleared || this.ended || this.mop || (on && (this.silent?.outcome || this.silent?.met))) {
       this.firing = false
       this.releasing = false
@@ -680,6 +732,8 @@ export class Game {
         this.supportActive = false
         this.supportFired = false
       }
+      // Chilli: it does not stop when he does.
+      if (this.bar && wasFiring && !this.releasing) this.burstLock = Math.max(this.burstLock, Math.round(this.brews.late * 60))
       if (wasFiring && this.burstLock > 0) {
         // Anti-probe burst lock: commit remaining drops in the current burst.
         this.releasing = true
@@ -695,7 +749,7 @@ export class Game {
     this.flashEmote('shocked', 1.1)
     this.feedback('deny')
     // In front of a visitor he can only stare.
-    if (!this.timeUp && !(this.level.boss?.kind === 'visit' && !this.pestBlocked)) {
+    if (!this.timeUp && !this.soaked && !(this.level.boss?.kind === 'visit' && !this.pestBlocked)) {
       const cat = this.level.boss ? 'bossBlock' : this.pestBlocked ? 'pestBlock' : 'dogBlock'
       this.say(cat, { priority: 3, duration: 2.2, cool: 2.4 })
     }
@@ -703,7 +757,7 @@ export class Game {
   // Splash-back: drops landing on either inner lip (front or back) of the rim realistically split:
   // some deflect inward into the bowl, others mist outward. Total inward leaks stay capped at 8%.
   rimLeak(d, hit) {
-    if (this.level.urinal || this.level.fixture || this.leaks >= MAX_LEAKS || hit.type !== 'rim') return false
+    if (this.level.urinal || this.level.fixture || this.leaks >= MAX_LEAKS || hit.type !== 'rim' || this.bar) return false
     const dims = dimsOf(this.level) // rel is in arcade bowl units, like the porcelain profile
     const rel = (d.x - targetX(this.level, this.time + (hit.t || 0) * STEP)) / (this.level.scale || 1) / dims.kx
     if (d.y < dims.rim + (this.level.lift || 0) - 0.03 * dims.ky || d.vy >= 0 || hit.ny < 0.35) return false
@@ -892,6 +946,8 @@ export class Game {
   }
   splash(d, hit) {
     if (this.silent) return this.silentSplash(d, hit)
+    if (hit.device !== undefined) this.press(hit.device)
+    if (hit.nozzle) this.parry()
     if (this.level.fixture) {
       if (hit.fix) d = this.catchOn(d, hit)
       else {
@@ -910,6 +966,16 @@ export class Game {
       this.say('leak', { priority: 2, cool: 6 })
     }
     const wet = hit.type === 'water'
+    // Where a bounce is asked for, water that came straight in is only a splash.
+    if (wet && this.level.bank > (d.bounces || 0)) {
+      this.unbanked = (this.unbanked || 0) + 1
+      this.impact = this.time
+      if (this.time - (this.lastSplash || 0) > 0.09) {
+        this.feedback('splash')
+        this.lastSplash = this.time
+      }
+      return this.crown(d)
+    }
     if (!d.sec) this.lastLanding = { x: d.x, y: d.y }
     const isToiletSolid = hit.type === 'rim' || hit.type === 'lid' || hit.type === 'base'
     const mat = isToiletSolid ? toiletMaterial(this.level.urinal ? 'classic' : this.toilet) : null
@@ -944,6 +1010,9 @@ export class Game {
       }
       if (this.rating >= 1 && !this.cleared) {
         this.cleared = true
+        this.clearedAt = this.time
+        this.clearedSpent = this.spent
+        this.drunkWin = this.drunkLevel
         this.firing = false
         this.releasing = false
         this.burstLock = 0
@@ -980,6 +1049,8 @@ export class Game {
     } else if (!wet) {
       const why =
         hit.type === 'wall' ? 'wall' : hit.type === 'lid' || hit.type === 'out' ? 'far' : 'short'
+      if (this.bar) markDrop(this.level, d.x, d.y, this.time, { x: targetX(this.level, this.time), half: 0.5, y: dimsOf(this.level).rim })
+      if (this.level.slick) soakFloor(this.level, d.x, d.vol ?? 1, this.time)
       const before = this.misses[why]
       this.misses[why] += d.vol ?? 1
       if (before < 24 && this.misses[why] >= 24) this.say('confused', { cool: 5 })
@@ -1078,6 +1149,95 @@ export class Game {
       })
     }
   }
+  // ---- Special rules -------------------------------------------------------------------------------
+  // Water on a device. It says so at once; what it sets off comes after the pause.
+  press(i) {
+    const event = setOff(this.level, i, this.time)
+    if (!event) return
+    this.feats.chains++
+    this.feedback(event.act === 'dog' ? 'chirp' : 'click')
+  }
+  parry() {
+    const { level } = this,
+      { phase, n } = bidetState(level, this.time)
+    if (phase !== 'warn' && phase !== 'spray') return
+    if (level.knocks?.n !== n) level.knocks = { n, count: 0 }
+    if (++level.knocks.count < level.bidet.need) return
+    level.beaten = { n, at: this.time }
+    this.feats.parries++
+    this.feedback('lid')
+    this.flashEmote('smug', 1.4)
+  }
+  stepSpecials() {
+    const { level } = this
+    if (this.bar) {
+      const gone = stepBrew(level, this.time, STEP, this.firing, this.angle)
+      // What only fitted because of the beer goes with it.
+      if (gone.includes('beer') && this.spent < 0) this.spent = 0
+      if (gone.length) this.feedback('click')
+    }
+    if (level.shake) this.stepShake()
+    if (level.stagger) {
+      const on = staggerState(level, this.time).phase === 'on'
+      if (on && !this.lurching) this.flashEmote('dizzy', 1.2)
+      this.lurching = on
+    }
+    if (level.bidet) this.stepBidet()
+    // What the events do as they begin.
+    for (const e of level.events || []) {
+      if (e.begun || this.time < e.from) continue
+      e.begun = true
+      if (e.act === 'slip') {
+        level.puddle = 0
+        this.feats.slips++
+        this.zone = 'leg'
+        this.reaction = 1.45
+        this.spot('slip')
+        this.feedback('leg')
+      } else if (e.act !== 'dog') this.feedback({ lid: 'lid', blow: 'quake', spray: 'splash' }[e.act])
+    }
+  }
+  // Holding it in. Only time in which he could have gone counts, and going makes it better.
+  stepShake() {
+    const { level } = this
+    if (this.accident) {
+      if (this.time < this.accident && this.spent < TANK) {
+        this.firing = true
+        return
+      }
+      this.accident = 0
+      level.spurt = false
+      level.hold = 0
+      this.interruptStream()
+    } else if (this.firing) level.hold = Math.max(0, (level.hold || 0) - SHAKE.relief * STEP)
+    else if (this.spent < TANK && !this.shotBlock) level.hold = (level.hold || 0) + STEP
+    if (!(level.hold >= SHAKE.burst)) return
+    level.spurt = true
+    this.accident = this.time + SHAKE.spurt
+    this.feats.accidents++
+    this.bursts++
+    this.spot('gush')
+    this.flashEmote('shocked', 1.3)
+    this.feedback('deny')
+  }
+  // The nozzle squirts whoever still stands there with his stream on.
+  stepBidet() {
+    const { phase, n } = bidetState(this.level, this.time)
+    const was = this.nozzle || { phase: 'calm', n: -1 }
+    if (phase === 'spray' && was.phase !== 'spray') this.feedback('splash')
+    if (phase === 'warn' && was.phase !== 'warn') this.feedback('click')
+    if (was.phase === 'spray' && phase === 'calm' && !was.hit) this.feats.dodges++
+    this.nozzle = { phase, n, hit: was.n === n && was.hit }
+    if (phase !== 'spray' || !this.firing || this.nozzle.hit) return
+    this.nozzle.hit = true
+    this.feats.soaks++
+    this.soaked = this.time + 1.3
+    this.zone = 'head'
+    this.reaction = 1.45
+    this.spot('soaked')
+    this.feedback('head')
+    this.interruptStream()
+  }
   // A miss within a few centimetres of the drain hole is marked there.
   nearHole(d) {
     const dims = dimsOf(this.level),
@@ -1090,6 +1250,7 @@ export class Game {
   // Dog, clock and chatter, once per step while the stage is live.
   stepEvents() {
     if (this.cleared) return
+    if (this.trial?.rule) this.stepSpecials()
     if (this.level.boss?.kind === 'visit') this.stepVisit()
     else if (this.level.boss) {
       // Every time he turns round he asks about work, unless his last question is still up.
@@ -1113,7 +1274,10 @@ export class Game {
       this.pestOut = pOut
     }
     if (this.shotBlock && this.firing) {
-      if (this.bossState?.looking) this.spot('review')
+      if (this.bossState?.looking) {
+        this.feats.caught++
+        this.spot('review')
+      }
       this.interruptStream()
       this.denyShot()
     }
@@ -1151,7 +1315,7 @@ export class Game {
         ? 'drunkHeavy'
         : lvl.drunk
           ? 'drunk'
-          : lvl.dog
+          : lvl.dog && !lvl.dog.calls
             ? 'dog'
             : lvl.boss
               ? '' // greeted above, or at the door
@@ -1196,8 +1360,11 @@ export class Game {
       ? (x, y, dx, dy) => (collider || (collider = bodyCollider(this)))(x, y, dx, dy)
       : null
     const windScale = this.activeWindShield
+    const beams = this.level.devices?.filter((it) => it.beam)
     this.drops = this.drops.filter((d) => {
+      const { x, y } = d
       const hit = fly(d, this.level, this.time, player, windScale)
+      if (beams) for (const it of beams) if (crosses(it, x, y, d.x, d.y)) this.press(this.level.devices.indexOf(it))
       if (hit?.bounced) {
         this.ricochet(d, hit)
         return true
@@ -1205,6 +1372,7 @@ export class Game {
       if (hit) this.splash(d, hit)
       return !hit
     })
+    if (this.level.float) this.drops = gather(this.drops, this.level.float)
     if (this.spray.length)
       this.spray = this.spray.filter((d) => {
         const hit = fly(d, this.level, this.time, player, windScale)

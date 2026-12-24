@@ -2248,7 +2248,7 @@ async function aimSupport(browser) {
 
 ;(async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
+    executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync),
   })
   try {
     const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter }

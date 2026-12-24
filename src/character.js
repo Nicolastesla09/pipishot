@@ -3,6 +3,13 @@ import { createPicker } from './picker.js'
 import * as en from './lines-en.js'
 import * as es from './lines-es.js'
 import * as zh from './lines-zh.js'
+import * as vi from './lines-vi.js'
+import * as ja from './lines-ja.js'
+import * as pt from './lines-pt.js'
+import * as id from './lines-id.js'
+
+const LINES = { en, es, zh, vi, ja, pt, id }
+const each = (name) => Object.fromEntries(Object.entries(LINES).map(([code, lines]) => [code, lines[name]]))
 
 export const WIN_MOODS = [
   'ecstatic',
@@ -31,18 +38,21 @@ export const LOSE_MOODS = [
 
 // Lines live in lines-<lang>.js. `SPEECH` is the end-of-stage quote (spoken once per stage);
 // `CHATTER` the in-stage remarks, rate limited by the game (see Game.say).
-export const SPEECH = { en: en.speech, es: es.speech, zh: zh.speech }
-export const CHATTER = { en: en.chatter, es: es.chatter, zh: zh.chatter }
+export const SPEECH = each('speech')
+export const CHATTER = each('chatter')
 export const CHATTER_CATEGORIES = Object.keys(CHATTER.en)
 
 // Lines said in the visit stages: questions, the stickman's answers, goodbyes, Mr. Idead.
-export const VISIT = { en: en.visit, es: es.visit, zh: zh.visit }
+export const VISIT = each('visit')
 
-// Seconds a bubble needs: a moment to notice it, then each word (each character in Chinese).
+// Seconds a bubble needs: a moment to notice it, then each word (each character in Chinese and Japanese,
+// each syllable in Vietnamese, which writes them apart).
+const PACE = { zh: 0.22, ja: 0.16, vi: 0.26 }
 export function readTime(text, lang = 'en') {
-  const units = normalizeLang(lang) === 'zh'
-    ? 0.22 * [...String(text).replace(/\s/g, '')].length
-    : 0.38 * String(text).split(/\s+/).filter(Boolean).length
+  const code = normalizeLang(lang)
+  const units = (PACE[code] || 0.38) * (code === 'zh' || code === 'ja'
+    ? [...String(text).replace(/\s/g, '')].length
+    : String(text).split(/\s+/).filter(Boolean).length)
   return Math.min(6.5, Math.max(3.2, 1 + units))
 }
 

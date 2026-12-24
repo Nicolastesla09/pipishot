@@ -3,9 +3,9 @@
 import { BOWL, SILENT } from './silent.js'
 import { clamp } from './physics.js'
 import { t } from './i18n.js'
+import { FONT } from './fonts.js'
 import { wrapSpeech } from './wrap.js'
 
-const FONT = '"Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
 const INK = '#10242c'
 export const DOOR = { x: 3.78, w: 1.02, h: 2.3 }
 

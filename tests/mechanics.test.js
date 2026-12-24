@@ -18,7 +18,7 @@ import { results, pauseMenu, ranking, publishDialog } from '../src/dialogs.js'
 import { WIN_MOODS, LOSE_MOODS, SPEECH, CHATTER, pickSpeech } from '../src/character.js'
 import { TOILETS, TOILET_MATERIALS, toiletMaterial, pickRandomToilet, toiletName } from '../src/toilets.js'
 import { levelAt } from '../src/levels.js'
-import { t, roomName, materialName, UI } from '../src/i18n.js'
+import { t, roomName, materialName, LANGS, UI } from '../src/i18n.js'
 
 function advance(g, frames) {
   for (let i = 0; i < frames; i++) g.step()
@@ -635,11 +635,10 @@ test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses
 })
 
 test('reload notices exist in every language', () => {
-  for (const code of ['en', 'es']) {
+  for (const code of LANGS) {
     assert.ok(UI[code].reloadRetryNote, code + '.reloadRetryNote')
     assert.ok(UI[code].reloadLostNote, code + '.reloadLostNote')
   }
-  assert.equal(UI.vi, undefined)
   assert.equal(UI.en.reloadLostNote, 'Run lost: reloaded after retry')
 })
 

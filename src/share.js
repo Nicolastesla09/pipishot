@@ -2,6 +2,7 @@
 // Nothing here runs until the player taps a share control.
 import { st, titleName } from './share-i18n.js'
 import { formatNumber } from './i18n.js'
+import { FONT } from './fonts.js'
 
 export function gameLink(loc = globalThis.location) {
   return loc.origin && loc.origin !== 'null' ? loc.origin + '/' : loc.href.split(/[?#]/)[0]
@@ -52,7 +53,6 @@ export async function copyText(text) {
 }
 
 const SIZE = 1080
-const FONT = '"Be Vietnam Pro", sans-serif'
 
 function drawCard(c, info, lang, link) {
   const bg = c.createLinearGradient(0, 0, 0, SIZE)

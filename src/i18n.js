@@ -1,6 +1,11 @@
-export const LANGS = ['en', 'es', 'zh']
+import { PACKS, part } from './lang/index.js'
 
-export const LANG_NAMES = { en: 'English', es: 'Español', zh: '中文' }
+export const LANGS = ['en', 'es', 'zh', ...Object.keys(PACKS)]
+
+export const LANG_NAMES = { en: 'English', es: 'Español', zh: '中文', ...part('name') }
+export const SHORT_CODES = { en: 'EN', es: 'ES', zh: '中文', ...part('short') }
+// What goes in a lang attribute.
+export const HTML_LANG = { en: 'en', es: 'es', zh: 'zh-CN', ...part('html') }
 
 export function normalizeLang(code) {
   return LANGS.includes(code) ? code : 'en'
@@ -13,6 +18,7 @@ export function detectLang(preferred) {
   for (const tag of list || []) {
     const prefix = String(tag || '').toLowerCase().slice(0, 2)
     if (LANGS.includes(prefix)) return prefix
+    if (prefix === 'in') return 'id' // Indonesian, as old Android phones still say it
   }
   return 'en'
 }
@@ -1346,6 +1352,11 @@ export const UI = {
   },
 }
 
+for (const [table, name] of [
+  [ROOM_NAMES, 'rooms'], [WEATHER_I18N, 'weather'], [TOILET_NAMES, 'toilets'], [FIXTURE_NAMES, 'fixtures'], [EVOLUTION_NAMES, 'evolutions'],
+  [DRINK_NAMES, 'drinks'], [DRINK_EFFECTS, 'drinkEffects'], [MATERIAL_NAMES, 'materials'], [LOCALE, 'locale'], [UI, 'ui'],
+]) Object.assign(table, part(name))
+
 export function t(lang, key, vars = {}) {
   const code = normalizeLang(lang)
   let str = UI[code]?.[key] ?? UI.en[key] ?? key
@@ -1393,6 +1404,9 @@ export function weatherMeta(weather, lang = 'en') {
   const key = dict[weather] ? weather : 'calm'
   return { ...dict[key], icon: icons[key] }
 }
+
+// One decimal, with the comma where that is the custom.
+export const oneDecimal = (n, lang) => (['es', 'vi', 'pt', 'id'].includes(lang) ? n.toFixed(1).replace('.', ',') : n.toFixed(1))
 
 export function formatNumber(n, lang = 'en') {
   return n.toLocaleString(LOCALE[normalizeLang(lang)])

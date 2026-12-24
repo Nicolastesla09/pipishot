@@ -7,6 +7,7 @@ import { SILENT, seeded } from '../src/silent.js'
 import { DARE_MAX, openDare, packLog, readDare, sealDare, unpackLog, validId } from '../src/dare.js'
 import { compareNights, dareLink, dareOf, dareRef, fetchDare, nightOf, publishDare, rivalOf, settleDare } from '../src/challenge.js'
 import { REPLAY_TEXT } from '../src/replay-i18n.js'
+import { LANGS } from '../src/i18n.js'
 import { MOMENTS } from '../src/moments.js'
 import worker from '../worker/index.js'
 import { KEEP_MS, PER_HOUR } from '../worker/challenge.js'
@@ -192,7 +193,7 @@ test('a dare that never fires is over with the clock, not never', () => {
 test('the replay and challenge words exist in every language, for every moment', () => {
   const keys = Object.keys(REPLAY_TEXT.en).sort()
   for (const kind of Object.keys(MOMENTS)) assert.ok(keys.includes(kind), kind)
-  for (const lang of ['es', 'zh']) {
+  for (const lang of LANGS) {
     assert.deepEqual(Object.keys(REPLAY_TEXT[lang]).sort(), keys, lang)
     for (const key of keys)
       assert.deepEqual((REPLAY_TEXT[lang][key].match(/\{\w+\}/g) || []).sort(), (REPLAY_TEXT.en[key].match(/\{\w+\}/g) || []).sort(), lang + ' ' + key)

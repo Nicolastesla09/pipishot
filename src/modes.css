@@ -1,0 +1,457 @@
+/* ---- Outside the campaign: the daily puzzle and the other modes ------------------------------ */
+body.trial #srBadge,
+body.trial #ranking {
+  display: none;
+}
+body.trial #runBadge {
+  max-width: 46vw;
+}
+/* A stage's name takes two short lines on a phone rather than run under the logo. */
+@media (max-width: 480px) {
+  body.trial #runBadge {
+    max-width: calc(100vw - 246px);
+    padding-inline: 0;
+  }
+  body.trial #runBadge > i {
+    display: none;
+  }
+  body.trial #runBadge #runScore {
+    font-size: 10.5px;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+#realityBanner.rule {
+  animation-duration: 6s;
+  max-width: min(94vw, 560px);
+}
+#realityBanner.rule b {
+  flex-basis: 100%;
+}
+#realityBanner.rule span {
+  text-wrap: balance;
+}
+#realityBanner.rule span::before,
+#realityBanner.rule em {
+  content: none;
+  display: none;
+}
+body.trial #runScore {
+  /* Room for the marks over Vietnamese and Portuguese capitals. */
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The special stage's own sign: what is about to happen, and how far along it is. */
+#sign {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  overflow: hidden;
+  padding: 0.36em 0.8em;
+  border-radius: 99px;
+  background: var(--glass);
+  border: var(--outline);
+  box-shadow: var(--shadow);
+  font-size: clamp(12.5px, 1.05vw, 17px);
+  font-weight: 900;
+  white-space: nowrap;
+}
+#sign[hidden] {
+  display: none;
+}
+#sign > i {
+  display: flex;
+  width: 1.25em;
+}
+#sign > i,
+#sign > span {
+  position: relative;
+}
+#sign em {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: #ffffff2b;
+}
+#sign[data-state='warn'] {
+  color: #201503;
+  background: #ffc53de8;
+}
+#sign[data-state='on'] {
+  color: #fff;
+  background: #a93423f0;
+}
+/* The open bar takes the place of the pockets. */
+body.open-bar #drink,
+body.open-bar #support {
+  display: none;
+}
+body.open-bar .hints {
+  display: none;
+}
+#bar {
+  display: flex;
+  gap: 5px;
+  pointer-events: auto;
+}
+#bar[hidden] {
+  display: none;
+}
+#bar button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  flex: none;
+  width: 62px;
+  min-height: 48px;
+  padding: 3px 2px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--drink-color) 55%, #0b2430);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--drink-color) 26%, #0b2430), #082232);
+  color: var(--drink-color);
+}
+#bar button.on {
+  border-color: var(--drink-color);
+  box-shadow: 0 0 0 1px var(--drink-color);
+}
+#bar em {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: var(--drink-color);
+  opacity: 0.34;
+}
+#bar svg {
+  position: relative;
+  width: 21px;
+  height: 21px;
+}
+#bar span {
+  position: relative;
+  max-width: 100%;
+  color: #eef7f9;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #bar button.ending em {
+    animation: ending 0.35s steps(2) infinite;
+  }
+  @keyframes ending {
+    50% {
+      opacity: 0.08;
+    }
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  body.open-bar .meters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #bar {
+    margin-inline: -4px;
+    padding: 2px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+}
+@media (max-width: 1100px) and (orientation: landscape) {
+  #bar button {
+    width: clamp(46px, 6.1vw, 62px);
+    min-height: 44px;
+  }
+  #bar span {
+    font-size: 8.5px;
+  }
+  body.open-bar .liquid {
+    width: 7vw;
+  }
+}
+.drink-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+.drink-list dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 900;
+}
+.drink-list dt svg {
+  width: 18px;
+  height: 18px;
+  color: var(--drink-color);
+}
+.drink-list dt small {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.drink-list dd {
+  margin: 1px 0 0 24px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #cfe3e8;
+}
+.hub-day.hub-bar {
+  border-color: #b08a2e;
+  background: #241c0a;
+}
+/* The language, under a result too. */
+.result-lang {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 12px;
+}
+.result-lang .lang-btn {
+  width: auto;
+  min-height: 44px;
+  padding: 0 14px;
+}
+/* One funny title for a turn. */
+dialog .badge-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  margin: 8px auto 0;
+  padding: 4px 14px 4px 7px;
+  border-radius: 99px;
+  border: 1.5px solid #ffd45c;
+  background: #0a1d24;
+  text-align: left;
+  line-height: 1.2;
+}
+.badge-row svg {
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.badge-row b {
+  display: block;
+  color: #ffd45c;
+  font-size: 14px;
+  font-weight: 900;
+}
+.badge-row small {
+  display: block;
+  color: #cfe3e8;
+  font-size: 12px;
+  font-weight: 600;
+}
+.gate-modes {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  color: #cfe9ee;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.menu-3am.menu-modes {
+  margin-top: 0;
+  border-color: #d9a441;
+  background: linear-gradient(160deg, #56401a, #241a0a);
+  color: #fff1d6;
+}
+.menu-3am.menu-modes b {
+  flex: 1 1 45%;
+  color: #ffd45c;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.menu-3am.menu-modes span {
+  flex: 1 1 55%;
+}
+.hub-day {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid #5ba0aa;
+  background: #0c2229;
+}
+.hub-day > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hub-day h3,
+.hub-day h4 {
+  margin: 0;
+}
+.hub-day h3 {
+  font-size: 19px;
+  font-weight: 900;
+  color: #ffd45c;
+}
+.hub-day h4 {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #9fc3c9;
+}
+dialog .hub-day p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.hub-day .pips {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+}
+.pips span {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.pips i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #ffd45c;
+}
+.pips i.won {
+  background: #8ee0c4;
+  border-color: #8ee0c4;
+}
+.pips i.lost {
+  background: #5c6b70;
+  border-color: #5c6b70;
+}
+dialog .hub-day p.hub-note {
+  font-size: 12px;
+  color: #a9cbd1;
+}
+.hub-past {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.hub-past button {
+  display: grid;
+  gap: 1px;
+  min-height: 46px;
+  padding: 5px 4px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.hub-past small {
+  font-size: 11.5px;
+  opacity: 0.8;
+}
+.hub-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.menu-col h4.hub-head {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffd98a;
+}
+.hub-list button {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 66px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+.hub-list b {
+  font-weight: 900;
+}
+.hub-list span {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.hub-list small {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffd98a;
+}
+.hub-list .done small {
+  color: #8ee0c4;
+}
+.hub-day.hub-run {
+  border-color: #c9704e;
+  background: #2a140d;
+}
+.hearts {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: -3px;
+  color: #ff6a5a;
+}
+.hearts svg {
+  width: 17px;
+  height: 17px;
+}
+.hearts svg.gone {
+  color: #6b5a57;
+}
+/* Titles here are longer than "Paused": they end before the close button, on two lines if need be. */
+dialog[data-mode='pause'][data-screen] .menu-head h2 {
+  padding-right: 52px;
+}
+dialog[data-screen='modes'] .menu-head h2,
+body.trial dialog[data-screen='pause'] .menu-head h2 {
+  font-size: clamp(17px, 5.6vw, 26px);
+  line-height: 1.1;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  dialog[data-screen='modes'] .menu-head h2,
+  body.trial dialog[data-screen='pause'] .menu-head h2 {
+    font-size: 21px;
+  }
+  /* More buttons than a campaign card: they scroll with it instead of covering the numbers. */
+  dialog[data-mode='result'] .trial-card .result-actions {
+    position: static;
+  }
+}
+dialog[data-mode='result'] .trial-card p.trial-name {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffd98a;
+}
+dialog[data-mode='result'] .trial-card p.need,
+dialog[data-mode='result'] .trial-card p.day-row {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.trial-card .result-actions .secondary {
+  margin-top: 10px;
+}
+.trial-card .share-toast {
+  min-height: 18px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  text-align: center;
+}

@@ -6,7 +6,7 @@ import { URINALS, BOSS_LAYOUTS, ENDLESS_HOLE, scene, porcelain } from '../src/ur
 import { bossTremble, bossSchedule, TREMBLE_CALM, TREMBLE_WATCHED } from '../src/boss.js'
 import { CHATTER } from '../src/character.js'
 import { createPicker } from '../src/picker.js'
-import { UI as STRINGS, t } from '../src/i18n.js'
+import { UI as STRINGS, LANGS, t } from '../src/i18n.js'
 import { Game } from '../src/game.js'
 import { play } from './bot.js'
 import { hitWindow } from './window.js'
@@ -195,7 +195,7 @@ test('the run ends at 25 seconds', () => {
 })
 
 test('the boss asks every question once before any comes round again, in every language', () => {
-  for (const lang of ['en', 'es', 'zh']) {
+  for (const lang of LANGS) {
     const all = CHATTER[lang].bossAsk
     assert.ok(all.length >= 20 && new Set(all).size === all.length, `${lang}: ${all.length}`)
     let seed = 9
@@ -212,9 +212,9 @@ test('the boss asks every question once before any comes round again, in every l
   assert.ok(g.ask.until > g.time)
 })
 
-test('the new words exist in all three languages and never say physics', () => {
+test('the new words exist in every language and never say physics', () => {
   const keys = ['bossProTitle', 'bossProMode', 'soClose', 'bossNote']
-  for (const lang of ['en', 'es', 'zh']) {
+  for (const lang of LANGS) {
     for (const key of keys) {
       assert.ok(STRINGS[lang][key], `${lang}.${key}`)
       assert.equal(t(lang, key), STRINGS[lang][key])

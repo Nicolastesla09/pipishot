@@ -1,9 +1,16 @@
 // Words for the replay, the clip and the ghost challenge. Unknown languages fall back to English.
+import { part } from './lang/index.js'
+
 const TEXT = {
   en: {
     house: 'THE HOUSE IS UP', oneDrop: 'ONE DROP SHORT', friendly: 'FRIENDLY FIRE', review: 'PERFORMANCE REVIEW',
+    soaked: 'TOILET REVENGE', slip: 'VICTIM OF HIS OWN SUCCESS', gush: 'THE DAM HAS BURST',
     light: 'WHO LEFT THE LIGHT ON?', professor: 'PHYSICS PROFESSOR', ninja: 'MIDNIGHT NINJA', clean: 'NOTHING BUT BOWL',
     short: 'GRAVITY WINS',
+    b_ceo: 'CEO of Missing', bw_ceo: '0% in the bowl. Bold strategy.', b_selfService: 'Self Service', bw_selfService: 'Mostly on himself.',
+    b_ninja: 'Midnight Ninja', bw_ninja: 'Done, and the light never came on.', b_employee: 'Employee of the Month', bw_employee: 'The boss never caught him at it.',
+    b_victim: 'Victim of My Own Success', bw_victim: 'Slipped in his own puddle.', b_drunkenMaster: 'Drunken Master', bw_drunkenMaster: 'Cleared it while swaying.',
+    b_sahara: 'Sahara Survivor', bw_sahara: 'A whole tank gone, and the bowl is dry.', b_professor: 'Professor of Physics', bw_professor: 'In off two bounces or more.',
     factNoise: 'Noise {n} / 100', factAcc: '{acc}% in the bowl', factBounce: '{n} bounces',
     watch: 'Replay', save: 'Save clip', title: 'Replay', again: 'Watch again', back: 'Back', cancel: 'Stop recording',
     recording: 'Recording…', ready: 'Your clip is ready.', readyStill: 'This browser cannot record video. Here is the moment as a picture.',
@@ -29,8 +36,13 @@ const TEXT = {
   },
   es: {
     house: 'TODA LA CASA EN PIE', oneDrop: 'POR UNA GOTA', friendly: 'FUEGO AMIGO', review: 'EVALUACIÓN DE DESEMPEÑO',
+    soaked: 'LA VENGANZA DEL VÁTER', slip: 'VÍCTIMA DE SU PROPIO ÉXITO', gush: 'SE ROMPIÓ LA PRESA',
     light: '¿QUIÉN ENCENDIÓ LA LUZ?', professor: 'DOCTOR EN FÍSICA', ninja: 'NINJA DE MEDIANOCHE', clean: 'DIRECTO A LA TAZA',
     short: 'GANA LA GRAVEDAD',
+    b_ceo: 'CEO del Fallo', bw_ceo: '0% en la taza. Estrategia audaz.', b_selfService: 'Autoservicio', bw_selfService: 'Casi todo le cayó encima.',
+    b_ninja: 'Ninja de Medianoche', bw_ninja: 'Terminó y la luz no se encendió.', b_employee: 'Empleado del Mes', bw_employee: 'El jefe no lo pilló ni una vez.',
+    b_victim: 'Víctima de mi Propio Éxito', bw_victim: 'Resbaló en su propio charco.', b_drunkenMaster: 'Maestro Borracho', bw_drunkenMaster: 'Lo superó tambaleándose.',
+    b_sahara: 'Superviviente del Sáhara', bw_sahara: 'Un depósito entero y la taza sigue seca.', b_professor: 'Catedrático de Física', bw_professor: 'Dentro tras dos rebotes o más.',
     factNoise: 'Ruido {n} / 100', factAcc: '{acc}% en la taza', factBounce: '{n} rebotes',
     watch: 'Repetición', save: 'Guardar clip', title: 'Repetición', again: 'Ver otra vez', back: 'Volver', cancel: 'Parar grabación',
     recording: 'Grabando…', ready: 'Tu clip está listo.', readyStill: 'Este navegador no puede grabar vídeo. Aquí tienes el momento en una imagen.',
@@ -56,8 +68,13 @@ const TEXT = {
   },
   zh: {
     house: '全家都醒了', oneDrop: '就差一滴', friendly: '误伤自己', review: '绩效面谈',
+    soaked: '马桶的复仇', slip: '自作自受', gush: '决堤了',
     light: '谁开的灯？', professor: '物理学教授', ninja: '午夜忍者', clean: '空心入桶',
     short: '地心引力赢了',
+    b_ceo: '脱靶总裁', bw_ceo: '进桶 0%，战略很大胆。', b_selfService: '自助服务', bw_selfService: '大部分浇在自己身上。',
+    b_ninja: '午夜忍者', bw_ninja: '办完了，灯都没亮。', b_employee: '本月最佳员工', bw_employee: '老板一次也没抓到。',
+    b_victim: '被自己成就绊倒的人', bw_victim: '在自己的水洼里滑倒。', b_drunkenMaster: '醉拳宗师', bw_drunkenMaster: '晃着也能过关。',
+    b_sahara: '撒哈拉幸存者', bw_sahara: '一整箱水没了，马桶还是干的。', b_professor: '物理学教授', bw_professor: '弹了两次以上才进。',
     factNoise: '噪音 {n} / 100', factAcc: '进桶 {acc}%', factBounce: '反弹 {n} 次',
     watch: '回放', save: '保存短片', title: '回放', again: '再看一遍', back: '返回', cancel: '停止录制',
     recording: '录制中…', ready: '短片做好了。', readyStill: '这个浏览器不能录制视频，已改为保存这一刻的图片。',
@@ -82,7 +99,7 @@ const TEXT = {
     seconds: '{n} 秒',
   },
 }
-export const REPLAY_TEXT = TEXT
+export const REPLAY_TEXT = Object.assign(TEXT, part('replay'))
 
 export function rt(lang, key, vars = {}) {
   const text = (TEXT[lang] || TEXT.en)[key] ?? TEXT.en[key] ?? key

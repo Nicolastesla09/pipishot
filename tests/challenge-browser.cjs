@@ -234,7 +234,7 @@ async function sizes(browser) {
 }
 
 ;(async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/chromium' })
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync) })
   const all = { duel, trouble, sizes }
   try {
     for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) await all[name](browser)

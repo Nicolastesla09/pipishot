@@ -480,6 +480,8 @@ h1 {
   padding: 5px;
   list-style: none;
   text-align: left;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 16px;
   border: var(--outline);
   border-top-color: rgba(217, 180, 74, 0.58);
@@ -4443,8 +4445,14 @@ dialog .big.guest-cta {
 
 /* Chinese: tracking tuned for Latin capitals only spreads CJK glyphs apart. */
 :lang(zh-CN),
-:lang(zh-CN) * {
+:lang(zh-CN) *,
+:lang(ja),
+:lang(ja) * {
   letter-spacing: normal !important;
+}
+/* Japanese has its own shapes for characters it shares with Chinese. */
+:lang(ja) {
+  font-family: 'Be Vietnam Pro', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
 }
 .idle-line {
   margin: 0;

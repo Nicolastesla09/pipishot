@@ -23,6 +23,7 @@ import { gradeMood, drawMood, shadeAlpha } from './moods.js'
 import { drawPests } from './pests.js'
 import { quakeState, lidState, gloomAlpha } from './hazards.js'
 import { shakeOffset, drawLid, drawGhost, drawQuakeProps, paintGloom } from './hazardart.js'
+import { drawCabin, drawSpecialsBack, drawSpecialsFront } from './trialart.js'
 import { drawSilentRoom, drawSilentFront, drawSilentBowl, drawGuide, silentSpan, SILENT_HEIGHT } from './silentart.js'
 
 const canvas = document.querySelector('#scene')
@@ -224,6 +225,7 @@ function realMetrics(g) {
   return { w, h, ground, sx, sy, u: sy, X, Y }
 }
 
+const stageBase = () => [baseX, baseY]
 // Boss stages: the whole men's room, with the door in the middle. A near miss pushes in on the drain,
 // never so far that the painted room would show its edge.
 function urinalMetrics(g) {
@@ -231,6 +233,9 @@ function urinalMetrics(g) {
   const left = room.wallLeft - 0.15,
     right = room.wallRight + 0.15,
     peak = 2.34
+  // A trial's men's room keeps one scale both ways too.
+  const even = Math.min(w / (right - left), (roomAbove - reserve) / peak)
+  const [baseX, baseY] = g.level.fixed ? [even, even] : stageBase()
   const fit = clamp(Math.min(w / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
   nearBlend = g.motion ? nearBlend + ((g.slowmo ? 1 : 0) - nearBlend) * 0.14 : 0
   if (nearBlend < 0.001) nearBlend = 0
@@ -276,8 +281,19 @@ function silentMetrics(g) {
   return { w, h, ground, sx: s, sy: s, u: s, X, Y }
 }
 
+// A trial's room, seen whole at one scale both ways, for the same reason. `view`: [left, right, height].
+function fixedMetrics(g) {
+  const [left, right, height] = g.level.view
+  const s = Math.min(w / (right - left), (roomAbove - reserve) / height) * framing()
+  zoom = framing()
+  const X = (x) => w * 0.5 + (x - (left + right) / 2) * s,
+    Y = (y) => ground - y * s
+  return { w, h, ground, sx: s, sy: s, u: s, X, Y }
+}
+
 function metrics(g) {
   if (g.level.silent) return silentMetrics(g)
+  if (g.level.fixed && !g.level.urinal) return fixedMetrics(g)
   if (g.level.urinal) return urinalMetrics(g)
   if (g.level.reality) return realMetrics(g)
   // Static camera framing based strictly on stage geometry so dragging sliders
@@ -973,7 +989,7 @@ export function draw(g) {
   if (moved || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather || paintedMood !== g.level.mood)
     changeRoom(g.level.room, g.level)
   if (!studio) {
-    g.aspect = g.level.silent ? 1 : baseY / baseX
+    g.aspect = g.level.silent || g.level.fixed ? 1 : baseY / baseX
     g.level.scale = bowlScale(g.aspect) * (g.level.widen || 1)
   } else if (studio.aspect !== g.aspect) {
     studio.aspect = g.aspect
@@ -996,6 +1012,11 @@ export function draw(g) {
       !level.rope &&
       !level.drunk &&
       !level.quake &&
+      !level.stagger &&
+      !level.shake &&
+      !level.brew &&
+      !level.events &&
+      !level.bidet &&
       !level.lid &&
       level.tremble == null &&
       !w.swayAmp &&
@@ -1039,6 +1060,7 @@ export function draw(g) {
   if (moodShade && level.mood === 'horror') moodShade.style.opacity = level.urinal ? '0' : shadeAlpha(level.mood, g.time, g.motion).toFixed(2)
   drawMood(c, m, g)
   if (!g.silent) sunlight(b, m, t, level.room, level)
+  if (level.cabin) drawCabin(b, m)
   floorWater(b, m, g)
   if (g.silent) drawSilentRoom(b, m, g)
   // On elevated rooms the final fade cuts back to the wire under cover.
@@ -1055,6 +1077,7 @@ export function draw(g) {
   else if (fixture) drawFixtureBack(m, g, fixture, tx, t)
   else drawBowl(m, g, t, tx, lift)
   if (g.silent) drawSilentBowl(b, m, g, tx)
+  if (g.trial?.rule) drawSpecialsBack(b, m, g, t)
   if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
   if (!g.mop) drawDog(b, m, g, t)
   drawBoss(b, m, g)
@@ -1070,12 +1093,13 @@ export function draw(g) {
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }
-  if (ghost && g.silent && !studio) drawGhostStream(m)
+  if (ghost && (g.silent || g.trial) && !studio) drawGhostStream(m)
   stream(b, m, g, fixture && (() => {
     films(b, m, g)
     drawFixtureFront(m, g, fixture, tx, t)
   }))
   if (!fixture && g.films.length) films(b, m, g)
+  if (g.trial?.rule) drawSpecialsFront(b, m, g, t)
   if (g.trickPop && g.time < g.trickPop.until && g.motion) {
     const tp = g.trickPop
     const life = clamp((g.time - tp.started) / (tp.until - tp.started), 0, 1)

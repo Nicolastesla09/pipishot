@@ -37,6 +37,7 @@ export class Player {
     } else if (code === 't') g.tap(!!a)
     else if (code === 'x') g.interruptStream()
     else if (code === 'd') g.drink()
+    else if (code === 'k') g.serve(a)
     else if (code === 's') g.useSupport()
     else if (code === 'm') g.mopPress()
     else if (code === 'e') g.endMop()

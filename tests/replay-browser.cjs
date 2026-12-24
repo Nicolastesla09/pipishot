@@ -216,7 +216,7 @@ async function sizes(browser) {
 }
 
 ;(async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync),
     args: ['--autoplay-policy=no-user-gesture-required'] })
   const all = { scenes, clip, fallback, sizes }
   try {

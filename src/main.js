@@ -8,6 +8,20 @@ import { cardFile, copyText, downloadFile, gameLink, shareText } from './share.j
 import { dareLink, dareOf, dareRef, fetchDare, nightOf, publishDare, rivalOf } from './challenge.js'
 import { Theatre } from './clip.js'
 import { rt } from './replay-i18n.js'
+import { modesDialog, trialCard, trialGoal, trialName, trialPause, trialShort } from './modes.js'
+import { tt } from './trial-i18n.js'
+import { openDuel } from './duelplay.js'
+import { duo } from './duo-i18n.js'
+import { bothDone, newPass, swapTurns, takeTurn, whoPlays } from './pass.js'
+import { handCard, passPick, passResult, player } from './duocards.js'
+import { cleanRoom, hearRival, rivalMay, Room, roomLink, roomRef } from './online.js'
+import { roomCard, roomResult } from './roomcards.js'
+import { activeBrews, BREWS, DRINK_IDS } from './bar.js'
+import { keepBest, loadProgress, openStage, saveProgress, settleStage, startRun } from './progress.js'
+import { signOf } from './specials.js'
+import { dayAfter, dayCode, dayOf, runCode, runStage, trialOf, trialResult } from './trial.js'
+import { beginTry, bestOf, dailyText, loadBook, saveBook, settleTry, streakOf, TRIES, triesLeft, triesOf } from './daily.js'
+import { dayKey } from './reality.js'
 import { Sounds } from './audio.js'
 import {
   career,
@@ -41,7 +55,9 @@ import { pickChatter } from './character.js'
 import { langMenu } from './langmenu.js'
 import { preload, sceneNames } from './scenes.js'
 import { starterLevel, finishStarter, STARTER_STAGES, STARTER_DONE, COACH_SECONDS } from './starter.js'
-import { detectLang, normalizeLang, t, weatherMeta, formatNumber, fixtureName } from './i18n.js'
+import { detectLang, normalizeLang, t, weatherMeta, formatNumber, oneDecimal, fixtureName, HTML_LANG } from './i18n.js'
+import { part } from './lang/index.js'
+import { setFont } from './fonts.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -84,14 +100,37 @@ let lang = stored?.lang ? normalizeLang(stored.lang) : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
 // Per-stage bookkeeping for skill rating: aim supports at stage start and whether it is a retry.
 let stage = { supports0: 0, retried: false }
-// The campaign stage set aside, untouched, while he plays 3 AM. Null when 3 AM was opened by link.
-let silentHome = null
-const silentLink = new URLSearchParams(location.search).get('mode') === '3am'
+// The campaign stage set aside, untouched, while he plays something else. Null when that was opened by link.
+let home = null
+// Playing outside the campaign: 3 AM, or a trial (the daily puzzle and the other modes).
+const NIGHT = '3am'
+const apart = () => !!(game?.silent || game?.trial)
+// What the address asks for: a code to play at once, or null.
+function linkedMode() {
+  const query = new URLSearchParams(location.search)
+  if (query.get('mode') === NIGHT) return NIGHT
+  if (query.get('mode') === 'daily') return dayCode(dayKey())
+  const code = query.get('play')
+  // A puzzle of a day still to come stays shut.
+  return trialOf(code) && !(dayOf(code) > dayKey()) ? code : null
+}
+const linked = linkedMode()
+// The daily puzzle: his book, and the go under way ({ day, n }, n < 0 in practice), if water has flowed.
+let book = loadBook(),
+  go = null
+// The special stages: best scores and the gauntlet. `inRun` is null outside it, else { state, n, hearts }.
+const progress = loadProgress()
+let inRun = null
 // The run he has been dared to beat: { dare, night }, where the link came from, and its ghost.
 let dare = null,
   dareFrom = null,
   rival = null,
   met = { state: 'loading' },
+  pass = null, // two people taking turns on this device (src/pass.js)
+  room = null, // two people on two devices (src/online.js) ...
+  roomRound = 0, // ... and the round of it that is on screen
+  roomView = {}, // what its card shows beside the room itself: { busy, error, code, seconds }
+  roomTimer = 0,
   ghostOn = true,
   made = null // the link made from the last turn: { game, state, link }
 let attemptDirty = false,
@@ -129,7 +168,8 @@ function updateSrBadge() {
 function applyLangUI() {
   hudLang.sync(lang)
   updateSrBadge()
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
+  document.documentElement.lang = HTML_LANG[lang]
+  setFont(lang)
   document.title = t(lang, 'pageTitle')
   $('field').setAttribute('aria-label', t(lang, 'fieldAria'))
   $('scene').setAttribute('aria-label', t(lang, 'sceneAria'))
@@ -173,6 +213,7 @@ function applyLangUI() {
   $('skipStarter').hidden = game?.starter === undefined || data.starter === STARTER_DONE
   $('notice').classList.toggle('coach', game?.starter !== undefined)
   document.body.classList.toggle('silent', !!game?.silent)
+  document.body.classList.toggle('trial', !!game?.trial)
   $('noise').hidden = !game?.silent
   $('noiseLabel').textContent = t(lang, 'noiseLabel')
   if (game?.silent) {
@@ -184,6 +225,13 @@ function applyLangUI() {
     // The guidance is painted in the room; screen readers get it from the play field.
     $('scene').setAttribute('aria-label', t(lang, 'silentGuide'))
     if (game.noticeEnd === undefined) $('notice').textContent = ''
+  } else if (game?.trial) {
+    const name = pass ? player(lang, whoPlays(pass)) : trialShort(game.code, lang)
+    $('runScore').textContent = name
+    $('runStreak').hidden = true
+    $('runBadge').setAttribute('aria-label', name)
+    $('angle').setAttribute('aria-valuetext', t(lang, 'angleUnit', { n: game.angle }))
+    $('power').setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: game.power }))
   } else if (game?.starter !== undefined) {
     const pill = t(lang, 'starterPill', { n: game.starter + 1 })
     $('runScore').textContent = pill
@@ -247,6 +295,9 @@ function setLanguage(next) {
     updateEnvHUD(true)
     lastClock = null
     updateHUD()
+    // A rule or a drink that is still up says itself again.
+    const banner = $('realityBanner')
+    if (!banner.hidden && banner.classList.contains('rule')) sayRule()
     if (currentDialog) show(currentDialog, true)
     draw(game)
   }
@@ -324,6 +375,7 @@ function updateHUD() {
     lastBottles = game.bottles
   }
   if (game.silent) updateNoise()
+  updateBar()
   updateRival()
   const supActive = game.supportActive
   if (game.supports !== lastSupports || supActive !== lastSupportActive) {
@@ -371,12 +423,14 @@ function updateNoise() {
   el.querySelector('.fill').style.width = n + '%'
   el.classList.toggle('lit', game.silent.lit)
 }
-// The ghost's own noise: a number on its button and a mark on the meter.
+// The ghost's own noise: a number on its button and a mark on the meter. In a trial, its percentage.
 let lastRival = ''
 function updateRival() {
-  const on = !!rival && !!game.silent
+  const on = !!rival && apart()
   const s = on && rival.game.silent
-  const key = on ? [Math.round(s.noise), s.outcome, ghostOn, lang].join() : ''
+  const n = !on ? 0 : s ? Math.round(s.outcome ? s.peak : s.noise) : rival.game.accuracy
+  const end = !on ? '' : s ? s.outcome && (s.outcome === 'win' ? 'won' : 'lost') : rival.game.rating ? 'won' : rival.game.ended ? 'lost' : ''
+  const key = on ? [n, end, ghostOn, lang].join() : ''
   if (key === lastRival) return
   lastRival = key
   document.body.classList.toggle('dared', on)
@@ -384,9 +438,8 @@ function updateRival() {
   const mark = $('noise').querySelector('em')
   mark.hidden = !on || !ghostOn
   if (!on) return
-  const n = Math.round(s.outcome ? s.peak : s.noise)
   mark.style.left = n + '%'
-  $('rival').querySelector('span').textContent = n + (s.outcome === 'win' ? ' \u2713' : s.outcome ? ' \u2717' : '')
+  $('rival').querySelector('span').textContent = n + (s ? '' : '%') + (end === 'won' ? ' \u2713' : end ? ' \u2717' : '')
   $('rival').setAttribute('aria-pressed', ghostOn)
   $('rival').setAttribute('aria-label', rt(lang, 'ghostShow'))
   $('rival').title = rt(lang, 'ghostShow')
@@ -395,7 +448,7 @@ function toggleGhost() {
   ghostOn = !ghostOn
   setGhost(ghostOn ? rival?.game : null)
   updateRival()
-  if (currentDialog === 'met') show('met', true)
+  if (currentDialog === 'met' || currentDialog === 'hand') show(currentDialog, true)
   else draw(game)
 }
 
@@ -438,7 +491,7 @@ function updateStageHUD() {
     $('wcIcon').innerHTML = state === 'clear' ? '✓' : icon('lock')
     const status = $('wcStatus')
     status.textContent = state === 'inactive' ? '' : signText
-    status.title = state === 'wait' ? t(lang, block) : ''
+    status.title = state === 'wait' ? (block === 'soakWait' ? tt(lang, block) : t(lang, block)) : ''
     lastWc = wcKey
   }
   const clockEl = $('clock')
@@ -478,7 +531,7 @@ function pressMop() {
 }
 
 function triggerSupport() {
-  if (game.silent || paused || game.ended || game.spent === TANK) return
+  if (game.bar || game.silent || paused || game.ended || game.spent === TANK) return
   const used = game.useSupport()
   const notice = $('notice')
   notice.textContent = used
@@ -496,10 +549,58 @@ function triggerSupport() {
   draw(game)
 }
 
+// The open bar: one button for each drink. A working drink's button empties as its time runs out.
+let lastBar = ''
+function updateBar() {
+  const el = $('bar')
+  if (el.hidden !== !game.bar) {
+    el.hidden = !game.bar
+    document.body.classList.toggle('open-bar', !!game.bar)
+  }
+  if (!game.bar) return
+  if (el.dataset.lang !== lang) {
+    el.dataset.lang = lang
+    el.setAttribute('aria-label', tt(lang, 'name_free'))
+    el.innerHTML = DRINK_IDS.map((id, i) => {
+      const label = tt(lang, 'd_' + id) + ': ' + tt(lang, 'e_' + id)
+      return '<button type="button" class="stepped" data-brew="' + id + '" style="--drink-color:' + BREWS[id].color + '" title="' + label + '" aria-label="' + label +
+        '" aria-keyshortcuts="' + ((i + 1) % 10) + '"><em aria-hidden="true"></em>' + icon('d_' + id) + '<span>' + tt(lang, 'd_' + id) + '</span></button>'
+    }).join('')
+    lastBar = ''
+  }
+  const list = activeBrews(game.level, game.time)
+  const key = list.map((it) => it.id + Math.ceil((it.until - game.time) * 5)).join()
+  if (key === lastBar) return
+  lastBar = key
+  for (const button of el.children) {
+    const it = list.find((it) => it.id === button.dataset.brew)
+    const left = it ? (it.until - game.time) / (it.until - it.from) : 0
+    button.classList.toggle('on', !!it)
+    button.classList.toggle('ending', !!it && it.until - game.time < 1.5)
+    button.firstChild.style.transform = 'scaleX(' + left.toFixed(3) + ')'
+  }
+}
+function serve(id) {
+  if (paused || !game.bar) return
+  const drink = game.serve(id)
+  if (!drink) return
+  // The mystery bottle says at once what was in it.
+  const pair = activeBrews(game.level, game.time).map((it) => it.id)
+  const kick = pair.includes('coffee') && pair.includes('energy')
+  ruleBanner(() => {
+    const name = tt(lang, 'd_' + drink.id)
+    const extra = (kick ? ' ' + tt(lang, 'kickback') : '') + (drink.out ? ' ' + tt(lang, 'pushedOut', { name: tt(lang, 'd_' + drink.out) }) : '')
+    return [tt(lang, 'e_' + drink.id) + extra, drink.secret ? tt(lang, 'itWas', { name }) : name]
+  }, 3500)
+  if (game.motion) $('tank').animate?.([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], { duration: 450 })
+  updateHUD()
+  draw(game)
+}
+
 function drink() {
-  if (game.silent || paused || game.ended || game.spent === TANK) return
+  if (game.bar || game.silent || paused || game.ended || game.spent === TANK) return
   const used = game.drink()
-  if (used && game.starter === undefined) {
+  if (used && game.starter === undefined && !game.trial) {
     setBottles(data.run, game.bottleTypes)
     save()
   }
@@ -570,7 +671,7 @@ function updateEnvHUD(force = false) {
 
 // Numbers on screen are SI, from the single unit system in units.js.
 const THIN = '\u2009'
-const decimal = (n) => (lang === 'es' ? n.toFixed(1).replace('.', ',') : n.toFixed(1))
+const decimal = (n) => oneDecimal(n, lang)
 function chip(id, html, label) {
   const el = $(id)
   if (el.innerHTML === html && el.title === label) return
@@ -614,12 +715,38 @@ function updatePhysicsHUD(force = false) {
 
 // Reality Check and boss stages: a big banner before the stage. It never blocks input and leaves by itself.
 let bannerTimer = 0
+const RULE_MS = 6000
+// A trial says its rule in the same place: too much to read under the thumb on Fire.
+let ruleWords = null
+function sayRule() {
+  const [text, title = trialName(game.code, lang)] = ruleWords()
+  $('realityBanner').querySelector('b').textContent = title
+  $('realityBanner').querySelector('span').textContent = text
+}
+function ruleBanner(words, ms = RULE_MS) {
+  const el = $('realityBanner')
+  clearTimeout(bannerTimer)
+  el.classList.remove('boss', 'beside')
+  el.classList.add('rule')
+  ruleWords = words
+  sayRule()
+  el.style.animationDuration = ms + 'ms'
+  el.querySelector('em').textContent = ''
+  const under = Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom || 0))
+  el.style.top = Math.round(under + 4) + 'px'
+  el.style.maxWidth = ''
+  void el.offsetWidth // restart the animation
+  el.hidden = false
+  bannerTimer = setTimeout(() => (el.hidden = true), ms)
+}
 function realityBanner() {
   const el = $('realityBanner')
   clearTimeout(bannerTimer)
   el.hidden = true
-  if (!game.level.reality || game.mop || game.starter !== undefined) return
+  if (!game.level.reality || game.mop || game.starter !== undefined || game.trial) return
   const boss = !!game.level.boss
+  el.classList.remove('rule')
+  el.style.animationDuration = ''
   el.classList.toggle('boss', boss)
   const title = game.level.boss?.kind === 'visit' ? 'visitProTitle' : 'bossProTitle'
   el.querySelector('b').textContent = t(lang, boss ? title : 'realityCheck')
@@ -643,8 +770,25 @@ function realityBanner() {
   bannerTimer = setTimeout(() => (el.hidden = true), 2800)
 }
 
+let lastSign = ''
+function updateSign() {
+  const s = game.trial?.rule && !game.ended && !game.cleared ? signOf(game.level, game.time) : null
+  const key = s ? [s.key, Math.round(s.fill * 20), lang].join() : ''
+  if (key === lastSign) return
+  lastSign = key
+  const el = $('sign')
+  el.hidden = !s
+  if (!s) return
+  if (el.dataset.key !== s.key + lang) {
+    el.dataset.key = s.key + lang
+    el.dataset.state = s.state
+    el.innerHTML = '<em aria-hidden="true"></em><i>' + icon(s.icon) + '</i><span>' + tt(lang, 'sg_' + s.key) + '</span>'
+  }
+  el.querySelector('em').style.transform = 'scaleX(' + Math.round(s.fill * 20) / 20 + ')'
+}
 let lastQuake = null
 function updateQuakeHUD() {
+  updateSign()
   const q = game.level.quake
   const state = q ? quakeState(game.level, game.time) : null
   audio.rumble(state && !paused && !game.ended ? state.env : 0)
@@ -790,38 +934,49 @@ function present(startPaused) {
   }
 }
 
-// ---- 3 AM Silent Mode: its own game, which nothing in the career ever sees ------------------------
-// The address says 3 AM while it is played, so that a reload comes back here and settles nothing.
-function setModeURL(on) {
+// ---- 3 AM and the trials: games of their own, which nothing in the career ever sees ---------------
+// The address says what is played, so that a reload comes back here and settles nothing.
+const modeQuery = (code) => (code === NIGHT ? '?mode=' : '?play=') + code
+function setModeURL(code) {
   try {
     const url = new URL(location.href)
-    url.searchParams.delete('mode')
-    url.searchParams.delete('c')
+    for (const key of ['mode', 'play', 'c', 'room']) url.searchParams.delete(key)
     if (url.hash.startsWith('#c=')) url.hash = ''
+    // In a room, a reload leads back to it.
+    if (room?.id) {
+      url.searchParams.set('room', room.id)
+      code = null
+    }
     // A dare keeps its own address, so that a reload opens it again.
-    if (on && dare && dareFrom.id) url.searchParams.set('c', dareFrom.id)
-    else if (on && dare) url.hash = 'c=' + dareFrom.sealed
-    else if (on) url.searchParams.set('mode', '3am')
+    if (code && dare && dareFrom?.id) url.searchParams.set('c', dareFrom.id)
+    else if (code && dare && dareFrom) url.hash = 'c=' + dareFrom.sealed
+    else if (code) url.searchParams.set(code === NIGHT ? 'mode' : 'play', code)
     history.replaceState(history.state, '', url)
   } catch {}
 }
-function startSilent(startPaused = false) {
+function startApart(code, startPaused = false) {
+  leaveStage(code)
   disarmNewRun()
   guestOffer = null
+  go = null
   $('notice').textContent = ''
   stop()
   if (modal.open) modal.close()
   document.activeElement?.blur()
-  game = new Game(0, !matchMedia('(prefers-reduced-motion: reduce)').matches, null, { silent: true, lang })
+  const how = code === NIGHT ? { silent: true, lang } : { trial: code, lang }
+  game = new Game(0, !matchMedia('(prefers-reduced-motion: reduce)').matches, null, how)
   game.feedback = (event) => audio.play(event)
+  for (const name of sceneNames(game.level)) preload(name)
   // The ghost starts when he does, and plays by the step, never by the clock.
-  rival = dare && rivalOf(dare.dare, lang)
+  rival = roomOn() ? rivalOf({ mode: code, log: '' }, lang) : dare && rivalOf(dare.dare, lang)
+  if (roomOn()) hearRival(rival, room.state.them)
   setGhost(ghostOn && rival ? rival.game : null)
   present(startPaused)
 }
 // ---- Dares ----------------------------------------------------------------------------------------
 // A link to somebody's night. It is fetched, played through once to see how it ended, and shown with
-// the rules before anything starts. If it cannot be compared fairly, that is said, and 3 AM is there to practise.
+// the rules before anything starts. If it cannot be compared fairly, that is said, and the same room is
+// there to practise.
 async function openDare() {
   met = { state: 'loading' }
   show('met')
@@ -831,24 +986,26 @@ async function openDare() {
   track(got.error ? 'dare-' + got.error : 'dare-open')
   if (!got.error) {
     dare = got
-    startSilent(true)
+    startApart(got.dare.mode, true)
   }
-  met = { state: got.error || 'ready', night: got.night }
+  met = { state: got.error || 'ready', night: got.night, mode: got.dare?.mode || got.mode || NIGHT }
   show('met')
 }
 function practise() {
   dare = null
-  setModeURL(true)
-  startSilent()
+  setModeURL(met.mode)
+  startApart(met.mode)
 }
 const inviteText = () => {
   const night = nightOf(game)
+  if (game.trial)
+    return tt(lang, night.won ? 'dareWin' : 'dareLoss', { name: trialName(game.code, lang), score: formatNumber(night.score, lang), acc: night.acc })
   return rt(lang, night.won ? 'dareWin' : night.outcome === 'alarm' ? 'dareLoss' : 'dareShort', { n: night.peak, acc: night.acc })
 }
 const madeView = () => ({ state: made.state, invite: inviteText(), canShare: !!navigator.share })
 // One link per turn, made only when asked for.
 async function makeDare(again = false) {
-  if (!game.silent || !game.ended) return
+  if (!apart() || !game.ended) return
   const fresh = made?.game !== game || again
   if (fresh) made = { game, state: 'making' }
   show('dare')
@@ -870,31 +1027,251 @@ async function dareAction(name) {
 // For development: #log on localhost prints what a counter would count. Nothing is ever sent.
 const logging = ['localhost', '127.0.0.1'].includes(location.hostname) && location.hash === '#log'
 const track = (name) => logging && console.info('[pipi]', name)
-function enterSilent() {
-  if (!game.silent) {
+function enterApart(code) {
+  if (!apart()) {
     flushAttempt()
-    silentHome = { game, stage, lastToilet }
+    home = { game, stage, lastToilet }
   }
-  dare = null
-  setModeURL(true)
-  startSilent()
+  dare = pass = null
+  quitRoom()
+  leaveStage('')
+  setModeURL(code)
+  startApart(code)
+}
+// ---- Two players ----------------------------------------------------------------------------------
+// One keyboard, on a screen of its own over the hub. Nothing under it moves.
+function playDuel() {
+  quitRoom()
+  openDuel({
+    lang, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    sounds: { play: (name) => audio.play(name), flow: (power) => audio.flow(power), toggle: () => (audio.toggle(), save(), soundButton()), get on() { return audio.on } },
+    onClose: () => show('modes', true),
+  })
+}
+// Taking turns on one device. Nothing of it counts for the daily puzzle or the best scores: two people
+// share this browser.
+function passTurn() {
+  if (!apart()) {
+    flushAttempt()
+    home = { game, stage, lastToilet }
+  }
+  dare = pass.turns[0] || null
+  dareFrom = null
+  quitRoom()
+  leaveStage('')
+  setModeURL(null)
+  pass.on = true
+  startApart(pass.code)
+}
+const ruleOf = (code) => trialGoal(new Game(0, false, null, { trial: code, lang }), lang)
+function passAction(name) {
+  if (name === 'pass') return show('pass')
+  if (name === 'pass-go') return passTurn()
+  if (name === 'pass-over') {
+    pass.turns = []
+    pass.on = false
+  } else if (name === 'pass-swap') swapTurns(pass)
+  else if (trialOf(name.slice(5))) pass = newPass(name.slice(5))
+  show('hand')
+}
+// ---- A private room --------------------------------------------------------------------------------
+// The room answers every other second (src/online.js); this follows what it says.
+const roomOn = () => roomRound > 0 && room?.state?.round === roomRound
+const roomOver = () => roomOn() && room.state.over
+const roomScreen = () => {
+  clearTimeout(roomTimer)
+  delete roomView.seconds
+  show('room')
+}
+async function withRoom(act) {
+  room ||= new Room({ onChange: roomNews })
+  const mine = room
+  roomView = { busy: true, code: roomView.code }
+  show('room')
+  await act(room)
+  if (room !== mine) return
+  roomView.busy = false
+  roomView.error = room.error
+  if (room.id) setModeURL(null)
+  if (currentDialog === 'room') show('room', true)
+}
+function quitRoom() {
+  clearTimeout(roomTimer)
+  room?.leave()
+  room = null
+  roomRound = 0
+  roomView = {}
+  $('line').hidden = true
+}
+let roomSaid = ''
+function roomNews(r) {
+  if (r !== room || roomView.busy) return
+  const s = r.state
+  if (!s) {
+    // Closed under them, or never there.
+    roomRound = 0
+    roomView = { error: r.error }
+    setModeURL(null)
+    $('line').hidden = true
+    return roomScreen()
+  }
+  if (roomOn()) hearRival(rival, s.them)
+  if (s.round > roomRound && !s.over && !s.me.done) return roomCount()
+  $('line').hidden = !r.offline || !roomOn() || s.over
+  $('line').textContent = duo(lang, 'roomOffline')
+  $('rival').classList.toggle('away', !!s.them?.away)
+  // The round closed: from the waiting card, or over a turn that took too long.
+  if (roomOver() && r.shown !== roomRound) {
+    r.shown = roomRound
+    stop()
+    const { by } = r.results.at(-1)
+    audio.play(by < 0 ? 'lose' : by ? 'win' : 'star')
+    return show('result')
+  }
+  // Drawn again only for something new, so that nothing moves under a finger.
+  const said = [r.offline, s.round, s.next, s.left, s.me.ready, s.me.done, s.them?.ready, s.them?.away, s.them?.done, roomOn() && !s.over && Math.ceil((s.deadline - r.now) / 1000)].join()
+  if (said === roomSaid) return
+  roomSaid = said
+  if (currentDialog === 'room' || (currentDialog === 'result' && roomOver())) show(currentDialog, true)
+}
+// Both are ready: the start is a moment on the server's clock, the same for the two.
+function roomCount() {
+  clearTimeout(roomTimer)
+  const left = Math.ceil((room.state.startsAt - room.now) / 1000)
+  if (left <= 0) return roomStart()
+  if (roomView.seconds !== left) {
+    roomView.seconds = left
+    if (currentDialog !== 'room') show('room')
+    else show('room', true)
+    audio.play('click')
+  }
+  roomTimer = setTimeout(() => room?.state && roomCount(), 100)
+}
+function roomStart() {
+  delete roomView.seconds
+  const { round, mode } = room.state
+  if (!apart()) {
+    flushAttempt()
+    home = { game, stage, lastToilet }
+  }
+  dare = pass = null
+  leaveStage('')
+  roomRound = round
+  startApart(mode, document.hidden)
+  setModeURL(null)
+  room.playing(round, game)
+  if (document.hidden) show('pause')
+}
+async function roomAction(name) {
+  if (name === 'room') return roomScreen()
+  if (name === 'room-open') {
+    if (room?.id) quitRoom()
+    return withRoom((r) => r.open(dayCode(dayKey())))
+  }
+  if (name === 'room-leave') {
+    quitRoom()
+    if (apart()) return leaveApart()
+    setModeURL(null)
+    return show('modes')
+  }
+  if (!room?.id) return
+  if (name === 'room-ready') return room.ready()
+  if (name.startsWith('room-pick:')) return room.pick(name.slice(10))
+  const text = duo(lang, 'roomInvite'),
+    url = roomLink(gameLink(), room.id)
+  if (name === 'room-share') {
+    if (!(await nativeShare({ title: 'PipiShot', text, url }))) shareToast(rt(lang, 'failed'))
+  } else shareToast((await copyText(text + ' ' + url)) ? rt(lang, 'copied') : rt(lang, 'copyFailed', { url }))
+}
+window.addEventListener('online', () => room?.id && room.poll())
+document.addEventListener('visibilitychange', () => {
+  if (!room?.id) return
+  room.hidden = document.hidden
+  if (!document.hidden) room.poll()
+})
+// ---- The gauntlet ---------------------------------------------------------------------------------
+function playRun() {
+  if (progress.run?.open) settleStage(progress, false) // closed half-way through, last time
+  if (!progress.run) startRun(progress)
+  saveProgress(progress)
+  const { stage: n, hearts } = progress.run
+  enterApart(runCode(n))
+  inRun = { state: 'on', n, hearts }
+}
+// Walking out on a stage that has begun costs what losing it does.
+function leaveStage(next) {
+  if (inRun?.state === 'on' && progress.run?.open) {
+    settleRun(false)
+    saveProgress(progress)
+  }
+  if (inRun && next === runCode(inRun.n) && progress.run) inRun = { state: 'on', n: inRun.n, hearts: progress.run.hearts }
+  else inRun = null
+}
+function settleRun(won) {
+  const state = settleStage(progress, won)
+  if (state) inRun = { ...inRun, state, hearts: progress.run?.hearts || 0 }
+}
+function settleSpecial() {
+  if (inRun?.state === 'on') settleRun(!!game.rating)
+  else if (!keepBest(progress, game.code, trialResult(game).score)) return
+  saveProgress(progress)
 }
 // Back to the campaign as it was left, paused. From a link there is nothing set aside: it boots as
 // any visit would, settling whatever an earlier closed page had left half played.
-function leaveSilent() {
+function leaveApart() {
+  leaveStage('')
   stop()
-  dare = rival = null
+  dare = rival = go = pass = null
+  quitRoom()
   setGhost(null)
   if (modal.open) modal.close()
-  setModeURL(false)
+  setModeURL(null)
   $('notice').textContent = ''
-  if (!silentHome) return bootGame()
-  ;({ game, stage, lastToilet } = silentHome)
-  silentHome = null
+  if (!home) return bootGame()
+  ;({ game, stage, lastToilet } = home)
+  home = null
   game.setLang(lang)
   game.noticeEnd = undefined
   present(true)
   show(game.ended ? 'result' : 'pause')
+}
+
+// ---- The daily puzzle -----------------------------------------------------------------------------
+// A go counts from its first drop, and is settled once, on the puzzle's own day.
+function countGo() {
+  if (inRun?.state === 'on' && game.spent && progress.run && !progress.run.open) {
+    openStage(progress)
+    saveProgress(progress)
+  }
+  const day = game.trial && !pass && !roomOn() && dayOf(game.code)
+  if (!day || go || !game.spent) return
+  go = { day, n: beginTry(book, day) }
+  if (go.n >= 0) saveBook(book)
+}
+function settleGo() {
+  if (!go || go.n < 0) return
+  if (settleTry(book, go.day, go.n, trialResult(game))) saveBook(book)
+}
+const dayBest = (day) => bestOf(book, day)?.score || 0
+const goView = () => {
+  const day = dayOf(game.code)
+  return day && { today: day === dayKey(), n: go ? go.n : -1, of: TRIES, left: triesLeft(book, day), best: dayBest(day), streak: streakOf(book) }
+}
+const hubView = () => {
+  const key = dayKey()
+  return {
+    best: progress.best, run: progress.run, furthest: progress.furthest,
+    day: { key, of: TRIES, left: triesLeft(book, key), tries: triesOf(book, key), best: dayBest(key), streak: streakOf(book),
+      past: Array.from({ length: 6 }, (_, i) => dayAfter(key, -1 - i)).map((past) => ({ key: past, best: dayBest(past) })) },
+  }
+}
+async function shareDay() {
+  const day = dayOf(game.code)
+  if (!day) return
+  const text = dailyText(book, day, gameLink() + modeQuery(game.code))
+  if (navigator.share) {
+    if (!(await nativeShare({ text }))) shareToast(rt(lang, 'failed'))
+  } else shareToast((await copyText(text)) ? tt(lang, 'copied') : rt(lang, 'copyFailed', { url: gameLink() + modeQuery(game.code) }))
 }
 
 // Say what it takes to pass: once when a stage begins, and at half a tank if he is behind. Run from the frame
@@ -917,6 +1294,12 @@ function goalHints() {
     const keys = !matchMedia('(pointer: coarse)').matches
     note = t(lang, ['starterCoach1' + (keys ? 'Keys' : ''), 'starterCoach2', 'starterCoach3'][game.starter], { goal })
     seconds = COACH_SECONDS
+  } else if (!game.goalTold && game.trial) {
+    game.goalTold = true
+    const day = dayOf(game.code)
+    const spent = day && !pass && !roomOn() && !triesLeft(book, day)
+    return ruleBanner(() => [trialGoal(game, lang) + (spent ? ' ' + tt(lang, 'practiceNote') : ''),
+      (pass ? player(lang, whoPlays(pass)) + ' \u00b7 ' : '') + trialName(game.code, lang)])
   } else if (!game.goalTold) {
     game.goalTold = true
     const fixture = game.level.fixture
@@ -936,8 +1319,19 @@ function goalHints() {
 
 // Retry the current stage: same stage and toilet, inventory as it is now, streak lost.
 function retryStage() {
-  // 3 AM: the same room again, at once.
-  if (game.silent) return startSilent()
+  if (pass || roomOn()) return // a turn is a turn
+  // 3 AM or a trial: the same room again, at once.
+  if (apart()) {
+    // The last heart went with the stage he walked out on.
+    if (inRun?.state === 'on' && progress.run?.open && progress.run.hearts <= 1) {
+      const { n } = inRun
+      playRun()
+      $('notice').textContent = tt(lang, 'runLost', { n })
+      game.noticeEnd = 3
+      return
+    }
+    return startApart(game.code)
+  }
   // A Starter step is simply played again.
   if (game.starter !== undefined) return startNext()
   const res = retryRun(data, game)
@@ -1211,7 +1605,7 @@ function openReplay(record) {
 async function clipAction(name) {
   const { file } = theatre
   if (!file) return
-  const url = gameLink()
+  const url = gameLink() + (game.trial ? modeQuery(game.code) : '')
   const dare = rt(lang, game.moment.kind) + ' · ' + rt(lang, 'dare', { url })
   if (name === 'clip-share') {
     if (!(await nativeShare({ files: [file], text: dare }))) shareToast(rt(lang, 'failed'))
@@ -1294,7 +1688,7 @@ function show(mode, keep = false) {
   panelLang?.close()
   if (!keep) {
     disarmNewRun()
-    settleResult(mode === 'result')
+    settleResult(mode === 'result' || mode === 'hand' || mode === 'room')
     if (mode === 'pause') {
       pauseBoard = undefined
       idle = { lang: '', text: '' }
@@ -1314,27 +1708,39 @@ function show(mode, keep = false) {
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
+    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
       quip: idle.lang === lang ? idle.text : (idle = { lang, text: pickChatter('idle', lang) }).text,
       board: pauseBoard, cache: rankCache(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
     ranking: () => ranking(displayData(), canSave, lang, world, rankView(false)),
-    result: () => results(game, data, lang, {
-      guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
-      confirmNew: newRunArmed,
-      dare: dare && game.silent ? { mine: nightOf(game), theirs: dare.night } : null,
-    }),
-    met: () => metDialog(lang, { ...met, ghost: ghostOn }),
+    pass: () => passPick(lang, dayKey()),
+    hand: () => handCard(pass, lang, { rule: ruleOf(pass.code), ghost: ghostOn }),
+    room: () => roomCard(room, lang, { ...roomView, canShare: !!navigator.share, sent: roomOn() && !room.state.over && (game.ended || room.state.me.done > 0), day: dayKey() }),
+    result: () => {
+      if (roomOver()) return roomResult(room, game, lang, { day: dayKey() })
+      if (pass) return passResult(pass, game, lang)
+      const duel = dare && apart() ? { mine: nightOf(game), theirs: dare.night } : null
+      return game.trial ? trialCard(game, lang, { dare: duel, day: goView(), run: inRun, best: progress.best[game.code] }) : results(game, data, lang, {
+        guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
+        confirmNew: newRunArmed,
+        dare: duel,
+      })
+    },
+    modes: () => modesDialog(lang, hubView()),
+    met: () => metDialog(lang, { ...met, ghost: ghostOn, name: met.mode && met.mode !== NIGHT ? trialName(met.mode, lang) : '' }),
     dare: () => dareDialog(lang, madeView()),
     replay: () => replayDialog(lang, { ...theatreView(), kind: game.moment.kind }),
     publish: () => publishDialog(proposal, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
   }
   const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
+  if (mode === 'result') $('panel').insertAdjacentHTML('beforeend', '<div class="pause-lang result-lang"></div>')
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
-  modal.dataset.mode = mode
+  // The hub looks like the pause menu.
+  modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room'].includes(mode) ? 'met' : mode
+  modal.dataset.screen = mode
   if (mode === 'replay') theatre.show(game, $('clip'))
   if (!modal.open) modal.showModal()
   syncModalClasses()
@@ -1342,7 +1748,7 @@ function show(mode, keep = false) {
   panelLang = slot && langMenu(slot, (code) => {
     action('lang:' + code)
     return $('panel').querySelector('.pause-lang .lang-btn')
-  })
+  }, mode === 'result' ? { align: 'center' } : {})
   panelLang?.sync(lang)
   const again = focused && [...$('panel').querySelectorAll('[data-action]:not(:disabled)')].find((el) => el.dataset.action === focused)
   const newName = $('nameInput')
@@ -1355,7 +1761,7 @@ function show(mode, keep = false) {
   else ($('panel').querySelector('.big:not(:disabled)') ||
     $('panel').querySelector('[data-action]:not(:disabled)'))?.focus({ preventScroll: true })
   modal.scrollTop = scroll
-  if (mode === 'pause' && !keep && !game.silent) loadPauseRank()
+  if (mode === 'pause' && !keep && !apart()) loadPauseRank()
   if (mode === 'result' && !keep) countUp()
 }
 
@@ -1388,6 +1794,25 @@ function resume() {
     closeOffer()
     return
   }
+  if (currentDialog === 'room' && !roomOn()) {
+    if (roomView.seconds === undefined) show('modes')
+    return
+  }
+  // His turn is over and the other one's is not, or the round has closed: there is only the room.
+  if (roomOn() && (game.ended || room.state.over)) {
+    if (!['room', 'result'].includes(currentDialog)) show(room.state.over ? 'result' : 'room')
+    return
+  }
+  // Between two turns there is nothing to go back to but the match, or the hub before it has begun.
+  if (pass && !pass.on && !['hand', 'result'].includes(currentDialog)) {
+    if (pass.turns.length) return show(bothDone(pass) ? 'result' : 'hand')
+    pass = null
+  }
+  if (pass && currentDialog === 'hand') {
+    if (pass.turns.length) return
+    pass = null
+    return show('modes')
+  }
   if (game.ended) {
     if (currentDialog !== 'result') show('result')
     return
@@ -1406,8 +1831,8 @@ function resume() {
 function action(name) {
   if (AUTH_REQUIRED && accountGate?.open) return
   if ((name === 'sign-out' || name === 'delete-account') && !account) return
-  if (currentDialog === 'result' && modal.classList.contains('settling') &&
-    ['next', 'revive', 'newrun', 'ranking', 'leave-silent', ...(game.starter === undefined && !game.silent ? [] : ['retry'])].includes(name)) return
+  if (['result', 'hand', 'room'].includes(currentDialog) && modal.classList.contains('settling') &&
+    ['pass', 'pass-go', 'pass-swap', 'room-ready', 'room-leave', 'next', 'revive', 'newrun', 'ranking', 'leave-silent', 'modes', 'run', 'play:today', ...(game.starter === undefined && !apart() ? [] : ['retry'])].includes(name)) return
   audio.play('click')
   if (name.startsWith('lang:')) {
     setLanguage(name.slice(5))
@@ -1418,6 +1843,13 @@ function action(name) {
     show('pause', true)
     return
   }
+  if (name.startsWith('play:')) {
+    const code = name === 'play:today' ? dayCode(dayKey()) : name.slice(5)
+    if (trialOf(code)) enterApart(code)
+    return
+  }
+  if (/^pass\b/.test(name)) return passAction(name)
+  if (/^room\b/.test(name)) return roomAction(name)
   if (name === 'sound' && !$('sound').matches(':focus-visible')) $('sound').blur()
   switch (name) {
     case 'sound':
@@ -1437,10 +1869,22 @@ function action(name) {
       retryStage()
       break
     case 'silent':
-      enterSilent()
+      enterApart(NIGHT)
       break
     case 'leave-silent':
-      leaveSilent()
+      leaveApart()
+      break
+    case 'modes':
+      show('modes')
+      break
+    case 'duel':
+      playDuel()
+      break
+    case 'run':
+      playRun()
+      break
+    case 'day-share':
+      shareDay()
       break
     case 'challenge':
       makeDare()
@@ -1491,7 +1935,7 @@ function action(name) {
       leaveStarter()
       break
     case 'newrun':
-      if (game.silent || (game.starter !== undefined && data.starter < STARTER_DONE)) break
+      if (apart() || (game.starter !== undefined && data.starter < STARTER_DONE)) break
       if (currentDialog === 'pause') confirmNewRun(startNewRun)
       else if (currentDialog === 'result' && canRevive(data, game)) confirmNewRun(endOrRestart)
       else endOrRestart()
@@ -1599,6 +2043,28 @@ $('drink').onpointerdown = (e) => {
 $('drink').onclick = (e) => {
   if (!e.detail && !e.pointerType) drink()
 }
+// The bar scrolls sideways on a phone, so a drink is served as the finger comes up where it went down.
+// Pointers rather than clicks: the other thumb may be holding Fire.
+{
+  const down = new Map()
+  $('bar').onmousedown = (e) => e.preventDefault() // nor does it take the focus
+  $('bar').onpointerdown = (e) => {
+    const button = e.target.closest('[data-brew]')
+    if (button && e.button === 0) down.set(e.pointerId, { button, x: e.clientX, y: e.clientY })
+  }
+  $('bar').onpointercancel = (e) => down.delete(e.pointerId)
+  $('bar').onpointerup = (e) => {
+    const from = down.get(e.pointerId)
+    down.delete(e.pointerId)
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 12) {
+      serve(from.button.dataset.brew)
+      from.button.blur() // Space fires again at once
+    }
+  }
+  $('bar').onclick = (e) => {
+    if (!e.detail && !e.pointerType) serve(e.target.closest('[data-brew]')?.dataset.brew)
+  }
+}
 $('support').onpointerdown = (e) => {
   if (e.button !== 0) return
   e.preventDefault()
@@ -1616,14 +2082,19 @@ $('rival').onclick = () => {
 }
 // Another dare pasted into the same tab changes only the part after the #.
 window.addEventListener('hashchange', () => location.hash.startsWith('#c=') && location.reload())
-$('runBadge').onclick = () => game.silent || action('ranking')
-$('srBadge').onclick = () => game.silent || action('ranking')
+$('runBadge').onclick = () => game.silent || action(game.trial ? 'pause' : 'ranking')
+$('srBadge').onclick = () => apart() || action('ranking')
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()
   if (currentDialog === 'ranking' && editingNickname) closeNameEditor()
   else resume()
 })
 modal.addEventListener('submit', async (e) => {
+  if (e.target.id === 'roomForm') {
+    e.preventDefault()
+    roomView.code = cleanRoom($('roomCode').value)
+    return withRoom((r) => r.join(roomView.code))
+  }
   if (e.target.id !== 'nameForm') return
   e.preventDefault()
   const name = cleanName($('nameInput').value)
@@ -1829,6 +2300,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault()
     action('pause')
   }
+  if (game.bar && /^[0-9]$/.test(e.key)) return serve(DRINK_IDS[(Number(e.key) + 9) % 10])
   if (e.code === 'KeyB') drink()
   if (e.code === 'KeyH') triggerSupport()
   if (e.key === '+' || e.key === '=') applyZoom('in')
@@ -1894,6 +2366,19 @@ function finishPractice() {
 function finish() {
   if (game.silent) {
     audio.play(game.silent.outcome === 'win' ? 'star' : 'lose')
+    if (dare) track('dare-done')
+    return show('result')
+  }
+  if (game.trial) {
+    if (roomOn()) {
+      audio.play('support')
+      room.finished()
+      return roomScreen()
+    }
+    audio.play(game.rating ? 'win' : 'lose')
+    if (pass) return show(takeTurn(pass, { dare: dareOf(game), night: nightOf(game) }) ? 'result' : 'hand')
+    settleGo()
+    settleSpecial()
     if (dare) track('dare-done')
     return show('result')
   }
@@ -1967,7 +2452,7 @@ function govern(now, dt) {
 // used) and keep the saved inventory current, so a reload cannot be used as a free retry.
 function syncActiveRun(now) {
   const run = data.run
-  if (game.ended || game.mop || game.cleared || game.starter !== undefined || game.silent) return
+  if (game.ended || game.mop || game.cleared || game.starter !== undefined || apart()) return
   let dirty = false
   if (!run.active) {
     if (game.spent <= 0 && !game.supportActive && !game.level.timeLimit) return
@@ -2004,10 +2489,12 @@ function frame(now) {
   if (!paused) {
     while (accumulator >= STEP) {
       game.step()
-      rival?.step()
+      // In a room he is seen as far as he has been heard of, and then makes up the distance.
+      for (let i = 0; rival && rivalMay(rival) && (!i || (i < 3 && rival.game.steps < game.steps)); i++) rival.step()
       accumulator -= STEP
     }
     syncActiveRun(now)
+    countGo()
     updateHUD()
     goalHints()
     updateEnvHUD(false)
@@ -2070,6 +2557,7 @@ const accountCopy = {
     starterGift: '首局赠送：饮料 +1，瞄准辅助 +1', starterPlay: '不保存，继续玩',
   },
 }
+Object.assign(accountCopy, part('account'))
 const authText = key => accountCopy[lang][key]
 let accountMode
 let accountTimer
@@ -2114,6 +2602,7 @@ function showAccountGate(mode, error = false) {
       '<button type="button" class="stepped big gate-play" data-auth="play">' + t(lang, 'playNow') + '</button>' +
       '<button type="button" class="gate-3am" data-auth="silent"><img src="' + ($('silentShot')?.src || '') + '" alt="">' +
       '<span><b>' + t(lang, 'silentMode') + '</b>' + t(lang, 'silentAsk') + '</span></button>' +
+      '<button type="button" class="gate-modes" data-auth="modes">' + tt(lang, 'modes') + '</button>' +
       '<div class="gate-divider"><span>' + t(lang, 'orSaveRank') + '</span></div>' +
       googleSlot + errorText + retryBtn +
       langSlot,
@@ -2364,12 +2853,12 @@ accountGate?.addEventListener('click', e => {
     updateEnvHUD(true)
     return
   }
-  if (authAction === 'silent') {
+  if (authAction === 'silent' || authAction === 'modes') {
     gateReturnDialog = null
     pendingClaim = false
     accountGate.close()
     syncModalClasses()
-    return enterSilent()
+    return authAction === 'modes' ? show('modes') : enterApart(NIGHT)
   }
   if (authAction === 'cancel') dismissAccountGate()
   if (authAction === 'verify') showAccountGate('verify-delete')
@@ -2430,12 +2919,21 @@ function bootGame(startPaused = false) {
 soundButton()
 applyLangUI()
 if (AUTH_REQUIRED) preloadGoogle()
-// A 3 AM link opens straight into the room: no title gate, no Starter, nothing settled.
+// A link to 3 AM or a puzzle opens straight into the room: no title gate, no Starter, nothing settled.
 dareFrom = dareRef(location)
-if (dareFrom) {
-  startSilent(true)
+const invited = roomRef(location)
+if (invited !== null) {
+  startApart('t-boss', true)
+  const seat = Room.kept(sessionStorage)
+  roomView.code = invited
+  withRoom((r) => (seat?.id === invited ? r.resume(seat) : r.join(invited)))
+} else if (dareFrom) {
+  startApart(NIGHT, true)
   openDare()
-} else if (silentLink) startSilent()
+} else if (linked) {
+  setModeURL(linked)
+  startApart(linked)
+}
 else if (AUTH_REQUIRED) {
   bootGame(true)
   showAccountGate('title')

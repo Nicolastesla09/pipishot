@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { absurdAim, TAUNT_COOLDOWN } from '../src/taunt.js'
 import { CHATTER, pickChatter } from '../src/character.js'
+import { LANGS } from '../src/i18n.js'
 
 const run = (g, seconds) => { for (let i = 0; i < seconds * 120; i++) g.step() }
 const aimed = (index, angle, power = 68) => {
@@ -88,7 +89,7 @@ test('taunt: a shared cooldown, and boss or hurry lines are never replaced', () 
 })
 
 test('taunt: plenty of lines of each kind in every language', () => {
-  for (const lang of ['en', 'es', 'zh'])
+  for (const lang of LANGS)
     for (const kind of ['tauntAim', 'tauntSelf']) {
       assert.ok(new Set(CHATTER[lang][kind]).size >= 20, `${lang}.${kind}`)
       assert.ok(pickChatter(kind, lang))

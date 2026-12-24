@@ -365,7 +365,7 @@ async function auth(browser) {
 }
 
 ;(async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/chromium' })
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync) })
   const all = { fromMenu, fromLink, interruptions, sizes }
   const picked = process.argv.slice(2)
   try {

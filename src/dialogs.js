@@ -12,16 +12,18 @@ import {
   canRevive,
 } from './ranking.js'
 import { toiletName } from './toilets.js'
-import { t, weatherMeta, formatNumber, roomName, fixtureName } from './i18n.js'
+import { t, weatherMeta, formatNumber, oneDecimal, roomName, fixtureName } from './i18n.js'
 import { standing, titleIndex } from './titles.js'
 import { st, titleName } from './share-i18n.js'
 import { rt } from './replay-i18n.js'
+import { badgeOf, faceSVG } from './badges.js'
+import { tt } from './trial-i18n.js'
 import { compareNights } from './nights.js'
 import { shareTargets, shareText } from './share.js'
 
-const button = (action, contents, style = '') =>
+export const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
-const closeBtn = (lang) =>
+export const closeBtn = (lang) =>
   '<button class="stepped tool" data-action="resume" aria-label="' +
   t(lang, 'close') +
   '">' +
@@ -36,11 +38,11 @@ const retryBtn = (lang, used, free = false) =>
   t(lang, used ? 'retryUsed' : 'retryStage') +
   (used || free ? '' : '<small>' + t(lang, 'retryCost') + '</small>') +
   '</span></button>'
-const title = (str) => '<h2 id="dialog-title">' + str + '</h2>'
+export const title = (str) => '<h2 id="dialog-title">' + str + '</h2>'
 const backBtn = (lang) => button('resume', t(lang, 'back'), 'big')
 
 // Icon switch with a caption: on/off reads from the lit face and the icon.
-const toggle = (action, label, on, iconName) =>
+export const toggle = (action, label, on, iconName) =>
   '<button type="button" class="opt" role="switch" aria-checked="' +
   on +
   '" aria-label="' +
@@ -221,8 +223,14 @@ function srResult(sr, lang) {
   )
 }
 
+// The turn's funny title, when it earned one.
+export function badgeRow(game, lang) {
+  const id = badgeOf(game)
+  return id ? '<p class="badge-row">' + faceSVG(id) + '<span><b>' + rt(lang, 'b_' + id) + '</b><small>' + rt(lang, 'bw_' + id) + '</small></span></p>' : ''
+}
+
 // Watch the moment again, or keep it: on every result card, won or lost.
-const clipRow = (game, lang) => game.moment
+export const clipRow = (game, lang) => game.moment
   ? '<div class="secondary clips">' +
     button('replay', icon('play') + '<span>' + rt(lang, 'watch') + '</span>') +
     button('clip', icon('save') + '<span>' + rt(lang, 'save') + '</span>') + '</div>'
@@ -273,31 +281,43 @@ export function silentPause(lang, soundOn = true, hapticsOn = true) {
 
 // ---- The ghost challenge -------------------------------------------------------------------------
 const howItWent = (night, lang) => rt(lang, night.won ? 'won' : night.outcome === 'alarm' ? 'woke' : 'unfinished')
-const nightRows = (nights, lang) => [
-  ['result', (n) => howItWent(n, lang)],
-  ['peak', (n) => n.peak],
-  ['points', (n) => formatNumber(n.points, lang)],
-  ['time', (n) => rt(lang, 'seconds', { n: lang === 'es' ? n.time.toFixed(1).replace('.', ',') : n.time.toFixed(1) })],
-  ['inBowl', (n) => n.acc + '%'],
-].map(([key, show]) => '<tr><th scope="row">' + rt(lang, key) + '</th>' + nights.map((n) => '<td>' + show(n) + '</td>').join('') + '</tr>').join('')
+const nightRows = (nights, lang) => (nights[0].score === undefined
+  ? [
+      ['result', (n) => howItWent(n, lang)],
+      ['peak', (n) => n.peak],
+      ['points', (n) => formatNumber(n.points, lang)],
+      ['time', (n) => rt(lang, 'seconds', { n: oneDecimal(n.time, lang) })],
+      ['inBowl', (n) => n.acc + '%'],
+    ].map(([key, show]) => [rt(lang, key), show])
+  : [
+      ['result', (n) => tt(lang, n.won ? 'cleared' : 'failed')],
+      ['score', (n) => formatNumber(n.score, lang)],
+      ['inBowl', (n) => n.acc + '%'],
+      ['waterLeft', (n) => n.left + '%'],
+      ['time', (n) => rt(lang, 'seconds', { n: oneDecimal(n.time, lang) })],
+    ].map(([key, show]) => [tt(lang, key), show])
+).map(([label, show]) => '<tr><th scope="row">' + label + '</th>' + nights.map((n) => '<td>' + show(n) + '</td>').join('') + '</tr>').join('')
+// One column for each turn, under its player's name.
+export const nightTable = (nights, names, lang) => '<table class="nights"><thead><tr><td></td>' +
+  names.map((name) => '<th scope="col">' + name + '</th>').join('') + '</tr></thead><tbody>' + nightRows(nights, lang) + '</tbody></table>'
 // The verdict of a duel, by the rules shown before it began.
-function versus(mine, theirs, lang) {
+export function versus(mine, theirs, lang) {
   const verdict = compareNights(mine, theirs)
   const key = verdict > 0 ? 'beat' : verdict < 0 ? 'lost' : 'tie'
-  return '<p class="duel ' + key + '">' + rt(lang, key) + '</p><table class="nights"><thead><tr><td></td><th scope="col">' +
-    rt(lang, 'yours') + '</th><th scope="col">' + rt(lang, 'theirs') + '</th></tr></thead><tbody>' + nightRows([mine, theirs], lang) + '</tbody></table>'
+  return '<p class="duel ' + key + '">' + rt(lang, key) + '</p>' + nightTable([mine, theirs], [rt(lang, 'yours'), rt(lang, 'theirs')], lang)
 }
 // What a dare link opens: what there is to beat and how it is judged, one press from playing.
-export function metDialog(lang, { state, night, ghost }) {
+// `name`: the puzzle it is about, when it is not 3 AM.
+export function metDialog(lang, { state, night, ghost, name }) {
   const head = title('<span>' + rt(lang, 'metTitle') + '</span>')
   if (state === 'loading') return '<div class="met">' + head + '<p role="status">' + rt(lang, 'metLoading') + '</p></div>'
   if (state !== 'ready')
     return '<div class="met">' + head + '<p role="alert">' + rt(lang, state) + '</p>' +
       (state === 'offline' ? button('dare-retry', icon('again') + '<span class="lbl">' + rt(lang, 'retry') + '</span>', 'big') : '') +
-      button('dare-practice', rt(lang, 'practice'), state === 'offline' ? 'gate-ghost' : 'big') + '</div>'
-  return '<div class="met">' + head +
-    '<table class="nights"><thead><tr><td></td><th scope="col">' + rt(lang, 'theirs') + '</th></tr></thead><tbody>' + nightRows([night], lang) + '</tbody></table>' +
-    '<p class="rules">' + rt(lang, 'rules') + '</p>' +
+      button('dare-practice', name ? tt(lang, 'practiseThis') : rt(lang, 'practice'), state === 'offline' ? 'gate-ghost' : 'big') + '</div>'
+  return '<div class="met">' + head + (name ? '<p>' + tt(lang, 'metRun', { name }) + '</p>' : '') +
+    nightTable([night], [rt(lang, 'theirs')], lang) +
+    '<p class="rules">' + (name ? tt(lang, 'dareRules') : rt(lang, 'rules')) + '</p>' +
     button('dare-accept', icon('play') + '<span class="lbl">' + rt(lang, 'accept') + '</span>', 'big') +
     '<button class="stepped gate-ghost" data-action="dare-ghost" aria-pressed="' + ghost + '">' + icon(ghost ? 'check' : 'close') + '<span>' + rt(lang, 'ghostShow') + '</span></button></div>'
 }
@@ -322,7 +342,7 @@ function silentResult(game, lang, dare) {
   return (
     '<div class="result silent-card ' + (won ? 'won' : 'lost') + '"><div class="result-main">' +
     title('<span>' + t(lang, key + 'Title') + '</span>') +
-    '<p class="quote">' + t(lang, key + 'Why', { acc: game.accuracy, goal: game.level.goals[0] }) + '</p>' +
+    '<p class="quote">' + t(lang, key + 'Why', { acc: game.accuracy, goal: game.level.goals[0] }) + '</p>' + badgeRow(game, lang) +
     '</div><div class="result-side">' +
     (dare
       ? versus(dare.mine, dare.theirs, lang)
@@ -411,6 +431,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     button('ranking', icon('trophy') + '<span class="lbl">' + t(lang, 'ranking') + '</span>', 'tile menu-rank') +
     '</div>' +
     button('silent', '<b>' + t(lang, 'silentMode') + '</b><span>' + t(lang, 'silentAsk') + '</span>', 'menu-3am') +
+    button('modes', '<b>' + tt(lang, 'modes') + '</b><span>' + tt(lang, 'modesAsk') + '</span>', 'menu-3am menu-modes') +
     '</div><div class="menu-col">' +
     '<section class="menu-settings" aria-label="' +
     t(lang, 'settings') +
@@ -847,6 +868,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     '</div>' +
     title('<span>' + summary + '</span>') +
     quote +
+    badgeRow(game, lang) +
     heroScore +
     '</div><div class="result-side">' +
     tiles +

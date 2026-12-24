@@ -1,4 +1,6 @@
 /* global __PIPI_AUTH__ */
+import { HTML_LANG } from './i18n.js'
+
 export const AUTH_REQUIRED = typeof __PIPI_AUTH__ !== 'undefined' && __PIPI_AUTH__
 
 async function request(path, body) {
@@ -85,7 +87,7 @@ export async function googleButton(element, lang, onResult, deleteAccountId) {
       width,
       logo_alignment: 'left',
       text: deleteAccountId ? 'signin_with' : 'continue_with',
-      locale: lang === 'zh' ? 'zh-CN' : lang,
+      locale: HTML_LANG[lang] || lang,
     })
   } catch {
     if (element.isConnected) onResult({ error: 0 })

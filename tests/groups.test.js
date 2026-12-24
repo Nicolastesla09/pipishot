@@ -8,7 +8,7 @@ import { VISIT, readTime } from '../src/character.js'
 import { visitSchedule, eavesdrop, bossTremble, VISIT_BLOCK } from '../src/boss.js'
 import { STEP } from '../src/physics.js'
 import { pose } from '../src/rig.js'
-import { t } from '../src/i18n.js'
+import { LANGS, t } from '../src/i18n.js'
 import { sceneNames } from '../src/scenes.js'
 
 const SEEDS = Array.from({ length: 150 }, (_, n) => Math.imul(n + 1, 2654435761) >>> 1)
@@ -68,7 +68,6 @@ test('version 4 is version 3 with two group scenes: once a campaign each, apart,
   assert.ok(flats / endless > 0.02 && flats / endless < 0.1, `flatterers ${flats}/${endless}`)
 })
 
-const LANGS = ['en', 'es', 'zh']
 const words = (s) => s.split(/\s+/).filter(Boolean).length
 const chars = (s) => [...s.replace(/\s/g, '')].length
 const KEYS = ['greetDevs', 'devsAsk', 'devsMeet', 'devsReply', 'greetFlat', 'flatLeader', 'flatColleague', 'plotAsk',
@@ -80,14 +79,14 @@ const run = (g, until, each = () => {}) => {
   }
 }
 
-test('group lines: in three languages, without repeats, short enough to read within the block', () => {
+test('group lines: in every language, without repeats, short enough to read within the block', () => {
   for (const lang of LANGS)
     for (const key of KEYS) {
       const list = VISIT[lang][key]
       assert.ok(list?.length >= 3, `${lang}.${key}`)
       assert.equal(new Set(list).size, list.length, `${lang}.${key} has duplicates`)
       for (const line of list) {
-        assert.ok(lang === 'zh' ? chars(line) <= 13 : words(line) <= 7, `${lang}.${key}: ${line}`)
+        assert.ok({ zh: chars(line) <= 13, ja: chars(line) <= 18, vi: words(line) <= 11 }[lang] ?? words(line) <= 7, `${lang}.${key}: ${line}`)
         assert.ok(readTime(line, lang) <= VISIT_BLOCK, `${lang}.${key}: ${line}`)
       }
     }
