@@ -41,7 +41,8 @@ export function flush(code) {
   }
   const button = find((s) => s.device === 0)
   g.level.events.push({ act: 'lid', from: -1, to: 99 })
-  const bowl = find((s) => s.type === 'water')
+  // Leave room for changes in pressure instead of grazing the near edge of the opening.
+  const bowl = find((s) => s.type === 'water' && Math.abs(s.path.at(-1).x - g.level.x) < 0.1)
   return button && bowl && play(code, {}, { each: (g) => {
     const shut = !g.level.events.some((e) => e.to > g.time + 0.9)
     ;[g.angle, g.power] = shut ? button : bowl

@@ -9,6 +9,7 @@ import { compareNights, dareLink, dareOf, dareRef, fetchDare, nightOf, publishDa
 import { REPLAY_TEXT } from '../src/replay-i18n.js'
 import { LANGS } from '../src/i18n.js'
 import { MOMENTS } from '../src/moments.js'
+import { isDareable, TRIAL, trialOf } from '../src/trial.js'
 import worker from '../worker/index.js'
 import { KEEP_MS, PER_HOUR } from '../worker/challenge.js'
 
@@ -47,6 +48,31 @@ test('the original wide 3 AM challenge keeps its rules for the ghost, retry and 
   assert.equal(current.v, SILENT.version)
   assert.equal(rivalOf(current, 'en').game.level.scale, 1)
   assert.equal(settleDare(current).outcome, 'alarm')
+})
+
+test('an old wide trial dare keeps its bowl for the ghost and the reply, and new turns are true width', async () => {
+  for (const mode of ['t-bell', 't-boss', 'day-2026-12-24', 't-free-1'].filter(isDareable)) {
+    const original = { mode, v: 1, log: '0t1' }
+    const got = await fetchDare({ sealed: await sealDare(original) })
+    assert.ok(got.dare, mode + ' ' + JSON.stringify(got))
+    const ghost = rivalOf(got.dare, 'en').game
+    assert.equal(ghost.level.trialVersion, 1, mode)
+    const reply = new Game(0, false, null, { trial: mode, trialVersion: got.dare.v, lang: 'en' })
+    assert.equal(reply.level.scale, ghost.level.scale, mode)
+    assert.equal(dareOf(reply).v, 1, mode)
+    const current = new Game(0, false, null, { trial: mode, lang: 'en' })
+    assert.equal(dareOf(current).v, TRIAL.version, mode)
+    assert.equal(rivalOf(dareOf(current), 'en').game.level.trialVersion, TRIAL.version, mode)
+    if (mode !== 't-boss') {
+      assert.equal(ghost.level.widen, 1.3, mode)
+      assert.equal(current.level.widen, 1, mode)
+      assert.equal(current.level.scale, 1, mode)
+    }
+    assert.deepEqual(await fetchDare({ sealed: await sealDare({ ...original, v: TRIAL.version + 1 }) }), { error: 'version', mode })
+  }
+  assert.equal(trialOf('t-bell', 1).level.widen, 1.3)
+  assert.equal(trialOf('t-bell').level.widen, 1)
+  assert.equal(trialOf('t-bell', 7).level.trialVersion, TRIAL.version)
 })
 
 test('a dare is the whole turn, not its last seconds', () => {

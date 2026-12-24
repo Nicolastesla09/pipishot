@@ -54,7 +54,7 @@ export class DuelView {
       cv.height = Math.round(h * dpr)
     }
     this.sx = Math.min(w / 10.6, ground / 4.2)
-    this.sy = clamp((ground * 0.62) / 3.1, this.sx, this.sx * 1.6)
+    this.sy = this.sx
     // The body is drawn at the size it is shown, and no larger.
     this.fine = Math.min(2.5, (this.sy / 100) * dpr)
     this.body.canvas.width = Math.ceil(248 * this.fine)

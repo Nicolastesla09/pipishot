@@ -10,10 +10,10 @@ export const STARTER_DONE = STARTER_STAGES
 // How long the coach line of a step stays up, in seconds of the stage.
 export const COACH_SECONDS = 6
 
-// Only rooms painted from built-in pictures. `widen` draws and collides the bowl that much wider.
+// The lower goals and longer guides make these practice stages easier.
 const PRACTICE = [
-  { room: 0, weather: 'calm', x: 9.3, widen: 2.2, goals: [30, 50, 70], guide: 2.8 },
-  { room: 1, weather: 'calm', wind: -1.2, x: 9.3, widen: 1.8, goals: [40, 58, 75], guide: 2.4 },
+  { room: 0, weather: 'calm', x: 9.3, goals: [30, 50, 70], guide: 2.8 },
+  { room: 1, weather: 'calm', wind: -1.2, x: 9.3, goals: [40, 58, 75], guide: 2.4 },
 ]
 // The men's room: the egg urinal with a larger drain hole, as [distance, hole] in metres.
 // It opens on an aim that splashes off the urinal: a few degrees higher finds the drain hole.
@@ -22,7 +22,7 @@ const RESTROOM = { room: 20, guide: 2.4, goals: [40, 58, 75], urinal: 'egg', lay
 export function starterLevel(step, lang = 'en') {
   if (step < 2) {
     const def = PRACTICE[step]
-    return { ...def, name: roomName(def.room, lang), goals: [...def.goals], scale: def.widen }
+    return { ...def, name: roomName(def.room, lang), goals: [...def.goals], scale: 1 }
   }
   const { room, guide, goals, urinal, layout, aim } = RESTROOM
   const base = { room, name: roomName(room, lang), guide, goals: [...goals], boss: { variant: 0, level: 1 }, timeLimit: 40 }

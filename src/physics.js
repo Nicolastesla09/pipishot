@@ -66,10 +66,15 @@ function urinalDims(id, drain) {
   }
   return d
 }
-// Horizontal distances are compressed in portrait. Keep the wider projected
-// ceramic, its support and its collision geometry on a single scale.
-export function bowlScale(aspect) {
-  return clamp(0.68 * aspect + 0.32, 1, 1.58)
+// Cancel the camera's horizontal compression in both the drawing and the collider.
+// Life-size toilet openings also have their own conversion from sprite to world units.
+export const MAX_TARGET_SCALE = 1.58
+export function bowlScale(aspect, level) {
+  if (level?.reality && !level.urinal) {
+    const { kx, ky } = dimsOf(level)
+    return aspect * ky / kx
+  }
+  return Math.min(MAX_TARGET_SCALE, aspect) * (level?.widen || 1)
 }
 export function targetX(level, time) {
   return (

@@ -103,7 +103,7 @@ function spray(index, aim, scale = 1) {
   return g
 }
 
-// Sideways sizes are drawn and struck 1.58 times wider on a tall phone, hole included.
+// Compensate the portrait camera on both the urinal and the drain.
 const PHONE = bowlScale(2)
 
 test('sweeping the bowl never reaches the goal', () => {

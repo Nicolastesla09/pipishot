@@ -8,14 +8,16 @@ import { ORIGIN, REAL_M } from './physics.js'
 import { CLIMATES, recipe } from './custom.js'
 import { BOSS_LAYOUTS, URINALS, urinalLevel } from './urinal.js'
 
-export const TRIAL = { version: 1 }
+export const TRIAL = { version: 2 }
 const DAY = 86400_000
 
-// A short room seen whole on any screen, at one scale both ways.
-export const ROOM = { widen: 1.3, timeLimit: 30, guide: 1.7, minBurst: 4 }
-export const roomOf = (x, more) => ({
-  fixed: true, weather: 'calm', x, widen: ROOM.widen, scale: ROOM.widen, goals: [55], guide: ROOM.guide,
-  minBurst: ROOM.minBurst, timeLimit: ROOM.timeLimit, aim: [50, 30], view: [1.1, x + 1.5, 3.3], ...more,
+// A short room seen whole on any screen, at one scale both ways. The bowl keeps its true width; version 1
+// drew and collided it 1.3 times wider, and old dares must keep that surface for both players.
+export const ROOM = { widen: 1, timeLimit: 30, guide: 1.7, minBurst: 4 }
+export const widenOf = (version = TRIAL.version) => (version === 1 ? 1.3 : ROOM.widen)
+export const roomOf = (x, more, version = TRIAL.version) => ({
+  fixed: true, weather: 'calm', x, widen: widenOf(version), scale: widenOf(version), goals: [55], guide: ROOM.guide,
+  minBurst: ROOM.minBurst, timeLimit: ROOM.timeLimit, aim: [50, 30], view: [1.1, x + 1.5, 3.3], ...more, trialVersion: version,
 })
 
 // ---- The daily puzzle ------------------------------------------------------------------------------
@@ -45,7 +47,7 @@ export const IDEA_COUNT = IDEAS.length
 const POCKETS = ['classic', 'xl', 'zen']
 const TOILETS = ['classic', 'gold', 'smart', 'squat', 'outhouse', 'stone', 'roman']
 
-function dailySpec(day) {
+function dailySpec(day, version) {
   const n = dayNumber(day)
   let k = 0
   const r = () => hashUnit(n, 1000 + k++)
@@ -65,7 +67,7 @@ function dailySpec(day) {
     level: roomOf(x, {
       room: rooms[Math.floor(r() * rooms.length)], weather, goals: [52 + Math.floor(r() * 9)],
       ...(wind && { wind, gust: 0.5, gustRate: 1.4 }), ...parts, view: [1.1, x + 1.5, view],
-    }),
+    }, version),
   }
 }
 
@@ -95,24 +97,24 @@ const BUILD = {
     float: { drag: 1.05, drift: round(-0.75 - 0.15 * r()), fall: 0.5, pull: 15, reach: 1.5, life: 9, merge: 0.13, cap: 12 } }),
 }
 const BOTTLE = { shake: ['xl'], trick: ['xl', 'classic'], zero: ['xl'] }
-function special(rule, n) {
+function special(rule, n, version) {
   let k = 0
   const r = () => hashUnit(n * 131 + 7, 400 + k++)
   const { toilet = 'classic', view = 3.3, ...parts } = BUILD[rule](r)
   const x = round(6.2 + 0.2 * r())
   return {
     rule, toilet, bottles: BOTTLE[rule] || ['classic'], supports: 1, seed: 1 + Math.floor(r() * 0x7ffffffe),
-    level: roomOf(x, { ...parts, view: [1.1, x + 1.5, view] }),
+    level: roomOf(x, { ...parts, view: [1.1, x + 1.5, view] }, version),
   }
 }
 // The boss, in his men's room and life size: he opens with the question about the file.
-function bossSpec(k) {
+function bossSpec(k, version) {
   const urinal = URINALS[k % URINALS.length].id,
     layout = BOSS_LAYOUTS[k % BOSS_LAYOUTS.length]
   const planned = { room: [20, 25, 26][k % 3], goals: [50], timeLimit: 25, guide: 1.7,
     boss: { variant: k % 3, level: Math.min(5, k + 1), look: (k * 5) % 14, who: k % 4, ask: 'bossFinal' } }
   return { rule: 'boss', toilet: 'classic', bottles: ['classic'], supports: 1, seed: 4001 + k,
-    level: { ...urinalLevel(planned, k, urinal, layout, 77, REAL_M, ORIGIN.x), fixed: true, minBurst: ROOM.minBurst, aim: [40, 45] } }
+    level: { ...urinalLevel(planned, k, urinal, layout, 77, REAL_M, ORIGIN.x), fixed: true, minBurst: ROOM.minBurst, aim: [40, 45], trialVersion: version } }
 }
 export const SPECIALS = ['boss', ...Object.keys(BUILD)]
 
@@ -124,8 +126,8 @@ const FREE = [
   { room: 8, weather: 'wind', wind: 2.4, gust: 0.6, gustRate: 1.4 },
   { room: 7, weather: 'heat', wind: 0.5 },
 ]
-const freeSpec = (n) => ({ rule: 'free', toilet: 'classic', bottles: [], supports: 0, seed: 1,
-  level: roomOf(6.4, { ...FREE[n - 1], goals: [100], timeLimit: undefined, guide: 2.2, view: [1.1, 7.9, 3.6] }) })
+const freeSpec = (n, version) => ({ rule: 'free', toilet: 'classic', bottles: [], supports: 0, seed: 1,
+  level: roomOf(6.4, { ...FREE[n - 1], goals: [100], timeLimit: undefined, guide: 2.2, view: [1.1, 7.9, 3.6] }, version) })
 export const FREE_COUNT = FREE.length
 export const freeCode = (n) => 't-free-' + n
 export const freeRoom = (code) => Number(/^t-free-([1-3])$/.exec(code || '')?.[1] || 0)
@@ -142,23 +144,26 @@ export const runStage = (code) => {
   const n = Number(/^t-run-(\d{1,2})$/.exec(code || '')?.[1])
   return n >= 1 && n <= RUN_LENGTH ? n : 0
 }
-const runSpec = (n) => (n % RUN_BOSS ? special(RUN_RULES[n - 1 - Math.floor(n / RUN_BOSS)], n) : bossSpec(n / RUN_BOSS))
+const runSpec = (n, version) => (n % RUN_BOSS ? special(RUN_RULES[n - 1 - Math.floor(n / RUN_BOSS)], n, version) : bossSpec(n / RUN_BOSS, version))
 
 // ---- Built by a player ------------------------------------------------------------------------------
-function customSpec(code) {
+function customSpec(code, version) {
   const made = recipe(code)
   if (!made) return null
   const { view = 3.3, ...parts } = made.parts
-  return { seed: made.seed, toilet: 'classic', bottles: ['classic'], supports: 1, level: roomOf(made.x, { ...parts, view: [1.1, made.x + 1.5, view] }) }
+  return { seed: made.seed, toilet: 'classic', bottles: ['classic'], supports: 1, level: roomOf(made.x, { ...parts, view: [1.1, made.x + 1.5, view] }, version) }
 }
 
 // ---- Codes -----------------------------------------------------------------------------------------
-// Everything a turn needs, or null for a code that names nothing.
-export function trialOf(code) {
+// Everything a turn needs, or null for a code that names nothing. `version` is the rules an old dare was
+// played by (1: the wide bowl); a new turn always takes the current ones.
+export const isTrialVersion = (v) => v === 1 || v === TRIAL.version
+export function trialOf(code, version = TRIAL.version) {
+  if (!isTrialVersion(version)) version = TRIAL.version
   const day = dayOf(code),
     stage = runStage(code),
     name = /^t-([a-z]+)$/.exec(code || '')?.[1]
-  const spec = day ? dailySpec(day) : stage ? runSpec(stage) : freeRoom(code) ? freeSpec(freeRoom(code)) : /^c-/.test(code || '') ? customSpec(code) : name === 'boss' ? bossSpec(0) : Object.hasOwn(BUILD, name) ? special(name, 0) : null
+  const spec = day ? dailySpec(day, version) : stage ? runSpec(stage, version) : freeRoom(code) ? freeSpec(freeRoom(code), version) : /^c-/.test(code || '') ? customSpec(code, version) : name === 'boss' ? bossSpec(0, version) : Object.hasOwn(BUILD, name) ? special(name, 0, version) : null
   return spec && { code, rule: '', ...spec }
 }
 

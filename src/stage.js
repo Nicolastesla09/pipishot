@@ -1,6 +1,6 @@
 import { wrapSpeech } from './wrap.js'
 import { t } from './i18n.js'
-import { TANK, WIDTH, ORIGIN, REAL_M, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving, dimsOf } from './physics.js'
+import { TANK, WIDTH, ORIGIN, REAL_M, MAX_TARGET_SCALE, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving, dimsOf } from './physics.js'
 import { MOP_RETURN_TIME, MOP_PASSES } from './mop.js'
 import { brushes, stops } from './paint.js'
 import { runner } from './runner.js'
@@ -153,7 +153,8 @@ function resize(repaint = false) {
 function proportions() {
   const portrait = clamp((ground / w - 0.57) / 0.67, 0, 1)
   baseX = Math.min(w / (WIDTH + portrait * 1.86), ground / 3.88)
-  baseY = Math.min(baseX * (1.02 + portrait * 0.94), ground / 3.84)
+  // Cap camera stretch at the same limit as the targets, including the men's room.
+  baseY = Math.min(baseX * Math.min(MAX_TARGET_SCALE, 1.02 + portrait * 0.94), ground / 3.84)
   if (!studio) return
   // The turn keeps the proportions it was played in: the drops were flown in them.
   baseY = Math.min(baseX * studio.aspect, ground / 3.84)
@@ -850,7 +851,7 @@ function drawBowl(m, g, t, tx, lift) {
   // Calibrated to the projected opening (260,342) and base (y=590) of the 640px render.
   const k = (foot - rimY) / 248
   // A life-size bowl is the same porcelain, its width set by the opening in metres.
-  const xfactor = k * (sx / u) * bowlScale(u / sx) * (level.widen || 1) * (dims.kx / dims.ky)
+  const xfactor = k * (sx / u) * level.scale * (dims.kx / dims.ky)
   const img = [sprite, X(tx) - 260 * xfactor, rimY - 342 * k, 640 * xfactor, 640 * k, foot]
   if (!lift) {
     drawCachedFloorLight(sprite, img[1], img[2], img[3], img[4], foot, 0.31, 0.24)
@@ -874,7 +875,7 @@ function drawBowl(m, g, t, tx, lift) {
   if (level.ghost) return
   // Specular light on the surface stays inside the porcelain lip.
   const waterX = X(tx)
-  const wide = sx * dims.kx
+  const wide = sx * dims.kx * level.scale
   const highlightX = waterX + wide * (0.16 * Math.sin(t * 2) - 0.1)
   b.oval(highlightX, rimY + 2 * k, 0.106 * wide, 1.2 * k, '#e3ffffcf')
   b.oval(waterX + 0.25 * wide, rimY, 0.06 * wide, 1.6 * k, '#fff9')
@@ -933,7 +934,7 @@ function drawFixtureFront(m, g, f, tx, t) {
   if (level.ghost) {
     // The same space the toilet's ghost is drawn in (640 px sprite, opening at 260,342).
     const k = (Y(lift) - Y(lift + 0.81)) / 248,
-      xfactor = k * (sx / u) * bowlScale(u / sx)
+      xfactor = k * (sx / u) * level.scale
     c.save()
     c.translate(X(tx) - 260 * xfactor, Y(lift + 0.81) - 342 * k)
     c.scale(xfactor, k)
@@ -991,7 +992,7 @@ export function draw(g) {
     changeRoom(g.level.room, g.level)
   if (!studio) {
     g.aspect = g.level.silent || g.level.fixed ? 1 : baseY / baseX
-    g.level.scale = bowlScale(g.aspect) * (g.level.widen || 1)
+    g.level.scale = bowlScale(g.aspect, g.level)
   } else if (studio.aspect !== g.aspect) {
     studio.aspect = g.aspect
     proportions()

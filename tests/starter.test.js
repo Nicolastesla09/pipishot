@@ -42,12 +42,13 @@ function share(g) {
   return hit / all
 }
 
-test('each step is far more forgiving than the real stage beside it', () => {
-  ;[0.25, 0.2, 0.1].forEach((least, step) => {
+test('each step stays playable with the standard bowl and an easier goal', () => {
+  for (let step = 0; step < STARTER_STAGES; step++) {
+    if (step < 2) assert.equal(starterLevel(step).scale, 1)
     const got = share(new Game(step, false, null, { starter: step }))
     console.log(`# starter ${step + 1}: ${(got * 100).toFixed(1)}% of aims hit`)
-    assert.ok(got >= least, `step ${step} share ${got}`)
-  })
+    assert.ok(got >= 0.1, `step ${step} share ${got}`)
+  }
   const first = new Game(0, false, null, { starter: 0 })
   assert.equal(first.starter, 0)
   assert.equal(predict(first.level, 0, 48, 68, first.stamina, bodyCollider(first)).type, 'water')

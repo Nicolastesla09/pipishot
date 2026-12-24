@@ -4,19 +4,19 @@ import { SILENT } from './silent.js'
 import { STEP } from './physics.js'
 import { Player } from './replay.js'
 import { DARE_MODE, packLog, unpackLog, readDare, sealDare, openDare, validId } from './dare.js'
-import { isDareable, TRIAL, trialOf, trialResult } from './trial.js'
+import { isDareable, isTrialVersion, TRIAL, trialOf, trialResult } from './trial.js'
 import { isCustom } from './custom.js'
 import { API } from './world.js'
 
 const TIMEOUT = 8000
 
 const versionOf = (mode) => (mode === DARE_MODE ? SILENT.version : TRIAL.version)
-export const dareOf = (game) => ({ v: game.level.silentVersion ?? versionOf(game.code), mode: game.code, log: packLog(game.tape.inputs) })
+export const dareOf = (game) => ({ v: game.level.silentVersion ?? game.level.trialVersion ?? versionOf(game.code), mode: game.code, log: packLog(game.tape.inputs) })
 
 // A game that plays the dare's inputs, for the ghost beside him.
 export function rivalOf(dare, lang) {
   const night = dare.mode === DARE_MODE
-  return new Player({ index: 0, motion: true, toilet: null, setup: night ? { silent: true, silentVersion: dare.v, lang } : { trial: dare.mode, lang },
+  return new Player({ index: 0, motion: true, toilet: null, setup: night ? { silent: true, silentVersion: dare.v, lang } : { trial: dare.mode, trialVersion: dare.v, lang },
     luck: SILENT.seed, inputs: unpackLog(dare.log), lines: night ? [] : null })
 }
 // How a turn went, in the numbers the card shows, so that the verdict never contradicts them.
@@ -81,7 +81,8 @@ export async function fetchDare({ id, sealed }, fetcher = fetch) {
   const mode = dare.mode === DARE_MODE ? {} : { mode: dare.mode }
   // Another version of the rules would play the same inputs to another end.
   const legacyNight = dare.mode === DARE_MODE && dare.v === 1
-  if (!legacyNight && dare.v !== versionOf(dare.mode)) return { error: 'version', ...mode }
+  const legacyTrial = dare.mode !== DARE_MODE && isTrialVersion(dare.v)
+  if (!legacyNight && !legacyTrial && dare.v !== versionOf(dare.mode)) return { error: 'version', ...mode }
   const night = settleDare(dare)
   // A stage somebody built is only sent along with a turn that clears it (main.js, makeDare).
   if (isCustom(dare.mode) && !night?.won) return { error: 'broken' }

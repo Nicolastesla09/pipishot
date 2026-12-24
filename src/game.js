@@ -63,7 +63,8 @@ export class Game {
       this.luck = SILENT.seed
     }
     // A trial: room, toilet, pockets, physique and luck all come from its code.
-    const trial = silent ? null : trialOf(opts.trial)
+    // An old dare's version keeps its rules (the wide bowl of version 1) for the ghost and the reply.
+    const trial = silent ? null : trialOf(opts.trial, opts.trialVersion)
     if (trial) {
       toilet = trial.toilet
       opts = { lang: opts.lang, rand: opts.rand, lineRand: opts.lineRand, bottleTypes: trial.bottles, supports: trial.supports }

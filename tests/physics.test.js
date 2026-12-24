@@ -3,10 +3,15 @@ import assert from 'node:assert/strict'
 import { levelAt, TOTAL_LEVELS, calmGoalBonus, calmBonusShare, campaignSlot, BOSS_STAGES, RESTROOM_STAGES, FULL_CAMPAIGN_ORDER } from '../src/levels.js'
 import { Game } from '../src/game.js'
 import { bodyCollider } from '../src/rig.js'
+import { TOILETS, HAUNTED_TOILET } from '../src/toilets.js'
+import { URINALS } from '../src/urinal.js'
+import { starterLevel } from '../src/starter.js'
 import {
   G,
   STEP,
   bowlScale,
+  MAX_TARGET_SCALE,
+  dimsOf,
   ORIGIN,
   TANK,
   RIM,
@@ -96,6 +101,21 @@ test('thresholds, hold, release, and final settling of the last drops', () => {
   assert.equal(g.drops.length, 0)
   assert.equal(g.rating, 0)
   assert.ok(g.ended)
+})
+
+test('the camera keeps toilet sprites and urinal profiles at their authored proportions', () => {
+  const levels = [0, 1, 2].map(i => starterLevel(i))
+  for (const { id } of [...TOILETS, { id: HAUNTED_TOILET }]) {
+    levels.push({ toilet: id }, { toilet: id, reality: true, opening: 0.36, drain: 0.12 })
+  }
+  for (const { id } of URINALS) levels.push({ reality: true, urinal: id, drain: 0.08 })
+  for (const level of levels) {
+    for (const aspect of [1, 1.02, 1.35, MAX_TARGET_SCALE]) {
+      const { kx, ky } = dimsOf(level)
+      const horizontal = bowlScale(aspect, level) / aspect
+      close(level.urinal ? horizontal : horizontal * kx / ky, 1)
+    }
+  }
 })
 
 test('a wider portrait projection uses the visible water opening', () => {
