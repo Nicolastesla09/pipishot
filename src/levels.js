@@ -6,7 +6,7 @@ import { hashUnit } from './hazards.js'
 import { realityPick, realityLevel } from './reality.js'
 import { ORIGIN, REAL_M } from './physics.js'
 import { urinalLevel, bossLayout, URINALS, BOSS_LAYOUTS as URINAL_LAYOUTS } from './urinal.js'
-import { SPACE_ROOMS, PLACES, ROPE_PLACES, LOOK_COUNT, MOODS, placesFor, roomMoods, lookMoods } from './places.js'
+import { SPACE_ROOMS, PLACES, ROPE_PLACES, LOOK_COUNT, MOODS, placesFor, roomWeather, roomMoods, lookMoods } from './places.js'
 import { TOILETS, toiletPool } from './toilets.js'
 
 // Boss stages are life size and give 25 s to finish; dog stages have their own (see DOG_TIME_LIMIT).
@@ -1167,6 +1167,8 @@ function arcadeLevel(index, seed, lang, orderVersion) {
     level.timeLimit = BOSS_TIME_LIMIT
     return level
   }
+  // Orders 1–3 are archived runs. Resolve the current deal before difficulty, HUD and physics.
+  if (orderVersion === GROUPS_ORDER) level.weather = roomWeather(level.room, level.weather)
   const warmUp = index < BOSS_STAGES[0]
   if (warmUp) {
     // No dog, pest or drunk before the first boss.
@@ -1203,7 +1205,7 @@ export const DEMO_LEVELS = {
     goals: [50, 65, 78],
     guide: 2.0,
   },
-  lowgrav: { room: 3, weather: 'lowgrav', x: 9.4, goals: [50, 65, 78], guide: 2.4 },
+  lowgrav: { room: 13, weather: 'lowgrav', x: 9.4, goals: [50, 65, 78], guide: 2.4 },
   humid: { room: 7, weather: 'humid', x: 9.3, wind: 1.0, goals: [50, 65, 78], guide: 2.4 },
   pendulum: {
     room: 9,

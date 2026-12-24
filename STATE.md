@@ -1,4 +1,17 @@
-# STATE: PipiShot · 3 AM bathroom
+# STATE: PipiShot · stream rendering and frozen rooms
+
+## Goal
+Stop the yellow line between bursts and keep low gravity out of ice levels.
+
+## Checklist
+- [x] `src/water.js` and `src/duelart.js` break the stream across gaps. Added `tests/stream.test.js`. Across 3,080 simulated frames at 100 px/unit, the previous renderer drew segments over 40 px in 541 frames. The new renderer drew none.
+- [x] `src/places.js` and `src/levels.js` resolve weather for order 4 campaign and endless before calculating goals. Frozen rooms use Freezing or Snowfall. Aquarium Hall uses humidity in place of low gravity. Orders 1–3, Reality Check and shared challenges retain their rules.
+- [x] 61 targeted tests passed including `tests/groups.test.js`, physics and saved-run checks. Chromium showed Freezing with no gravity chip at 1280×720 and 390×844 (seed 11, stage 4). Eight of nine sample stages cleared with the stock bot. Seed 2 stage 30 cleared at 75% with a wider aim and power search, against a 63% goal.
+
+## Stopping point
+Rebuilt `dist/index.html` (3443 KiB). Local main only. No deployment.
+
+# Earlier: PipiShot · 3 AM bathroom
 
 ## Goal
 Restore the bowl's proportions in 3 AM and give the three people in the doorway distinct faces and pajamas.

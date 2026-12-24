@@ -3,6 +3,15 @@
 // ROOM_NAMES) and, for the life-size stages, men's rooms (looks, see bossroom.js).
 export const LOOK_COUNT = 14
 export const SPACE_ROOMS = new Set([13, 19, 34, 36]) // star fields: low gravity only
+const FROZEN_ROOMS = new Set([6, 14, 24, 35, 39]) // ice chamber, cave, cable station, cold store, polar station
+
+// The seeded layout pool below has five low-gravity slots but only four space rooms.
+// Keep its draws stable and resolve the actual climate once the room is known.
+export function roomWeather(room, weather) {
+  if (FROZEN_ROOMS.has(room)) return weather === 'snow' ? 'snow' : 'cold'
+  if (weather === 'lowgrav' && !SPACE_ROOMS.has(room)) return room === 3 ? 'humid' : 'calm'
+  return weather
+}
 
 // The rooms each climate looks right in. The three offices (20, 25, 26) belong to the men's rooms.
 export const PLACES_FOR = {

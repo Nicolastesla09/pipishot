@@ -6,7 +6,8 @@ import { career } from '../src/ranking.js'
 import { Game } from '../src/game.js'
 import { VISIT, readTime } from '../src/character.js'
 import { visitSchedule, eavesdrop, bossTremble, VISIT_BLOCK } from '../src/boss.js'
-import { STEP } from '../src/physics.js'
+import { STEP, G, acceleration, launch, weatherOf } from '../src/physics.js'
+import { SPACE_ROOMS } from '../src/places.js'
 import { pose } from '../src/rig.js'
 import { LANGS, t } from '../src/i18n.js'
 import { sceneNames } from '../src/scenes.js'
@@ -18,6 +19,35 @@ const ENDLESS = TOTAL_LEVELS + 120
 test('new runs are dealt order version 4; runs saved under 1-3 keep theirs', () => {
   assert.equal(career({}).run.orderVersion, GROUPS_ORDER)
   for (const orderVersion of [1, 2, 3, 4]) assert.equal(career({ run: { orderVersion } }).run.orderVersion, orderVersion)
+})
+
+test('ice caves use freezing physics in the campaign and endless, including at launch', () => {
+  for (const index of [3, 51]) {
+    const { level } = new Game(index, true, null, { seed: 0, orderVersion: GROUPS_ORDER })
+    assert.equal(level.room, 14)
+    assert.equal(level.weather, 'cold')
+    assert.ok(weatherOf(level).speedScale < 1 && weatherOf(level).swayAmp > 0)
+    assert.equal(launch(45, 80, 100, 0, level).ay, -G)
+    assert.equal(acceleration({ vx: 0, vy: 0 }, level).ay, -G)
+  }
+})
+
+test('frozen rooms stay wintry and low gravity is confined to space', () => {
+  const frozen = new Set([6, 14, 24, 35, 39])
+  const seen = new Set()
+  for (const seed of SEEDS.slice(0, 20)) {
+    for (let i = 0; i < ENDLESS; i++) {
+      const l = levelAt(i, seed, 'en', GROUPS_ORDER)
+      if (l.boss) continue
+      assert.equal(l.weather === 'lowgrav', SPACE_ROOMS.has(l.room), l.name)
+      if (frozen.has(l.room)) {
+        assert.ok(['cold', 'snow'].includes(l.weather), l.name)
+        seen.add(l.room)
+      }
+      if (l.space) assert.equal(launch(45, 80, 100, 0, l).ay, -G * 0.55)
+    }
+  }
+  assert.deepEqual(seen, frozen)
 })
 
 test('version 4 is version 3 with two group scenes: once a campaign each, apart, never the first visit', () => {
