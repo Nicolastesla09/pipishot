@@ -1,0 +1,165 @@
+// Trials: single turns outside the campaign. A short code names one, and the code alone gives its room,
+// obstacles, goal, pockets and luck, the same for everybody on every screen. Pure, so a link needs only
+// the code and the inputs. Bump `version` whenever anything here changes what an input script does.
+import { hashUnit } from './hazards.js'
+import { placesFor } from './places.js'
+import { isDayKey } from './reality.js'
+import { ORIGIN, REAL_M } from './physics.js'
+import { BOSS_LAYOUTS, URINALS, urinalLevel } from './urinal.js'
+
+export const TRIAL = { version: 1 }
+const DAY = 86400_000
+
+// A short room seen whole on any screen, at one scale both ways.
+export const ROOM = { widen: 1.3, timeLimit: 30, guide: 1.7, minBurst: 4 }
+export const roomOf = (x, more) => ({
+  fixed: true, weather: 'calm', x, widen: ROOM.widen, scale: ROOM.widen, goals: [55], guide: ROOM.guide,
+  minBurst: ROOM.minBurst, timeLimit: ROOM.timeLimit, aim: [50, 30], view: [1.1, x + 1.5, 3.3], ...more,
+})
+
+// ---- The daily puzzle ------------------------------------------------------------------------------
+export const dayCode = (day) => 'day-' + day
+export const dayOf = (code) => (/^day-/.test(code || '') && isRealDay(code.slice(4)) ? code.slice(4) : null)
+const isRealDay = (s) => isDayKey(s) && Number.isFinite(Date.parse(s)) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s
+export const dayNumber = (day) => Math.round(Date.parse(day + 'T00:00:00Z') / DAY)
+export const dayAfter = (day, n = 1) => new Date((dayNumber(day) + n) * DAY).toISOString().slice(0, 10)
+
+const round = (n, k = 100) => Math.round(n * k) / k
+// Every idea comes up once in each round of them, so no two days running share one.
+const IDEAS = [
+  (r) => ({ wall: [round(4.2 + 0.4 * r()), round(1.5 + 0.5 * r())] }),
+  (r) => ({ bumpers: [{ kind: 'slider', x1: 4.6, y1: 0.14, x2: 4.6, y2: round(1.5 + 0.4 * r()), dx: 0.6, dy: 0, rate: round(1.3 + 0.5 * r()), phase: round(6 * r()) }] }),
+  (r) => ({ bumpers: [{ kind: 'pendulum', px: 4.7, py: 3.7, length: round(1.5 + 0.3 * r()), amp: 0.5, rate: round(1.5 + 0.5 * r()), phase: round(6 * r()), bob: 0.6 }], view: 4 }),
+  (r) => ({ bumpers: [{ kind: 'fan', cx: round(4.5 + 0.3 * r()), cy: 2.5, r: 0.62, blades: 2 + Math.round(r()), rate: round((r() < 0.5 ? -1 : 1) * (2 + 0.8 * r())) }], view: 3.5 }),
+  (r) => ({ move: round(0.35 + 0.2 * r()), rate: round(1 + 0.4 * r()), phase: round(6 * r()) }),
+  (r) => ({ lift: round(0.4 + 0.4 * r()), view: 3.8 }),
+  (r) => ({ wall: [4.3, round(1.4 + 0.3 * r())], bumpers: [{ kind: 'ceiling', x1: 3.4, y1: 2.9, x2: 7.6, y2: 2.9, bounce: 0.85 }] }),
+  (r) => ({ lid: { seed: 1 + Math.floor(r() * 1e6) } }),
+  (r) => ({ quake: { period: round(4.4 + r()), duration: 1, amp: 3, phase: round(2 * r()) } }),
+  (r) => ({ drunk: round(0.4 + 0.3 * r()), wall: [4.3, 1.3] }),
+  // A bounce is worth having here: only water that has touched the trampoline or the ceiling counts.
+  () => ({ bank: 1, guide: 3.2, bumpers: [{ kind: 'ceiling', x1: 3.4, y1: 2.8, x2: 7.6, y2: 2.8, bounce: 0.85 }] }),
+]
+export const IDEA_COUNT = IDEAS.length
+const CLIMATES = [['calm', 0], ['wind', 2.2], ['wind', -2.2], ['rain', -1.2], ['fog', 1.5], ['heat', 1], ['humid', 0], ['snow', 0.8], ['cold', 0]]
+const POCKETS = ['classic', 'xl', 'zen']
+const TOILETS = ['classic', 'gold', 'smart', 'squat', 'outhouse', 'stone', 'roman']
+
+function dailySpec(day) {
+  const n = dayNumber(day)
+  let k = 0
+  const r = () => hashUnit(n, 1000 + k++)
+  const cycle = Math.floor(n / IDEAS.length)
+  const order = IDEAS.map((_, i) => [hashUnit(cycle, i), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)
+  const idea = IDEAS[order[((n % IDEAS.length) + IDEAS.length) % IDEAS.length]](r)
+  const [weather, wind] = CLIMATES[Math.floor(r() * CLIMATES.length)]
+  // Rooms the page carries with it, so the puzzle looks the same offline.
+  const rooms = placesFor(weather).filter((room) => room < 43 && room !== 42)
+  const x = round(6 + 0.6 * r())
+  const { view = 3.3, ...parts } = idea
+  return {
+    seed: 1 + Math.floor(r() * 0x7ffffffe),
+    toilet: TOILETS[Math.floor(r() * TOILETS.length)],
+    bottles: [POCKETS[Math.floor(r() * POCKETS.length)]],
+    supports: 1,
+    level: roomOf(x, {
+      room: rooms[Math.floor(r() * rooms.length)], weather, goals: [52 + Math.floor(r() * 9)],
+      ...(wind && { wind, gust: 0.5, gustRate: 1.4 }), ...parts, view: [1.1, x + 1.5, view],
+    }),
+  }
+}
+
+// ---- The specials ----------------------------------------------------------------------------------
+// One stage for each rule (see specials.js), built from a source of numbers: always the same ones for the
+// stage in the menu, others for each stage of the gauntlet.
+const flat = (y = 2.9, x2 = 7.7) => ({ kind: 'ceiling', x1: 3.4, y1: y, x2, y2: y, bounce: 0.85 })
+const BUILD = {
+  drunk: (r) => ({ drunk: round(0.45 + 0.25 * r()), stagger: { period: round(2.5 + 0.4 * r()), duration: 0.8, amp: 24, seed: 1 + Math.floor(r() * 9999) },
+    room: 17, wall: [4.3, 1.2] }),
+  // Twice off something before it counts: up to the ceiling, down on the trampoline, and in.
+  trick: (r) => ({ room: 10, bank: 2, guide: 4, goals: [30], timeLimit: 40, view: 3.4,
+    bumpers: [flat(round(2.75 + 0.1 * r())), { kind: 'pad', x1: 4.1, x2: 5.35, y: 0.42, bounce: 1.05 }, { kind: 'backwall', x1: 7.7, y1: 0.6, x2: 7.7, y2: 2.8, bounce: 0.86 }] }),
+  // Something to wait for: a panel that keeps closing the way.
+  shake: (r) => ({ room: 12, shake: true, timeLimit: 40,
+    bumpers: [{ kind: 'slider', x1: 4.7, y1: 0.14, x2: 4.7, y2: 2.6, dx: 0, dy: round(1.5 + 0.2 * r()), rate: round(0.62 + 0.1 * r()), phase: round(-1.2 + 0.4 * r()) }], view: 4 }),
+  fan: (r) => ({ room: 18, goals: [50], devices: [{ kind: 'switch', x: 4.6, y: round(1.52 + 0.1 * r()), r: 0.2, act: 'blow', delay: 0.7, lasts: 2, cap: 3 }] }),
+  slip: (r) => ({ room: 9, wall: [round(4.1 + 0.2 * r()), 1.35], slick: { need: 14, from: 5.2, cap: 3 } }),
+  flush: () => ({ room: 20, goals: [45], timeLimit: 40, lid: { flap: true }, view: 3.6,
+    devices: [{ kind: 'button', x: 7.05, y: 2.3, r: 0.2, act: 'lid', delay: 0.5, lasts: 4.5, cap: 6 }] }),
+  bell: (r) => ({ room: 0, devices: [{ kind: 'bell', x: 4.7, y: round(1.5 + 0.12 * r()), r: 0.2, act: 'dog', delay: 1, lasts: 2.4, cap: 3 }] }),
+  sensor: (r) => ({ room: 26, goals: [50], devices: [{ kind: 'sensor', x: 4.5, y: 2.9, beam: [round(1.44 + 0.08 * r()), 2.9], act: 'spray', delay: 0.6, lasts: 2, cap: 3, tap: 5.2 }] }),
+  bidet: (r) => ({ room: 41, toilet: 'smart', bidet: { first: round(1.1 + 0.3 * r()), period: round(4 + 0.5 * r()), warn: 1.1, lasts: 1.2, need: 5 } }),
+  plane: (r) => ({ room: 13, cabin: true, view: 3.6, quake: { period: round(5 + r()), duration: 1, amp: 3, phase: round(2 * r()) },
+    bumpers: [4.05, 5.05].map((x, i) => ({ kind: 'bag', x, y: 2.75, w: 0.5, h: 0.34, period: round(3.9 + i * 0.7 + 0.5 * r()), phase: round(0.4 + i * 1.2 + 0.6 * r()), bounce: 0.35 })) }),
+  zero: (r) => ({ room: 13, goals: [40], timeLimit: 45, guide: 2.4,
+    float: { drag: 1.05, drift: round(-0.75 - 0.15 * r()), fall: 0.5, pull: 15, reach: 1.5, life: 9, merge: 0.13, cap: 12 } }),
+}
+const BOTTLE = { shake: ['xl'], trick: ['xl', 'classic'], zero: ['xl'] }
+function special(rule, n) {
+  let k = 0
+  const r = () => hashUnit(n * 131 + 7, 400 + k++)
+  const { toilet = 'classic', view = 3.3, ...parts } = BUILD[rule](r)
+  const x = round(6.2 + 0.2 * r())
+  return {
+    rule, toilet, bottles: BOTTLE[rule] || ['classic'], supports: 1, seed: 1 + Math.floor(r() * 0x7ffffffe),
+    level: roomOf(x, { ...parts, view: [1.1, x + 1.5, view] }),
+  }
+}
+// The boss, in his men's room and life size: he opens with the question about the file.
+function bossSpec(k) {
+  const urinal = URINALS[k % URINALS.length].id,
+    layout = BOSS_LAYOUTS[k % BOSS_LAYOUTS.length]
+  const planned = { room: [20, 25, 26][k % 3], goals: [50], timeLimit: 25, guide: 1.7,
+    boss: { variant: k % 3, level: Math.min(5, k + 1), look: (k * 5) % 14, who: k % 4, ask: 'bossFinal' } }
+  return { rule: 'boss', toilet: 'classic', bottles: ['classic'], supports: 1, seed: 4001 + k,
+    level: { ...urinalLevel(planned, k, urinal, layout, 77, REAL_M, ORIGIN.x), fixed: true, minBurst: ROOM.minBurst, aim: [40, 45] } }
+}
+export const SPECIALS = ['boss', ...Object.keys(BUILD)]
+
+// ---- The open bar ----------------------------------------------------------------------------------
+// Free mode: no clock, no score kept, no dares. Fill the bowl whatever it takes (see bar.js), in a calm
+// room, a windy one or a hot one.
+const FREE = [
+  { room: 9 },
+  { room: 8, weather: 'wind', wind: 2.4, gust: 0.6, gustRate: 1.4 },
+  { room: 7, weather: 'heat', wind: 0.5 },
+]
+const freeSpec = (n) => ({ rule: 'free', toilet: 'classic', bottles: [], supports: 0, seed: 1,
+  level: roomOf(6.4, { ...FREE[n - 1], goals: [100], timeLimit: undefined, guide: 2.2, view: [1.1, 7.9, 3.6] }) })
+export const FREE_COUNT = FREE.length
+export const freeCode = (n) => 't-free-' + n
+export const freeRoom = (code) => Number(/^t-free-([1-3])$/.exec(code || '')?.[1] || 0)
+// Whether two people playing this code have the same conditions, so that one can dare the other.
+export const isDareable = (code) => !freeRoom(code)
+
+// ---- The gauntlet ----------------------------------------------------------------------------------
+// Twenty stages in a row on three hearts, every fifth one a boss. It leaves the campaign alone.
+export const RUN_LENGTH = 20
+export const RUN_BOSS = 5
+const RUN_RULES = ['drunk', 'flush', 'trick', 'shake', 'bell', 'zero', 'slip', 'sensor', 'fan', 'bidet', 'plane', 'drunk', 'trick', 'shake', 'zero', 'plane']
+export const runCode = (n) => 't-run-' + n
+export const runStage = (code) => {
+  const n = Number(/^t-run-(\d{1,2})$/.exec(code || '')?.[1])
+  return n >= 1 && n <= RUN_LENGTH ? n : 0
+}
+const runSpec = (n) => (n % RUN_BOSS ? special(RUN_RULES[n - 1 - Math.floor(n / RUN_BOSS)], n) : bossSpec(n / RUN_BOSS))
+
+// ---- Codes -----------------------------------------------------------------------------------------
+// Everything a turn needs, or null for a code that names nothing.
+export function trialOf(code) {
+  const day = dayOf(code),
+    stage = runStage(code),
+    name = /^t-([a-z]+)$/.exec(code || '')?.[1]
+  const spec = day ? dailySpec(day) : stage ? runSpec(stage) : freeRoom(code) ? freeSpec(freeRoom(code)) : name === 'boss' ? bossSpec(0) : Object.hasOwn(BUILD, name) ? special(name, 0) : null
+  return spec && { code, rule: '', ...spec }
+}
+
+// How a turn went, in the numbers the card shows. One number decides: clearing it is worth 1000, then
+// 5 for each percent of the tank left and 10 for each second. A turn that failed scores its percentage.
+export function trialResult(game) {
+  const won = !!game.rating
+  const time = Math.round((won ? game.clearedAt : game.time) * 10) / 10
+  const left = Math.round((100 * (200 - (won ? game.clearedSpent : game.spent))) / 200)
+  const clock = Math.max(0, (game.level.timeLimit || 0) - time)
+  return { won, acc: game.accuracy, time, left, score: won ? 1000 + 5 * left + Math.round(10 * clock) : game.accuracy }
+}
