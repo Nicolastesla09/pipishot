@@ -1,0 +1,1302 @@
+// Indonesian lines, written for the ear rather than translated. One line per row.
+const rows = (text) => text.trim().split('\n')
+
+export const chatter = {
+  moodComic: rows(`
+Itu bebek? Iya, itu bebek.
+Merpatinya punya pendapat. Hebat.
+Tisu gulungnya aja kabur.
+Hari ini ada penonton. Santai.
+Aku ganteng, bidikanku juga.
+Tolong bunyikan genderangnya!
+Iya, iya, ini urusan serius.
+Jangan ketawa, nanti belok.
+Kata bebeknya, nilaiku enam.
+Burung itu lagi mencatat.
+Ruangan lucu. Lebih lucu kalau meleset.
+Serasa jadi bintang sinetron komedi.
+Gelinding ke sana, Bos. Ada orang.
+Kwek juga buat kamu.
+Hari ini pipis pakai koreografi.
+Lantai ini sudah kenyang komedi.
+Jangan melotot, manajer berbulu.
+Istirahat terbaik sepanjang masa.
+Kalau terpeleset, tolong dipotong.
+Pancuranku paham tempo lawak.
+Mantap. Luar biasa. Basah.
+Siapa yang minta musik jedag-jedug?
+Badut di kiri, kloset di kanan.
+Datang buat pipis dan menghibur.
+Ketawa sambil bidik itu susah.
+Ada yang kehilangan bebek?
+`),
+  moodCalm: rows(`
+Tarik napas. Buang. Cur.
+Cuma aku dan debu di cahaya.
+Sunyi. Betah tinggal di sini.
+Tanpa rapat. Tanpa notifikasi. Damai.
+Pelan itu mulus. Mulus itu masuk.
+Cahayanya bagus dari sini.
+Kandung kemihku ikut meditasi.
+Setetes demi setetes. Indahnya.
+Damai dan porselen.
+Tak ada yang mendesak. Kecuali ini.
+Aku dengar pikiranku sendiri. Aneh.
+Lengkung lembut, jiwa lembut.
+Hari ini aku baikan sama lantai.
+Ahh. Ini bagian enaknya.
+Udara tenang, tangan mantap.
+Kalau ditanya, aku lagi meditasi.
+Debunya juga tidak buru-buru.
+Fokus. Lepas. Kloset.
+Kurang suara suling sedikit.
+Orang tenang, ubin bersih.
+Detak jantungku bilang: tidur siang.
+Tak ada yang tahu aku di sini.
+Jadilah air. Ya, air yang ini.
+Aku baik. Aku sangat baik.
+Santai, klosetnya sabar kok.
+`),
+  moodSad: rows(`
+Pancuranku pun meninggalkanku.
+Semua yang kusayang masuk saluran.
+Hujan turun. Aku juga.
+Lampu itu sudah berusaha. Sama.
+Selamat jalan, kopi. Cuma sejam.
+Belum pernah ada yang tepuk tangan.
+Klosetnya kosong. Mirip dompetku.
+Baru keluar, sudah rindu airnya.
+Setetes, sendirian, di ubin.
+Bidikan dan mimpiku: sama pendek.
+Kedap-kedip, seperti semangatku.
+Dulu aku selalu kena. Yang besar.
+Kelopak bunga aja bebas pergi.
+Lagu sedih, kandung kemih lemah.
+Ada yang sampai. Ada yang tersesat.
+Hari Senin tinggal di ginjalku.
+Mau nangis, tapi hemat cairan.
+Tangki surut. Masa muda juga.
+Dia tak pernah suka bidikanku.
+Ruang sepi. Suaranya bergema.
+Setidaknya lantai menerimaku.
+Yang naik pasti jatuh di luar.
+Nanti kubuat puisi. Yang jelek.
+Ubin dingin. Gaji lebih dingin.
+Siram sekalian harapanku.
+`),
+  moodHorror: rows(`
+Bayangan itu barusan melambai?
+Aku berbisik. Dia bisa dengar.
+Mata itu tidak diundang.
+Jangan lihat pojokan. Pipis aja.
+Lampunya berkedip. Aku tidak.
+Ada yang berderit. Bukan lututku.
+Semoga itu cuma suara pipa.
+Aku datang sendirian. Kayaknya.
+Kalau cepat, dia tak sempat.
+Ssst. Pipis mode mengendap.
+Lembur terlama yang pernah kulihat.
+Kandung kemihku mengunci sendiri.
+Siapa? Ada orang! ADA ORANG!
+Klosetnya membisikkan namaku.
+Kata nenek jangan pipis tengah malam.
+Itu bayanganku? Aku kan di sini.
+Tenang. Bidik. Habis itu lari.
+Salurannya bersenandung. Kenapa.
+Sekali lagi berderit, aku miring.
+Hantu tidak menciprat. Kan?
+Aku menolak menengok ke belakang.
+Ruang seram. Tapi lebih kebelet.
+Bu, klosetnya melihatku.
+Tengkuk dingin. Kaki hangat. Waduh.
+Cepat, sebelum dia ikut antre.
+`),
+  confused: rows(`
+Lho, ke mana perginya?
+Sebentar. Airnya mana?
+Ini sudah dikalibrasi belum?
+Ada yang aneh. Mungkin aku.
+Di kepalaku tidak begini.
+Naik, turun... turun ke mana?
+Kloset bisa jalan? Teman yang tanya.
+Ruangannya berputar ya?
+Matematika meninggalkanku.
+Memuat... bidikan tidak ditemukan.
+Aku pegangnya terbalik?
+Tiap tetes punya rencana sendiri.
+Coba kupicingkan lagi.
+Tersesat padahal diam di tempat.
+Pipa macam apa ini?
+Menarik. Salah, tapi menarik.
+Tolong gambarkan diagramnya.
+Muter-muter, tak masuk-masuk.
+Apa klosetnya yang satu lagi?
+Tunggu, kuhitung ulang.
+Halo?
+`),
+  accurate: rows(`
+Mantap. Mantap jiwa.
+Nah, begitu.
+Wah, mulai panas nih!
+Tahan di situ. Jangan bergerak.
+Itu dia titik pasnya!
+Dengar bunyinya. Merdu.
+Lengkung ini layak dibingkai.
+Jangan napas. Lagi sempurna.
+Terkunci. Terkunci rapat.
+Seharian begini juga bisa.
+Parabola buku pelajaran.
+Tepat di tengah, sedap!
+Ya ya ya ya ya.
+Kokoh seperti batu yang bocor.
+Halus seperti sutra.
+Jangan ada yang sentuh apa pun!
+Dengar plungnya?
+Tuang teh pun kalah rapi.
+Ini bakat turunan.
+Terus, terus, begitu.
+Kena telak!
+`),
+  boss: rows(`
+Waduh, bos. Bersikap biasa.
+Pagi, Bos. Ubinnya bagus ya.
+Ssst. Pura-pura sibuk.
+Jangan tatap matanya.
+Kenapa bos ke toilet sekarang?
+Tunggu dia berbalik. Sabar.
+Pura-pura cuci tangan.
+Penilaian kinerja di urinoar. Hebat.
+Dia menghitung waktu istirahat, lho.
+Kalau ditanya, aku lagi rapat.
+Mode senyap: aktif.
+Orang penting sudah datang.
+Pelan-pelan, diam-diam.
+Bidik waktu dia lengah.
+Ini masuk jam kerja tidak ya?
+Aduh, benar-benar dia.
+Senyum. Angguk. Tahan.
+Minggu lalu laporan, sekarang ini.
+Mata ke punggungnya, bidik ke kloset.
+Jangan bergerak tiba-tiba.
+Manajemen memasuki ruangan.
+`),
+  bossAsk: rows(`
+Tanya sebentar, boleh ya?
+Besok datang lebih pagi ya?
+Laporannya sudah selesai?
+Klien sudah dibalas belum?
+Bisa lembur malam ini?
+Angka kuartal tiga mana?
+Ada lima menit? Sekarang?
+Emailku sudah dibaca? Keenamnya?
+Siapa geser rapat Senin?
+Bisa jadi slide sebelum siang?
+Bukannya kamu lagi rapat?
+Absen sudah diisi?
+Tugas kecil kemarin bagaimana?
+Kenapa printer menangis lagi?
+Sabtu kosong? Tanya aja.
+Kue ulang tahun sudah dipesan?
+Anggarannya masih anggaran?
+Logonya bisa dibesarkan?
+Kali ini mikrofonmu mati kan?
+Siapa pesan ruang rapat besar?
+Ada kendala? Selain saya?
+Bisa ajari anak magang hari ini?
+Klien suka versi sembilan?
+File itu sudah final final?
+`),
+  bossBlock: rows(`
+Tak ada apa-apa kok, Bos.
+Lihat depan aja, Bos.
+Diam! Dia melihat!
+Jangan sekarang, dia mengawasi.
+Cuma mengagumi nat ubin, Pak.
+Ini istirahat! Yang resmi!
+Balik badan dong, Bos. Tolong.
+Dia menatap. Aku membeku.
+Boleh minta privasi sedikit?
+Tak terjadi apa-apa. Normal.
+Batal! Batalkan!
+Cuacanya cerah ya, Bos?
+Tangan di tempat yang aman.
+Hampir terekam kamera.
+Siul pura-pura polos. Siul!
+Ini bakal masuk catatanku.
+Tahan... tahan... TAHAN!
+Dia tahu. Pasti dia tahu.
+Cuma peregangan, sumpah.
+Coba cek si Budi dulu, Bos.
+`),
+  pest: rows(`
+Kecoak terbang! Cuma 15 detik!
+Tunggu dia pergi baru tembak!
+Serangga di mana-mana! Cepat!
+Laba-laba DAN kecoak?! Buruan!
+Serangga. Ya jelas ada serangga.
+Siapa yang undang kebun binatang?
+Tembak di sela kepakan sayap.
+Toilet ini butuh pembasmi hama.
+Hus, aku ada jadwal.
+Kaki enam, sopan santun nol.
+Cek wilayah udara dulu.
+Serangga! Di toiletKU!
+Cepat, sebelum skuadronnya balik.
+Ada dengungan. Benci dengungan.
+Ada yang mendekat. Waspada.
+Tolong ambilkan sandal!
+Lalat juga pesan ruangan ini.
+Tunggu celah, lalu gas.
+Tak suka penonton bersayap.
+Ulasan: bintang satu. Kecoak.
+Tutup mulut. Percaya deh.
+`),
+  pestBlock: rows(`
+AAAA! KECOAK TERBANG!!
+Ih! Jauhkan dari aku!
+Tidak, tidak, tidak! Tunda dulu!
+Kalau dia terbang, aku beku!
+Hus!! Biar aku selesai dulu!
+Di depan muka! Tahan!
+Selama dia ada, tidak bisa.
+Pergi, kismis terbang!
+Dia menatapku. DIA MENATAPKU.
+Gencatan senjata! Ada serangga!
+Ganggu orang kering sana!
+Ih ih ih ih ih.
+Bukan berani. Lagi menahan.
+Nempel di aku? Bilang tidak.
+Menara bilang tunggu.
+Kecoak ini punya lisensi pilot.
+Hinggap. Eh terbang! AAA!
+Dengung di tempat lain dong!
+Mending meledak daripada gerak.
+Sandal mana? SANDAL?!
+`),
+  hard: rows(`
+Babak ini firasatnya buruk.
+Wah, ini susah beneran.
+Belum mulai sudah ruwet.
+Di sini biasanya mulai kacau.
+Pasang sabuk pengaman.
+Babak yang jahat.
+Siapa perancangnya? Penjahat.
+Tarik napas. Ini rumit.
+Oh, babak yang BEGITU.
+Mode sulit. Terima kasih ya.
+Perasaanku tak enak soal pipis ini.
+Fokus, jangan main-main.
+Klosetnya jual mahal.
+Banyak amat penghalangnya.
+Rencanakan, jangan asal semprot.
+Pipa tingkat raja di depan.
+Glek. Kelihatannya pedas.
+Tangan mulai keringatan.
+Kalau lolos, kita jadi legenda.
+Memang tak ada yang gampang.
+Awas rintangannya, Juara.
+Toilet ini susah percaya orang.
+Oke. Muka serius.
+`),
+  drunk: rows(`
+Hik! Lho, lantainya jalan...
+Cuma satu... hik... satu krat.
+Pelan... kok klosetnya ada dua?
+Aku oleng, tolong bidikkan ya.
+Ruangannya jungkir balik!
+Ssst... klosetnya goyang.
+Bukan aku yang mabuk, lantainya.
+Sayang kloset. Sayang banget.
+Katanya cuma segelas.
+Yang asli yang mana, angkat tangan.
+Bisa jalan lurus. Garis yang mana?
+Hik. Bidik pakai perasaan.
+Agak senang, agak goyang.
+Chat mantan? Jangan. Bidik. Bidik.
+Ubinnya pada joget.
+Masih sadar kok. Hampir.
+Kenapa kiri pindah ke sana?
+Tutup satu mata, teknik ahli.
+Siapa yang memiringkan warung?
+Hik! Itu gelas terakhir. Sumpah.
+Semuanya buram dan indah.
+`),
+  drunkHeavy: rows(`
+Teler total, Bro! Hik!
+Muter kayak mesin cuci!
+Siapa yang kepalanya tiga? Oh, aku.
+Aku bisa lihat suara. Hik!
+Lantai, jangan goda aku terus.
+Ini bukan pipis, ini irigasi.
+Suruh ruangannya duduk!
+Kakiku hilang. Ada yang lihat?
+Kloset sembilan. Ambil yang tengah.
+Sudah lewat batas. Jauh lewat.
+Lantainya naik mau salaman.
+Bakso dulu, bidik nanti...
+Aku selang yang punya perasaan.
+Bawah itu sebelah mana?
+Gelas terakhir itu kesalahan.
+Aku minum satu, berkali-kali.
+Plafonnya di lantai lagi.
+Dorong aku kayak troli belanja.
+Sayang semua orang. Kecuali gravitasi.
+Tumbang! Tumbang dengan gaya!
+Hik... hik... plung... hik.
+`),
+  dog: rows(`
+Ada anjing penjaga! Tunggu dia pergi.
+Anak baik... jangan gigit yang itu!
+Hitung mundur plus anjing galak. Hebat.
+Guk guk, iya sudah dengar!
+Anjing penjaga. Di toilet. Kenapa.
+Manis. Diam. Tolong diam.
+Tunggu sif anjingnya selesai.
+Dia patroli. Atur waktunya.
+Siapa bawa satpam berkaki empat?
+Dia serius sekali kerjanya.
+Awas anjing galak. Beneran.
+Tak bawa camilan. Tamat kita.
+Selipkan lewat moncongnya.
+Dia mencium rasa takut. Dan lainnya.
+Anjing pergi, air mengalir.
+Lihat ada kaki di pintu tidak.
+Ada yang sudah menandai tempat ini.
+Badannya besar. Giginya juga.
+Pelan-pelan, jangan dipancing.
+Aku dan dia satu hobi.
+`),
+  dogBlock: rows(`
+Tidak bisa kalau dilihatin!
+Dia menatapku! Canggung!
+Gonggong sana, aku sibuk!
+Tahan, tahan... dia balik!
+Duduk! DUDUK!
+Jangan mata kaki! Yang lain aja!
+Dia menilai teknikku.
+Jeda demi inspektur berbulu.
+Geramannya bikin buyar.
+Duduk! Diam! Pergi!
+Dia mau tiang ini sendiri.
+Tahan. Rahangnya terbuka.
+Anak baik... anak seram.
+Ambil! Ambil apa aja!
+Tak bisa tampil di depan anjing.
+Tenang, Bro. Tenang.
+Nanti kukasih sosis. Nanti.
+Diam. Dia cuma lihat gerakan. Mungkin.
+Gonggongannya cukup, terima kasih.
+Gigi! Giginya kebanyakan!
+`),
+  hurry: rows(`
+Cepat, jamnya jalan!
+Lima detik! Lebih cepat!
+Tik tok, tik tok, gerak!
+Ayo, ayo, ayo!
+Bukan waktunya malu-malu!
+Peras sekuat tenaga!
+Sekarang atau tidak sama sekali!
+Buruan! Jamnya kejam!
+Gas, Bang!
+Panik! Tapi tepat!
+Detik terakhir! Habiskan!
+Jangan mikir, semprot!
+Jamnya merundung kita!
+Lari! Eh, pipis!
+Cepat! Lebih cepat lagi!
+Waktu mau habis, lakukan sesuatu!
+Warung mau tutup! Ayo ayo!
+Lekas, lekas, lekas!
+Injak gas! Jangan lantai!
+Sekarang akan sangat bagus!
+`),
+  lowWater: rows(`
+Tinggal uapnya doang nih!
+Tangki hampir kering... makasih ya.
+Astaga, airnya mau habis!
+Tekanan turun! Butuh minum!
+Tinggal seuprit, makin pendek!
+Kandung kemih: baterai lemah.
+Tetes terakhir harus kena.
+Mulai kering. Dijatah!
+Peluru hampir habis!
+Tangkinya batuk-batuk.
+Lampu merah di dasbor!
+Harusnya tadi minum dua gelas.
+Sudah sampai ampasnya.
+Pfft... pfft... tolong.
+Tinggi air: tragis.
+Teko tua ini hampir kosong.
+Minum, cepat!
+Pakai cadangan darurat.
+Mulai menetes-netes.
+Musim kemarau tiba.
+Setiap tetes itu emas.
+Aku sudah jadi kismis.
+`),
+  leak: rows(`
+Ha! Merembes masuk, dihitung!
+Kena bibir terus masuk! Hoki!
+Pantulan bandel! Kuterima!
+Diselamatkan cipratan!
+Bibir dan MASUK! Mantap!
+Nyerempet lalu nyelonong masuk!
+Hoki! Hoki banget!
+Kena tiang, gol!
+Anggap saja disengaja.
+Pantulan hoki, hari hoki.
+Bibir kloset memihakku hari ini.
+Goyang-goyang... plung!
+Jelek, tapi masuk.
+Itu hadiah dari kloset.
+Tipis di tepi! Aduhai.
+Kebetulan abad ini!
+Spesialis tepian, itu aku.
+Cium bibirnya lalu masuk.
+Porselennya lagi murah hati.
+Tak bersih, tapi dihitung.
+`),
+  mop: rows(`
+Terus siapa yang ngepel? Oh, aku.
+Begini jadinya kalau meleset.
+Gosok, gosok. Kapok, sumpah.
+Kenapa aku? Kenapa selalu aku?!
+Ngepel: adegan yang tak bisa dilewati.
+Akibat itu baunya jeruk nipis.
+Aku sarjana. Lihat aku sekarang.
+Ngepel yang ikhlas.
+Jangan ada yang cerita.
+Aku dan lantai perlu bicara.
+Petugas kebersihan: aku.
+Tukang pel terburuk, diriku sendiri.
+Sret, sret, malu.
+Katanya ini membentuk karakter.
+Kehidupan berikut, bidik dulu.
+Keringat dan penyesalan.
+Begini asal mula penjahat.
+Belum kinclong, belum pulang.
+Siapa yang ajari bidik? Jangan jawab.
+Maaf ya, lantai. Sungguh.
+`),
+  tauntAim: rows(`
+Bang, klosetnya di SEBELAH SANA.
+Perlu buka peta?
+Itu membidik atau berdoa?
+Nenekku lebih jitu, padahal hantu.
+Tembakan bagus. Salah kecamatan.
+Layarmu terbalik ya?
+Lantai tidak ada di daftar target.
+Ada kloset yang merasa diabaikan.
+Belajar dari penyiram taman?
+Kamu bidik gim lain?
+Salam dari kloset. Dari jauh.
+Berani. Parah, tapi berani.
+Bersin ke tombolnya ya?
+Pak, itu tembok.
+Bidik? Siapa itu?
+Lagi siram tanaman khayalan ya.
+Itu bukan arah, itu minta tolong.
+Dekat. Kalau dekat itu Papua.
+Klosetnya bikin laporan orang hilang.
+Bro. BRO. Lihat ke sana.
+Jempolmu lagi cuti?
+Soda dikocok lebih jitu.
+Lalat aja ketawa.
+Kita lagi dekorasi ulang ya?
+Cantik. Tak berguna, tapi cantik.
+`),
+  tauntSelf: rows(`
+Kamu mengencingi AKU? Copot gimnya.
+Aku penembak, bukan sasaran!
+Hebat. Kena satu-satunya yang bukan kloset.
+Bagus, sekarang akulah toiletnya.
+Tugasnya satu. Bukan sepatuku.
+Kupercayakan tuasnya. Salah besar.
+Hari pertama punya jari?
+Cuciannya kamu yang urus, Juara.
+Mukaku bukan fasilitas umum!
+Tepat di harga diri.
+Kawan! INI KAWAN!
+Tadi pagi sudah mandi. Tadi.
+Makasih. Hangat dan tak diundang.
+Sengaja ya? Pasti sengaja.
+Sisi gantengku jadi basah!
+Aku mau bicara dengan jempolmu.
+Gravitasi 1, aku basah kuyup.
+Pancuran mandi model baru.
+Tegak naik, tegak turun, jenius.
+Ini TIDAK ada di kontrak.
+Ini kekerasan di tempat kerja.
+Hei! Jauhkan dari bintangnya!
+Kaus kakiku. Kenapa kaus kaki?
+Kamu bahaya dan aku lembap.
+`),
+  quake: rows(`
+Lho, satu rumah goyang!
+Gempa! Tahan tembakan!
+Tenang... tunggu sampai berhenti!
+Lantainya joget dangdut!
+Siapa loncat-loncat di atas?!
+Pegangan ke pipa!
+Kata skala Richter: jangan.
+Semuanya goyah!
+Gempa atau truk? Tunggu aja.
+Kandung kemihku diblender!
+Tahan, tahan!
+Klosetnya jalan-jalan!
+Goyang, guncang, dan tahan!
+Awas gempa susulan.
+Ubinnya aja gugup.
+Diam sampai reda!
+Turbulensi di kamar kecil!
+Bumi, berhenti goyang!
+Gemuruh itu bukan perutku.
+Bumi berguncang. Bukan karena cinta.
+`),
+  lid: rows(`
+Hei! Siapa tutup klosetnya?!
+Tutupnya menutup sendiri...
+Ditutup? Serius?!
+Tutup ini banyak gaya.
+Brak! Tidak sopan.
+Buka, aku tahu kamu di dalam.
+Siapa mainan tutup?
+Kayaknya sudah tutup toko.
+Klosetnya bungkam padaku.
+Tunggu dia menguap lagi.
+Tok tok. Ada orang?
+Waktunya! Lihat tutupnya!
+Engsel angker atau dendam?
+Jangan kena tutup. Yang lain aja.
+Klak! Tepat di depan muka.
+Porselennya menghentikan negosiasi.
+Naik, turun, naik, turun. Pilih satu.
+Itu pasti sengaja.
+Dudukannya jadi malu.
+Silakan kembali lagi nanti.
+`),
+  ghost: rows(`
+Barusan... klosetnya melihatku?
+Ada mata di kloset. Tidak, makasih.
+Tolong bilang itu cuma rambut...
+Aku tidak sendirian ya?
+Permisi, ini ada orangnya!
+Itu hantu atau bayanganku?
+Angin dingin di pantat. Gawat.
+Bu juga buat kamu.
+Hantu tidak menyiram, kan?
+Ada bisikan: bidik ke kiri.
+Mau teriak, tapi lagi tanggung.
+Pipa angker. Luar biasa.
+Istirahatlah, di tempat lain!
+Itu bukan rintihan pipa.
+Arwahnya cuma mau nonton.
+Hantu kok tak punya malu?
+Tak lihat. Sama sekali.
+Kalau dia melambai, aku pulang.
+Gugup dilihatin makhluk halus.
+Mbak Kunti, minta privasi dong.
+Klosetnya berkedip. BERKEDIP.
+`),
+  revive: rows(`
+Bangkit dari kubur, bawa pel!
+Kesempatan kedua. Jangan disia-siakan!
+Aku balik, wangi karbol!
+Ronde dua. Lantai bersih. Jaga.
+Hidup lagi!
+Orang basah pantang tumbang.
+Awal baru, kandung kemih baru.
+Kebangkitan dimulai sekarang.
+Sudah dipel, sudah semangat.
+Oke, tadi sampai mana?
+Kali ini pakai bidikan beneran.
+Kejutan: aku selamat.
+Kinclong dan dua kali lebih semangat.
+Satu nyawa lagi. Santai.
+Sekuel yang tak diminta siapa pun.
+Saatnya menebus dosa!
+Debunya disapu. Eh, dipel.
+Anggap yang tadi versi demo.
+Tak belajar apa-apa. Gas!
+Mati satu, basah seribu.
+`),
+  drink: rows(`
+Ahh! Meriam terisi.
+Hidrasi adalah senjata.
+Glek glek, amunisi!
+Bablas!
+Segar sampai ke tulang.
+Penuh. Siap. Kocak-kocak.
+Bersulang!
+Rasanya seperti bidikan jitu.
+Saatnya isi ulang!
+Kandung kemihku berterima kasih.
+Habiskan!
+Wah, ini barang bagus.
+Dapat barang.
+Minum dulu, semprot nanti.
+Haus? Musnah.
+Isi penuh, Mas!
+Enak juga nih.
+Tetap terhidrasi demi seni.
+Tangkinya bilang nyam.
+Glek. Tekanan naik!
+Ilmu dalam botol.
+`),
+  idle: rows(`
+Santai. Aku cuma mau meledak.
+Halo? Masih silang kaki nih.
+Dijeda. Kandung kemih tidak.
+Lagi mikir ya?
+Ya sudah, aku... tahan.
+Ngemil? Tak ajak-ajak?
+Kelihatan lho kamu tidak main.
+Kapan pun siap, Juara.
+Lagi tarian kebelet di sini.
+Menyusun strategi atau ketiduran?
+Jeda ini disponsori paha rapat.
+Tak buru-buru. Bohong. Buru-buru.
+Baca pengaturan buat hiburan?
+Lanjut dong. Aku percaya kita.
+Ubinnya sudah kuhitung. Dua kali.
+Kalau pergi, ajak aku.
+Regangkan jempol. Ada tembakan besar.
+Tarik napas. Buangnya jangan keras.
+Masih di sini. Masih penuh.
+Ginjalku bunyi tik tok.
+Jangan nyalakan keran. Tolong.
+`),
+}
+
+export const speech = {
+  win: rows(`
+Ibu pasti bangga.
+Geometri murni!
+Siram! Babak berikutnya!
+Terhitung. Setiap tetesnya!
+Gampang, kayak makan kerupuk!
+Langsung ke lubang! Bum!
+Einstein pasti mengangguk!
+Cuma air kena air. Tanpa cela!
+Newton angkat topi apelnya!
+Pythagoras pun tak bisa sudut ini!
+Archimedes teriak Eureka di sebelah!
+NASA minta kalkulatorku!
+Masukkan ini ke Olimpiade!
+Nobel Ilmu Toilet untukku!
+Parabola ini layak masuk museum!
+Guru matematikaku akhirnya memaafkan!
+Nol hoki, 100% teknik!
+Langsung ke kantong porselen!
+Pertama? Kedua? Yang penting menang!
+Angin pun menyerah melawanku!
+Halus seperti sutra, tepat seperti laser!
+Gol! Goool!
+Beres. Santai aja.
+Kena! Tanpa catatan!
+Menang. Besar dan basah.
+Bersih tanpa jejak!
+Siapa jagonya? Orang ini.
+Cus, plung, selesai!
+Cium koki. Muah!
+Terlalu jago. Tangkap aku.
+Panggil wartawan, aku brilian!
+Klosetnya tak punya peluang.
+Hancur lebur. Tanda tangan nanti.
+Lari keliling toilet merayakan!
+Kerja rapi!
+Malam ini syukuran!
+`),
+  lose: rows(`
+Angin mencuri kejayaanku!
+Tidaaak! Kasihan lantaiku!
+Siapa naikkan gravitasi?!
+Salah lantainya!
+Dikit lagi! Kuhitung ulang!
+Yah... malu juga.
+Tunggu, klosetnya gerak ya?!
+Newton menyabotase parabolaku!
+Salahkan rotasi Bumi!
+Tuasnya geser sendiri! Sumpah!
+Lag! Pasti lag!
+Petugas kebersihan bakal benci aku...
+Kucingku jalan di atas tuas!
+Hambatan udara membohongiku!
+Itu tembakan peringatan... jelas.
+Lupa simpan satu!
+Silau matahari! Padahal di dalam!
+Klosetnya punya tameng!
+Kenapa klosetnya mendadak kecil?
+Pensiun ah... sekali lagi dulu.
+Sains mengkhianatiku!
+Aku bidik pakai hati, bukan otak.
+Anggap tak ada yang lihat.
+Kandas. Di luar kloset pula.
+Berantakan. Indah sekali.
+Kalah. Kalah lembap.
+Lantai menang lagi.
+Hapus itu dari sejarah.
+Pel, giliranmu.
+Anggap saja pemanasan.
+Hancur hatiku. Basah kakiku.
+Ya sudah, begitulah.
+`),
+  perfect: rows(`
+Tanpa cela. Bingkai!
+Tak setetes pun terbuang. Gila.
+Sekali jadi, tanpa drama!
+Bersihnya sampai melanggar hukum.
+Sempurna. Aku takut sama diriku.
+Sepuluh dari sepuluh. Jurinya nangis.
+Lebih bersih dari riwayat pencarianku.
+Presisi bedah.
+Sekali tembak, beres!
+Ada yang rekam tidak?!
+Ini puncakku. Sisanya turunan.
+Sinar laser. Piu!
+Buku pelajarannya? Aku yang tulis.
+Tanpa cipratan. Tanpa suara.
+Hati bersih, bidikan bersih.
+Ini masuk CV-ku.
+Rekor tercepat, catat!
+Lembut. Legit. Lezat.
+Gol kelas dunia!
+Tak lihat pun kena. Ngintip dikit.
+Pipis kualitas museum.
+Klosetnya barusan bilang makasih.
+Legenda hidup, ya ini.
+Berkelas. Cetak di mug.
+Penyelesaian dingin!
+Rapi. Bersih. Aku banget.
+Klosetnya tepuk tangan pelan.
+Tepat di tengah, sangat serius.
+Seperti baru. Tanpa noda.
+Pas sampai ke bingkainya!
+Ubinnya pun kagum.
+`),
+  barely: rows(`
+Fiuh! Selisih seujung kandung kemih.
+Pas-pasan! Tetap dihitung!
+Tipis. Tipis banget.
+Menang ya menang, sst.
+Jantungku hampir copot.
+Tetes terakhir penyelamat!
+Lolos? Lolos!
+Nilai minimum, drama maksimum.
+Barusan aku tua sepuluh tahun.
+Selisih sehelai rambut! Rambut basah.
+Jangan lihat tangkinya. Jangan.
+Terhitung. Asal, tapi terhitung.
+Menang jelek tetap menang.
+Detak jantung: tak masuk akal.
+Jalan pakai harapan dan uap.
+Hampir, hampir, hampir!
+Lolos kayak tugas mepet tenggat.
+Jurinya mengizinkan.
+Keringatnya lebih banyak dari pipisnya.
+Tak ada yang lihat setipis apa.
+`),
+  nearMiss: rows(`
+Dekat banget! Sampai terasa. Ih.
+Satu semprotan lagi padahal!
+Dirampok! Aku dirampok!
+Dekatnya bikin sakit.
+Kurang beberapa tetes. BEBERAPA.
+Sakit. Sakit hati ini.
+Hampir itu tak bisa disiram.
+Garisnya di SITU lho.
+Mau nangis. Dari mata, tentunya.
+Selisih sehelai rambut. Yang halus.
+Hampir legenda. Sekarang ngepel.
+Sial! Sial banget!
+Kurang dikit. Kisah kandung kemihku.
+Begitu dekat, begitu menciprat.
+Siapa geser garis finisnya?
+Hitung ulang! Aku minta hitung ulang!
+Lain kali. Pasti lain kali.
+Lebih sakit dari kelingking kena meja.
+Patah hati di toilet.
+Hampir kena, Juara!
+Cukup dekat untuk perih.
+`),
+  streak: rows(`
+Lagi membara! Eh, membasah.
+Tak bisa meleset!
+Beruntunnya masih hidup!
+Tanganku lagi panas!
+Satu lagi. Terus kirim.
+Hentikan aku. Eh, jangan.
+Bagus terus berturut-turut!
+Tak terkalahkan, tak peduli.
+Menang itu kepribadianku.
+Kloset gemetar dengar namaku.
+Ini sudah jadi dinasti.
+Lagi?! Tukang pamer.
+Tangan panas, kandung kemih tenang.
+Jangan sebut-sebut. JANGAN.
+Kombo! Mana suara kombonya!
+Aku di zona. Zona basah.
+Konsisten, Sayang.
+Kalau terus terjadi, bukan hoki.
+Juara satu kelurahan.
+Jejerkan semuanya!
+Sekali lagi, aku minta patung.
+`),
+  bank: rows(`
+Pantul dulu baru masuk. Nakal!
+Tembakan akrobat! Lihat tidak?!
+Kayak jagoan biliar!
+Geometri, kamu cantik sekali!
+Umpan matang dari tembok.
+Muter dulu, lalu pulang!
+Raja pantulan!
+Tak langsung. Anggun. Keterlaluan.
+Lewat jalur wisata, tetap sampai.
+Tuing, tuing, plung!
+Biliar itu nama tengahku!
+Sudut itu mestinya tak ada.
+Sudah kubilang! Belum sih.
+Tiga pantulan? Kurang lebih.
+Lempar ke tembok ala bos.
+Gravitasi bilang: ya sudah deh.
+Masuk video kompilasi nih.
+Siapa masih nembak lurus?
+Papan pantul! Porselen!
+Pantulan licik. Suka.
+Jalan memutar lebih seru.
+`),
+  bossBeaten: rows(`
+Bos kalah. Dia belum tahu.
+Tepat di bawah hidungnya.
+Tulis itu di penilaian kuartal!
+Dia berkedip, dia kalah.
+Pipis senyap: misi selesai.
+Naikkan jabatanku dong!
+Bos tak lihat apa-apa.
+Mengendap tingkat ninja!
+Itu balasan untuk rapat Senin.
+Manajer tumbang. Harga diri utuh.
+Orang penting terkecoh!
+Sisa hari ini aku libur.
+Dia masih lihat ke arah salah!
+Karyawan teladan, diam-diam.
+Raja terakhir kalah! Hadiahnya mana?
+Absen masuk, pipis, absen pulang.
+Pengawasan: ditembus.
+Kamu lengah, aku basah.
+Ini pantas naik gaji.
+Tanpa saksi. Tanpa notulen.
+Maaf Bos, tapi tidak menyesal.
+`),
+}
+
+export const visit = {
+  visitBossAsk: rows(`
+Ada waktu? Sebentar saja.
+Laporan itu sudah selesai?
+Kenapa kameramu selalu mati?
+Dari situ suaraku kedengaran?
+Waktunya pas? Bagus.
+Bagaimana pancurannya, eh, proyeknya?
+Ini dihitung lembur tidak?
+Lihat stapler saya tidak?
+Akhir pekan kosong? Seluruhnya?
+Siapa makan yogurt saya hari Selasa?
+Pernah pikir kerja sambil berdiri?
+Itu kopi ketiga hari ini?
+Bisa cetakkan ini?
+Email tengah malamku sudah dibaca?
+Hari ini kamu melihat dirimu di mana?
+Kamu tahu sandi wifi saya?
+Kliennya masih kesal?
+Bisa jaga resepsionis jam makan siang?
+Ibumu sehat? Masih bikin kue?
+Slide-nya sebentar lagi siap?
+Mau masuk panitia latihan kebakaran?
+Kamu setujui cutimu sendiri?
+Apa rima dari sinergi kuartalan?
+Celana ini kelihatan manajer?
+Siapa menghangatkan ikan di atas?
+Bisa jaga kantor saat Lebaran?
+Mejamu selalu serapi itu?
+Sebenarnya tugasmu apa?
+Janji dokter gigi saya sudah dibuat?
+Pernah coba mengetik lebih cepat?
+Kita masih menyebutnya agile?
+Pinjam lima puluh ribu sampai gajian?
+Ingat Jumat ulang tahun saya?
+Ruang rapat kosong sekarang?
+Printer bilang sesuatu padamu?
+Kenapa ada bebek di keuangan?
+Kamu main golf? Harusnya main.
+Proyekmu bisa hidup tanpa uang?
+Saya saja, atau Senin lagi?
+Sudah berapa lama berdiri di situ?
+Ada rencana menyelesaikan sesuatu?
+Tanaman kantor sudah disiram?
+`),
+  visitColleagueAsk: rows(`
+Dengar soal burung beo Bu Rini?
+Kamis ikut nongkrong?
+Nanti pinjam casan ya?
+Lihat topi anak magang baru?
+Mesin kopi mati lagi?
+Sudah tanda tangan kartu ulang tahun?
+Mau dengar soal alergiku?
+Tadi itu bekalmu di dalam?
+Kenal tukang ledeng yang bagus?
+Ikut lari amal?
+Semalam nonton bola?
+Bisa jaga rahasia kecil?
+Siapa parkir di tempatku?
+Dingin ya, atau aku saja?
+Jumat tukar sif yuk?
+Mau beli kupon undian?
+Bos kelihatan aneh tidak?
+"Apotek" atau "apotik" sih?
+Kursimu berderit juga?
+Sudah coba sup hari ini?
+Aku kelihatan capek? Jujur saja.
+Minggu tolong beri makan ikanku?
+Zodiakmu apa, iseng saja?
+Video kucingku sudah sampai?
+Staplernya lagi dipakai?
+Minggu depan nebeng bareng?
+Tahu film dokumenter lumut bagus?
+Potong rambut ya?
+Tahu berang-berang pegangan tangan?
+Siapa kumpulkan uang perpisahan?
+Mau lihat foto liburanku?
+Boleh latihan pidato di sini?
+Liftnya angker tidak menurutmu?
+Biskuit termasuk sarapan tidak?
+Dietnya bagaimana, Juara?
+Boleh curhat soal spreadsheet?
+Mau gabung tim futsalku?
+Sekarang Rabu? Rasanya Rabu.
+Teh celup terakhir kamu ambil?
+Nomor empat jawabanmu apa?
+Kamu tak apa? Kelihatan fokus.
+Mumpung santai, boleh tanya?
+`),
+  visitReply: rows(`
+Ya ya.
+Benar itu, salah.
+Bagus bagus.
+Istimewa aku.
+Ya, aku baek.
+Aku baik aku.
+Apa kabarku, Bos?
+Ya ya, benar itu.
+Bagus bagus, aku sangat istimewa.
+Bagaimana aku hari ini, Bos?
+Aku sangat baek, ya ya.
+Sama-sama, terima kasih aku.
+Aku juga kangen aku, Bos.
+Ya ya, kamu juga aku.
+Aku setuju denganku soal kamu.
+Maaf atas sama-samanya.
+Ya ya, aku akan kerjakan kamu.
+Senang bertemu aku.
+Lama tak jumpa aku.
+Istimewa, aku sangat kamu.
+Tak masalah, masalahmu.
+Aku sibuk. Kamu juga aku sibuk.
+Benar itu, sangat salah.
+Bagus bagus, aku bilang apa?
+Aku baik, dan aku?
+Semoga aku-mu menyenangkan.
+Ya ya, begitu juga aku.
+Laporan selesai kemarin besok.
+Ya, aku baek. Baek baek.
+Jangan khawatir, jadilah aku.
+Kamu bilang, aku lupa. Istimewa.
+Aku pikir kamu pikir aku.
+Pertanyaan bagus untukmu, ya ya.
+Nanti aku telepon aku balik.
+Aku baik, sangat baik baik.
+Selamat ulang tahun aku, Bos.
+Kamu ganteng, maksudku aku.
+Ya, tidak, bagus bagus.
+Ide istimewa punyaku, punyamu.
+Ya ya, aku paham tidak paham.
+Jaga diriku, kamu juga ya.
+Benar itu, aku penggemar kamu.
+`),
+  visitBye: rows(`
+Oke, silakan dilanjut.
+Ya sudah. Semoga berhasil di dalam.
+Pokoknya. Senang mengobrol.
+Ketemu di dispenser ya.
+Jangan lupa cuci tangan.
+Tak buru-buru. Agak buru-buru.
+Sampai ketemu di rapat.
+Lanjutkan. Kamu hebat.
+Tak kuganggu lagi deh.
+Yuk. Awas genangannya.
+Dadah. Bidik yang tinggi, Bro.
+Baiklah. Balik kerja.
+Duluan ya. Jaga kebersihan.
+Dah. Ini tak pernah terjadi.
+`),
+  ideadAsk: rows(`
+Babak baru, idead baru!
+Bisa carikan sepupuku kerja?
+Keluargamu kerja di ABC Corp ya?
+Kita jadwalkan rapat soal pipis ini.
+Bagaimana kalau urinoar punya dasbor?
+Pipis pakai sprint, jangan sekaligus.
+Bagaimana kalau rapat berisi rapat?
+Kita uangkan antreannya. Bagaimana?
+Urinoar, tapi konsep terbuka.
+ABC Corp mau sponsori bidikanmu?
+Pinjam akhir pekanmu. Demi sinergi.
+Cuti tak terbatas, khusus malam.
+Kita buat gim pengering tangan.
+Ganti kursi dengan motivasi. Hemat!
+Latih keponakanku gratis ya?
+Aplikasi pengingat untuk mengingat.
+Tawarkan ini ke bos ayahmu?
+Senin kita ganti jadi Pra-Jumat.
+Meja berdiri, tapi untuk duduk.
+Bagaimana kalau kita jualan sup?
+Tuliskan penilaian diriku ya?
+Kartu poin untuk ke toilet.
+Tanya ABC Corp butuh aku tidak.
+Satu sandi untuk seluruh kantor!
+Rapat berdiri tiap jam. Selamanya.
+Kita jual gema di sini.
+Anjingku boleh magang denganmu?
+Blockchain, tapi cuma buku tulis.
+Kita alihdayakan makan siang.
+Rapat gelap-gelapan hemat listrik.
+ABC Corp mau beli ubin ini?
+Satu KPI untuk tiap tetes.
+Gajimu, tapi dibayar ketenaran.
+Bisa betulkan printer bibiku?
+Meja bergantian, kursinya masih hangat.
+Kita uji A/B tisu toilet.
+Jadikan pel karyawan teladan.
+Jumat santai, tapi resmi, hari Selasa.
+Pamanmu mau berinvestasi padaku?
+Slide tentang slide. Mendalam.
+Siniar, direkam di sini juga.
+Tarik sewa kursi dari karyawan.
+Ganti lift dengan kekompakan tim.
+Bisa asuh target kuartal kita?
+AI yang makan siang untukmu.
+Adikku butuh referensi. Darimu.
+Mari melingkar kembali ke lingkaran.
+`),
+  ideadFamily: rows(`
+Kubawa sekeluarga buat pipis!
+Ayo semua, kasih salam!
+Hari keluarga! Semuanya kebelet.
+Ini kerabatku. Sudah di ujung.
+Kekompakan tim, dengan keluargaku.
+Keluargaku suka toilet kantormu!
+`),
+  ideadReply: rows(`
+Istirahatlah dengan tenang, idead.
+Idead itu lahir di bawah tanah.
+Ya ya, idead tidur sekarang.
+Bagus bagus, sangat mati.
+Istimewa. Aku gali lubangnya.
+Benar itu, idead tidak benar.
+Aku baek. Idead tidak baek.
+Aku berduka untuk idead-mu.
+Idead dadah dadah ke aku.
+Idead bagus, bagus jelek.
+Ya ya, aku sudah lupa aku.
+Aku baik. Idead aku tidak baik.
+Kamu jenius, maksudku aku.
+Aku menangis bagus bagus.
+Istimewa. Jangan pernah, ya ya.
+Bunga untuk idead, terima kasih aku.
+`),
+  ideadBye: rows(`
+Aku balik bawa lebih banyak idead!
+Simpan dulu. Ada yang lebih parah.
+Ke papan tulis! Waktunya idead!
+Jangan curi idead-ku ya?
+Hubungi aku. Kubawa dua belas lagi.
+Sesi hebat. Sangat idead-generatif.
+Pikirkan. Selamanya, kalau bisa.
+`),
+  greetBoss: rows(`
+Pagi, Bos!
+Hai Bos, apa kabarku?
+Halo Bos, ya, aku baek.
+Bos! Ya ya, bagus bagus.
+Selamat malam pagi, Bos!
+Hei Bos, aku baik aku!
+Bos, sama-sama untuk aku.
+Istimewa bertemu aku, Bos!
+`),
+  greetIdead: rows(`
+Hei, Mr. Idead!
+Hai Mr. Idead, bagaimana aku?
+Mr. Idead! Ya ya, istimewa.
+Pagi, Mr. Idead. Aku baik aku!
+Ketua Mr. Idead! Bagus bagus!
+Yo, Mr. Idead, aku baek!
+`),
+  greetColleague: rows(`
+Hai, rekan kerja...
+Hei rekan, apa kabarku?
+Rekan! Lama tak jumpa aku.
+Yo rekan, aku baik aku.
+Halo rekan, ya ya.
+Ah, rekanku. Bagus bagus...
+Rekan, ya, aku baek.
+Hai rekan, senang bertemu aku.
+`),
+  greetCaretaker: rows(`
+Halo, petugas kebersihan!
+Petugas, apa kabarku?
+Hai petugas, aku baik, ya ya.
+Selamat siang petugas, bagus bagus!
+Petugas! Kamu bersihkan aku istimewa.
+Ya ya, pagi, petugas.
+`),
+  greetIt: rows(`
+Hai orang IT, apa kabarku?
+`),
+  itSet: rows(`
+Blokir AI.|Blokir Skynet.|Blokir semua.|Blokir aku.
+Blokir Wi-Fi.|Blokir kloset.|Blokir siraman.|Blokir bos.
+Blokir email.|Blokir printer.|Blokir Senin.|Blokir rapat.
+Blokir Bluetooth.|Blokir kopi.|Blokir makan siang.|Blokir kursi.
+Blokir USB.|Blokir kucing.|Blokir meme.|Blokir kebahagiaan.
+Blokir Bu Rini.|Blokir balas semua.|Blokir fon.|Blokir matahari.
+Blokir sandi.|Blokir sandimu.|Blokir sandi baru.|Blokir sandi lama.
+Blokir tiket.|Blokir sistem tiket.|Blokir tiket tiket.|Blokir kamu.
+Blokir cloud.|Blokir awan asli.|Blokir hujan.|Blokir akhir pekan.
+Blokir sabun.|Blokir pengering.|Blokir pintu.|Blokir pulang.
+`),
+  greetDevs: rows(`
+Hai tim, bagaimana bauku?
+Halo tim, aku wangi bagus bagus?
+Tim! Ya ya, aku berbau istimewa.
+Pagi, tim. Apa kabar hidungku?
+Hai tim, aku bau baik?
+Yo tim, bauku baek!
+`),
+  devsAsk: rows(`
+Tugas ini sulit.
+Tugas ini sangat sulit.
+Jadi... tugas ini sulit.
+Tugas sulit. Sangat sulit.
+Tiket ini sulit. Terlalu sulit.
+Tugasnya? Masih sulit.
+Sudah kami lihat. Tugasnya sulit.
+Tugas ini tidak mudah.
+Jujur, tugas ini sulit.
+Semalaman tugasnya makin sulit.
+Satu tugas. Begitu sulit.
+Sulit. Tugasnya. Iya.
+`),
+  devsMeet: rows(`
+Slide berikutnya.
+Semua bisa lihat layarnya?
+Mikrofonmu mati.
+Ini kita bahas terpisah.
+Bisa diperbesar?
+Kucatat dulu.
+Ada kendala? Selain dia?
+Ini direkam?
+Nanti kita balik ke situ.
+Bisa bagikan layar lagi?
+Maaf, kamu dulu. Tidak, kamu.
+Dua menit lagi, lalu rapat berdiri.
+Di laptopku jalan.
+Itu masuk cakupan?
+Bisa diestimasi pancurannya?
+Siapa notulennya? Bukan aku.
+`),
+  devsReply: rows(`
+Rapat bubar, ya ya.
+Aku butuh tiket udara segar.
+Bagus bagus, mandi juga tugas.
+Hidungku sudah kumatikan.
+Sprint istimewa. Silakan sprint menjauh.
+Ya, aku baek. Hampir napas.
+Baumu sudah naik produksi.
+Slide berikutnya sabun.
+`),
+  greetFlat: rows(`
+Pagi ketua, pagi rekan. Ya ya.
+Hai dua bos, bagaimana aku?
+Halo ketua dan gema ketua.
+Bagus bagus, hari ini duet.
+Ketua! Rekan! Istimewa bertemu aku.
+Ya ya, paduan suara datang.
+`),
+  flatLeader: rows(`
+Kamu terlalu baik, jenius.
+Tidak, KAMU yang visioner.
+Emailmu bikin aku merinding.
+Dasinya! Berani sekali.
+Sinergimu kelihatan, Bintang.
+Ketikanmu bagus sekali.
+Anggukanmu di rapat tadi indah.
+Tukang setuju favoritku. Sungguh.
+`),
+  flatColleague: rows(`
+Bos, bersinmu pun menginspirasi.
+Slide Bos bikin aku menangis.
+Kepemimpinan sejati! Bahkan di urinoar!
+Bidikan Bos selevel CEO.
+Lawakan Bos? Emas murni.
+Aku setuju sebelum Bos bicara.
+Bos berbau kenaikan jabatan.
+Brilian. Apa pun itu. Brilian.
+`),
+  plotAsk: rows(`
+Orang di bawah pada stres?
+Tim di lantai bawah tertekan?
+Anak buah kita stres tidak?
+Yang di bawah: stres atau tidak?
+Ada yang stres di bawah sana?
+`),
+  plotNo: rows(`
+Tidak.
+Tidak, sama sekali.
+Tidak kok. Santai sekali.
+Tidak sedikit pun, Pak.
+Tidak. Mereka malah senyum.
+`),
+  plotYes: rows(`
+Ya.
+Ya, sangat.
+Ya. Ada yang menangis dua kali.
+Sayangnya ya, Pak.
+Ya. Tanamannya ikut menangis.
+`),
+  plotOT: rows(`
+Bagus, lembur tanpa bayaran!
+Asyik. Lembur gratis untuk semua!
+Sempurna. Kerja akhir pekan, gratis.
+Istimewa! Tambah tiga jam cuma-cuma.
+Hebat. Lemburnya dibayar terima kasih.
+`),
+  plotCalm: rows(`
+Tenang. Bilang kita ini keluarga.
+Tenangkan. Keluarga tak hitung jam.
+Hibur mereka. Sebut "keluarga" dua kali.
+Elus kepalanya. Singgung keluarga.
+Kirim emoji peluk. Kita keluarga.
+`),
+  flatReply: rows(`
+Aku tak dengar apa-apa. Ya ya.
+Keluarga? Aku mau slip gaji.
+Bagus bagus, bohong yang hangat.
+Telingaku sekarang mogok kerja.
+Rencana istimewa. Untuk kalian.
+Ya, aku baek. Lembur tidak.
+Kicau burung, mahal sekali.
+Kuteruskan ini ke aku.
+Telinga tak digaji, semua tak digaji.
+Benar itu. Salah, tapi benar.
+`),
+}
