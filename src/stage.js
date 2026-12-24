@@ -936,6 +936,33 @@ function mopSparkle(b, m, p, t) {
       'rgba(221,250,255,' + (0.75 * (1 - phase)).toFixed(2) + ')', 0, '#ffffff77', 1)
   }
 }
+// The other player's turn, running beside this one: only its water, pale, behind his own. It is drawn
+// on a sheet of its own so that it can be tinted, and touches nothing.
+let ghost = null
+export function setGhost(g) {
+  ghost = g
+}
+const veil = layer(1, 1)
+const veilBrush = brushes(veil)
+function drawGhostStream(m) {
+  if (veil.canvas.width !== Math.round(w) || veil.canvas.height !== Math.round(h)) {
+    veil.canvas.width = Math.round(w)
+    veil.canvas.height = Math.round(h)
+  }
+  veil.globalCompositeOperation = 'source-over'
+  veil.clearRect(0, 0, w, h)
+  if (!ghost.drops.length) return
+  veil.lineJoin = veil.lineCap = 'round'
+  stream(veilBrush, m, ghost)
+  veil.globalAlpha = 1
+  veil.globalCompositeOperation = 'source-atop'
+  veil.fillStyle = '#9ecbffcc'
+  veil.fillRect(0, 0, w, h)
+  c.save()
+  c.globalAlpha = 0.55
+  c.drawImage(veil.canvas, 0, 0, w, h)
+  c.restore()
+}
 let cachedForecastKey = null,
   cachedForecast = null,
   cachedForecastGame = null
@@ -1043,6 +1070,7 @@ export function draw(g) {
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }
+  if (ghost && g.silent && !studio) drawGhostStream(m)
   stream(b, m, g, fixture && (() => {
     films(b, m, g)
     drawFixtureFront(m, g, fixture, tx, t)

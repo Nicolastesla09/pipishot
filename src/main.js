@@ -1,10 +1,11 @@
 import { TOTAL_LEVELS } from './levels.js'
 import { AUTH_REQUIRED, disableGoogleAutoSelect, googleButton, logout, preloadGoogle, session, setNickname } from './auth.js'
-import { pauseMenu, silentPause, replayDialog, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
+import { pauseMenu, silentPause, replayDialog, metDialog, dareDialog, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
 import { standing } from './titles.js'
 import { st } from './share-i18n.js'
 import { cardFile, copyText, downloadFile, gameLink, shareText } from './share.js'
+import { dareLink, dareOf, dareRef, fetchDare, nightOf, publishDare, rivalOf } from './challenge.js'
 import { Theatre } from './clip.js'
 import { rt } from './replay-i18n.js'
 import { Sounds } from './audio.js'
@@ -35,7 +36,7 @@ import { bandOf, speedColor } from './bio.js'
 import { quakeState } from './hazards.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
-import { draw, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
+import { draw, setGhost, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
 import { pickChatter } from './character.js'
 import { langMenu } from './langmenu.js'
 import { preload, sceneNames } from './scenes.js'
@@ -86,6 +87,13 @@ let stage = { supports0: 0, retried: false }
 // The campaign stage set aside, untouched, while he plays 3 AM. Null when 3 AM was opened by link.
 let silentHome = null
 const silentLink = new URLSearchParams(location.search).get('mode') === '3am'
+// The run he has been dared to beat: { dare, night }, where the link came from, and its ghost.
+let dare = null,
+  dareFrom = null,
+  rival = null,
+  met = { state: 'loading' },
+  ghostOn = true,
+  made = null // the link made from the last turn: { game, state, link }
 let attemptDirty = false,
   lastAttemptSave = 0
 let lastToilet = null
@@ -316,6 +324,7 @@ function updateHUD() {
     lastBottles = game.bottles
   }
   if (game.silent) updateNoise()
+  updateRival()
   const supActive = game.supportActive
   if (game.supports !== lastSupports || supActive !== lastSupportActive) {
     const sup = $('support')
@@ -361,6 +370,33 @@ function updateNoise() {
   el.querySelector('b').textContent = n
   el.querySelector('.fill').style.width = n + '%'
   el.classList.toggle('lit', game.silent.lit)
+}
+// The ghost's own noise: a number on its button and a mark on the meter.
+let lastRival = ''
+function updateRival() {
+  const on = !!rival && !!game.silent
+  const s = on && rival.game.silent
+  const key = on ? [Math.round(s.noise), s.outcome, ghostOn, lang].join() : ''
+  if (key === lastRival) return
+  lastRival = key
+  document.body.classList.toggle('dared', on)
+  $('rival').hidden = !on
+  const mark = $('noise').querySelector('em')
+  mark.hidden = !on || !ghostOn
+  if (!on) return
+  const n = Math.round(s.outcome ? s.peak : s.noise)
+  mark.style.left = n + '%'
+  $('rival').querySelector('span').textContent = n + (s.outcome === 'win' ? ' \u2713' : s.outcome ? ' \u2717' : '')
+  $('rival').setAttribute('aria-pressed', ghostOn)
+  $('rival').setAttribute('aria-label', rt(lang, 'ghostShow'))
+  $('rival').title = rt(lang, 'ghostShow')
+}
+function toggleGhost() {
+  ghostOn = !ghostOn
+  setGhost(ghostOn ? rival?.game : null)
+  updateRival()
+  if (currentDialog === 'met') show('met', true)
+  else draw(game)
 }
 
 let lastClock = null,
@@ -759,12 +795,17 @@ function present(startPaused) {
 function setModeURL(on) {
   try {
     const url = new URL(location.href)
-    if (on) url.searchParams.set('mode', '3am')
-    else url.searchParams.delete('mode')
+    url.searchParams.delete('mode')
+    url.searchParams.delete('c')
+    if (url.hash.startsWith('#c=')) url.hash = ''
+    // A dare keeps its own address, so that a reload opens it again.
+    if (on && dare && dareFrom.id) url.searchParams.set('c', dareFrom.id)
+    else if (on && dare) url.hash = 'c=' + dareFrom.sealed
+    else if (on) url.searchParams.set('mode', '3am')
     history.replaceState(history.state, '', url)
   } catch {}
 }
-function startSilent() {
+function startSilent(startPaused = false) {
   disarmNewRun()
   guestOffer = null
   $('notice').textContent = ''
@@ -773,13 +814,68 @@ function startSilent() {
   document.activeElement?.blur()
   game = new Game(0, !matchMedia('(prefers-reduced-motion: reduce)').matches, null, { silent: true, lang })
   game.feedback = (event) => audio.play(event)
-  present(false)
+  // The ghost starts when he does, and plays by the step, never by the clock.
+  rival = dare && rivalOf(dare.dare, lang)
+  setGhost(ghostOn && rival ? rival.game : null)
+  present(startPaused)
 }
+// ---- Dares ----------------------------------------------------------------------------------------
+// A link to somebody's night. It is fetched, played through once to see how it ended, and shown with
+// the rules before anything starts. If it cannot be compared fairly, that is said, and 3 AM is there to practise.
+async function openDare() {
+  met = { state: 'loading' }
+  show('met')
+  const got = await fetchDare(dareFrom)
+  // He would not wait and is playing already: leave him to it.
+  if (currentDialog !== 'met') return
+  track(got.error ? 'dare-' + got.error : 'dare-open')
+  if (!got.error) {
+    dare = got
+    startSilent(true)
+  }
+  met = { state: got.error || 'ready', night: got.night }
+  show('met')
+}
+function practise() {
+  dare = null
+  setModeURL(true)
+  startSilent()
+}
+const inviteText = () => {
+  const night = nightOf(game)
+  return rt(lang, night.won ? 'dareWin' : night.outcome === 'alarm' ? 'dareLoss' : 'dareShort', { n: night.peak, acc: night.acc })
+}
+const madeView = () => ({ state: made.state, invite: inviteText(), canShare: !!navigator.share })
+// One link per turn, made only when asked for.
+async function makeDare(again = false) {
+  if (!game.silent || !game.ended) return
+  const fresh = made?.game !== game || again
+  if (fresh) made = { game, state: 'making' }
+  show('dare')
+  if (!fresh) return
+  const mine = made
+  const link = await publishDare(dareOf(game))
+  Object.assign(mine, link ? { state: link.id ? 'ready' : 'sealed', link: dareLink(gameLink(), link) } : { state: 'none' })
+  if (link) track(dare ? 'dare-back' : 'dare-made')
+  if (currentDialog === 'dare' && made === mine) show('dare', true)
+}
+async function dareAction(name) {
+  if (!made?.link) return
+  const url = made.link,
+    text = inviteText()
+  if (name === 'dare-share') {
+    if (!(await nativeShare({ title: 'PipiShot', text, url }))) shareToast(rt(lang, 'failed'))
+  } else shareToast((await copyText(text + ' ' + url)) ? rt(lang, 'copied') : rt(lang, 'copyFailed', { url }))
+}
+// For development: #log on localhost prints what a counter would count. Nothing is ever sent.
+const logging = ['localhost', '127.0.0.1'].includes(location.hostname) && location.hash === '#log'
+const track = (name) => logging && console.info('[pipi]', name)
 function enterSilent() {
   if (!game.silent) {
     flushAttempt()
     silentHome = { game, stage, lastToilet }
   }
+  dare = null
   setModeURL(true)
   startSilent()
 }
@@ -787,6 +883,8 @@ function enterSilent() {
 // any visit would, settling whatever an earlier closed page had left half played.
 function leaveSilent() {
   stop()
+  dare = rival = null
+  setGhost(null)
   if (modal.open) modal.close()
   setModeURL(false)
   $('notice').textContent = ''
@@ -1106,6 +1204,7 @@ const theatreView = () => ({
 function openReplay(record) {
   if (!game.ended || !game.moment) return
   show('replay')
+  track(record ? 'clip' : 'replay')
   if (record) theatre.record()
   else theatre.play()
 }
@@ -1225,7 +1324,10 @@ function show(mode, keep = false) {
     result: () => results(game, data, lang, {
       guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
       confirmNew: newRunArmed,
+      dare: dare && game.silent ? { mine: nightOf(game), theirs: dare.night } : null,
     }),
+    met: () => metDialog(lang, { ...met, ghost: ghostOn }),
+    dare: () => dareDialog(lang, madeView()),
     replay: () => replayDialog(lang, { ...theatreView(), kind: game.moment.kind }),
     publish: () => publishDialog(proposal, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
   }
@@ -1339,6 +1441,29 @@ function action(name) {
       break
     case 'leave-silent':
       leaveSilent()
+      break
+    case 'challenge':
+      makeDare()
+      break
+    case 'dare-again':
+      makeDare(true)
+      break
+    case 'dare-copy':
+    case 'dare-share':
+      dareAction(name)
+      break
+    case 'dare-accept':
+      track('dare-start')
+      resume()
+      break
+    case 'dare-ghost':
+      toggleGhost()
+      break
+    case 'dare-retry':
+      openDare()
+      break
+    case 'dare-practice':
+      practise()
       break
     case 'replay':
     case 'clip':
@@ -1485,6 +1610,12 @@ $('support').onclick = (e) => {
 for (const id of ['ranking', 'sound', 'pause']) $(id).onclick = () => action(id)
 $('mop').onclick = pressMop
 $('skipStarter').onclick = skipStarter
+$('rival').onclick = () => {
+  toggleGhost()
+  $('rival').blur()
+}
+// Another dare pasted into the same tab changes only the part after the #.
+window.addEventListener('hashchange', () => location.hash.startsWith('#c=') && location.reload())
 $('runBadge').onclick = () => game.silent || action('ranking')
 $('srBadge').onclick = () => game.silent || action('ranking')
 modal.addEventListener('cancel', (e) => {
@@ -1763,6 +1894,7 @@ function finishPractice() {
 function finish() {
   if (game.silent) {
     audio.play(game.silent.outcome === 'win' ? 'star' : 'lose')
+    if (dare) track('dare-done')
     return show('result')
   }
   if (game.starter !== undefined) return finishPractice()
@@ -1872,6 +2004,7 @@ function frame(now) {
   if (!paused) {
     while (accumulator >= STEP) {
       game.step()
+      rival?.step()
       accumulator -= STEP
     }
     syncActiveRun(now)
@@ -2298,7 +2431,11 @@ soundButton()
 applyLangUI()
 if (AUTH_REQUIRED) preloadGoogle()
 // A 3 AM link opens straight into the room: no title gate, no Starter, nothing settled.
-if (silentLink) startSilent()
+dareFrom = dareRef(location)
+if (dareFrom) {
+  startSilent(true)
+  openDare()
+} else if (silentLink) startSilent()
 else if (AUTH_REQUIRED) {
   bootGame(true)
   showAccountGate('title')

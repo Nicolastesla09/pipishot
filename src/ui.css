@@ -4818,3 +4818,119 @@ body.studio #moodshade {
     height: 76dvh;
   }
 }
+
+/* ---- Ghost challenge ------------------------------------------------------------------------ */
+#rival {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid #9ecbff;
+  background: #16263fe6;
+  color: #cfe4ff;
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+#rival[hidden] {
+  display: none;
+}
+#rival[aria-pressed='false'] {
+  opacity: 0.55;
+}
+#rival svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+#noise .track em {
+  position: absolute;
+  top: -2px;
+  width: 3px;
+  height: 13px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: #9ecbff;
+}
+#noise .track em[hidden] {
+  display: none;
+}
+body.dared #noise .track {
+  width: clamp(44px, 15vw, 170px);
+}
+body.dared #noise {
+  padding: 4px 8px;
+}
+.met {
+  display: grid;
+  gap: 10px;
+}
+.met h2 {
+  margin: 0;
+}
+.met p {
+  margin: 0;
+}
+.met .share-toast {
+  min-height: 18px;
+  font-size: 13px;
+}
+dialog .met p.rules {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #b9d6da;
+}
+.met .invite {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #0b1822;
+  font-weight: 700;
+}
+.met .gate-ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.met .gate-ghost svg {
+  width: 18px;
+  height: 18px;
+}
+.nights {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.nights th,
+.nights td {
+  padding: 5px 6px;
+  border-bottom: 1px solid #ffffff1f;
+  text-align: right;
+  font-weight: 800;
+}
+.nights tbody th {
+  text-align: left;
+  color: #9fc3c9;
+  font-weight: 700;
+}
+.nights thead th {
+  color: #9ecbff;
+  font-size: 12px;
+}
+dialog p.duel {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 900;
+}
+dialog p.duel.beat {
+  color: #8ee0c4;
+}
+dialog p.duel.lost {
+  color: #ff9aa5;
+}

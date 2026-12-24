@@ -16,6 +16,7 @@ import { t, weatherMeta, formatNumber, roomName, fixtureName } from './i18n.js'
 import { standing, titleIndex } from './titles.js'
 import { st, titleName } from './share-i18n.js'
 import { rt } from './replay-i18n.js'
+import { compareNights } from './nights.js'
 import { shareTargets, shareText } from './share.js'
 
 const button = (action, contents, style = '') =>
@@ -270,8 +271,50 @@ export function silentPause(lang, soundOn = true, hapticsOn = true) {
   )
 }
 
+// ---- The ghost challenge -------------------------------------------------------------------------
+const howItWent = (night, lang) => rt(lang, night.won ? 'won' : night.outcome === 'alarm' ? 'woke' : 'unfinished')
+const nightRows = (nights, lang) => [
+  ['result', (n) => howItWent(n, lang)],
+  ['peak', (n) => n.peak],
+  ['points', (n) => formatNumber(n.points, lang)],
+  ['time', (n) => rt(lang, 'seconds', { n: lang === 'es' ? n.time.toFixed(1).replace('.', ',') : n.time.toFixed(1) })],
+  ['inBowl', (n) => n.acc + '%'],
+].map(([key, show]) => '<tr><th scope="row">' + rt(lang, key) + '</th>' + nights.map((n) => '<td>' + show(n) + '</td>').join('') + '</tr>').join('')
+// The verdict of a duel, by the rules shown before it began.
+function versus(mine, theirs, lang) {
+  const verdict = compareNights(mine, theirs)
+  const key = verdict > 0 ? 'beat' : verdict < 0 ? 'lost' : 'tie'
+  return '<p class="duel ' + key + '">' + rt(lang, key) + '</p><table class="nights"><thead><tr><td></td><th scope="col">' +
+    rt(lang, 'yours') + '</th><th scope="col">' + rt(lang, 'theirs') + '</th></tr></thead><tbody>' + nightRows([mine, theirs], lang) + '</tbody></table>'
+}
+// What a dare link opens: what there is to beat and how it is judged, one press from playing.
+export function metDialog(lang, { state, night, ghost }) {
+  const head = title('<span>' + rt(lang, 'metTitle') + '</span>')
+  if (state === 'loading') return '<div class="met">' + head + '<p role="status">' + rt(lang, 'metLoading') + '</p></div>'
+  if (state !== 'ready')
+    return '<div class="met">' + head + '<p role="alert">' + rt(lang, state) + '</p>' +
+      (state === 'offline' ? button('dare-retry', icon('again') + '<span class="lbl">' + rt(lang, 'retry') + '</span>', 'big') : '') +
+      button('dare-practice', rt(lang, 'practice'), state === 'offline' ? 'gate-ghost' : 'big') + '</div>'
+  return '<div class="met">' + head +
+    '<table class="nights"><thead><tr><td></td><th scope="col">' + rt(lang, 'theirs') + '</th></tr></thead><tbody>' + nightRows([night], lang) + '</tbody></table>' +
+    '<p class="rules">' + rt(lang, 'rules') + '</p>' +
+    button('dare-accept', icon('play') + '<span class="lbl">' + rt(lang, 'accept') + '</span>', 'big') +
+    '<button class="stepped gate-ghost" data-action="dare-ghost" aria-pressed="' + ghost + '">' + icon(ghost ? 'check' : 'close') + '<span>' + rt(lang, 'ghostShow') + '</span></button></div>'
+}
+export function dareDialog(lang, { state, invite, canShare }) {
+  const body = state === 'making'
+    ? '<p role="status">' + rt(lang, 'making') + '</p>'
+    : state === 'none'
+      ? '<p role="alert">' + rt(lang, 'noLink') + '</p>' + button('dare-again', icon('again') + '<span class="lbl">' + rt(lang, 'retry') + '</span>', 'big')
+      : '<p class="invite">' + invite + '</p>' + (state === 'sealed' ? '<p class="rules">' + rt(lang, 'offlineLink') + '</p>' : '') +
+        button('dare-copy', icon('link') + '<span class="lbl">' + rt(lang, 'copyLink') + '</span>', 'big') +
+        (canShare ? '<div class="secondary">' + button('dare-share', icon('more') + '<span>' + rt(lang, 'shareLink') + '</span>') + '</div>' : '')
+  return '<div class="met">' + title('<span>' + rt(lang, state === 'making' ? 'challenge' : state === 'none' ? 'challenge' : 'dareTitle') + '</span>') + body +
+    '<p class="share-toast" role="status"></p>' + button('replay-close', rt(lang, 'back'), 'gate-ghost') + '</div>'
+}
+
 // The morning after: why, how much, how loud, and the same room again.
-function silentResult(game, lang) {
+function silentResult(game, lang, dare) {
   const { outcome, peak, points } = game.silent
   const won = outcome === 'win'
   const key = 'silent' + outcome[0].toUpperCase() + outcome.slice(1)
@@ -281,14 +324,18 @@ function silentResult(game, lang) {
     title('<span>' + t(lang, key + 'Title') + '</span>') +
     '<p class="quote">' + t(lang, key + 'Why', { acc: game.accuracy, goal: game.level.goals[0] }) + '</p>' +
     '</div><div class="result-side">' +
-    '<dl class="result-tiles">' +
-    tile(t(lang, 'colHit'), game.accuracy + '%') +
-    tile(t(lang, 'silentPeak'), Math.round(peak)) +
-    tile(t(lang, 'silentPoints'), formatNumber(Math.round(points), lang)) +
-    '</dl><div class="result-actions">' +
+    (dare
+      ? versus(dare.mine, dare.theirs, lang)
+      : '<dl class="result-tiles">' +
+        tile(t(lang, 'colHit'), game.accuracy + '%') +
+        tile(t(lang, 'silentPeak'), Math.round(peak)) +
+        tile(t(lang, 'silentPoints'), formatNumber(Math.round(points), lang)) +
+        '</dl>') +
+    '<div class="result-actions">' +
     button('retry', icon('again') + '<span class="lbl">' + t(lang, 'silentRetry') + '</span>', 'big') +
     clipRow(game, lang) +
-    '<div class="secondary">' + button('leave-silent', icon('flag') + '<span>' + t(lang, 'silentLeave') + '</span>') +
+    '<div class="secondary">' + button('challenge', icon('ghost') + '<span>' + rt(lang, dare ? 'challengeBack' : 'challenge') + '</span>') +
+    button('leave-silent', icon('flag') + '<span>' + t(lang, 'silentLeave') + '</span>') +
     '</div></div></div></div>'
   )
 }
@@ -695,7 +742,7 @@ function starterResult(game, data, lang) {
   )
 }
 export function results(game, data, lang = game.lang || 'en', view = {}) {
-  if (game.silent) return silentResult(game, lang)
+  if (game.silent) return silentResult(game, lang, view.dare)
   if (game.starter !== undefined) return starterResult(game, data, lang)
   const won = game.rating > 0,
     score = game.score

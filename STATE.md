@@ -8,13 +8,22 @@ M1 3 AM Silent Mode, M2 Instant Replay, M3 Save Clip, M4 Ghost Challenge (spec: 
 - Fixed room 41, classic toilet, rookie physique, fresh pockets, seeded rand. Input: `angle`, `power`, `tap`, `drink`, `useSupport`, per tick.
 - A 3 AM link settles nothing. A mid-stage campaign game is kept in memory and restored paused.
 
+## Decisions (M2-M4)
+- A challenge holds inputs only; the receiver's game replays them, so a result cannot be claimed. A change to the 3 AM rules or the physics must raise `SILENT.version`, or old links end differently.
+- `?c=<id>` needs D1 table `challenges` (`worker/migrations/0002_challenges.sql`, **not applied to production**). Without it the game makes a `#c=` link that carries the night.
+- Looks use `game.decor`, never `rand` or `fate`: an extra draw there would break every tape.
+
 ## Status
-- Done: rename to PipiShot; M1 first pass, `tests/silent.test.js`, `tests/silent-browser.cjs`.
-- Now: review fixes (guidance place, framing, porcelain strip, pause before the result card, pockets), then full checks.
-- Not started: M2, M3, M4.
+- [x] M1 3 AM Silent Mode (`tests/silent.test.js`, `tests/silent-browser.cjs`).
+- [x] M2 Instant Replay: every turn is a tape of inputs by step (`Game.note`), `src/replay.js` plays it into a new `Game`; one moment per turn (`src/moments.js`). No autoplay. `tests/replay.test.js`, `tests/replay-browser.cjs`.
+- [x] M3 Save Clip: `src/clip.js` films the replay on a 9:16 set (`openStudio` in `src/stage.js`), MP4 or WebM, else a picture.
+- [x] M4 Ghost Challenge (3 AM only): `src/dare.js` (format, shared with the Worker), `src/nights.js` (who won), `src/challenge.js` (links), `worker/challenge.js`, ghost stream in `src/stage.js`. `tests/challenge.test.js`, `tests/challenge-browser.cjs`.
 
 ## Run
-`npm run build`, `npm start`, open `/?mode=3am`. `npm test`; `node tests/silent-browser.cjs` with `CHROME_BIN`.
+`npm run build`, `npm start`, open `/?mode=3am`. `npm test`; `node tests/silent-browser.cjs`, `tests/replay-browser.cjs`, `tests/challenge-browser.cjs` with `CHROME_BIN`.
+
+## Stopping point (M1-M4)
+M1-M4 committed on `main`, not pushed or deployed. Next: apply 0002 to D1, deploy, try Safari and real phones. M5-M9 not started.
 
 # Earlier: STATE — PipiShot
 

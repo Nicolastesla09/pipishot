@@ -1,4 +1,5 @@
 import { accountSession, authRequired, authRoute, privateJson, sameOriginJson } from './auth.js'
+import { loadChallenge, saveChallenge } from './challenge.js'
 import { cleanName } from '../src/nickname.js'
 import { nextTitle } from '../src/titles.js'
 export { cleanName }
@@ -85,6 +86,15 @@ export default {
     try {
       if (url.pathname.startsWith('/api/auth/')) {
         return await authRoute(req, env || {}, url.pathname.slice('/api/auth/'.length))
+      }
+      // Challenges are open to guests, with sign-in on or off.
+      const dare = url.pathname.match(/^\/api\/challenge(?:\/([^/]*))?$/)
+      if (dare && req.method === (dare[1] === undefined ? 'POST' : 'GET')) {
+        const respond = enabled ? privateJson : json
+        if (!env?.DB) return respond({ error: 'unavailable' }, 503)
+        if (dare[1] !== undefined) return respond(...(await loadChallenge(dare[1], env.DB)))
+        if (enabled && !sameOriginJson(req, env)) return respond({ error: 'origin' }, 403)
+        return respond(...(await saveChallenge(req, env.DB)))
       }
       const read = url.pathname === '/api/rank' && req.method === 'GET'
       const write = url.pathname === '/api/score' && req.method === 'POST'

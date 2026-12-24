@@ -30,6 +30,12 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 
 Go without waking the house: open `/?mode=3am`, or use the **3 AM** button in the pause menu (and on the sign-in title screen). One fixed room, 30 s, no login and no Starter. Land 58% in the bowl; the glowing porcelain is quiet, water and floor are loud. The hall light comes on at 80 noise and the family at 100. Hold on the play field to fire and drag to aim; the sliders, Fire button and `Space` also work. No bottles or aim supports. It never writes to the campaign, score or rank.
 
+## Replay, clip and ghost challenge
+
+- **Instant replay**: when a turn had a moment worth seeing (a clean clear, a near miss, a boss who turned round, the house waking up), the result card offers **Replay**: about five seconds with a slow-motion middle. It is played again from the inputs, not filmed, so it shows exactly what happened. It never starts by itself, and with reduced motion on it stays at normal speed.
+- **Save clip**: the same moment as a 720 x 1280 video with sound, MP4 where the browser can record it and WebM elsewhere. A browser that cannot record saves a picture instead. Nothing is uploaded.
+- **Ghost challenge** (3 AM only): **Challenge** on the result card makes a link to that night. Whoever opens it plays the same room and tank against a pale ghost stream and a mark on the noise bar. A win beats a loss; then the lower peak noise, more ninja points and the shorter time decide. If both lose, more in the bowl wins. The link holds only the inputs: no name, account or claimed result, and the receiver's own game works out how the night ended. Links kept on the server last 30 days; if the server does not answer, a longer link that carries the whole night is made instead.
+
 ## How to Play
 
 - **Aim**: Drag vertically on the canvas for angle (`0°–180°`) and horizontally for power (`10%–100%`), or use the sliders / arrow keys. Only the initial arc is hinted; wind, drag, and weather curve the rest.
@@ -70,12 +76,24 @@ CHROME_BIN=/path/to/chromium node tests/silent-browser.cjs
 # title screen: AUTH_REQUIRED=true npm run build, then add the argument `auth`
 ```
 
+Replay with clips, and the ghost challenge, have theirs. The second runs the real API code on an in-memory SQLite database, so run it from the repository root:
+
+```sh
+CHROME_BIN=/path/to/chromium node tests/replay-browser.cjs     # scenes, clip, fallback, sizes
+CHROME_BIN=/path/to/chromium node tests/challenge-browser.cjs  # duel, trouble, sizes
+```
+
 ## Architecture
 
 - `src/physics.js` — 2D ballistic model (`g = 9.81 m/s²`, `1/120 s` fixed step), weather physics (`drag`, `speedScale`, `sway`, `thermal`, `staminaRate`), gusting wind, swept ceramic/wall/bumper collisions, billiards reflections, `predict()`, and `telemetry()`.
 - `src/levels.js` — 43 curated stages, endless generator that re-rolls proven layouts into new rooms and climates, seeded full-campaign shuffling plus legacy save compatibility, level data reference, and monotonic preview/goal scaling.
 - `src/places.js`, `src/scenes.js` — which room and mood each stage of a new career is dealt, and the pictures loaded on demand.
 - `src/game.js` — Stage state, 200-unit water tank, stamina/bottle mechanics, bounce tracking, random win/lose moods, and the end-of-stage quote.
+- `src/silent.js`, `src/silentart.js` — the rules of 3 AM and its drawing.
+- `src/moments.js`, `src/replay.js` — which moment of a turn is worth showing, and playing a turn's tape (its inputs by simulation step) into a new `Game`.
+- `src/clip.js` — shows a replay in its dialog and films it at 9:16.
+- `src/dare.js`, `src/nights.js`, `src/challenge.js` — the challenge format (shared with the Worker), who won, and making and opening links.
+- `worker/challenge.js` — keeps challenges for 30 days.
 - `src/liquid.js` — Secondary splash runoff, ceramic adhesion, coalescence, floor bounces, rolling, and puddles (never double-counted for scoring).
 - `src/rig.js` — 2D inverse-kinematics stickman pose, recoil spring, weather shiver/sway, and capsule self-collision zones.
 - `src/runner.js` — Layered stickman renderer with 5 win moods, 5 lose moods, weather expressions, and self-hit reactions.
@@ -116,6 +134,7 @@ The game works offline; the world rank needs a tiny API in the same Pages projec
 2. `npx wrangler d1 create pipishot` and copy `wrangler.example.jsonc` to `wrangler.jsonc` and paste the `database_id`.
    The D1 database keeps its original name, `pipishot`. If it already exists, skip creation and schema setup and bind the existing one, or scores and accounts start empty.
 3. `npx wrangler d1 execute pipishot --remote --file worker/schema.sql`
+   Then `npx wrangler d1 execute pipishot --remote --file worker/migrations/0002_challenges.sql`, also on a database that already exists. It only adds the table for ghost challenges; until it is applied, the game makes the longer links that need no server.
 4. `npm run build` then `npx wrangler pages deploy dist --project-name pipishot` (the `functions/` folder is picked up automatically).
    If the project is connected to Git instead, set build command `npm run build`, output `dist`, and bind D1 as `DB` in Pages > Settings > Bindings.
 
@@ -143,6 +162,7 @@ For local D1, configure a local Wrangler file based on `wrangler.example.jsonc`,
 ```sh
 npx wrangler d1 execute pipishot --local --file worker/schema.sql
 npx wrangler d1 execute pipishot --local --file worker/migrations/0001_accounts.sql
+npx wrangler d1 execute pipishot --local --file worker/migrations/0002_challenges.sql
 AUTH_REQUIRED=true npm run build
 npx wrangler pages dev dist --binding AUTH_REQUIRED=true --binding APP_ORIGIN=https://localhost:8788 --binding GOOGLE_CLIENT_ID=YOUR_WEB_CLIENT_ID --local-protocol=https
 ```
