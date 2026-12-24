@@ -1,4 +1,49 @@
-# STATE: PipiShot · M1-M4
+# STATE: PipiShot · M5-M9
+
+## Goal
+M5 to M9d of PEW_SHOT_CLAUDE.md (outside the repo), on top of M1-M4. Local commits only: no push, no deploy, no production data, no new sounds.
+
+## Checklist
+- [x] M5 Daily Challenge: `src/trial.js`, `src/daily.js`, `src/modes.js`, `src/trial-i18n.js`; `tests/daily.test.js`, `tests/daily-browser.cjs`
+- [x] M6a Boss, Drunk, Trickshot, gauntlet of 20 with a boss every 5: `src/trial.js`, `src/progress.js`
+- [x] M6b Bladder Shake: `src/specials.js`
+- [x] M6c Chain reactions (fan, slip, flush, bell, sensor): `src/specials.js`, `src/trialart.js`
+- [x] M6d Toilet Revenge, Airplane Turbulence, Zero Gravity; `tests/specials.test.js`, `tests/specials-browser.cjs`
+- [x] M7 Open Bar: ten drinks in free mode, two at once: `src/bar.js`; `tests/bar.test.js`, `tests/bar-browser.cjs`
+- [x] M8 Fun titles, then vi, ja, pt-BR, id: `src/badges.js`, `src/lang/`, `src/lines-*.js`, `src/fonts.js`; `tests/badges.test.js`, `tests/packs.test.js`, `tests/lang-browser.cjs`
+- [x] M9a Crossing Streams on one keyboard: `src/duel.js`, `src/duelart.js`, `src/duelplay.js`; `tests/duel.test.js`, `tests/duel-browser.cjs`
+- [x] M9b Pass the phone: `src/pass.js`, `src/duocards.js`; `tests/pass.test.js`, `tests/pass-browser.cjs`
+- [x] M9c Private room: `worker/room.js`, `worker/migrations/0003_rooms.sql`, `src/online.js`, `src/roomcards.js`; `tests/online.test.js`, `tests/room-browser.cjs`
+- [x] M9d Challenge maker and Streamer Mode: `src/custom.js`, `src/maker.js`, `src/streamer.js`, `src/stream.css`; `tests/custom.test.js`, `tests/custom-browser.cjs`
+
+## Decisions (M5-M9)
+- A *trial* is a turn outside the campaign named by a code (`day-2026-12-24`, `t-boss`). The code alone gives room, pockets and luck (`src/trial.js`), so a link needs only the code and the inputs. A change to a trial must raise `TRIAL.version`.
+- Trials use one scale both ways on every screen (`level.fixed`), like 3 AM: what is drawn is what is hit.
+
+- Specials: rules are pure functions of (level, time) in `src/specials.js`; what a stage collects hangs on the game's own copy of the level, so guide, stream and replay agree. Tuned from the starting numbers: fan 20 m/s2 and shake relief 8 s/s, because weaker ones never reached his face or calmed him.
+- Drinks work only in free mode (`t-free-1..3`): no score kept, no dares. Not in the campaign, so old saves and Reality Check are untouched. Mop revive does not exist there; a drink at an empty tank is the revive.
+- Languages: strings of M9 are rows of seven in `src/duo-i18n.js`; older tables take packs from `src/lang/`.
+- Crossing Streams is an engine of its own, mirror-symmetric (swapping sides with the same inputs swaps the result). Drops meet through a grid, not every pair.
+- Pass the phone and rooms never count for the daily puzzle or best scores.
+- Rooms: the project has Pages Functions and D1, no Durable Objects or sockets, so both sides poll one D1 row. The server owns start, deadline (80 s) and the two append-only input logs; each browser replays both and reaches the same verdict. A turn not in by the deadline is lost.
+- Built challenges are `c-1` plus nine digits, every choice from a fixed list. A link carries a turn that clears the stage; the receiver's game refuses one that does not. The server checks only the shape.
+- Streamer Mode hides his own name and room codes, not other players' names on the world board. Crossing Streams has no webcam corner.
+
+## Commits (local, on `main`, after 7392344)
+e69307c languages · 7a8e6ef daily rules · 023c8f3 specials, bar, gauntlet · a717f14 titles · 8417c21 Crossing Streams · 3f81411 Pass the phone · b389a26 rooms · 768e49c wiring of M5-M9c · 0b0f3ef M9d · bad7383 README · 080e946 storage fix. Rules and page wiring share files, so the commits before 768e49c do not build into a whole game on their own.
+
+## Results (2026-12-24, Windows, Playwright Chromium)
+- `npm test`: 536/536. After that run only the storage fix below and its test were added; the ten suites that cover it: 135/135.
+- Browser suites pass: daily, specials, bar, lang, duel, pass, room, custom; silent, replay, challenge; auth and silent on an `AUTH_REQUIRED` build; every check of `tests/browser.cjs`. Room and custom fail by timeout when three heavy jobs share the machine; alone they pass.
+- Room proof: two browser profiles, connection of one cut in mid-round, same verdict on both, rematch, reload, deadline, full, wrong and expired rooms.
+- Found and fixed at the end: since M5 the game did not start where storage is forbidden (`tests/browser.cjs offline`).
+- Build: 3399 KiB (2972 before M5). Default build is in `dist/`.
+- Not tested: Safari, real phones, real network between two devices, real Google sign-in, deployed site.
+
+## Stopping point (M5-M9)
+M5-M9d done and committed locally; not pushed or deployed. Left for the owner: apply `0002_challenges.sql` and `0003_rooms.sql` to the production D1, push, deploy, then try Safari, real phones and a room between two devices.
+
+# Earlier: STATE: PipiShot · M1-M4
 
 ## Goal
 M1 3 AM Silent Mode, M2 Instant Replay, M3 Save Clip, M4 Ghost Challenge (spec: PEW_SHOT_CLAUDE.md, outside the repo).
