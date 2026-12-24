@@ -81,6 +81,8 @@ export async function googleButton(element, lang, onResult, deleteAccountId) {
     element.innerHTML = ''
     const width = Math.min(280, Math.max(220, Math.floor((element.parentElement?.clientWidth || 280) - 8)))
     google.renderButton(element, {
+      // The wide button may greet him by name and address: not in front of a camera.
+      ...(document.body.classList.contains('streaming') && { type: 'icon' }),
       theme: 'filled_black',
       size: 'large',
       shape: 'pill',

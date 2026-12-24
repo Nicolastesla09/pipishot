@@ -31,6 +31,7 @@ const shapes = {
   close: '<path d="M5 5l14 14m0-14L5 19"/>',
   play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" fill="currentColor" stroke="none"/>',
   flag: '<path d="M5 22V3"/><path d="M5 4h13l-2.5 4.5L18 13H5Z" fill="currentColor" stroke-width="1.6"/>',
+  camera: '<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21.5 7v10l-6-3.5"/>',
   pencil: '<path d="M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19ZM14 7l3 3"/>',
   down: '<path stroke-width="2.8" d="m6 9 6 6 6-6"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path stroke="#18282e" d="M12 14v3"/>',

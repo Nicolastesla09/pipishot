@@ -16,6 +16,9 @@ import { bothDone, newPass, swapTurns, takeTurn, whoPlays } from './pass.js'
 import { handCard, passPick, passResult, player } from './duocards.js'
 import { cleanRoom, hearRival, rivalMay, Room, roomLink, roomRef } from './online.js'
 import { roomCard, roomResult } from './roomcards.js'
+import { decode, encode, isCustom, shuffle } from './custom.js'
+import { loadDraft, makerCard, saveDraft } from './maker.js'
+import { loadStream, saveStream, shownBoard, shownName } from './streamer.js'
 import { activeBrews, BREWS, DRINK_IDS } from './bar.js'
 import { keepBest, loadProgress, openStage, saveProgress, settleStage, startRun } from './progress.js'
 import { signOf } from './specials.js'
@@ -89,7 +92,10 @@ let gateReturnDialog = null
 let runOwner = typeof stored?.runOwner === 'string' ? stored.runOwner : null
 let accountWorld = stored?.accountWorld || null
 const rankCache = () => AUTH_REQUIRED && account ? accountWorld?.cache : boardCache
-const displayData = () => AUTH_REQUIRED ? { ...data, name: account?.name || '' } : data
+const ownName = () => (AUTH_REQUIRED ? account?.name || '' : data.name)
+// What cards show: in Streamer Mode never his name.
+const stream = loadStream()
+const displayData = () => (AUTH_REQUIRED || stream.on ? { ...data, name: shownName(ownName(), stream, lang) } : data)
 const eligibleRun = () => {
   if (!AUTH_REQUIRED) return true
   if (!account) return !runOwner || runOwner === 'guest'
@@ -111,10 +117,13 @@ function linkedMode() {
   if (query.get('mode') === NIGHT) return NIGHT
   if (query.get('mode') === 'daily') return dayCode(dayKey())
   const code = query.get('play')
+  // A stage he built opens again after a reload. Anybody else needs the link that proves it can be done.
+  if (isCustom(code) && code !== loadDraft()) return null
   // A puzzle of a day still to come stays shut.
   return trialOf(code) && !(dayOf(code) > dayKey()) ? code : null
 }
 const linked = linkedMode()
+const unproven = !linked && isCustom(new URLSearchParams(location.search).get('play'))
 // The daily puzzle: his book, and the go under way ({ day, n }, n < 0 in practice), if water has flowed.
 let book = loadBook(),
   go = null
@@ -132,7 +141,10 @@ let dare = null,
   roomView = {}, // what its card shows beside the room itself: { busy, error, code, seconds }
   roomTimer = 0,
   ghostOn = true,
-  made = null // the link made from the last turn: { game, state, link }
+  made = null, // the link made from the last turn: { game, state, link }
+  building = loadDraft(), // the challenge he is building (src/maker.js)
+  lastTurn = null, // the last finished turn worth seeing again ...
+  replayed = null // ... and the one on show
 let attemptDirty = false,
   lastAttemptSave = 0
 let lastToilet = null
@@ -209,6 +221,7 @@ function applyLangUI() {
     zFit.textContent = z.mode === 'fit' ? t(lang, 'zoomFit') : z.percent + '%'
     zFit.setAttribute('aria-pressed', z.mode === 'fit')
   }
+  $('cam').textContent = duo(lang, 'cam')
   $('skipStarter').textContent = t(lang, 'starterSkip')
   $('skipStarter').hidden = game?.starter === undefined || data.starter === STARTER_DONE
   $('notice').classList.toggle('coach', game?.starter !== undefined)
@@ -718,6 +731,8 @@ let bannerTimer = 0
 const RULE_MS = 6000
 // A trial says its rule in the same place: too much to read under the thumb on Fire.
 let ruleWords = null
+// Where the signs at the top end, the webcam's corner among them when it is up there.
+const hudBottom = () => Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom || 0))
 function sayRule() {
   const [text, title = trialName(game.code, lang)] = ruleWords()
   $('realityBanner').querySelector('b').textContent = title
@@ -732,7 +747,7 @@ function ruleBanner(words, ms = RULE_MS) {
   sayRule()
   el.style.animationDuration = ms + 'ms'
   el.querySelector('em').textContent = ''
-  const under = Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom || 0))
+  const under = hudBottom()
   el.style.top = Math.round(under + 4) + 'px'
   el.style.maxWidth = ''
   void el.offsetWidth // restart the animation
@@ -753,7 +768,7 @@ function realityBanner() {
   el.querySelector('span').textContent = t(lang, boss ? 'bossProMode' : 'realityScale')
   el.querySelector('em').textContent = t(lang, 'realityBonus')
   // A slim toast right under the HUD, so the men's room stays in view.
-  const under = Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom || 0))
+  const under = hudBottom()
   el.style.top = Math.round(under + 4) + 'px'
   el.classList.remove('beside')
   el.style.maxWidth = ''
@@ -954,15 +969,18 @@ function setModeURL(code) {
     history.replaceState(history.state, '', url)
   } catch {}
 }
-function startApart(code, startPaused = false) {
+// `keep`: the card in front stays up while the stage behind it changes.
+function startApart(code, startPaused = false, keep = false) {
   leaveStage(code)
   disarmNewRun()
   guestOffer = null
   go = null
   $('notice').textContent = ''
   stop()
-  if (modal.open) modal.close()
-  document.activeElement?.blur()
+  if (!keep) {
+    if (modal.open) modal.close()
+    document.activeElement?.blur()
+  }
   const how = code === NIGHT ? { silent: true, lang } : { trial: code, lang }
   game = new Game(0, !matchMedia('(prefers-reduced-motion: reduce)').matches, null, how)
   game.feedback = (event) => audio.play(event)
@@ -1005,7 +1023,7 @@ const inviteText = () => {
 const madeView = () => ({ state: made.state, invite: inviteText(), canShare: !!navigator.share })
 // One link per turn, made only when asked for.
 async function makeDare(again = false) {
-  if (!apart() || !game.ended) return
+  if (!apart() || !game.ended || (isCustom(game.code) && !game.rating)) return
   const fresh = made?.game !== game || again
   if (fresh) made = { game, state: 'making' }
   show('dare')
@@ -1189,6 +1207,51 @@ document.addEventListener('visibilitychange', () => {
   room.hidden = document.hidden
   if (!document.hidden) room.poll()
 })
+// ---- The challenge maker ---------------------------------------------------------------------------
+// The card stands beside the stage it builds. Nothing can be sent before he has cleared it himself.
+const ownStage = () => isCustom(game.code) && !dare && !pass && !roomOn()
+function openMaker(code = building) {
+  const keep = currentDialog === 'maker' && modal.open
+  building = code
+  saveDraft(building)
+  if (!apart()) {
+    flushAttempt()
+    home = { game, stage, lastToilet }
+  }
+  dare = pass = null
+  quitRoom()
+  if (game.code !== building || game.time) {
+    leaveStage('')
+    startApart(building, true, keep)
+  }
+  setModeURL(building)
+  show('maker', keep)
+}
+function makerAction(name) {
+  if (name === 'maker') return openMaker()
+  if (name === 'maker-mix') return openMaker(encode(shuffle()))
+  currentDialog = null
+  resume()
+}
+modal.addEventListener('change', (e) => {
+  const { field } = e.target.dataset
+  if (!field || currentDialog !== 'maker') return
+  openMaker(encode({ ...decode(building), [field]: Number(e.target.value) }))
+  $('panel').querySelector('[data-field="' + field + '"]')?.focus({ preventScroll: true })
+})
+// ---- Streamer Mode --------------------------------------------------------------------------------
+function applyStream() {
+  document.body.classList.toggle('streaming', stream.on)
+  document.body.dataset.cam = stream.cam
+  window.dispatchEvent(new Event('resize')) // the stage measures its controls again
+}
+function streamAction(name) {
+  if (name === 'stream') stream.on = !stream.on
+  else stream.cam = name.slice(11)
+  saveStream(stream)
+  applyStream()
+  show('modes', true)
+}
 // ---- The gauntlet ---------------------------------------------------------------------------------
 function playRun() {
   if (progress.run?.open) settleStage(progress, false) // closed half-way through, last time
@@ -1260,7 +1323,7 @@ const goView = () => {
 const hubView = () => {
   const key = dayKey()
   return {
-    best: progress.best, run: progress.run, furthest: progress.furthest,
+    stream, best: progress.best, run: progress.run, furthest: progress.furthest,
     day: { key, of: TRIES, left: triesLeft(book, key), tries: triesOf(book, key), best: dayBest(key), streak: streakOf(book),
       past: Array.from({ length: 6 }, (_, i) => dayAfter(key, -1 - i)).map((past) => ({ key: past, best: dayBest(past) })) },
   }
@@ -1461,7 +1524,7 @@ function acceptBoard(board) {
 
 function rankView(deviceOpen) {
   return {
-    cache: rankCache(), nameError, editingName: editingNickname, deviceOpen,
+    cache: stream.on && rankCache() ? { ...rankCache(), board: shownBoard(rankCache().board, stream, lang) } : rankCache(), nameError, editingName: editingNickname, deviceOpen,
     candidate: manualCandidate(), busy: publishing,
     guestAuth: AUTH_REQUIRED && !account,
     guestBest: AUTH_REQUIRED && !account ? guestBestScore() : 0,
@@ -1519,7 +1582,7 @@ async function loadPauseRank() {
 
 function offerScore(candidate, origin, board = world && !world.error ? world : rankCache()?.board) {
   if (publishing || !candidate) return
-  const offer = { ...candidate, name: displayData().name, standing: standing(board, candidate.score) }
+  const offer = { ...candidate, name: ownName(), standing: standing(board, candidate.score) }
   proposal = offer
   publishOrigin = origin
   cardCache = null
@@ -1595,8 +1658,11 @@ const theatreView = () => ({
   state: theatre.state, note: theatre.note, file: theatre.file,
   canShare: !!theatre.file && !!navigator.canShare?.({ files: [theatre.file] }),
 })
+// The turn on the result card, or while another is being played, the one before it.
 function openReplay(record) {
-  if (!game.ended || !game.moment) return
+  const turn = game.ended && game.moment ? game : lastTurn
+  if (!turn) return
+  replayed = turn
   show('replay')
   track(record ? 'clip' : 'replay')
   if (record) theatre.record()
@@ -1605,8 +1671,9 @@ function openReplay(record) {
 async function clipAction(name) {
   const { file } = theatre
   if (!file) return
-  const url = gameLink() + (game.trial ? modeQuery(game.code) : '')
-  const dare = rt(lang, game.moment.kind) + ' · ' + rt(lang, 'dare', { url })
+  const { trial, code, moment } = replayed
+  const url = gameLink() + (trial && !isCustom(code) ? modeQuery(code) : '')
+  const dare = rt(lang, moment.kind) + ' · ' + rt(lang, 'dare', { url })
   if (name === 'clip-share') {
     if (!(await nativeShare({ files: [file], text: dare }))) shareToast(rt(lang, 'failed'))
   } else if (name === 'clip-file') {
@@ -1700,7 +1767,10 @@ function show(mode, keep = false) {
   const editingName = !!oldName && document.activeElement === oldName
   const selection = editingName ? [oldName.selectionStart, oldName.selectionEnd] : null
   const focused = keep ? document.activeElement?.closest?.('#panel [data-action]')?.dataset.action : null
-  if (mode !== 'replay') theatre.close()
+  if (mode !== 'replay' && theatre.open) {
+    theatre.close()
+    if (replayed !== game) draw(game)
+  }
   paused = true
   drag = null
   game.halt()
@@ -1708,13 +1778,13 @@ function show(mode, keep = false) {
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
+    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
       quip: idle.lang === lang ? idle.text : (idle = { lang, text: pickChatter('idle', lang) }).text,
       board: pauseBoard, cache: rankCache(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
-    ranking: () => ranking(displayData(), canSave, lang, world, rankView(false)),
+    ranking: () => ranking(displayData(), canSave, lang, shownBoard(world, stream, lang), rankView(false)),
     pass: () => passPick(lang, dayKey()),
     hand: () => handCard(pass, lang, { rule: ruleOf(pass.code), ghost: ghostOn }),
     room: () => roomCard(room, lang, { ...roomView, canShare: !!navigator.share, sent: roomOn() && !room.state.over && (game.ended || room.state.me.done > 0), day: dayKey() }),
@@ -1722,26 +1792,27 @@ function show(mode, keep = false) {
       if (roomOver()) return roomResult(room, game, lang, { day: dayKey() })
       if (pass) return passResult(pass, game, lang)
       const duel = dare && apart() ? { mine: nightOf(game), theirs: dare.night } : null
-      return game.trial ? trialCard(game, lang, { dare: duel, day: goView(), run: inRun, best: progress.best[game.code] }) : results(game, data, lang, {
+      return game.trial ? trialCard(game, lang, { dare: duel, day: goView(), run: inRun, best: progress.best[game.code], edit: ownStage() }) : results(game, data, lang, {
         guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
         confirmNew: newRunArmed,
         dare: duel,
       })
     },
     modes: () => modesDialog(lang, hubView()),
+    maker: () => makerCard(building, lang),
     met: () => metDialog(lang, { ...met, ghost: ghostOn, name: met.mode && met.mode !== NIGHT ? trialName(met.mode, lang) : '' }),
     dare: () => dareDialog(lang, madeView()),
-    replay: () => replayDialog(lang, { ...theatreView(), kind: game.moment.kind }),
-    publish: () => publishDialog(proposal, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
+    replay: () => replayDialog(lang, { ...theatreView(), kind: replayed.moment.kind }),
+    publish: () => publishDialog(proposal && { ...proposal, name: shownName(proposal.name, stream, lang) }, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
   }
   const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
   if (mode === 'result') $('panel').insertAdjacentHTML('beforeend', '<div class="pause-lang result-lang"></div>')
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
   // The hub looks like the pause menu.
-  modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room'].includes(mode) ? 'met' : mode
+  modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room', 'maker'].includes(mode) ? 'met' : mode
   modal.dataset.screen = mode
-  if (mode === 'replay') theatre.show(game, $('clip'))
+  if (mode === 'replay') theatre.show(replayed, $('clip'))
   if (!modal.open) modal.showModal()
   syncModalClasses()
   const slot = $('panel').querySelector('.pause-lang')
@@ -1794,6 +1865,8 @@ function resume() {
     closeOffer()
     return
   }
+  if (currentDialog === 'maker') return show('modes')
+  if (currentDialog === 'replay' && !game.ended) return show('pause')
   if (currentDialog === 'room' && !roomOn()) {
     if (roomView.seconds === undefined) show('modes')
     return
@@ -1850,6 +1923,8 @@ function action(name) {
   }
   if (/^pass\b/.test(name)) return passAction(name)
   if (/^room\b/.test(name)) return roomAction(name)
+  if (/^maker\b/.test(name)) return makerAction(name)
+  if (/^stream\b/.test(name)) return streamAction(name)
   if (name === 'sound' && !$('sound').matches(':focus-visible')) $('sound').blur()
   switch (name) {
     case 'sound':
@@ -1924,7 +1999,7 @@ function action(name) {
       theatre.move('ended')
       break
     case 'replay-close':
-      show('result')
+      show(game.ended ? 'result' : 'pause')
       break
     case 'clip-share':
     case 'clip-file':
@@ -2270,6 +2345,13 @@ fire.onclick = (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
   audio.unlock()
+  // The replay key: the turn just played, again, whatever is on screen.
+  if (e.code === 'KeyV' && !e.repeat && !/^(?:INPUT|SELECT)$/.test(e.target.tagName) && !accountGate?.open) {
+    if (currentDialog === 'replay') {
+      if (theatre.state !== 'recording') theatre.play()
+    } else if (!paused || ['result', 'pause'].includes(currentDialog)) openReplay(false)
+    return
+  }
   if (paused) {
     if (e.code === 'KeyP' && !e.repeat && currentDialog === 'pause') resume()
     // A held key must not press the button that just took focus, or confirm a New Run.
@@ -2364,6 +2446,7 @@ function finishPractice() {
 }
 
 function finish() {
+  if (game.moment) lastTurn = game
   if (game.silent) {
     audio.play(game.silent.outcome === 'win' ? 'star' : 'lose')
     if (dare) track('dare-done')
@@ -2784,7 +2867,7 @@ function enterAccount(next, { silent = false } = {}) {
     accumulator = 0
     scheduleFrame()
     updateEnvHUD(true)
-    if (wasTitle && account.name) {
+    if (wasTitle && account.name && !stream.on) {
       $('notice').textContent = t(lang, 'welcomeBack', { name: account.name })
       game.noticeEnd = game.time + 3.0
     }
@@ -2917,10 +3000,11 @@ function bootGame(startPaused = false) {
 }
 
 soundButton()
+applyStream()
 applyLangUI()
 if (AUTH_REQUIRED) preloadGoogle()
 // A link to 3 AM or a puzzle opens straight into the room: no title gate, no Starter, nothing settled.
-dareFrom = dareRef(location)
+dareFrom = dareRef(location) || (unproven ? { id: '' } : null)
 const invited = roomRef(location)
 if (invited !== null) {
   startApart('t-boss', true)

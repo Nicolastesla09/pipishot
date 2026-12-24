@@ -1,0 +1,301 @@
+/* ---- The challenge maker: beside the stage it is building, never over it ---- */
+dialog[data-screen='maker'] {
+  width: min(330px, 38vw);
+  max-height: calc(100dvh - 24px);
+  margin: auto auto auto max(12px, env(safe-area-inset-left));
+}
+dialog[data-screen='maker']::backdrop {
+  background: linear-gradient(90deg, #02090cd9, #02090c00 46%);
+  backdrop-filter: none;
+}
+dialog[data-screen='maker'] #panel {
+  padding: 16px 14px 14px;
+}
+.maker h2 {
+  padding-inline: 34px;
+  font-size: 20px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.maker-fields {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px 8px;
+}
+.maker-fields label {
+  grid-column: span 3;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  color: #b9d6da;
+}
+.maker-fields label:first-child {
+  grid-column: 1 / -1;
+}
+.maker-fields label:nth-child(n + 6) {
+  grid-column: span 2;
+}
+.maker-fields label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.maker-fields select {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 4px 4px 7px;
+  border: 2px solid #5ba0aa;
+  border-radius: 10px;
+  background: #0b1822;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+.maker-fields select:disabled {
+  opacity: 0.45;
+}
+.maker-fields option {
+  background: #0b1822;
+  color: #fff;
+}
+.maker-go {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.maker-go .big {
+  min-width: 0;
+  margin: 0;
+  min-height: 48px;
+  padding: 6px 10px;
+  font-size: 16px;
+  white-space: normal;
+}
+.maker-go button:not(.big) {
+  min-width: 44px;
+  padding: 4px 11px;
+  gap: 6px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.maker-go svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  dialog[data-screen='maker'] {
+    width: calc(100vw - 16px);
+    max-height: 56dvh;
+    margin: max(8px, env(safe-area-inset-top)) auto auto;
+  }
+  dialog[data-screen='maker']::backdrop {
+    background: linear-gradient(180deg, #02090cd9 40%, #02090c00 62%);
+  }
+}
+/* The start button stays in reach while the choices scroll. */
+@media (max-height: 700px) {
+  .maker-go {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -14px;
+    padding: 6px 14px 10px;
+    background: #0a1e26;
+  }
+}
+
+/* ---- The hub's sections ---- */
+.hub-day.hub-make {
+  border-color: #8ee0c488;
+  background: #0c2a26;
+}
+.hub-day.hub-stream {
+  border-color: #b79cff88;
+  background: #1a1632;
+}
+.hub-stream .opt {
+  flex: none;
+  width: 48px;
+  min-height: 44px;
+}
+@media (pointer: coarse) and (hover: none) {
+  .hub-stream .hub-note {
+    display: none;
+  }
+}
+.hub-stream .opt span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cam-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  align-items: stretch;
+}
+.cam-pick span {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.cam-pick button {
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.cam-pick button[aria-pressed='true'] {
+  background: #b79cff !important;
+  color: #140c2c;
+}
+.hub-stream kbd {
+  padding: 1px 7px;
+  border: 1px solid #fff5;
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: #20262e;
+  font: inherit;
+  font-weight: 800;
+}
+
+/* ---- Streamer Mode ---- */
+#cam {
+  display: none;
+}
+body.streaming {
+  --cam-w: clamp(170px, 22vw, 420px);
+  --cam-h: calc(var(--cam-w) * 0.5625);
+  --cam-gap: 14px;
+}
+body.streaming .hints,
+body.streaming #lang,
+body.streaming #zoom,
+body.streaming #speed,
+body.streaming #grav,
+body.streaming #srBadge,
+body.streaming #ranking {
+  display: none;
+}
+body.streaming[data-cam='none'] {
+  --cam-w: 0px;
+  --cam-gap: 0px;
+}
+body.streaming:not([data-cam='none']) #cam {
+  position: absolute;
+  z-index: 3;
+  bottom: max(var(--cam-gap), env(safe-area-inset-bottom));
+  left: max(var(--cam-gap), env(safe-area-inset-left));
+  display: grid;
+  place-content: center;
+  width: var(--cam-w);
+  height: var(--cam-h);
+  border: 2px dashed #ffffff40;
+  border-radius: 14px;
+  background: #0b1216;
+  color: #ffffff80;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+body.streaming[data-cam='right'] #cam {
+  right: max(var(--cam-gap), env(safe-area-inset-right));
+  left: auto;
+}
+body.streaming .deck {
+  padding-bottom: 0;
+}
+/* Notices sit over the controls here, where the hints would be. */
+body.streaming .deck > #notice {
+  bottom: 100%;
+}
+body.streaming.studio #cam {
+  visibility: hidden;
+}
+@media not all and (max-width: 740px) and (orientation: portrait) {
+  body.streaming[data-cam='left'] .deck {
+    left: calc(var(--cam-w) + var(--cam-gap) * 2);
+    right: var(--cam-gap);
+  }
+  body.streaming[data-cam='right'] .deck {
+    right: calc(var(--cam-w) + var(--cam-gap) * 2);
+    left: var(--cam-gap);
+  }
+  body.streaming:not([data-cam='none']) .controls {
+    --space: clamp(16px, 2.4vw, 60px);
+    width: min(100%, 1000px);
+    max-width: 100%;
+    padding-inline: clamp(12px, 1.8vw, 32px);
+  }
+  body.streaming[data-cam='left'] dialog:not(#duel, [data-screen='maker']) {
+    left: calc(var(--cam-w) + var(--cam-gap) * 2);
+    max-width: calc(100vw - var(--cam-w) - var(--cam-gap) * 3);
+  }
+  body.streaming[data-cam='right'] dialog:not(#duel, [data-screen='maker']) {
+    right: calc(var(--cam-w) + var(--cam-gap) * 2);
+    max-width: calc(100vw - var(--cam-w) - var(--cam-gap) * 3);
+  }
+}
+/* Held upright there is no corner to spare: the webcam goes under the title, beside the signs. */
+@media (max-width: 740px) and (orientation: portrait) {
+  body.streaming {
+    --cam-w: 38vw;
+    --cam-gap: 8px;
+    --env-top: calc(var(--hud-top) + 53px);
+  }
+  body.streaming:not([data-cam='none']) #cam {
+    top: var(--env-top);
+    bottom: auto;
+  }
+  body.streaming:not([data-cam='none']) #env-hud {
+    align-content: flex-start;
+    min-height: var(--cam-h);
+  }
+  body.streaming #env-hud > * {
+    max-width: 100%;
+  }
+  body.streaming #sign span {
+    line-height: 1.2;
+    white-space: normal;
+  }
+  body.streaming[data-cam='left'] #env-hud {
+    left: calc(var(--cam-w) + 16px);
+  }
+  body.streaming[data-cam='right'] #env-hud {
+    right: calc(var(--cam-w) + 16px);
+  }
+  body.streaming:not([data-cam='none']) dialog:not(#duel, [data-screen='maker']) {
+    top: calc(var(--env-top) + var(--cam-h) + 6px);
+    max-height: calc(100dvh - var(--env-top) - var(--cam-h) - 14px);
+  }
+  body.streaming[data-cam='none'] {
+    --cam-w: 0px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  body.streaming .pause-lang .lang-btn {
+    gap: 3px;
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  body.streaming:not([data-cam='none']) #fire {
+    font-size: clamp(10px, 1.6vw, 15px);
+  }
+}
+/* A room's code on a stream is an open door. */
+body.streaming .room-code {
+  filter: blur(11px);
+}
+/* His own name cannot be changed in front of everybody. */
+body.streaming [data-action='open-name'],
+body.streaming .edit-name {
+  display: none;
+}

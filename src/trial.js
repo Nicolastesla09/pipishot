@@ -5,6 +5,7 @@ import { hashUnit } from './hazards.js'
 import { placesFor } from './places.js'
 import { isDayKey } from './reality.js'
 import { ORIGIN, REAL_M } from './physics.js'
+import { CLIMATES, recipe } from './custom.js'
 import { BOSS_LAYOUTS, URINALS, urinalLevel } from './urinal.js'
 
 export const TRIAL = { version: 1 }
@@ -41,7 +42,6 @@ const IDEAS = [
   () => ({ bank: 1, guide: 3.2, bumpers: [{ kind: 'ceiling', x1: 3.4, y1: 2.8, x2: 7.6, y2: 2.8, bounce: 0.85 }] }),
 ]
 export const IDEA_COUNT = IDEAS.length
-const CLIMATES = [['calm', 0], ['wind', 2.2], ['wind', -2.2], ['rain', -1.2], ['fog', 1.5], ['heat', 1], ['humid', 0], ['snow', 0.8], ['cold', 0]]
 const POCKETS = ['classic', 'xl', 'zen']
 const TOILETS = ['classic', 'gold', 'smart', 'squat', 'outhouse', 'stone', 'roman']
 
@@ -144,13 +144,21 @@ export const runStage = (code) => {
 }
 const runSpec = (n) => (n % RUN_BOSS ? special(RUN_RULES[n - 1 - Math.floor(n / RUN_BOSS)], n) : bossSpec(n / RUN_BOSS))
 
+// ---- Built by a player ------------------------------------------------------------------------------
+function customSpec(code) {
+  const made = recipe(code)
+  if (!made) return null
+  const { view = 3.3, ...parts } = made.parts
+  return { seed: made.seed, toilet: 'classic', bottles: ['classic'], supports: 1, level: roomOf(made.x, { ...parts, view: [1.1, made.x + 1.5, view] }) }
+}
+
 // ---- Codes -----------------------------------------------------------------------------------------
 // Everything a turn needs, or null for a code that names nothing.
 export function trialOf(code) {
   const day = dayOf(code),
     stage = runStage(code),
     name = /^t-([a-z]+)$/.exec(code || '')?.[1]
-  const spec = day ? dailySpec(day) : stage ? runSpec(stage) : freeRoom(code) ? freeSpec(freeRoom(code)) : name === 'boss' ? bossSpec(0) : Object.hasOwn(BUILD, name) ? special(name, 0) : null
+  const spec = day ? dailySpec(day) : stage ? runSpec(stage) : freeRoom(code) ? freeSpec(freeRoom(code)) : /^c-/.test(code || '') ? customSpec(code) : name === 'boss' ? bossSpec(0) : Object.hasOwn(BUILD, name) ? special(name, 0) : null
   return spec && { code, rule: '', ...spec }
 }
 

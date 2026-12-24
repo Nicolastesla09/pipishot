@@ -43,7 +43,7 @@ const html = read('src/index.html')
   .replace('<!-- TITLE_ART -->', process.env.AUTH_REQUIRED === 'true'
     ? '<img id="silentShot" hidden src="' + url('art/silent-title.webp', 'image/webp') + '" alt="">'
     : '')
-  .replace('/* STYLES */', () => fonts + read('src/ui.css') + read('src/modes.css') + read('src/duel.css'))
+  .replace('/* STYLES */', () => fonts + read('src/ui.css') + read('src/modes.css') + read('src/duel.css') + read('src/stream.css'))
   .replace('/* CODE */', () => result.outputFiles[0].text)
   .replace('</html>', '<!--\n' + licenses.replaceAll('--', '- -') + '-->\n</html>')
 mkdirSync('dist', { recursive: true })

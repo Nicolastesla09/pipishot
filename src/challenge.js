@@ -5,6 +5,7 @@ import { STEP } from './physics.js'
 import { Player } from './replay.js'
 import { DARE_MODE, packLog, unpackLog, readDare, sealDare, openDare, validId } from './dare.js'
 import { isDareable, TRIAL, trialOf, trialResult } from './trial.js'
+import { isCustom } from './custom.js'
 import { API } from './world.js'
 
 const TIMEOUT = 8000
@@ -81,5 +82,7 @@ export async function fetchDare({ id, sealed }, fetcher = fetch) {
   // Another version of the rules would play the same inputs to another end.
   if (dare.v !== versionOf(dare.mode)) return { error: 'version', ...mode }
   const night = settleDare(dare)
+  // A stage somebody built is only sent along with a turn that clears it (main.js, makeDare).
+  if (isCustom(dare.mode) && !night?.won) return { error: 'broken' }
   return night ? { dare, night } : { error: 'broken', ...mode }
 }
