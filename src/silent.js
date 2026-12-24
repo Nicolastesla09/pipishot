@@ -2,7 +2,7 @@
 // is pure and works in simulation ticks, so a replay of the same inputs gives the same night.
 // Bump `version` whenever a number here changes what an input script does.
 export const SILENT = {
-  version: 1,
+  version: 2,
   seed: 317,
   room: 41, // Japanese House: painted by the game itself, so it works offline
   goal: 58, // percent of the tank in the bowl
@@ -11,7 +11,6 @@ export const SILENT = {
   alarm: 100, // the door opens
   decay: 12, // noise lost per second of quiet
   x: 5.4, // bowl centre, m: a short room
-  widen: 1.3, // the bowl is drawn and collided this much wider
   aim: [45, 23], // held as it is, this goes straight into the water
   guide: 6, // the whole aim line
   minBurst: 4, // parcels a tap commits (2% of the tank)
@@ -30,15 +29,18 @@ export const BOWL = {
   water: { y: 0.56, from: -0.2, to: 0.04 },
 }
 
-export function silentLevel(name) {
+export function silentLevel(name, version = SILENT.version) {
+  // Old challenges must keep their original collision surface for both players.
+  const widen = version === 1 ? 1.3 : 1
   return {
     silent: true,
+    silentVersion: version,
     room: SILENT.room,
     name,
     weather: 'calm',
     x: SILENT.x,
-    widen: SILENT.widen,
-    scale: SILENT.widen,
+    widen,
+    scale: widen,
     goals: [SILENT.goal],
     guide: SILENT.guide,
     minBurst: SILENT.minBurst,

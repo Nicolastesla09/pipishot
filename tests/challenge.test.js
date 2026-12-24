@@ -31,6 +31,24 @@ const long = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [
   [122 + i * 150, (g) => g.tap(false)],
 ]).flat())
 
+test('the original wide 3 AM challenge keeps its rules for the ghost, retry and return link', async () => {
+  // This shot reaches the quiet wall of the old bowl but misses the new one.
+  const original = { mode: '3am', v: 1, log: '0a45,32;40t1' }
+  const { dare, night: result } = await fetchDare({ sealed: await sealDare(original) })
+  assert.equal(result.won, true)
+  assert.equal(rivalOf(dare, 'en').game.level.scale, 1.3)
+  const reply = new Game(0, false, null, { silent: true, silentVersion: dare.v })
+  aim(reply, 45, 32)
+  for (let i = 0; i < 40; i++) reply.step()
+  reply.tap(true)
+  assert.equal(dareOf(reply).v, 1)
+  assert.deepEqual(settleDare(dareOf(reply)), result)
+  const current = dareOf(night({ 0: (g) => aim(g, 45, 32), 40: (g) => g.tap(true) }))
+  assert.equal(current.v, SILENT.version)
+  assert.equal(rivalOf(current, 'en').game.level.scale, 1)
+  assert.equal(settleDare(current).outcome, 'alarm')
+})
+
 test('a dare is the whole turn, not its last seconds', () => {
   const g = night(long)
   assert.ok(g.time > 10, 'seconds ' + g.time)

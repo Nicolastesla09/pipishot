@@ -37,6 +37,7 @@ const html = read('src/index.html')
   .replace('SKY_DATA', url('art/bath.webp', 'image/webp'))
   .replace('PORTRAIT_DATA', url('art/portrait.webp', 'image/webp'))
   .replace('BOWL_DATA', url('art/porcelain.webp', 'image/webp'))
+  .replace('FAMILY_DATA', url('art/silent-family.webp', 'image/webp'))
   .replace('<!-- WC_SHEETS -->', sheets)
   // A captured moment of 3 AM, shown on the title gate, which only the sign-in build has.
   .replace('<!-- TITLE_ART -->', process.env.AUTH_REQUIRED === 'true'

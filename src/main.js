@@ -981,7 +981,7 @@ function startApart(code, startPaused = false, keep = false) {
     if (modal.open) modal.close()
     document.activeElement?.blur()
   }
-  const how = code === NIGHT ? { silent: true, lang } : { trial: code, lang }
+  const how = code === NIGHT ? { silent: true, silentVersion: dare?.dare.v, lang } : { trial: code, lang }
   game = new Game(0, !matchMedia('(prefers-reduced-motion: reduce)').matches, null, how)
   game.feedback = (event) => audio.play(event)
   for (const name of sceneNames(game.level)) preload(name)

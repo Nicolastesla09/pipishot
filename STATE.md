@@ -1,4 +1,17 @@
-# STATE: PipiShot · six languages
+# STATE: PipiShot · 3 AM bathroom
+
+## Goal
+Restore the bowl's proportions in 3 AM and give the three people in the doorway distinct faces and pajamas.
+
+## Checklist
+- [x] New 3 AM turns use the original porcelain proportions for both drawing and collision. Version 1 challenge links and replies keep their 1.3× width. The campaign and other modes are unchanged.
+- [x] Embedded `art/silent-family.webp` for offline play, improved the doorway and rim lighting, faded the stream once the alarm settles the turn, and refreshed `art/silent-title.webp`.
+- [x] All 34 silent, replay and challenge unit tests passed. Chromium passed `tests/silent-browser.cjs` and its auth mode. Checked bowl and family proportions at 320×568, 390×844, 844×390 and 1280×720.
+
+## Stopping point
+Default build restored in `dist/index.html` (3442 KiB). Local only. No deployment.
+
+# Earlier: PipiShot · six languages
 
 ## Goal
 Remove the Vietnamese localization and preserve existing runs. The supported languages are English, Spanish, Chinese, Japanese, Brazilian Portuguese and Indonesian.

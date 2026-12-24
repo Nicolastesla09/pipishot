@@ -31,6 +31,7 @@ const atlas = document.querySelector('#rooms')
 const room = document.querySelector('#sky')
 const upright = document.querySelector('#portrait')
 const bowl = document.querySelector('#bowl')
+const family = document.querySelector('#silentFamily')
 const deck = document.querySelector('.deck')
 // Top HUD row (logo, score/goal pill, tools): the scene is framed below its bottom edge.
 const banner = document.querySelector('header')
@@ -188,7 +189,7 @@ function measureControls() {
 }
 const controlObserver = new ResizeObserver(measureControls)
 for (const el of [canvas, envHud, ...controlEls]) if (el) controlObserver.observe(el)
-for (const el of [room, atlas, upright, bowl, ...document.querySelectorAll('img[id^="wc-"]')]) el.addEventListener('load', () => scheduleResize(true))
+for (const el of [room, atlas, upright, bowl, family, ...document.querySelectorAll('img[id^="wc-"]')]) el.addEventListener('load', () => scheduleResize(true))
 onPicture((name) => lastGame && sceneNames(lastGame.level).includes(name) && scheduleResize(true))
 document.fonts.ready.then(() => resize())
 resize()
@@ -272,7 +273,7 @@ function restroom(m, g) {
 
 // 3 AM: one scale both ways, so the picture is the collision geometry on every screen.
 function silentMetrics(g) {
-  const [left, right] = silentSpan()
+  const [left, right] = silentSpan(g.level)
   zoom = framing()
   // On its side the chips sit left of the room, not over it.
   const s = Math.min(w / (right - left), (roomAbove - (w > h ? 0 : reserve)) / SILENT_HEIGHT) * framing()
@@ -975,7 +976,7 @@ function drawGhostStream(m) {
   veil.fillStyle = '#9ecbffcc'
   veil.fillRect(0, 0, w, h)
   c.save()
-  c.globalAlpha = 0.55
+  c.globalAlpha *= 0.55
   c.drawImage(veil.canvas, 0, 0, w, h)
   c.restore()
 }
@@ -1062,7 +1063,7 @@ export function draw(g) {
   if (!g.silent) sunlight(b, m, t, level.room, level)
   if (level.cabin) drawCabin(b, m)
   floorWater(b, m, g)
-  if (g.silent) drawSilentRoom(b, m, g)
+  if (g.silent) drawSilentRoom(b, m, g, family)
   // On elevated rooms the final fade cuts back to the wire under cover.
   const returning = g.mop?.done === MOP_PASSES
   const returnProgress = returning ? clamp(g.mop.hold / MOP_RETURN_TIME, 0, 1) : 0
@@ -1093,11 +1094,18 @@ export function draw(g) {
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }
-  if (ghost && (g.silent || g.trial) && !studio) drawGhostStream(m)
-  stream(b, m, g, fixture && (() => {
-    films(b, m, g)
-    drawFixtureFront(m, g, fixture, tx, t)
-  }))
+  // After the alarm, the last drops no longer count. Fade both streams before the faces appear.
+  const alarm = g.silent?.outcome === 'alarm'
+  const opacity = alarm ? (g.motion ? Math.max(0, 1 - g.silent.over / 0.18) : 0) : 1
+  if (opacity > 0) {
+    if (alarm) c.globalAlpha = opacity
+    if (ghost && (g.silent || g.trial) && !studio) drawGhostStream(m)
+    stream(b, m, g, fixture && (() => {
+      films(b, m, g)
+      drawFixtureFront(m, g, fixture, tx, t)
+    }))
+    if (alarm) c.globalAlpha = 1
+  }
   if (!fixture && g.films.length) films(b, m, g)
   if (g.trial?.rule) drawSpecialsFront(b, m, g, t)
   if (g.trickPop && g.time < g.trickPop.until && g.motion) {

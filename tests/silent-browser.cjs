@@ -81,6 +81,16 @@ async function lose(p) {
     }
     const meter = document.querySelector('#noise')
     window.seen = {}
+    // Inspect the actual destination boxes on the game canvas, not the hidden source images.
+    const scene = document.querySelector('#scene').getContext('2d')
+    const paint = scene.drawImage
+    scene.drawImage = function (image, ...args) {
+      if (image.id === 'bowl' || image.id === 'silentFamily') {
+        const [width, height] = args.slice(-2)
+        window.seen[image.id] = width / height
+      }
+      return paint.call(this, image, ...args)
+    }
     const watch = new MutationObserver(() => {
       if (!window.seen.lit && meter.classList.contains('lit')) window.seen.lit = frozen = true
       if (meter.getAttribute('aria-valuenow') === '100') window.seen.alarm ??= performance.now()
@@ -100,6 +110,9 @@ async function lose(p) {
   await p.waitForFunction(() => window.seen.alarm, null, { polling: 50 })
   await p.waitForTimeout(900)
   await shot(p, 'family-' + size)
+  const seen = await p.evaluate(() => window.seen)
+  assert.ok(Math.abs(seen.bowl - 1) < 1e-6, 'undistorted porcelain')
+  assert.ok(Math.abs(seen.silentFamily - 0.5) < 1e-6, 'family fills the doorway at its native aspect')
   await result(p).waitFor()
   await p.keyboard.up('Space')
   const gap = await p.evaluate(() => window.seen.card - window.seen.alarm)

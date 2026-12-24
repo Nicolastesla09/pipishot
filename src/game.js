@@ -81,7 +81,7 @@ export class Game {
     // A Starter stage stands in for the campaign's.
     this.starter = opts.starter
     const planned = silent
-      ? silentLevel(roomName(SILENT.room, this.lang))
+      ? silentLevel(roomName(SILENT.room, this.lang), setup.silentVersion)
       : trial
       ? { ...trial.level, name: roomName(trial.level.room, this.lang) }
       : opts.starter === undefined
