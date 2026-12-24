@@ -1,5 +1,7 @@
 import { readFileSync, mkdirSync, writeFileSync, readdirSync, copyFileSync, existsSync } from 'node:fs'
 import { build } from 'esbuild'
+import { shareCardPng } from './src/share-card.js'
+import { CARD_PATH } from './src/scorelink.js'
 const read = (path) => readFileSync(path, 'utf8')
 const url = (path, mime) => 'data:' + mime + ';base64,' + readFileSync(path).toString('base64')
 const base = 'node_modules/@fontsource/be-vietnam-pro'
@@ -53,4 +55,6 @@ mkdirSync('dist/scenes', { recursive: true })
 for (const dir of ['art/scenes', 'art/fixtures'])
   for (const name of existsSync(dir) ? readdirSync(dir) : [])
     if (name.endsWith('.webp')) copyFileSync(dir + '/' + name, 'dist/scenes/' + name)
+// The link preview picture for score links (/s, functions/s.js): a public PNG social sites can fetch.
+writeFileSync('dist' + CARD_PATH, await shareCardPng())
 console.log('PipiShot    dist/index.html   ' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB')

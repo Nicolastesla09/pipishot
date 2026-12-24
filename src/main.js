@@ -4,7 +4,7 @@ import { pauseMenu, silentPause, replayDialog, metDialog, dareDialog, results, r
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
 import { standing } from './titles.js'
 import { st } from './share-i18n.js'
-import { cardFile, copyText, downloadFile, gameLink, shareText } from './share.js'
+import { cardFile, copyText, downloadFile, gameLink, scoreLink, shareText } from './share.js'
 import { dareLink, dareOf, dareRef, fetchDare, nightOf, publishDare, rivalOf } from './challenge.js'
 import { Theatre } from './clip.js'
 import { rt } from './replay-i18n.js'
@@ -1684,7 +1684,7 @@ async function clipAction(name) {
 
 async function shareAction(name) {
   if (!proposal) return
-  const url = gameLink()
+  const url = scoreLink(shareInfo(), lang, gameLink())
   const text = shareText(shareInfo(), lang)
   if (name === 'share-copy') {
     const ok = await copyText(url)

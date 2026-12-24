@@ -3,18 +3,10 @@
 import { st, titleName } from './share-i18n.js'
 import { formatNumber } from './i18n.js'
 import { FONT } from './fonts.js'
+export { scoreLink, scoreSummary as shareText } from './scorelink.js'
 
 export function gameLink(loc = globalThis.location) {
   return loc.origin && loc.origin !== 'null' ? loc.origin + '/' : loc.href.split(/[?#]/)[0]
-}
-
-// info: { score, rank, index } (rank 0 when unranked, index into the title ladder)
-export function shareText({ score, rank, index }, lang = 'en') {
-  return st(lang, rank > 0 ? 'shareText' : 'shareTextUnranked', {
-    score: formatNumber(score, lang),
-    rank: rank > 0 ? formatNumber(rank, lang) : '',
-    title: titleName(index, lang),
-  })
 }
 
 const query = (base, params) => base + '?' + new URLSearchParams(params)
@@ -22,8 +14,9 @@ const query = (base, params) => base + '?' + new URLSearchParams(params)
 export function shareTargets(text, url) {
   return [
     { id: 'x', label: 'X', href: query('https://x.com/intent/post', { text, url }) },
-    // Facebook only reliably takes the link; the quote is shown where it is still supported.
-    { id: 'facebook', label: 'Facebook', href: query('https://www.facebook.com/sharer/sharer.php', { u: url, quote: text }) },
+    // Facebook only takes the link (its quote parameter is ignored): the score reaches the post through
+    // the link's own preview, so `url` should be a score link (scoreLink), not the bare game.
+    { id: 'facebook', label: 'Facebook', href: query('https://www.facebook.com/sharer/sharer.php', { u: url }) },
     { id: 'threads', label: 'Threads', href: query('https://www.threads.net/intent/post', { text: text + ' ' + url }) },
     { id: 'reddit', label: 'Reddit', href: query('https://www.reddit.com/submit', { url, title: text }) },
     { id: 'telegram', label: 'Telegram', href: query('https://t.me/share/url', { url, text }) },

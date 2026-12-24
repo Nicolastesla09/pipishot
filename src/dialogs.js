@@ -19,7 +19,7 @@ import { rt } from './replay-i18n.js'
 import { badgeOf, faceSVG } from './badges.js'
 import { tt } from './trial-i18n.js'
 import { compareNights } from './nights.js'
-import { shareTargets, shareText } from './share.js'
+import { scoreLink, shareTargets, shareText } from './share.js'
 
 export const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
@@ -592,7 +592,7 @@ function titleBadge(info, lang) {
 }
 
 function shareSection(info, lang, view) {
-  const link = view.link || ''
+  const link = scoreLink(info, lang, view.link || '')
   const tile = (id, label, extra) => '<' + extra + ' class="share-tile share-' + id + '">' +
     icon(id) + '<span>' + label + '</span></' + extra.split(' ')[0] + '>'
   const intents = shareTargets(shareText(info, lang), link).map((s) =>

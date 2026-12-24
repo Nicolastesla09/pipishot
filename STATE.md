@@ -1,4 +1,17 @@
-# STATE: PipiShot · 3 AM aim
+# STATE: PipiShot · fixture proportions and ranking previews
+
+## Goal
+Keep the toilets and urinals in proportion across screen sizes, and show the shared score and rank in Facebook previews.
+
+## Checklist
+- [x] Removed tutorial widening and aligned the camera, ceramic, supports and collision geometry. Checked the 11 regular toilets, haunted toilet and seven urinal profiles. Starter has smaller targets and keeps its practice goals. Chromium passed Starter, boss restroom and Reality Check. Also checked the smart toilet on Starter 2 at 576×1072.
+- [x] Trials now use version 2. Version 1 ghost challenges and replies retain their original geometry. The flush test player now aims near the centre to allow for pressure loss. All 144 selected regression tests passed in the final combined run.
+- [x] Score shares and Copy link use `/s`. Pages Functions serve public preview metadata and a personalised 1200×630 PNG from `/score-card`. The numbers are supplied by the link and never submitted to the leaderboard. The local server supports both routes. Verified the #3 / 1,811 sample and the Chromium publishShare flow with mocked ranking responses.
+
+## Stopping point
+Default build in `dist/index.html` (3444 KiB). Local main only. The Pages Functions and dist assets must ship together. No live Facebook post or deployment.
+
+# Earlier: PipiShot · 3 AM aim
 
 ## Goal
 Give the player only a short cue for the launch angle.

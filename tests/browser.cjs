@@ -1940,7 +1940,13 @@ async function publishShare(browser) {
   // While saving, the player can still share.
   await page.locator('[data-action=share-copy]').tap()
   await page.getByText('Link copied').waitFor()
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), new URL(url).origin + '/')
+  const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()))
+  assert.equal(shared.origin, new URL(url).origin)
+  assert.equal(shared.pathname, '/s')
+  assert.equal(shared.searchParams.get('p'), '4761')
+  assert.equal(shared.searchParams.get('r'), '2')
+  const facebook = new URL(await page.locator('.share-facebook').getAttribute('href'))
+  assert.equal(facebook.searchParams.get('u'), shared.href)
   await page.locator('[data-action=confirm-score]', { hasText: 'Retry' }).waitFor({ timeout: 11000 })
   const waited = Date.now() - started
   assert.ok(waited >= 7500 && waited < 10500, 'timed out after ' + waited + ' ms')
