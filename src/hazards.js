@@ -5,6 +5,8 @@
 //   level.lid   = { seed }  the toilet lid slams shut and reopens by itself.
 //   level.ghost = { seed }  haunted restroom: an eye peers out of the bowl now and then (visual only).
 
+import { flapState } from './specials.js'
+
 const clamp01 = (x) => Math.max(0, Math.min(1, x))
 
 function makeRng(seed) {
@@ -88,6 +90,7 @@ const OPEN = { closed: false, warn: false, shut: 0 }
 // closed: the lid blocks the bowl; warn: it is about to; shut: 0 (up) .. 1 (down), for drawing.
 export function lidState(level, time = 0) {
   if (!level?.lid) return OPEN
+  if (level.lid.flap) return flapState(level, time)
   for (const { start, end } of lidSchedule(level.lid, time)) {
     if (time >= end + LID_RISE) continue
     if (time < start - LID_WARN) break

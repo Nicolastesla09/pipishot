@@ -628,6 +628,7 @@ export function drawBumpers(b, m, level, g) {
   const list = level.bumpers
   for (let i = 0; i < list.length; i++) {
     const bm = list[i]
+    if (bm.kind === 'bag') continue // trialart.js
     if (OBSTACLE_KINDS[bm.kind]) {
       drawObstacle(b, m, bm, i, g, materialOfRoom(level.room))
       continue

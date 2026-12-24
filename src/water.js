@@ -1,6 +1,7 @@
 import { t as translate } from './i18n.js'
 import { clamp, effectiveShot, targetX, originOf, dimsOf } from './physics.js'
 import { pointAt, levelFixture } from './fixtures.js'
+import { MARK_LIFE, tintOf } from './bar.js'
 
 const CASING = 'rgba(28, 14, 2, 0.88)' // dark edge round everything that shows where the pee goes
 let goldDotSprite, mintDotSprite
@@ -140,8 +141,17 @@ export function aim(b, m, game, forecast, t, shotAngle) {
   c.globalAlpha = 1
 }
 
+const GOLD = [CASING, '#ffc31a', '#fff573ef', '#ffffc7ed', '#ffbe24c9']
 export function floorWater(b, m, g) {
   const { X, Y, u } = m
+  // Beetroot: where the misses came down, fading.
+  for (const mark of g.level.brew?.marks || []) {
+    const left = 1 - (g.time - mark.at) / MARK_LIFE
+    if (left <= 0) continue
+    b.c.globalAlpha = Math.min(0.8, left * 1.6)
+    b.oval(X(mark.x), Y(mark.y), u * (0.022 + 0.006 * mark.n), u * (0.014 + 0.004 * mark.n), '#c2185bcc', 0, '#5e0a2c99', 1)
+    b.c.globalAlpha = 1
+  }
   for (const f of g.wetSpots) {
     const swept = f.cleaned || 0
     const x = X(f.x + f.radius * swept)
@@ -157,7 +167,7 @@ export function floorWater(b, m, g) {
       depth,
       g.mop
         ? b.linear(x, y - depth, x, y + depth, '#d99a1ee0', '#ffe27ae0', '#c97f0ae8')
-        : b.linear(x, y - size * 0.2, x, y + size * 0.2, '#a6762080', '#fff5bd80', '#f89c1390'),
+        : f.tint ? f.tint + '99' : b.linear(x, y - size * 0.2, x, y + size * 0.2, '#a6762080', '#fff5bd80', '#f89c1390'),
       0,
       g.mop ? '#fff3c4e6' : '#ffeecf99',
       g.mop ? 1.2 : 0.85,
@@ -448,16 +458,27 @@ export function stream(b, m, g, front) {
       run.push(p)
     }
   }
-  for (const d of g.drops) add(d)
+  for (const d of g.drops) {
+    if (!(d.vol > 1) || !g.level.float) add(d)
+    else {
+      // Weightless water that has gathered: a wobbling ball of its own volume.
+      pour()
+      const r = u * 0.034 * Math.cbrt(d.vol)
+      const wobble = g.motion ? 0.12 * Math.sin(g.time * 7 + d.id) : 0
+      drop(X(d.x), Y(d.y), r * (1 - wobble), r * (1 + wobble), d.id)
+    }
+  }
   const d = g.drops.at(-1)
   if (g.firing && d?.age < 0.025) add({ ...d, x: d.ox ?? d.x, y: d.oy ?? d.y, age: 0 })
   pour()
-  fill(casing, CASING)
-  fill(ends, '#ffc31a')
-  fill(body, '#ffc31a')
-  fill(lit, '#fff573ef')
-  fill(core, '#ffffc7ed')
-  fill(shade, '#ffbe24c9')
+  const tint = g.level.brew && tintOf(g.level, g.time)
+  const [dark, main, light, bright, dim] = tint || GOLD
+  fill(casing, dark)
+  fill(ends, main)
+  fill(body, main)
+  fill(lit, light)
+  fill(core, bright)
+  fill(shade, dim)
   fill(edgeLight, '#fffad792')
   // Drops splashed back off a fixture, while they are clear of it.
   const fixture = levelFixture(g.level)
@@ -474,7 +495,7 @@ export function stream(b, m, g, front) {
     }
   }
   fill(softCasing, SOFT_CASING)
-  fill(drops, '#ffc920')
+  fill(drops, tint ? main : '#ffc920')
   fill(glints, '#fffbe0')
   // What missed a urinal and runs down the wall beside it: one thin wet streak, not a string of beads.
   function drawRunOff() {
@@ -522,7 +543,7 @@ export function stream(b, m, g, front) {
       : d.state === 'roll'
         ? 1.65
         : 0.85
-    oval(x, y, radius * stretch * (fine ? 1.4 : 1), radius * h, '#ffc023e8', angle, fine ? SOFT_CASING : CASING, fine ? 0.8 : 1.2)
+    oval(x, y, radius * stretch * (fine ? 1.4 : 1), radius * h, tint ? main : '#ffc023e8', angle, fine ? SOFT_CASING : CASING, fine ? 0.8 : 1.2)
     oval(x - radius * 0.21, y - radius * 0.36, radius * 0.48, radius * 0.26, '#ffffe5', angle)
   }
   for (const p of g.fx) {

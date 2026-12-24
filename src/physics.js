@@ -5,6 +5,7 @@ import { bossTremble } from './boss.js'
 import { urinalOf, porcelain } from './urinal.js'
 import { MATERIALS, impact, levelFixture } from './fixtures.js'
 import { BOWL } from './silent.js'
+import { specialAngle, pushX, pushY, strike, floatPull, bagState } from './specials.js'
 export const STEP = 1 / 120
 export const G = 9.81
 export const TANK = 200
@@ -189,7 +190,7 @@ export function ropeBalance(level, time = 0) {
 }
 export function originOf(level, time = 0) {
   const r = ropeBalance(level, time)
-  return { x: ORIGIN.x + r.dx, y: dimsOf(level).oy + standY(level) }
+  return { x: ORIGIN.x + r.dx - (level?.brew?.back || 0), y: dimsOf(level).oy + standY(level) }
 }
 
 // A readable, centered sway cycle shared by the rig, the guide and the stream.
@@ -219,7 +220,7 @@ export function effectiveShot(
     : 0
   const rope = level?.rope ? ropeBalance(level, time).angle : 0
   const nerves = bossTremble(level, time)
-  const effAngle = angle + sway + rope + nerves + drunkSway(level, time) + spread * (w.spread || 1) * 0.53
+  const effAngle = angle + sway + rope + nerves + drunkSway(level, time) + specialAngle(level, time, angle) + spread * (w.spread || 1) * 0.53
   let speed
   if (level?.reality) {
     // Climate, drink and physique act on the driving pressure; speed goes with its square root.
@@ -285,13 +286,18 @@ export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale =
     drag = dragOverride ?? REAL_DRAG
     thermal = 0
     down = REAL_G
-  } else {
+  } else if (windOrLevel.float) return floatPull(windOrLevel, d)
+  else {
     const w = weatherOf(windOrLevel)
     wind = windAt(windOrLevel, time, windScale)
     drag = dragOverride ?? w.drag
     thermal = w.thermal
     down = G * (w.gravity || 1) + (w.push || 0)
     shake = quakeAccel(windOrLevel, time)
+    if (windOrLevel.events?.length) {
+      shake += pushX(windOrLevel, d, time)
+      down -= pushY(windOrLevel, d, time)
+    }
   }
   return {
     ax: (wind - d.vx) * drag + shake,
@@ -645,7 +651,7 @@ export const PAD_BOUNCE = 1.05
 export const PENDULUM_BOB = 0.8
 export const SLIDER_THICK = 0.3
 export const FAN_HUB = 0.1
-export const MOVING_KINDS = { pendulum: 1, fan: 1, slider: 1 }
+export const MOVING_KINDS = { pendulum: 1, fan: 1, slider: 1, bag: 1 }
 export const isMoving = (bm) => !!MOVING_KINDS[bm.kind]
 const TAU = Math.PI * 2
 export function pendulumPose(bm, time) {
@@ -734,6 +740,18 @@ export function bumperSegments(bm, time, out = []) {
       put(out, n++, bx + nx, by + ny, bx - nx, by - ny)
       break
     }
+    case 'bag': {
+      // Luggage: solid only while it falls and while it lies there.
+      const { phase, y } = bagState(bm, time)
+      if (phase === 'bin' || phase === 'warn') break
+      const l = bm.x - bm.w / 2,
+        r = bm.x + bm.w / 2
+      put(out, n++, l, y + bm.h / 2, r, y + bm.h / 2)
+      put(out, n++, l, y - bm.h / 2, r, y - bm.h / 2)
+      put(out, n++, l, y - bm.h / 2, l, y + bm.h / 2)
+      put(out, n++, r, y - bm.h / 2, r, y + bm.h / 2)
+      break
+    }
     case 'pad': {
       const y = bm.y ?? bm.y1
       put(out, n++, bm.x1, y, bm.x2, y)
@@ -754,6 +772,8 @@ export function bumperTop(bm) {
       return bm.cy + bm.r
     case 'slider':
       return Math.max(bm.y1, bm.y2) + Math.max(0, bm.dy || 0, -(bm.dy || 0))
+    case 'bag':
+      return bm.y + bm.h
     case 'pad':
       return (bm.y ?? bm.y1) + 0.2
     default:
@@ -865,11 +885,11 @@ export function fly(d, level, time, player, windScale = 1) {
   if (level.bumpers) {
     for (let i = 0; i < level.bumpers.length; i++) {
       const bm = level.bumpers[i]
-      if (bm.kind === 'pendulum' || bm.kind === 'fan' || bm.kind === 'slider') {
+      if (isMoving(bm)) {
         const now = segmentsAt(bm, time),
           next = segmentsAt(bm, time + STEP, now)
         const bounce = bm.bounce ?? 0.7
-        for (let k = 0; k < now.length; k++) add(sweepMoving(x, y, dx, dy, now[k], next[k], bounce, bm.kind, i))
+        for (let k = 0; k < Math.min(now.length, next.length); k++) add(sweepMoving(x, y, dx, dy, now[k], next[k], bounce, bm.kind, i))
         continue
       }
       const pad = bm.kind === 'pad'
@@ -900,6 +920,7 @@ export function fly(d, level, time, player, windScale = 1) {
       })
     }
   }
+  if (level.devices || level.bidet) strike(level, time, x, y, dx, dy, add)
   if (level.wall) {
     const [mid, height] = level.wall
     add(box(x, y, dx, dy, mid - 0.24, mid + 0.24, height, 'wall'))
@@ -967,7 +988,7 @@ export function fly(d, level, time, player, windScale = 1) {
     d.y = y + dy * impact.t
     return impact
   }
-  if (d.x < -0.2 || d.x > WIDTH + 0.2 || d.age > 4.5) return { type: 'out' }
+  if (d.x < -0.2 || d.x > WIDTH + 0.2 || d.age > (level.float ? level.float.life : 4.5)) return { type: 'out' }
 }
 
 export function predict(
@@ -986,7 +1007,7 @@ export function predict(
   // Accumulate the clock exactly like the live game does (time += STEP) so that moving
   // obstacles are sampled at bit-identical instants, and cached positions are reused.
   let t = time
-  for (let i = 0; i < 540; i++, t += STEP) {
+  for (let i = 0; i < (level.float ? 1200 : 540); i++, t += STEP) {
     const hit = fly(d, level, t, player, windScale)
     if (hit?.bounced) {
       path.push({ x: d.x, y: d.y, bounced: true })
@@ -998,6 +1019,7 @@ export function predict(
       // On a fixture: what it struck, for working out how much of the stream stays in.
       if (hit.fix) result.hit = { ...hit, vx: d.vx, vy: d.vy }
       if (hit.bowl) result.bowl = hit.bowl
+      if (hit.device !== undefined) result.device = hit.device
       return result
     }
   }

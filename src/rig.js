@@ -2,6 +2,8 @@ import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } f
 
 import { mopPose } from './mop.js'
 import { bossTurn, eavesdrop, visitSchedule } from './boss.js'
+import { activeBrews } from './bar.js'
+import { acting, eventAt, staggerState, urge } from './specials.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -35,7 +37,8 @@ export function pose(g, t, motion = g.motion) {
   const aim = clamp((g.tilt - 44) / 38, -1, 1) - clamp((g.tilt - 92) / 82, 0, 1)
   const zone = g.reaction > 0 ? g.zone : ''
   const weather = g.level.weather || 'calm'
-  const shiver = (weather === 'cold' || weather === 'snow') && motion ? Math.sin(t * 28) * 0.045 : 0
+  const brews = g.level.brew ? activeBrews(g.level, t).map((it) => it.id) : []
+  const shiver = (weather === 'cold' || weather === 'snow' || brews.includes('ice')) && motion ? Math.sin(t * 28) * 0.045 : 0
   const windSway =
     (weather === 'wind' || weather === 'sandstorm' || weather === 'storm') && motion
       ? Math.sin(t * 3.1) * (weather === 'storm' ? 0.05 : 0.032)
@@ -69,9 +72,18 @@ export function pose(g, t, motion = g.motion) {
   const tremor = shake * (0.65 * Math.sin(t * 39) + 0.35 * Math.sin(t * 67))
   const breath = motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const body = bodyOf(g.level)
+  // Special stages (looks only: the figure that is hit stands still, see `motion`). He hops, then shakes,
+  // when he has to hold it; leans into a lurch before it comes; and his feet go from under him.
+  const need = motion ? urge(g.level) : 0
+  const hop = need === 1 ? Math.abs(Math.sin(t * 8)) : need >= 2 ? 0.6 * Math.abs(Math.sin(t * 17)) : 0
+  const quiver = need >= 2 ? Math.sin(t * 41) * (need === 3 ? 3.4 : 2.2) : 0
+  const lurch = motion && g.level.stagger ? staggerState(g.level, t) : null
+  const tip = lurch ? -lurch.side * (lurch.phase === 'warn' ? 0.1 * lurch.k : 0.26 * lurch.env) : 0
+  const slip = motion ? acting(g.level, 'slip', t) : 0
+  const skid = motion && eventAt(g.level, t)?.act === 'slip' && !slip ? Math.sin(t * 30) * 2.5 : 0
   const hip = [
-    -14 - aim * 2 + panic * wiggle * 5.5 + tremor * 0.5,
-    body.hip + 3 * recoil + aim - panic * (7 + 9 * hopA),
+    -14 - aim * 2 + panic * wiggle * 5.5 + tremor * 0.5 + quiver,
+    body.hip + 3 * recoil + aim - panic * (7 + 9 * hopA) - hop * 5 + slip * 16,
   ]
   const lean = clamp(
     0.29 +
@@ -82,7 +94,7 @@ export function pose(g, t, motion = g.motion) {
       (g.silent?.lit && motion ? Math.sin(t * 34) * 0.06 : 0) +
       (ear ? ear.k * (ear.big ? 0.24 : 0.12) : 0) +
       windSway +
-      reel +
+      reel + tip - slip * 0.5 +
       balance * 0.13 -
       pestFear * 0.14 +
       panic * ((zone === 'body' ? -0.34 : zone === 'leg' ? 0.18 : 0.24) + 0.16 * Math.sin(t * 32)),
@@ -93,10 +105,14 @@ export function pose(g, t, motion = g.motion) {
   shoulders[0] += tremor * 0.6
   const head = [shoulders[0] - 6 * Math.sin(lean) + 1 + tremor, shoulders[1] - body.neck + shake * 0.35 * Math.sin(t * 53)]
   const grip = [-4.5, -dimsOf(g.level).oy * 100 + 1.5]
-  const backFoot = panic
+  const backFoot = need || slip || skid
+      ? [-41 + need * 3.5 + quiver * 1.4 - slip * 14, -10 - (need ? 9 * Math.max(0, Math.sin(t * (need > 1 ? 17 : 8))) : 0)]
+      : panic
       ? [-41 + panic * (wiggle * 11 - 3), -10 - panic * (4 + 22 * hopB)]
       : [-41, -10],
-    frontFoot = panic
+    frontFoot = need || slip || skid
+      ? [9 - need * 3 - quiver * 1.2 + slip * 34 + skid, -10 - (need ? 9 * Math.max(0, -Math.sin(t * (need > 1 ? 17 : 8))) : 0) - slip * 20]
+      : panic
       ? [9 + balance * 1.6 + panic * (11 - wiggle * 11), -10 - panic * (6 + 24 * hopA)]
       : [9 + balance * 1.6, -10]
   const drinking =
@@ -138,11 +154,16 @@ export function pose(g, t, motion = g.motion) {
   if (zone) mood = zone
   else if (g.endMood) mood = g.endMood
   else if (ear) mood = 'eavesdrop'
+  else if (g.time < g.soaked || slip) mood = 'shocked'
+  else if (urge(g.level) >= 2) mood = 'strained'
   else if (g.silent && !g.silent.outcome && (g.silent.lit || !g.firing)) mood = g.silent.lit ? 'shocked' : 'holding'
   else if (holding) mood = 'holding'
   else if (g.bossState?.looking || g.pestBlocked) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
+  else if (brews.includes('ice')) mood = 'shivering'
+  else if (brews.includes('chilli')) mood = 'sweating'
+  else if (brews.includes('energy')) mood = 'super_saiyan'
   else if (scared) mood = 'nervous'
   else if (g.firing) mood = g.stamina < 30 ? 'strained' : g.power >= 95 ? 'super_saiyan' : 'firing'
   else if (g.angle < -25 || g.angle > 115) mood = 'side_eye'
@@ -153,7 +174,7 @@ export function pose(g, t, motion = g.motion) {
   else if (weather === 'fog') mood = 'peering'
   else if (weather === 'wind' || weather === 'storm') mood = 'bracing'
   return {
-    shotAngle: g.level.drunk ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
+    shotAngle: g.level.drunk || g.level.brew ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
     hip,
     shoulders,
     head,
@@ -246,8 +267,9 @@ export function cleaningPose(g, t) {
 // Work in the same projected coordinates as the joints. Each capsule is a
 // line segment plus a radius. At 120 Hz the samples are at most 3.3 cm apart.
 export function bodyCollider(g) {
-  const p = pose(g, g.time, g.level.silent ? false : g.motion)
-  const aspect = g.level.silent ? 1 : g.aspect
+  const fixed = g.level.silent || g.level.fixed
+  const p = pose(g, g.time, fixed ? false : g.motion)
+  const aspect = fixed ? 1 : g.aspect
   const o = originOf(g.level, g.time),
     stand = standY(g.level),
     outlet = dimsOf(g.level).oy * 100

@@ -1,5 +1,6 @@
 import { STEP, G, RIM, targetX, clamp, weatherOf, dimsOf } from './physics.js'
 import { impact, toiletSurface } from './fixtures.js'
+import { tintOf } from './bar.js'
 
 // Looks only, from the game's own source for decoration, so a replay shows the same puddles.
 const decor = (g) => (g.decor || Math.random)()
@@ -16,7 +17,8 @@ function pool(g, d) {
     x += ((f.x - x) * f.volume) / volume
     g.wetSpots.splice(i, 1)
   }
-  g.wetSpots.push({ x, volume, last: g.time, radius: puddleRadius(volume) })
+  const tint = g.level.brew && tintOf(g.level, g.time)?.[1]
+  g.wetSpots.push({ x, volume, last: g.time, radius: puddleRadius(volume), ...(tint && { tint }) })
 }
 export const puddleRadius = (volume) => Math.min(0.6, 0.075 + 0.046 * Math.sqrt(volume))
 
@@ -51,6 +53,11 @@ export function spill(g, d, hit, mat = null) {
   const seed = 0.5 + Math.sin(34.52 * d.id + 0.8) * 0.5
   // A splashed drop carries only its own share.
   const bead = { x: d.x, y: d.y, vx: d.vx, vy: d.vy, seed, volume: d.sec ? d.vol : 1, age: 0, state: 'air', trace: [] }
+  // Off a switch, a bell or the nozzle it drops straight to the floor.
+  if (hit.device !== undefined || hit.nozzle) {
+    if (g.beads.length >= 180) return
+    Object.assign(bead, { x: d.x + hit.nx * 0.025, vx: hit.nx * 0.2, vy: -0.05 })
+  } else
   // A fixture: off its outside it just drips down.
   if (g.level.fixture && hit.type === 'rim') {
     if (g.beads.length >= 180) return

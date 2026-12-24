@@ -54,6 +54,12 @@ function schedule(dog) {
 // 0 = indoors, 1 = fully out in front of the stickman's stream.
 export function dogPosition(dog, time) {
   if (!dog) return 0
+  // Called by a bell: he comes when it has rung, and not otherwise.
+  if (dog.calls) {
+    let out = 0
+    for (const e of dog.calls) if (e.act === 'dog') out = Math.max(out, Math.min(1, (time - e.from) / RUN, (e.to - time) / RUN))
+    return out * out * (3 - 2 * out)
+  }
   const list = schedule(dog)
   const t = Math.max(0, time)
   let i = list.findIndex((s) => t < s.end)
