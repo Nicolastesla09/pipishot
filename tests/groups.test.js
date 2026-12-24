@@ -86,7 +86,7 @@ test('group lines: in every language, without repeats, short enough to read with
       assert.ok(list?.length >= 3, `${lang}.${key}`)
       assert.equal(new Set(list).size, list.length, `${lang}.${key} has duplicates`)
       for (const line of list) {
-        assert.ok({ zh: chars(line) <= 13, ja: chars(line) <= 18, vi: words(line) <= 11 }[lang] ?? words(line) <= 7, `${lang}.${key}: ${line}`)
+        assert.ok({ zh: chars(line) <= 13, ja: chars(line) <= 18 }[lang] ?? words(line) <= 7, `${lang}.${key}: ${line}`)
         assert.ok(readTime(line, lang) <= VISIT_BLOCK, `${lang}.${key}: ${line}`)
       }
     }

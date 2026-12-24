@@ -31,14 +31,6 @@ test('nothing in the new languages was left in English', () => {
   }
 })
 
-test('the Vietnamese lines asked for are there, each where it belongs', () => {
-  for (const line of ['Bồn cầu bên kia anh ơi.', 'Có cần bật Google Maps không?']) assert.ok(CHATTER.vi.tauntAim.includes(line), line)
-  for (const line of ['Anh hỏi nhanh cái này thôi.', 'Mai đi làm sớm nha em.']) assert.ok(CHATTER.vi.bossAsk.includes(line), line)
-  assert.ok(SPEECH.vi.win.includes('Mẹ đã có thể yên lòng.'))
-  assert.ok(CHATTER.vi.mop.includes('Ủa rồi ai lau?'))
-  assert.equal(TRIAL_TEXT.vi.bossFinal, 'Em ơi, file final_final chốt chưa?')
-})
-
 test('changing the language in the middle of a turn changes nothing but the words', () => {
   const run = (switches) => {
     const script = { 30: (g) => g.tap(true), 200: (g) => g.tap(false), 320: (g) => g.tap(true) }

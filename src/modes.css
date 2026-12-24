@@ -41,7 +41,7 @@ body.trial #runBadge {
   display: none;
 }
 body.trial #runScore {
-  /* Room for the marks over Vietnamese and Portuguese capitals. */
+  /* Room for the marks over Portuguese capitals. */
   line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;

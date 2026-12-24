@@ -1,4 +1,17 @@
-# STATE: PipiShot · tab icon and names
+# STATE: PipiShot · six languages
+
+## Goal
+Remove the Vietnamese localization and preserve existing runs. The supported languages are English, Spanish, Chinese, Japanese, Brazilian Portuguese and Indonesian.
+
+## Checklist
+- [x] Removed the Vietnamese pack, dialogue, two-player strings and dedicated font subset. Updated the language menu tests and README.
+- [x] Rebuilt `dist/index.html` (3278 KiB). Compared all 117 two-player rows for each remaining language against 401889e. All matched.
+- [x] Passed 28 tests in i18n, packs, pass, groups and visit. Chromium passed `langMenu`, switching languages mid-turn and on the results screen, and loading a legacy save.
+
+## Stopping point
+The existing language fallback opens saves with `lang: 'vi'` in English. The browser check preserved round 3 and 700 points after changing languages and reloading. Local only. No push or deployment.
+
+# Earlier: PipiShot · tab icon and names
 
 ## Goal
 Own tab icon and a fun tab name in place of the globe and "Precision Aim Game". No gameplay change, no new sounds, no push, no deploy.

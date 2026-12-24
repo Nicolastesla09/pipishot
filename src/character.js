@@ -3,12 +3,11 @@ import { createPicker } from './picker.js'
 import * as en from './lines-en.js'
 import * as es from './lines-es.js'
 import * as zh from './lines-zh.js'
-import * as vi from './lines-vi.js'
 import * as ja from './lines-ja.js'
 import * as pt from './lines-pt.js'
 import * as id from './lines-id.js'
 
-const LINES = { en, es, zh, vi, ja, pt, id }
+const LINES = { en, es, zh, ja, pt, id }
 const each = (name) => Object.fromEntries(Object.entries(LINES).map(([code, lines]) => [code, lines[name]]))
 
 export const WIN_MOODS = [
@@ -45,9 +44,8 @@ export const CHATTER_CATEGORIES = Object.keys(CHATTER.en)
 // Lines said in the visit stages: questions, the stickman's answers, goodbyes, Mr. Idead.
 export const VISIT = each('visit')
 
-// Seconds a bubble needs: a moment to notice it, then each word (each character in Chinese and Japanese,
-// each syllable in Vietnamese, which writes them apart).
-const PACE = { zh: 0.22, ja: 0.16, vi: 0.26 }
+// Seconds a bubble needs: a moment to notice it, then each word (each character in Chinese and Japanese).
+const PACE = { zh: 0.22, ja: 0.16 }
 export function readTime(text, lang = 'en') {
   const code = normalizeLang(lang)
   const units = (PACE[code] || 0.38) * (code === 'zh' || code === 'ja'

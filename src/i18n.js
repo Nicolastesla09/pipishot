@@ -1406,7 +1406,7 @@ export function weatherMeta(weather, lang = 'en') {
 }
 
 // One decimal, with the comma where that is the custom.
-export const oneDecimal = (n, lang) => (['es', 'vi', 'pt', 'id'].includes(lang) ? n.toFixed(1).replace('.', ',') : n.toFixed(1))
+export const oneDecimal = (n, lang) => (['es', 'pt', 'id'].includes(lang) ? n.toFixed(1).replace('.', ',') : n.toFixed(1))
 
 export function formatNumber(n, lang = 'en') {
   return n.toLocaleString(LOCALE[normalizeLang(lang)])

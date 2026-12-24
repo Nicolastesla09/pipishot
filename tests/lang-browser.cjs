@@ -37,17 +37,17 @@ test('the language changes in the middle of a turn and on its result, and the tu
     // The rule goes by itself after 6 s, which the first of these switches is well within.
     if (code === LANGS[1]) assert.match(await p.locator('#realityBanner:not([hidden])').innerText(), new RegExp(tt(code, 'name_bell'), 'i'))
   }
-  await choose(p, '#lang', 'vi')
+  await choose(p, '#lang', 'pt')
   await shot(p, 'mid-turn')
   await p.keyboard.down('Space')
   await result(p)
   await p.keyboard.up('Space')
   await p.waitForFunction(() => !document.querySelector('dialog.settling'))
   const said = async () => (await p.locator('#panel').innerText()).replace(/\s+/g, ' ')
-  assert.match(await said(), new RegExp(rt('vi', 'b_selfService')))
+  assert.match(await said(), new RegExp(rt('pt', 'b_selfService')))
   const numbers = async () => (await said()).match(/\d+%/g)
   const seen = await numbers()
-  for (const code of ['ja', 'pt', 'id', 'en', 'vi']) {
+  for (const code of ['ja', 'pt', 'id', 'en', 'es']) {
     await choose(p, '.result-lang', code)
     const text = await said()
     assert.match(text, new RegExp(rt(code, 'b_selfService')))
@@ -61,7 +61,7 @@ test('the language changes in the middle of a turn and on its result, and the tu
 })
 
 test('hub, stage, menu and rules fit every size in the new languages', async () => {
-  await Promise.all(['vi', 'ja', 'pt', 'id'].map(async (lang) => {
+  await Promise.all(['ja', 'pt', 'id'].map(async (lang) => {
     for (const size of SIZES) {
       const name = lang + '-' + size.join('x')
       const p = await open('', { opts: sized(size), save: { ...career, lang }, down: true, more: { reducedMotion: 'reduce' } })
@@ -73,7 +73,7 @@ test('hub, stage, menu and rules fit every size in the new languages', async () 
         return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth
       })
       assert.ok(list, 'the list stays on screen: ' + name)
-      if (lang === 'vi') await shot(p, 'list-' + name)
+      if (lang === 'pt') await shot(p, 'list-' + name)
       await p.keyboard.press('Escape')
       await p.keyboard.press('Escape')
       await shot(p, 'pause-' + name)
@@ -97,7 +97,7 @@ test('hub, stage, menu and rules fit every size in the new languages', async () 
 
 // No recorder, so "Save clip" ends in the picture: the longest things written on it, looked at by eye.
 test('the clip picture and the score card are written in the new languages', async () => {
-  for (const lang of ['vi', 'ja', 'pt', 'id']) {
+  for (const lang of ['ja', 'pt', 'id']) {
     const p = await open('?play=t-bell', { save: { ...career, lang }, down: true })
     await p.evaluate(() => delete window.MediaRecorder)
     await aim(p, 92, 40)
@@ -118,14 +118,16 @@ test('the clip picture and the score card are written in the new languages', asy
   }
 })
 
-test('the Vietnamese letters come with the game, not from the device', async () => {
+test('a previous Vietnamese save keeps its run and opens in English', async () => {
   const p = await open('', { save: { ...career, lang: 'vi' }, down: true })
-  const loaded = await p.evaluate(async () => {
-    await Promise.all([500, 700, 900].map((w) => document.fonts.load(w + ' 20px "Be Vietnam Pro"', 'ệ')))
-    const c = document.createElement('canvas').getContext('2d')
-    const wide = (font) => ((c.font = '900 40px ' + font), c.measureText('ệữỡẵđộ').width)
-    return { faces: [...document.fonts].filter((f) => /1EA0/i.test(f.unicodeRange) && f.status === 'loaded').length, own: wide('"Be Vietnam Pro", monospace') !== wide('monospace') }
-  })
-  assert.deepEqual(loaded, { faces: 3, own: true })
+  assert.equal(await p.locator('html').getAttribute('lang'), 'en')
+  assert.equal(await p.title(), t('en', 'pageTitle'))
+  assert.deepEqual(await p.locator('#lang [data-lang]').evaluateAll((items) => items.map((el) => el.dataset.lang)), LANGS)
+  await choose(p, '#lang', 'ja')
+  await p.reload()
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
+  assert.equal(saved.lang, 'ja')
+  assert.equal(saved.run.round, career.run.round)
+  assert.equal(saved.run.score, career.run.score)
   await p.context().close()
 })

@@ -8,7 +8,8 @@ import { SHARE_TEXT, TITLE_NAMES } from '../src/share-i18n.js'
 const { detectLang, normalizeLang, UI, LANGS, LANG_NAMES } = i18n
 
 test('detectLang picks the first supported browser language, else English', () => {
-  assert.equal(detectLang(['vi-VN', 'en-US']), 'vi')
+  assert.equal(detectLang(['vi-VN']), 'en')
+  assert.equal(detectLang(['vi-VN', 'ja-JP']), 'ja')
   assert.equal(detectLang(['en-US', 'vi-VN']), 'en')
   assert.equal(detectLang(['pt-BR']), 'pt')
   assert.equal(detectLang(['pt-PT', 'en']), 'pt')
@@ -29,16 +30,17 @@ test('menu strings exist in every language', () => {
   }
 })
 
-test('seven languages ship; a stored choice of any other falls back to English', () => {
-  assert.deepEqual(LANGS, ['en', 'es', 'zh', 'vi', 'ja', 'pt', 'id'])
+test('six languages ship and obsolete settings fall back to English', () => {
+  assert.deepEqual(LANGS, ['en', 'es', 'zh', 'ja', 'pt', 'id'])
   assert.deepEqual(Object.keys(LANG_NAMES), LANGS)
   for (const code of LANGS) assert.equal(normalizeLang(code), code)
+  assert.equal(normalizeLang('vi'), 'en')
   assert.equal(normalizeLang('fr'), 'en')
   assert.equal(normalizeLang(undefined), 'en')
   assert.equal(i18n.HTML_LANG.pt, 'pt-BR')
-  assert.equal(i18n.oneDecimal(3.14, 'vi'), '3,1')
+  assert.equal(i18n.oneDecimal(3.14, 'pt'), '3,1')
   assert.equal(i18n.oneDecimal(3.14, 'ja'), '3.1')
-  assert.equal(i18n.formatNumber(12345, 'vi'), '12.345')
+  assert.equal(i18n.formatNumber(12345, 'pt'), '12.345')
 })
 
 test('every Chinese browser locale picks zh', () => {

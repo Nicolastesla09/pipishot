@@ -2,7 +2,7 @@
 
 A physics-based stickman aiming game built with vanilla JavaScript and HTML5 Canvas, packaged into `dist/index.html` with embedded fonts, artwork, and synthesized Web Audio. Twelve rooms, eleven men's rooms and the two layers of each of twelve arcade fixtures are pictures in `dist/scenes/`, fetched only when a stage needs them; without them (offline, or the page saved on its own) painted stand-ins are used.
 
-Seven languages, switched live: English, Spanish, Chinese, Vietnamese, Japanese, Brazilian Portuguese and Indonesian. The first visit follows the browser's language and falls back to English.
+Players can switch between six languages during play — English, Spanish, Chinese, Japanese, Brazilian Portuguese and Indonesian. The first visit follows the browser's language and falls back to English.
 
 ## Features
 
