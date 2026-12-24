@@ -1,4 +1,16 @@
-# STATE: PipiShot · stream rendering and frozen rooms
+# STATE: PipiShot · 3 AM aim
+
+## Goal
+Give the player only a short cue for the launch angle.
+
+## Checklist
+- [x] `src/silent.js`, `src/stage.js`, `src/water.js` skip prediction in 3 AM and show three gold dots regardless of where the shot lands. Other modes retain their guides.
+- [x] 38 targeted tests passed. Chromium passed `tests/silent-browser.cjs` including a check that aiming at water or porcelain gives the same cue.
+
+## Stopping point
+Rebuilt the game locally on main. No deployment.
+
+# Earlier: PipiShot · stream rendering and frozen rooms
 
 ## Goal
 Stop the yellow line between bursts and keep low gravity out of ice levels.

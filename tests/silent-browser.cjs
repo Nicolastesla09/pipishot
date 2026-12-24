@@ -195,6 +195,35 @@ async function fromMenu(browser) {
   await p.context().close()
 }
 
+// At 45 degrees, 23% lands in water and 29% on porcelain. Neither should give the answer away.
+async function direction(browser) {
+  const p = await open(browser, '?mode=3am')
+  assert.deepEqual(await dial(p), [45, 23])
+  const cue = (power) => p.locator('#power').evaluate(async (slider, value) => {
+    slider.value = value
+    slider.dispatchEvent(new Event('input', { bubbles: true }))
+    const c = document.querySelector('#scene').getContext('2d')
+    const paint = c.drawImage, dots = []
+    await new Promise(requestAnimationFrame)
+    c.drawImage = function (image, ...args) {
+      if (image.width === 40 && image.height === 40) {
+        const [x, y, w, h] = args
+        const { x: cx, y: cy } = c.getTransform().transformPoint({ x: x + w / 2, y: y + h / 2 })
+        dots.push([cx, cy, ...image.getContext('2d').getImageData(20, 20, 1, 1).data])
+      }
+      return paint.call(this, image, ...args)
+    }
+    await new Promise(requestAnimationFrame)
+    c.drawImage = paint
+    return dots
+  }, power)
+  const dots = await cue(23)
+  assert.equal(dots.length, 3)
+  assert.ok(dots.every(([x, , red, , blue]) => x < PHONE.viewport.width * 0.4 && red > blue))
+  assert.deepEqual(await cue(29), dots)
+  await p.context().close()
+}
+
 async function fromLink(browser) {
   // A newcomer: straight into the room, no Starter, one press to play.
   const fresh = await open(browser, '?mode=3am', PHONE, null)
@@ -379,7 +408,7 @@ async function auth(browser) {
 
 ;(async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync) })
-  const all = { fromMenu, fromLink, interruptions, sizes }
+  const all = { direction, fromMenu, fromLink, interruptions, sizes }
   const picked = process.argv.slice(2)
   try {
     for (const name of picked.length ? picked : Object.keys(all)) await (name === 'auth' ? auth : all[name])(browser)

@@ -35,15 +35,9 @@ function dotSprites() {
 export function aim(b, m, game, forecast, t, shotAngle) {
   const { c, oval, stroke, linear, radial } = b
   const { X, Y, u } = m
-  const { path } = forecast
-  const assisted = !!game.supportActive
-  // At 3 AM the line turns green on the porcelain only: the water is where the noise is.
-  const onTarget = game.silent ? forecast.bowl === 'porcelain' : forecast.type === 'water'
-  const limit = assisted ? 999 : game.level.guide
-  let travelled = 0
-  // There may be too little free space between the glove and the torso
-  // even for one guide dot. Keep the selected direction visible there.
-  if (forecast.type === 'self' && forecast.age < 0.13) {
+  // At 3 AM give away only the angle. A shorter cue also fits between glove and torso
+  // when aiming backwards in other modes.
+  if (game.silent || (forecast.type === 'self' && forecast.age < 0.13)) {
     const angle = ((shotAngle ?? effectiveShot(
       game.angle, game.power, game.stamina, game.level, game.time, 0, game.activeSwayScale,
     ).angle) * Math.PI) / 180
@@ -54,9 +48,16 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     const factor = Math.max(0.56, u / 100)
     c.scale(factor, factor)
     dotSprites()
-    for (const [x, r] of [[8, 3.6], [17, 2.8], [25, 2]]) c.drawImage(goldDotSprite, x - r * 3, -r * 3, r * 6, r * 6)
+    const dots = game.silent ? [[16, 3.6], [32, 3], [48, 2.4]] : [[8, 3.6], [17, 2.8], [25, 2]]
+    for (const [x, r] of dots) c.drawImage(goldDotSprite, x - r * 3, -r * 3, r * 6, r * 6)
     c.restore()
+    if (game.silent) return
   }
+  const { path } = forecast
+  const assisted = !!game.supportActive
+  const onTarget = forecast.type === 'water'
+  const limit = assisted ? 999 : game.level.guide
+  let travelled = 0
   const gap = Math.max(8, u * (assisted ? 0.2 : 0.18))
   let step = gap * (0.8 + ((t * 0.72) % 1))
   const radius = clamp(u * 0.032, 2.3, 5.6)
@@ -99,7 +100,7 @@ export function aim(b, m, game, forecast, t, shotAngle) {
         y = Y(a.y) + (dy * step) / length
       const r = assisted ? radius * 0.85 : radius * (1 - 0.6 * along * along)
       const s = r * 3
-      const sprite = onTarget && (assisted || game.silent) ? mintDotSprite : goldDotSprite
+      const sprite = onTarget && assisted ? mintDotSprite : goldDotSprite
       c.drawImage(sprite, x - s, y - s, s * 2, s * 2)
       step += gap
     }

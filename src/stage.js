@@ -1005,7 +1005,8 @@ export function draw(g) {
   const over = g.silent && (g.silent.outcome || g.silent.met)
   const showAim = !studio && !g.ended && !over && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
   let forecast = null
-  if (showAim) {
+  // 3 AM shows the launch direction only, so skip the landing prediction.
+  if (showAim && !g.silent) {
     const w = weatherOf(level)
     const isStatic =
       !level.move &&
@@ -1091,9 +1092,7 @@ export function draw(g) {
   // Under the aim arc and the stream, so it never hides them.
   // 3 AM has its clock there, and the goal in the pill above.
   if (!g.silent) drawGoalTag(m, g, tx)
-  if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
-    if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
-  }
+  if (showAim) aim(b, m, g, forecast, t, p.shotAngle)
   // After the alarm, the last drops no longer count. Fade both streams before the faces appear.
   const alarm = g.silent?.outcome === 'alarm'
   const opacity = alarm ? (g.motion ? Math.max(0, 1 - g.silent.over / 0.18) : 0) : 1

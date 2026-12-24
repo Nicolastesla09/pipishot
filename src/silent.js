@@ -12,7 +12,6 @@ export const SILENT = {
   decay: 12, // noise lost per second of quiet
   x: 5.4, // bowl centre, m: a short room
   aim: [45, 23], // held as it is, this goes straight into the water
-  guide: 6, // the whole aim line
   minBurst: 4, // parcels a tap commits (2% of the tank)
 }
 // Noise per tank unit by where it lands, and Ninja points per unit that stays in the bowl.
@@ -42,7 +41,6 @@ export function silentLevel(name, version = SILENT.version) {
     widen,
     scale: widen,
     goals: [SILENT.goal],
-    guide: SILENT.guide,
     minBurst: SILENT.minBurst,
     timeLimit: SILENT.timeLimit,
     aim: [...SILENT.aim],
