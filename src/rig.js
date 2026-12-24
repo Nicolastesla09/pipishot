@@ -30,43 +30,44 @@ const bodyOf = (level) => (level?.reality ? ADULT : CARTOON)
 
 const farShoulderOf = (shoulders) => [shoulders[0] + 2, shoulders[1] + 0.5]
 
-export function pose(g, t) {
+// `motion` off gives the steady figure that 3 AM collides with, whatever the display settings.
+export function pose(g, t, motion = g.motion) {
   const aim = clamp((g.tilt - 44) / 38, -1, 1) - clamp((g.tilt - 92) / 82, 0, 1)
   const zone = g.reaction > 0 ? g.zone : ''
   const weather = g.level.weather || 'calm'
-  const shiver = (weather === 'cold' || weather === 'snow') && g.motion ? Math.sin(t * 28) * 0.045 : 0
+  const shiver = (weather === 'cold' || weather === 'snow') && motion ? Math.sin(t * 28) * 0.045 : 0
   const windSway =
-    (weather === 'wind' || weather === 'sandstorm' || weather === 'storm') && g.motion
+    (weather === 'wind' || weather === 'sandstorm' || weather === 'storm') && motion
       ? Math.sin(t * 3.1) * (weather === 'storm' ? 0.05 : 0.032)
       : 0
   // Tightrope: the whole body counter-leans against the wire's wobble (visible balance).
-  const rope = g.level.rope && g.motion ? ropeBalance(g.level, t) : null
+  const rope = g.level.rope && motion ? ropeBalance(g.level, t) : null
   const balance = rope ? rope.osc * Math.min(1, (g.level.rope.sway || 0) / 6) : 0
   const panic =
-    zone && g.motion ? clamp(g.reaction * 2.2, 0, 1) * (1 - Math.exp((g.reaction - 1.45) * 28)) : 0
+    zone && motion ? clamp(g.reaction * 2.2, 0, 1) * (1 - Math.exp((g.reaction - 1.45) * 28)) : 0
   const wiggle = panic ? Math.sin(t * 36) : 0
   const hopA = panic ? Math.abs(Math.sin(t * 21)) : 0
   const hopB = panic ? Math.abs(Math.cos(t * 21)) : 0
   // Drunk (level.drunk 0.3..1): the whole body reels, head lolling in slow circles.
   const drunk = g.level.drunk || 0
-  const reel = drunk && g.motion ? drunk * (0.07 * Math.sin(t * 1.35 + 0.6) + 0.035 * Math.sin(t * 3.1)) : 0
-  const loll = drunk && g.motion ? drunk * (0.2 * Math.sin(t * 1.9) + 0.1 * Math.cos(t * 4.3)) : 0
+  const reel = drunk && motion ? drunk * (0.07 * Math.sin(t * 1.35 + 0.6) + 0.035 * Math.sin(t * 3.1)) : 0
+  const loll = drunk && motion ? drunk * (0.2 * Math.sin(t * 1.9) + 0.1 * Math.cos(t * 4.3)) : 0
   // Overhearing: he leans toward the visitor, ear out.
   const ear = g.mop ? null : eavesdrop(g.level.boss, t)
   // In front of the dev team he holds his breath instead.
   const holding = !g.mop && g.level.boss?.group === 'devs' && !!g.bossState?.looking
-  const fear = (g.bossState?.looking && !ear && !holding) || g.pestBlocked ? (g.motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
-  const pestFear = g.pestBlocked && !zone ? (g.motion ? 1 : 0.6) : 0
-  const recoil = g.motion ? g.kick : 0
+  const fear = (g.bossState?.looking && !ear && !holding) || g.pestBlocked ? (motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
+  const pestFear = g.pestBlocked && !zone ? (motion ? 1 : 0.6) : 0
+  const recoil = motion ? g.kick : 0
   // Boss stages: he trembles all the time, and much more while the boss is turned round.
   const scared = g.level.urinal && !g.mop
   // A visitor only unnerves him while he is in the room.
   const alone = g.level.boss?.kind === 'visit' && g.bossState?.phase === 'away'
   // The dev team goes on staring after their four seconds.
   const stared = g.level.boss?.group === 'devs' && visitSchedule(g.level.boss).some((v) => t >= v.free && t < v.turn)
-  const shake = scared && !alone && g.motion ? 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0) : 0
+  const shake = scared && !alone && motion ? 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0) : 0
   const tremor = shake * (0.65 * Math.sin(t * 39) + 0.35 * Math.sin(t * 67))
-  const breath = g.motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
+  const breath = motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const body = bodyOf(g.level)
   const hip = [
     -14 - aim * 2 + panic * wiggle * 5.5 + tremor * 0.5,
@@ -78,6 +79,7 @@ export function pose(g, t) {
       recoil * 0.16 +
       (g.power - 65) * 0.0015 +
       shiver + fear +
+      (g.silent?.lit && motion ? Math.sin(t * 34) * 0.06 : 0) +
       (ear ? ear.k * (ear.big ? 0.24 : 0.12) : 0) +
       windSway +
       reel +
@@ -98,7 +100,7 @@ export function pose(g, t) {
       ? [9 + balance * 1.6 + panic * (11 - wiggle * 11), -10 - panic * (6 + 24 * hopA)]
       : [9 + balance * 1.6, -10]
   const drinking =
-    g.drinkAnim > 0 && g.motion
+    g.drinkAnim > 0 && motion
       ? Math.sin(clamp((0.9 - g.drinkAnim) / 0.9, 0, 1) * Math.PI)
       : 0
   const baseHand = [grip[0] + 0.5, grip[1] - 5]
@@ -112,7 +114,7 @@ export function pose(g, t) {
     const out = [farShoulderOf(shoulders)[0] - 54 + balance * 6, farShoulderOf(shoulders)[1] - 20 - balance * 14]
     farHand = [farHand[0] + (out[0] - farHand[0]) * (1 - drinking), farHand[1] + (out[1] - farHand[1]) * (1 - drinking)]
   }
-  if (pestFear && g.motion && !drinking) {
+  if (pestFear && motion && !drinking) {
     const waveHand = [
       shoulders[0] + 18 + 10 * Math.sin(t * 28),
       shoulders[1] - 24 + 8 * Math.cos(t * 24),
@@ -136,6 +138,7 @@ export function pose(g, t) {
   if (zone) mood = zone
   else if (g.endMood) mood = g.endMood
   else if (ear) mood = 'eavesdrop'
+  else if (g.silent && !g.silent.outcome && (g.silent.lit || !g.firing)) mood = g.silent.lit ? 'shocked' : 'holding'
   else if (holding) mood = 'holding'
   else if (g.bossState?.looking || g.pestBlocked) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
@@ -182,7 +185,7 @@ export function pose(g, t) {
       shiver * 0.8 -
       drinking * 0.24 +
       tremor * 0.012,
-    blink: g.motion && (t % 4.13 > 3.97 || (t % 9.2 > 4.17 && t % 9.2 < 4.25)),
+    blink: motion && (t % 4.13 > 3.97 || (t % 9.2 > 4.17 && t % 9.2 < 4.25)),
     wind: clamp(windAt(g.level, t) * 0.16, -1.1, 1.1) + recoil * 0.55,
     rope: !!g.level.rope,
     balance,
@@ -243,8 +246,8 @@ export function cleaningPose(g, t) {
 // Work in the same projected coordinates as the joints. Each capsule is a
 // line segment plus a radius. At 120 Hz the samples are at most 3.3 cm apart.
 export function bodyCollider(g) {
-  const p = pose(g, g.time)
-  const aspect = g.aspect
+  const p = pose(g, g.time, g.level.silent ? false : g.motion)
+  const aspect = g.level.silent ? 1 : g.aspect
   const o = originOf(g.level, g.time),
     stand = standY(g.level),
     outlet = dimsOf(g.level).oy * 100

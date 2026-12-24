@@ -3,7 +3,7 @@ import { cleanName } from '../src/nickname.js'
 import { nextTitle } from '../src/titles.js'
 export { cleanName }
 
-// Pew Shot world leaderboard: Cloudflare Worker + D1. Static game files are served by the
+// PipiShot world leaderboard: Cloudflare Worker + D1. Static game files are served by the
 // `assets` binding (dist/); only /api/* reaches this code.
 // Scores are reported by the client, so this is a casual leaderboard: values are validated and
 // rate-limited, but a determined cheater can still forge a score.

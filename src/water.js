@@ -36,7 +36,8 @@ export function aim(b, m, game, forecast, t, shotAngle) {
   const { X, Y, u } = m
   const { path } = forecast
   const assisted = !!game.supportActive
-  const onTarget = forecast.type === 'water'
+  // At 3 AM the line turns green on the porcelain only: the water is where the noise is.
+  const onTarget = game.silent ? forecast.bowl === 'porcelain' : forecast.type === 'water'
   const limit = assisted ? 999 : game.level.guide
   let travelled = 0
   // There may be too little free space between the glove and the torso
@@ -97,7 +98,7 @@ export function aim(b, m, game, forecast, t, shotAngle) {
         y = Y(a.y) + (dy * step) / length
       const r = assisted ? radius * 0.85 : radius * (1 - 0.6 * along * along)
       const s = r * 3
-      const sprite = assisted && onTarget ? mintDotSprite : goldDotSprite
+      const sprite = onTarget && (assisted || game.silent) ? mintDotSprite : goldDotSprite
       c.drawImage(sprite, x - s, y - s, s * 2, s * 2)
       step += gap
     }

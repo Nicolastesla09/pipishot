@@ -66,10 +66,9 @@ const shapes = {
 export const icon = (name) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`
 
-// Clean modern slanted logotype for Pew Shot.
+// Clean modern slanted logotype for PipiShot.
 const P = 'M0 0H24Q38 0 38 14Q38 29 22 30H14V42H0ZM14 10V20H19Q24 20 24 15Q24 10 19 10Z'
-const E = 'M0 0H36V11H14V16H32V26H14V31H36V42H0Z'
-const W = 'M0 0H14L19 26L25 6H33L39 26L44 0H58L47 42H34L29 22L24 42H11Z'
+const I = 'M0 0H14V42H0Z'
 const S =
   'M37 2 34 13Q26 10 20 10Q15 10 15 12.5Q15 14 23 16C34 18 37 21 37 28.5Q37 44 17 43Q7 43 -1 40L1 29Q8 32 17 32Q23 32 23 30Q23 28 15 26Q0 23 0 14Q0 -1 21 -1Q30 -1 37 2Z'
 const H = 'M0 0H14V15H26V0H40V42H26V27H14V42H0Z'
@@ -78,17 +77,18 @@ const O =
 const T = 'M0 0H38V12H26V42H12V12H0Z'
 const paths = [
   [0, P],
-  [41, E],
-  [80, W],
-  [152, S],
-  [193, H],
-  [236, O],
-  [279, T],
+  [41, I],
+  [58, P],
+  [99, I],
+  [127, S],
+  [168, H],
+  [211, O],
+  [254, T],
 ]
 const brand = paths.map(([x, d]) => `<path d="${d}" transform="translate(${x} 0)"/>`)
 export const logo =
   'data:image/svg+xml;charset=utf-8,' +
-  encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 364 82">
+  encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 339 82">
 <defs>
   <linearGradient id="white" x2="0" y2="1"><stop stop-color="#f7f8fa"/><stop offset="1" stop-color="#cfd6de"/></linearGradient>
   <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#f0d478"/><stop offset=".55" stop-color="#d4a32e"/><stop offset="1" stop-color="#b28119"/></linearGradient>
@@ -96,9 +96,9 @@ export const logo =
 </defs>
 <g transform="translate(26 20) skewX(-9)" stroke-linejoin="round" fill-rule="evenodd">
   <g fill="#0c1015" stroke="#0c1015" stroke-width="6"><use href="#type" y="4"/><use href="#type"/></g>
-  <g fill="url(#white)">${brand.slice(0, 3).join('')}</g>
-  <g fill="url(#sun)">${brand.slice(3).join('')}</g>
-  <rect x="0" y="50" width="317" height="3" rx="1.5" fill="#d4a32e" opacity="0.82"/>
+  <g fill="url(#white)">${brand.slice(0, 4).join('')}</g>
+  <g fill="url(#sun)">${brand.slice(4).join('')}</g>
+  <rect x="0" y="50" width="292" height="3" rx="1.5" fill="#d4a32e" opacity="0.82"/>
 </g></svg>`)
 const star =
   '<path d="M12 2 Q12.5 2 13 3l2.5 5.3 6 .85Q23 9.4 22 10.6L17.5 15l1 6Q18.7 22.5 17 21.7L12 19l-5 2.7Q5.3 22.5 5.5 21l1-6L2 10.6Q1 9.4 2.5 9.15l6-.85L11 3Q11.5 2 12 2Z"/>'

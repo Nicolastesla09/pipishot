@@ -23,6 +23,7 @@ import { gradeMood, drawMood, shadeAlpha } from './moods.js'
 import { drawPests } from './pests.js'
 import { quakeState, lidState, gloomAlpha } from './hazards.js'
 import { shakeOffset, drawLid, drawGhost, drawQuakeProps, paintGloom } from './hazardart.js'
+import { drawSilentRoom, drawSilentFront, drawSilentBowl, drawGuide, silentSpan, SILENT_HEIGHT } from './silentart.js'
 
 const canvas = document.querySelector('#scene')
 const atlas = document.querySelector('#rooms')
@@ -252,7 +253,19 @@ function restroom(m, g) {
   backdrop.style.transform = transform
 }
 
+// 3 AM: one scale both ways, so the picture is the collision geometry on every screen.
+function silentMetrics(g) {
+  const [left, right] = silentSpan()
+  zoom = userZoom
+  // On its side the chips sit left of the room, not over it.
+  const s = Math.min(w / (right - left), (roomAbove - (w > h ? 0 : reserve)) / SILENT_HEIGHT) * userZoom
+  const X = (x) => w * 0.5 + (x - (left + right) / 2) * s,
+    Y = (y) => ground - y * s
+  return { w, h, ground, sx: s, sy: s, u: s, X, Y }
+}
+
 function metrics(g) {
+  if (g.level.silent) return silentMetrics(g)
   if (g.level.urinal) return urinalMetrics(g)
   if (g.level.reality) return realMetrics(g)
   // Static camera framing based strictly on stage geometry so dragging sliders
@@ -920,14 +933,15 @@ export function draw(g) {
   if (moved) backdrop.style.transformOrigin = backdrop.style.transform = ''
   if (moved || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather || paintedMood !== g.level.mood)
     changeRoom(g.level.room, g.level)
-  g.aspect = baseY / baseX
+  g.aspect = g.level.silent ? 1 : baseY / baseX
   g.level.scale = bowlScale(g.aspect) * (g.level.widen || 1)
   const m = metrics(g)
   lastGame = g
   const level = g.level,
     tx = targetX(level, g.time),
     lift = level.lift || 0
-  const showAim = !g.ended && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
+  const over = g.silent && (g.silent.outcome || g.silent.met)
+  const showAim = !g.ended && !over && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
   let forecast = null
   if (showAim) {
     const w = weatherOf(level)
@@ -979,8 +993,9 @@ export function draw(g) {
   // No sinking light in the men's room: its sheet would dim the urinals too.
   if (moodShade && level.mood === 'horror') moodShade.style.opacity = level.urinal ? '0' : shadeAlpha(level.mood, g.time, g.motion).toFixed(2)
   drawMood(c, m, g)
-  sunlight(b, m, t, level.room, level)
+  if (!g.silent) sunlight(b, m, t, level.room, level)
   floorWater(b, m, g)
+  if (g.silent) drawSilentRoom(b, m, g)
   // On elevated rooms the final fade cuts back to the wire under cover.
   const returning = g.mop?.done === MOP_PASSES
   const returnProgress = returning ? clamp(g.mop.hold / MOP_RETURN_TIME, 0, 1) : 0
@@ -994,6 +1009,7 @@ export function draw(g) {
   if (level.urinal) drawRestroom(b, m, g, t)
   else if (fixture) drawFixtureBack(m, g, fixture, tx, t)
   else drawBowl(m, g, t, tx, lift)
+  if (g.silent) drawSilentBowl(b, m, g, tx)
   if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
   if (!g.mop) drawDog(b, m, g, t)
   drawBoss(b, m, g)
@@ -1001,9 +1017,11 @@ export function draw(g) {
   mopSparkle(b, m, p, t)
   drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
+  if (g.silent) drawSilentFront(b, m, g)
   ceiling = toast && !toast.hidden ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
   // Under the aim arc and the stream, so it never hides them.
-  drawGoalTag(m, g, tx)
+  // 3 AM has its clock there, and the goal in the pill above.
+  if (!g.silent) drawGoalTag(m, g, tx)
   if (!g.ended && g.spent < TANK && !g.mop && !g.shotBlock) {
     if (showAim && forecast) aim(b, m, g, forecast, t, p.shotAngle)
   }
@@ -1030,6 +1048,8 @@ export function draw(g) {
   }
   if (g.soClose && g.time < g.soClose.until) drawSoClose(m, g)
   drawBlocked(m, g)
+  const guide = g.silent ? drawGuide(b, m, g, safeTop) : ''
+  if (canvas.dataset.guide !== guide) canvas.dataset.guide = guide
   if (!g.mop) drawSpeech(m, g, p)
   if (returning) {
     c.fillStyle = 'rgba(5,15,20,' + Math.sin(Math.PI * returnProgress).toFixed(3) + ')'

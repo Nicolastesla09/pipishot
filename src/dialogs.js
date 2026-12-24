@@ -219,6 +219,48 @@ function srResult(sr, lang) {
   )
 }
 
+// 3 AM keeps its own short menu: nothing of the run is in play.
+export function silentPause(lang, soundOn = true, hapticsOn = true) {
+  return (
+    '<div class="menu-head">' + title('<span>' + t(lang, 'silentTitle') + '</span>') + closeBtn(lang) + '</div>' +
+    '<div class="menu-col">' +
+    button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
+    '<div class="menu-actions">' +
+    button('retry', icon('again') + '<span class="lbl">' + t(lang, 'silentRetry') + '</span>', 'tile') +
+    button('leave-silent', icon('flag') + '<span class="lbl">' + t(lang, 'silentLeave') + '</span>', 'tile') +
+    '</div></div><div class="menu-col">' +
+    '<section class="menu-settings" aria-label="' + t(lang, 'settings') + '">' +
+    '<div class="pause-lang"></div>' +
+    toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
+    toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
+    '</section>' +
+    '<p class="silent-how">' + t(lang, 'silentHow') + '</p>' +
+    '</div>'
+  )
+}
+
+// The morning after: why, how much, how loud, and the same room again.
+function silentResult(game, lang) {
+  const { outcome, peak, points } = game.silent
+  const won = outcome === 'win'
+  const key = 'silent' + outcome[0].toUpperCase() + outcome.slice(1)
+  const tile = (label, value) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>'
+  return (
+    '<div class="result silent-card ' + (won ? 'won' : 'lost') + '"><div class="result-main">' +
+    title('<span>' + t(lang, key + 'Title') + '</span>') +
+    '<p class="quote">' + t(lang, key + 'Why', { acc: game.accuracy, goal: game.level.goals[0] }) + '</p>' +
+    '</div><div class="result-side">' +
+    '<dl class="result-tiles">' +
+    tile(t(lang, 'colHit'), game.accuracy + '%') +
+    tile(t(lang, 'silentPeak'), Math.round(peak)) +
+    tile(t(lang, 'silentPoints'), formatNumber(Math.round(points), lang)) +
+    '</dl><div class="result-actions">' +
+    button('retry', icon('again') + '<span class="lbl">' + t(lang, 'silentRetry') + '</span>', 'big') +
+    '<div class="secondary">' + button('leave-silent', icon('flag') + '<span>' + t(lang, 'silentLeave') + '</span>') +
+    '</div></div></div></div>'
+  )
+}
+
 export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, confirmNew = false, view = {}) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
@@ -288,7 +330,9 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
         t(lang, confirmNew ? 'newRunConfirm' : 'newRun') +
         '</span></button>') +
     button('ranking', icon('trophy') + '<span class="lbl">' + t(lang, 'ranking') + '</span>', 'tile menu-rank') +
-    '</div></div><div class="menu-col">' +
+    '</div>' +
+    button('silent', '<b>' + t(lang, 'silentMode') + '</b><span>' + t(lang, 'silentAsk') + '</span>', 'menu-3am') +
+    '</div><div class="menu-col">' +
     '<section class="menu-settings" aria-label="' +
     t(lang, 'settings') +
     '">' +
@@ -618,6 +662,7 @@ function starterResult(game, data, lang) {
   )
 }
 export function results(game, data, lang = game.lang || 'en', view = {}) {
+  if (game.silent) return silentResult(game, lang)
   if (game.starter !== undefined) return starterResult(game, data, lang)
   const won = game.rating > 0,
     score = game.score

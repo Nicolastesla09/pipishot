@@ -4,6 +4,7 @@ import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
 import { bossTremble } from './boss.js'
 import { urinalOf, porcelain } from './urinal.js'
 import { MATERIALS, impact, levelFixture } from './fixtures.js'
+import { BOWL } from './silent.js'
 export const STEP = 1 / 120
 export const G = 9.81
 export const TANK = 200
@@ -620,6 +621,19 @@ function run(x, y, dx, dy, pts, scale, add, inside) {
   }
 }
 
+// The 3 AM bowl, opened up: porcelain that drains into the water, and the water itself.
+function silentBowl(x, y, dx, dy, scale, add) {
+  for (const wall of BOWL.porcelain) {
+    run(x, y, dx, dy, wall, scale, (hit) => add({ ...hit, fix: undefined, bowl: 'porcelain' }), true)
+  }
+  const { water } = BOWL
+  if (dy < 0 && y >= water.y && y + dy <= water.y) {
+    const t = (water.y - y) / dy,
+      at = x + dx * t
+    if (at >= water.from && at <= water.to) add({ t, nx: 0, ny: 1, type: 'water', bowl: 'water' })
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Obstacle geometry. Static kinds (ceiling, backwall, cushion, pad) are one fixed segment.
 // Moving kinds are pure functions of time so predict() and the live simulation agree exactly:
@@ -905,6 +919,9 @@ export function fly(d, level, time, player, windScale = 1) {
     if (rel > fixture.minX - 0.3 && rel < fixture.maxX + 0.3 && Math.min(d.y, y) <= lift + fixture.top + 0.1)
       fixtureContact(rel, y - lift, mx, dy, fixture, scale, add)
     if (lift) add(box(rel, y, mx, dy, -0.73, 1.05, lift, 'base'))
+  } else if (level.silent) {
+    silentBowl(rel, y, mx, dy, scale, add)
+    contact(rel, y, mx, dy, scale, add)
   } else if (rel > -0.95 && rel < 1.3) {
     const top = LID_Y + (level.lift || 0)
     if (dy < 0 && y >= top && d.y <= top && lidClosed(level, time)) {
@@ -980,6 +997,7 @@ export function predict(
       const result = { path, type: hit.type, age: d.age, bounces: d.bounces || 0 }
       // On a fixture: what it struck, for working out how much of the stream stays in.
       if (hit.fix) result.hit = { ...hit, vx: d.vx, vy: d.vy }
+      if (hit.bowl) result.bowl = hit.bowl
       return result
     }
   }

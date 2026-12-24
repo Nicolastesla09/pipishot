@@ -1,4 +1,4 @@
-# Pew Shot
+# PipiShot
 
 A physics-based stickman aiming game built with vanilla JavaScript and HTML5 Canvas, packaged into `dist/index.html` with embedded fonts, artwork, and synthesized Web Audio. Twelve rooms, eleven men's rooms and the two layers of each of twelve arcade fixtures are pictures in `dist/scenes/`, fetched only when a stage needs them; without them (offline, or the page saved on its own) painted stand-ins are used.
 
@@ -25,6 +25,10 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 - **Audio & Mobile Haptics**: Synthesized Web Audio for spray, surface splashes, billiards bounces, weather ambience, flush chimes, and win/lose fanfares, plus `navigator.vibrate` haptic patterns with a toggle in the Pause menu.
 - **Earthquake and lid stages**: on some stages the room shakes in bursts (rumble first), pushing the stream sideways, or the toilet lid shuts by itself for a few seconds (it wobbles first). Both follow a fixed schedule that the aim guide also uses, and neither raises the goal. The Haunted Restroom has a pale eye that now and then looks out of the bowl.
 - **Units**: the HUD shows the wind, on low-gravity stages g, and on Reality Check stages only the stream's exit speed, one colour-coded `v` chip while it flows (blue below 1.5 m/s, green to 3, amber to 4, red above). Arcade stages are not to scale, so they show no speed.
+
+## 3 AM Silent Mode
+
+Go without waking the house: open `/?mode=3am`, or use the **3 AM** button in the pause menu (and on the sign-in title screen). One fixed room, 30 s, no login and no Starter. Land 58% in the bowl; the glowing porcelain is quiet, water and floor are loud. The hall light comes on at 80 noise and the family at 100. Hold on the play field to fire and drag to aim; the sliders, Fire button and `Space` also work. No bottles or aim supports. It never writes to the campaign, score or rank.
 
 ## How to Play
 
@@ -57,6 +61,14 @@ CHROME_BIN=/path/to/chromium node tests/browser.cjs
 ```
 
 Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
+
+3 AM has its own suite (rules are in `tests/silent.test.js`, part of `npm test`):
+
+```sh
+npm run build && npm start
+CHROME_BIN=/path/to/chromium node tests/silent-browser.cjs
+# title screen: AUTH_REQUIRED=true npm run build, then add the argument `auth`
+```
 
 ## Architecture
 
@@ -98,13 +110,13 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 
 ## World leaderboard (Cloudflare Pages + D1)
 
-The game works offline; the world rank needs a tiny API in the same Pages project (`functions/api/[[path]].js`, logic in `worker/index.js`). One-time setup for https://pewshot.pages.dev:
+The game works offline; the world rank needs a tiny API in the same Pages project (`functions/api/[[path]].js`, logic in `worker/index.js`). One-time setup for https://pipishot.pages.dev:
 
 1. `npx wrangler login`
 2. `npx wrangler d1 create pipishot` and copy `wrangler.example.jsonc` to `wrangler.jsonc` and paste the `database_id`.
    The D1 database keeps its original name, `pipishot`. If it already exists, skip creation and schema setup and bind the existing one, or scores and accounts start empty.
 3. `npx wrangler d1 execute pipishot --remote --file worker/schema.sql`
-4. `npm run build` then `npx wrangler pages deploy dist --project-name pewshot` (the `functions/` folder is picked up automatically).
+4. `npm run build` then `npx wrangler pages deploy dist --project-name pipishot` (the `functions/` folder is picked up automatically).
    If the project is connected to Git instead, set build command `npm run build`, output `dist`, and bind D1 as `DB` in Pages > Settings > Bindings.
 
 Players can save an optional nickname on their device and view the global Top 5 without posting.
@@ -114,7 +126,7 @@ installation have separate player IDs and share the board rather than an account
 Scores are reported by the client and the board is intended for casual play.
 
 Use the default build for same-origin Cloudflare Pages. If packaging the HTML in a native shell,
-build with `PIPI_API=https://pewshot.pages.dev npm run build` so the shell uses the same HTTPS API.
+build with `PIPI_API=https://pipishot.pages.dev npm run build` so the shell uses the same HTTPS API.
 This repository ships the web bundle and Pages Function. Native runtime testing belongs to the shell project.
 
 
@@ -122,7 +134,7 @@ This repository ships the web bundle and Pages Function. Native runtime testing 
 
 Account sign-in defaults to off. Enable it for an isolated Pages preview first.
 
-1. Create a Google Identity Services **Web application** OAuth client for Pew Shot. Add the exact HTTPS preview origin to Authorized JavaScript origins. Add the production origin only for a separately approved rollout. The popup flow uses a public client ID and needs no client secret. See [Google setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) for FedCM and popup headers.
+1. Create a Google Identity Services **Web application** OAuth client for PipiShot. Add the exact HTTPS preview origin to Authorized JavaScript origins. Add the production origin only for a separately approved rollout. The popup flow uses a public client ID and needs no client secret. See [Google setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) for FedCM and popup headers.
 2. Bind a dedicated preview D1 database as `DB`. For a fresh database, apply `worker/schema.sql` first. Then apply `worker/migrations/0001_accounts.sql`. Keep the existing `players` rows when upgrading.
 3. Set runtime variables `AUTH_REQUIRED=true`, `APP_ORIGIN=https://your-stable-preview-host` (no trailing slash), and `GOOGLE_CLIENT_ID`. Set `AUTH_REQUIRED=true` for the static build as well. Leave `PIPI_API` unset for same-origin cookies. Stable preview hosts need to match the request origin and the Google allowlist.
 

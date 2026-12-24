@@ -1,4 +1,4 @@
-# Pew Shot · Engineering Plan (4.0)
+# PipiShot · Engineering Plan (4.0)
 
 ## Gameplay & Systems
 

@@ -1,6 +1,6 @@
 import { TOTAL_LEVELS } from './levels.js'
 import { AUTH_REQUIRED, disableGoogleAutoSelect, googleButton, logout, preloadGoogle, session, setNickname } from './auth.js'
-import { pauseMenu, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
+import { pauseMenu, silentPause, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
 import { standing } from './titles.js'
 import { st } from './share-i18n.js'
@@ -81,6 +81,9 @@ let lang = stored?.lang ? normalizeLang(stored.lang) : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
 // Per-stage bookkeeping for skill rating: aim supports at stage start and whether it is a retry.
 let stage = { supports0: 0, retried: false }
+// The campaign stage set aside, untouched, while he plays 3 AM. Null when 3 AM was opened by link.
+let silentHome = null
+const silentLink = new URLSearchParams(location.search).get('mode') === '3am'
 let attemptDirty = false,
   lastAttemptSave = 0
 let lastToilet = null
@@ -159,7 +162,19 @@ function applyLangUI() {
   $('skipStarter').textContent = t(lang, 'starterSkip')
   $('skipStarter').hidden = game?.starter === undefined || data.starter === STARTER_DONE
   $('notice').classList.toggle('coach', game?.starter !== undefined)
-  if (game?.starter !== undefined) {
+  document.body.classList.toggle('silent', !!game?.silent)
+  $('noise').hidden = !game?.silent
+  $('noiseLabel').textContent = t(lang, 'noiseLabel')
+  if (game?.silent) {
+    $('runScore').textContent = t(lang, 'silentMode')
+    $('runStreak').hidden = true
+    $('runBadge').setAttribute('aria-label', t(lang, 'silentTitle'))
+    $('angle').setAttribute('aria-valuetext', t(lang, 'angleUnit', { n: game.angle }))
+    $('power').setAttribute('aria-valuetext', t(lang, 'powerUnit', { n: game.power }))
+    // The guidance is painted in the room; screen readers get it from the play field.
+    $('scene').setAttribute('aria-label', t(lang, 'silentGuide'))
+    if (game.noticeEnd === undefined) $('notice').textContent = ''
+  } else if (game?.starter !== undefined) {
     const pill = t(lang, 'starterPill', { n: game.starter + 1 })
     $('runScore').textContent = pill
     $('runStreak').hidden = true
@@ -298,6 +313,7 @@ function updateHUD() {
     drinkEl.title = label
     lastBottles = game.bottles
   }
+  if (game.silent) updateNoise()
   const supActive = game.supportActive
   if (game.supports !== lastSupports || supActive !== lastSupportActive) {
     const sup = $('support')
@@ -332,6 +348,19 @@ function updateHUD() {
   }
 }
 
+// The noise meter of 3 AM, with its mark where the hallway light comes on.
+function updateNoise() {
+  const el = $('noise')
+  const n = Math.round(game.silent.noise)
+  if (el.getAttribute('aria-valuenow') === String(n) && el.dataset.lang === lang) return
+  el.dataset.lang = lang
+  el.setAttribute('aria-valuenow', n)
+  el.setAttribute('aria-label', t(lang, 'noiseAria', { n }))
+  el.querySelector('b').textContent = n
+  el.querySelector('.fill').style.width = n + '%'
+  el.classList.toggle('lit', game.silent.lit)
+}
+
 let lastClock = null,
   lastDrunk = null,
   lastMop = null,
@@ -340,7 +369,7 @@ let lastClock = null,
 let releaseToFire = false
 // Guard-dog clock, drunk tag and the Scrub button of the cleaning phase.
 function updateStageHUD() {
-  const active = !game.ended && !game.mop && !game.cleared && game.spent < TANK
+  const active = !game.ended && !game.mop && !game.cleared && game.spent < TANK && !game.silent?.outcome
   const block = active ? game.shotBlock : ''
   if (block && trigger != null) releaseToFire = true
   const waiting = !!block
@@ -411,7 +440,7 @@ function pressMop() {
 }
 
 function triggerSupport() {
-  if (paused || game.ended || game.spent === TANK) return
+  if (game.silent || paused || game.ended || game.spent === TANK) return
   const used = game.useSupport()
   const notice = $('notice')
   notice.textContent = used
@@ -430,7 +459,7 @@ function triggerSupport() {
 }
 
 function drink() {
-  if (paused || game.ended || game.spent === TANK) return
+  if (game.silent || paused || game.ended || game.spent === TANK) return
   const used = game.drink()
   if (used && game.starter === undefined) {
     setBottles(data.run, game.bottleTypes)
@@ -689,12 +718,25 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
     const first = levelAt(data.run.round || 0, data.seed, lang, data.run.orderVersion, data.run.day)
     for (const name of [...sceneNames(game.level), ...sceneNames(first)]) preload(name)
   }
+  present(startPaused)
+  const note = mop
+    ? t(lang, 'revivedNote')
+    : ''
+  if (note) {
+    $('notice').textContent = note
+    game.noticeEnd = game.time + 3.4
+  }
+}
+
+// Put the game just made or brought back on screen, and set it running unless it starts paused.
+function present(startPaused) {
   paused = startPaused
   drag = null
   currentDialog = null
   lastBottles = lastSupports = lastSpent = lastRating = -1
   lastSupportActive = false
   lastClock = lastDrunk = lastMop = lastWc = lastFire = null
+  $('noise').removeAttribute('aria-valuenow')
   adjust(game.angle, game.power)
   applyLangUI()
   updateEnvHUD(true)
@@ -707,19 +749,58 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
     accumulator = 0
     scheduleFrame()
   }
-  const note = mop
-    ? t(lang, 'revivedNote')
-    : ''
-  if (note) {
-    $('notice').textContent = note
-    game.noticeEnd = game.time + 3.4
+}
+
+// ---- 3 AM Silent Mode: its own game, which nothing in the career ever sees ------------------------
+// The address says 3 AM while it is played, so that a reload comes back here and settles nothing.
+function setModeURL(on) {
+  try {
+    const url = new URL(location.href)
+    if (on) url.searchParams.set('mode', '3am')
+    else url.searchParams.delete('mode')
+    history.replaceState(history.state, '', url)
+  } catch {}
+}
+function startSilent() {
+  disarmNewRun()
+  guestOffer = null
+  $('notice').textContent = ''
+  stop()
+  if (modal.open) modal.close()
+  document.activeElement?.blur()
+  game = new Game(0, !matchMedia('(prefers-reduced-motion: reduce)').matches, null, { silent: true, lang })
+  game.feedback = (event) => audio.play(event)
+  present(false)
+}
+function enterSilent() {
+  if (!game.silent) {
+    flushAttempt()
+    silentHome = { game, stage, lastToilet }
   }
+  setModeURL(true)
+  startSilent()
+}
+// Back to the campaign as it was left, paused. From a link there is nothing set aside: it boots as
+// any visit would, settling whatever an earlier closed page had left half played.
+function leaveSilent() {
+  stop()
+  if (modal.open) modal.close()
+  setModeURL(false)
+  $('notice').textContent = ''
+  if (!silentHome) return bootGame()
+  ;({ game, stage, lastToilet } = silentHome)
+  silentHome = null
+  game.setLang(lang)
+  game.noticeEnd = undefined
+  present(true)
+  show(game.ended ? 'result' : 'pause')
 }
 
 // Say what it takes to pass: once when a stage begins, and at half a tank if he is behind. Run from the frame
 // loop, so a paused start waits for resume, and a notice already up is never talked over.
 function goalHints() {
   if (game.ended || game.mop || game.cleared) return
+  if (game.silent) return
   if (!game.goalPulsed) {
     game.goalPulsed = true
     const pill = $('tip').closest('.stat')
@@ -754,6 +835,8 @@ function goalHints() {
 
 // Retry the current stage: same stage and toilet, inventory as it is now, streak lost.
 function retryStage() {
+  // 3 AM: the same room again, at once.
+  if (game.silent) return startSilent()
   // A Starter step is simply played again.
   if (game.starter !== undefined) return startNext()
   const res = retryRun(data, game)
@@ -1019,7 +1102,7 @@ async function shareAction(name) {
     const ok = await copyText(url)
     shareToast(st(lang, ok ? 'copied' : 'copyFailed', { url }))
   } else if (name === 'share-more') {
-    if (!(await nativeShare({ title: 'Pew Shot', text, url }))) shareToast(st(lang, 'shareFailed'))
+    if (!(await nativeShare({ title: 'PipiShot', text, url }))) shareToast(st(lang, 'shareFailed'))
   } else {
     shareToast(st(lang, 'preparing'))
     try {
@@ -1103,7 +1186,7 @@ function show(mode, keep = false) {
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
+    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
       quip: idle.lang === lang ? idle.text : (idle = { lang, text: pickChatter('idle', lang) }).text,
       board: pauseBoard, cache: rankCache(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
@@ -1139,7 +1222,7 @@ function show(mode, keep = false) {
   else ($('panel').querySelector('.big:not(:disabled)') ||
     $('panel').querySelector('[data-action]:not(:disabled)'))?.focus({ preventScroll: true })
   modal.scrollTop = scroll
-  if (mode === 'pause' && !keep) loadPauseRank()
+  if (mode === 'pause' && !keep && !game.silent) loadPauseRank()
   if (mode === 'result' && !keep) countUp()
 }
 
@@ -1191,7 +1274,7 @@ function action(name) {
   if (AUTH_REQUIRED && accountGate?.open) return
   if ((name === 'sign-out' || name === 'delete-account') && !account) return
   if (currentDialog === 'result' && modal.classList.contains('settling') &&
-    ['next', 'revive', 'newrun', 'ranking', ...(game.starter === undefined ? [] : ['retry'])].includes(name)) return
+    ['next', 'revive', 'newrun', 'ranking', 'leave-silent', ...(game.starter === undefined && !game.silent ? [] : ['retry'])].includes(name)) return
   audio.play('click')
   if (name.startsWith('lang:')) {
     setLanguage(name.slice(5))
@@ -1220,11 +1303,17 @@ function action(name) {
     case 'retry':
       retryStage()
       break
+    case 'silent':
+      enterSilent()
+      break
+    case 'leave-silent':
+      leaveSilent()
+      break
     case 'skip-starter':
       leaveStarter()
       break
     case 'newrun':
-      if (game.starter !== undefined && data.starter < STARTER_DONE) break
+      if (game.silent || (game.starter !== undefined && data.starter < STARTER_DONE)) break
       if (currentDialog === 'pause') confirmNewRun(startNewRun)
       else if (currentDialog === 'result' && canRevive(data, game)) confirmNewRun(endOrRestart)
       else endOrRestart()
@@ -1343,8 +1432,8 @@ $('support').onclick = (e) => {
 for (const id of ['ranking', 'sound', 'pause']) $(id).onclick = () => action(id)
 $('mop').onclick = pressMop
 $('skipStarter').onclick = skipStarter
-$('runBadge').onclick = () => action('ranking')
-$('srBadge').onclick = () => action('ranking')
+$('runBadge').onclick = () => game.silent || action('ranking')
+$('srBadge').onclick = () => game.silent || action('ranking')
 modal.addEventListener('cancel', (e) => {
   e.preventDefault()
   if (currentDialog === 'ranking' && editingNickname) closeNameEditor()
@@ -1410,7 +1499,14 @@ function resetTouches() {
   pinch = null
   pinched = false
 }
+// 3 AM one-hand control: the finger that aims also holds the stream.
+const sceneTrigger = (id) => 'scene' + id
 function releaseScene(e) {
+  if (trigger === sceneTrigger(e.pointerId)) {
+    // A lifted finger ends the burst as usual; a touch taken away stops the water at once.
+    if (e.type !== 'pointerup') game.interruptStream()
+    stop()
+  }
   if (touches.delete(e.pointerId)) {
     if (touches.size) startPinch()
     else resetTouches()
@@ -1427,6 +1523,10 @@ scene.onpointerdown = (e) => {
     if (touches.size > 1) {
       scene.setPointerCapture(e.pointerId)
       pinched = true
+      if (drag && trigger === sceneTrigger(drag.id)) {
+        game.interruptStream() // a pinch is not a shot
+        stop()
+      }
       if (drag && touches.has(drag.id)) {
         adjust(drag.angle, drag.power) // starting a pinch never changes the aim
         drag = null
@@ -1441,7 +1541,16 @@ scene.onpointerdown = (e) => {
   scene.setPointerCapture(e.pointerId)
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: game.angle, power: game.power }
   scene.style.cursor = 'grabbing'
+  if (game.silent) shoot(sceneTrigger(e.pointerId))
 }
+scene.oncontextmenu = (e) => e.preventDefault()
+// A turned phone or a resized window moves everything under the finger: stop the water.
+window.addEventListener('resize', () => {
+  if (!game?.silent || trigger === null) return
+  game.interruptStream()
+  stop()
+  drag = null
+})
 scene.onpointermove = (e) => {
   const touch = touches.get(e.pointerId)
   if (touch) {
@@ -1457,7 +1566,8 @@ scene.onpointermove = (e) => {
     }
   }
   if (!drag || e.pointerId !== drag.id) return
-  const s = clamp(worldScale() * 0.033, 2.45, 5)
+  // 3 AM aims finer: the finger is on the stream while it runs.
+  const s = game.silent ? 5 : clamp(worldScale() * 0.033, 2.45, 5)
   adjust(drag.angle - (e.clientY - drag.y) / s, drag.power + (e.clientX - drag.x) / s)
 }
 scene.onpointerup = scene.onpointercancel = scene.onlostpointercapture = releaseScene
@@ -1597,6 +1707,10 @@ function finishPractice() {
 }
 
 function finish() {
+  if (game.silent) {
+    audio.play(game.silent.outcome === 'win' ? 'star' : 'lose')
+    return show('result')
+  }
   if (game.starter !== undefined) return finishPractice()
   data.run.active = false
   game.sr = recordSr(data, {
@@ -1667,7 +1781,7 @@ function govern(now, dt) {
 // used) and keep the saved inventory current, so a reload cannot be used as a free retry.
 function syncActiveRun(now) {
   const run = data.run
-  if (game.ended || game.mop || game.cleared || game.starter !== undefined) return
+  if (game.ended || game.mop || game.cleared || game.starter !== undefined || game.silent) return
   let dirty = false
   if (!run.active) {
     if (game.spent <= 0 && !game.supportActive && !game.level.timeLimit) return
@@ -1739,31 +1853,31 @@ if (accountGate) {
 }
 const accountCopy = {
   en: {
-    login: 'Sign in to Pew Shot', name: 'Name your stickman', retry: 'Retry',
+    login: 'Sign in to PipiShot', name: 'Name your stickman', retry: 'Retry',
     publicName: 'This nickname can appear on the world leaderboard.',
     retryError: 'Could not complete the request. Try again.',
-    checking: 'Checking your session…', logout: 'Sign out', delete: 'Delete Pew Shot account',
-    deleteHelp: 'This deletes your Pew Shot profile, sessions and posted scores. Your Google account and this device’s game progress stay intact.',
+    checking: 'Checking your session…', logout: 'Sign out', delete: 'Delete PipiShot account',
+    deleteHelp: 'This deletes your PipiShot profile, sessions and posted scores. Your Google account and this device’s game progress stay intact.',
     verifyDelete: 'Verify with Google to delete', cancel: 'Cancel',
     starterTitle: 'Starter cleared!', starterText: 'Sign in to save your score and race in the world ranking.',
     starterGift: '+1 drink, +1 aim support for your first run', starterPlay: 'Keep playing without saving',
   },
   es: {
-    login: 'Inicia sesión en Pew Shot', name: 'Ponle nombre a tu personaje', retry: 'Reintentar',
+    login: 'Inicia sesión en PipiShot', name: 'Ponle nombre a tu personaje', retry: 'Reintentar',
     publicName: 'Este apodo puede aparecer en la clasificación mundial.',
     retryError: 'No se pudo completar la solicitud. Inténtalo de nuevo.',
-    checking: 'Comprobando tu sesión…', logout: 'Cerrar sesión', delete: 'Eliminar cuenta de Pew Shot',
-    deleteHelp: 'Se eliminarán tu perfil, tus sesiones y tus puntuaciones publicadas en Pew Shot. Conservarás tu cuenta de Google y tu progreso en este dispositivo.',
+    checking: 'Comprobando tu sesión…', logout: 'Cerrar sesión', delete: 'Eliminar cuenta de PipiShot',
+    deleteHelp: 'Se eliminarán tu perfil, tus sesiones y tus puntuaciones publicadas en PipiShot. Conservarás tu cuenta de Google y tu progreso en este dispositivo.',
     verifyDelete: 'Verificar con Google para eliminar', cancel: 'Cancelar',
     starterTitle: '¡Práctica superada!', starterText: 'Inicia sesión para guardar tu puntuación y competir en la clasificación mundial.',
     starterGift: '+1 bebida, +1 ayuda de puntería para tu primera partida', starterPlay: 'Seguir sin guardar',
   },
   zh: {
-    login: '登录 Pew Shot', name: '给你的火柴人起个名', retry: '重试',
+    login: '登录 PipiShot', name: '给你的火柴人起个名', retry: '重试',
     publicName: '这个昵称可能会出现在世界排行榜上。',
     retryError: '请求未完成，请重试。',
-    checking: '正在检查登录状态…', logout: '退出登录', delete: '删除 Pew Shot 账号',
-    deleteHelp: '将删除你在 Pew Shot 的资料、登录状态和已发布的成绩。你的 Google 账号和本机游戏进度不受影响。',
+    checking: '正在检查登录状态…', logout: '退出登录', delete: '删除 PipiShot 账号',
+    deleteHelp: '将删除你在 PipiShot 的资料、登录状态和已发布的成绩。你的 Google 账号和本机游戏进度不受影响。',
     verifyDelete: '通过 Google 验证后删除', cancel: '取消',
     starterTitle: '新手关通过！', starterText: '登录即可保存成绩，冲击世界排行榜。',
     starterGift: '首局赠送：饮料 +1，瞄准辅助 +1', starterPlay: '不保存，继续玩',
@@ -1807,12 +1921,15 @@ function showAccountGate(mode, error = false) {
     : ''
   const content = {
     title:
-      '<img class="gate-logo" src="' + logo + '" alt="Pew Shot">' +
-      '<h2 id="authTitle" class="gate-title-hidden">Pew Shot</h2>' +
+      '<img class="gate-logo" src="' + logo + '" alt="PipiShot">' +
+      '<h2 id="authTitle" class="gate-title-hidden">PipiShot</h2>' +
       '<p class="gate-sub">' + t(lang, 'titleTagline') + '</p>' +
       '<button type="button" class="stepped big gate-play" data-auth="play">' + t(lang, 'playNow') + '</button>' +
+      '<button type="button" class="gate-3am" data-auth="silent"><img src="' + ($('silentShot')?.src || '') + '" alt="">' +
+      '<span><b>' + t(lang, 'silentMode') + '</b>' + t(lang, 'silentAsk') + '</span></button>' +
       '<div class="gate-divider"><span>' + t(lang, 'orSaveRank') + '</span></div>' +
-      googleSlot + errorText + retryBtn + langSlot,
+      googleSlot + errorText + retryBtn +
+      langSlot,
     checking:
       '<h2 id="authTitle">' + authText('checking') + '</h2>' + errorText,
     unavailable:
@@ -2060,6 +2177,13 @@ accountGate?.addEventListener('click', e => {
     updateEnvHUD(true)
     return
   }
+  if (authAction === 'silent') {
+    gateReturnDialog = null
+    pendingClaim = false
+    accountGate.close()
+    syncModalClasses()
+    return enterSilent()
+  }
   if (authAction === 'cancel') dismissAccountGate()
   if (authAction === 'verify') showAccountGate('verify-delete')
   if (authAction === 'logout') signOut()
@@ -2118,9 +2242,11 @@ function bootGame(startPaused = false) {
 
 soundButton()
 applyLangUI()
-if (AUTH_REQUIRED) {
-  preloadGoogle()
+if (AUTH_REQUIRED) preloadGoogle()
+// A 3 AM link opens straight into the room: no title gate, no Starter, nothing settled.
+if (silentLink) startSilent()
+else if (AUTH_REQUIRED) {
   bootGame(true)
   showAccountGate('title')
-  checkSession(true)
 } else bootGame()
+if (AUTH_REQUIRED) checkSession(true)

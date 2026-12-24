@@ -10,8 +10,8 @@ const TEXT = {
     imageSaved: 'Card image downloaded. Open Instagram and post it from your gallery.',
     shareFailed: 'Sharing did not work. Try Copy link.',
     topPercent: 'Top {p}%', worldFirst: 'World #1', toNext: '{n} pts to {title}',
-    shareText: 'I scored {score} pts in Pew Shot, world rank #{rank}. My title: {title}! Can you out-aim me?',
-    shareTextUnranked: 'I scored {score} pts in Pew Shot. My title: {title}! Can you out-aim me?',
+    shareText: 'I scored {score} pts in PipiShot, world rank #{rank}. My title: {title}! Can you out-aim me?',
+    shareTextUnranked: 'I scored {score} pts in PipiShot. My title: {title}! Can you out-aim me?',
     cardRank: 'World rank', cardDare: 'Can you out-aim me?',
   },
   es: {
@@ -24,8 +24,8 @@ const TEXT = {
     imageSaved: 'Imagen descargada. Abre Instagram y publícala desde tu galería.',
     shareFailed: 'No se pudo compartir. Prueba con Copiar enlace.',
     topPercent: 'Top {p}%', worldFirst: 'N.º 1 mundial', toNext: 'A {n} pts de {title}',
-    shareText: '¡He hecho {score} pts en Pew Shot, puesto mundial #{rank}! Mi título: {title}. ¿Apuntas mejor que yo?',
-    shareTextUnranked: '¡He hecho {score} pts en Pew Shot! Mi título: {title}. ¿Apuntas mejor que yo?',
+    shareText: '¡He hecho {score} pts en PipiShot, puesto mundial #{rank}! Mi título: {title}. ¿Apuntas mejor que yo?',
+    shareTextUnranked: '¡He hecho {score} pts en PipiShot! Mi título: {title}. ¿Apuntas mejor que yo?',
     cardRank: 'Puesto mundial', cardDare: '¿Apuntas mejor que yo?',
   },
   zh: {
@@ -38,8 +38,8 @@ const TEXT = {
     imageSaved: '卡片图片已下载。打开 Instagram 从相册发布即可。',
     shareFailed: '分享失败，请试试复制链接。',
     topPercent: '前 {p}%', worldFirst: '世界第一', toNext: '距“{title}”还差 {n} 分',
-    shareText: '我在 Pew Shot 拿到 {score} 分，世界排名第 {rank}！称号：{title}。你能瞄得比我准吗？',
-    shareTextUnranked: '我在 Pew Shot 拿到 {score} 分！称号：{title}。你能瞄得比我准吗？',
+    shareText: '我在 PipiShot 拿到 {score} 分，世界排名第 {rank}！称号：{title}。你能瞄得比我准吗？',
+    shareTextUnranked: '我在 PipiShot 拿到 {score} 分！称号：{title}。你能瞄得比我准吗？',
     cardRank: '世界排名', cardDare: '你能瞄得比我准吗？',
   },
 }

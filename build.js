@@ -24,7 +24,7 @@ const result = await build({
   write: false,
   format: 'iife',
   target: ['es2020'],
-  // Optional absolute API base (e.g. https://pewshot.you.workers.dev); empty = same origin.
+  // Optional absolute API base (e.g. https://pipishot.you.workers.dev); empty = same origin.
   define: {
     __PIPI_API__: JSON.stringify(process.env.PIPI_API || ''),
     __PIPI_AUTH__: JSON.stringify(process.env.AUTH_REQUIRED === 'true'),
@@ -36,6 +36,10 @@ const html = read('src/index.html')
   .replace('PORTRAIT_DATA', url('art/portrait.webp', 'image/webp'))
   .replace('BOWL_DATA', url('art/porcelain.webp', 'image/webp'))
   .replace('<!-- WC_SHEETS -->', sheets)
+  // A captured moment of 3 AM, shown on the title gate, which only the sign-in build has.
+  .replace('<!-- TITLE_ART -->', process.env.AUTH_REQUIRED === 'true'
+    ? '<img id="silentShot" hidden src="' + url('art/silent-title.webp', 'image/webp') + '" alt="">'
+    : '')
   .replace('/* STYLES */', () => fonts + read('src/ui.css'))
   .replace('/* CODE */', () => result.outputFiles[0].text)
   .replace('</html>', '<!--\n' + licenses.replaceAll('--', '- -') + '-->\n</html>')
@@ -46,4 +50,4 @@ mkdirSync('dist/scenes', { recursive: true })
 for (const dir of ['art/scenes', 'art/fixtures'])
   for (const name of existsSync(dir) ? readdirSync(dir) : [])
     if (name.endsWith('.webp')) copyFileSync(dir + '/' + name, 'dist/scenes/' + name)
-console.log('Pew Shot    dist/index.html   ' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB')
+console.log('PipiShot    dist/index.html   ' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB')

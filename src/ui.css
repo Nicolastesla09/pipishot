@@ -4354,6 +4354,12 @@ dialog .big.guest-cta {
   .gate-lang {
     margin-top: 10px;
   }
+  .gate-3am {
+    margin-top: 8px;
+  }
+  .gate-3am img {
+    max-width: 96px;
+  }
 }
 
 /* ---- Earthquake badge ---- */
@@ -4593,4 +4599,121 @@ dialog[data-mode='result'] .result.starter .score-hero p strong {
 }
 .result.starter .result-tiles {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---- 3 AM Silent Mode ---------------------------------------------------------------------- */
+#scene {
+  -webkit-touch-callout: none;
+}
+#noise {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: var(--outline);
+  background: var(--glass);
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#noise[hidden] {
+  display: none;
+}
+#noise .track {
+  position: relative;
+  width: clamp(70px, 24vw, 170px);
+  height: 9px;
+  border-radius: 9px;
+  background: #05080d;
+  box-shadow: inset 0 0 0 1px #ffffff3a;
+}
+#noise .fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 9px;
+  background: #6fd3a8;
+}
+/* Where the hallway light comes on. */
+#noise .track i {
+  position: absolute;
+  left: 80%;
+  top: -3px;
+  width: 2px;
+  height: 15px;
+  background: #ffd23f;
+}
+#noise b {
+  min-width: 3ch;
+  text-align: right;
+}
+#noise.lit {
+  border-color: #ffd23f;
+  color: #ffe08a;
+}
+#noise.lit .fill {
+  background: #ff7a4d;
+}
+body.silent #srBadge,
+body.silent #drink,
+body.silent #support,
+body.silent #fireKeyHint ~ *,
+body.silent #ranking,
+body.silent #wcSign .wc-mark,
+body.silent #wcIcon,
+body.silent #wcStatus {
+  display: none;
+}
+body.silent #wcSign {
+  display: flex;
+  min-width: 0;
+  justify-content: center;
+}
+.menu-3am,
+.gate-3am {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 12px;
+  min-height: 52px;
+  border-radius: 14px;
+  border: 1px solid #7d8fe0;
+  background: linear-gradient(160deg, #20295a, #0d1230);
+  color: #e8ecff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+.menu-3am b,
+.gate-3am b {
+  display: block;
+  flex: none;
+  color: #6dffb0;
+  font-size: 17px;
+  font-weight: 900;
+}
+.gate-3am img {
+  flex: none;
+  width: 42%;
+  max-width: 150px;
+  height: auto;
+  border-radius: 8px;
+}
+dialog p.silent-how {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+.result.silent-card .result-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+dialog[data-mode='result'] .result.silent-card h2 {
+  font-size: clamp(21px, 6.4vw, 30px);
 }

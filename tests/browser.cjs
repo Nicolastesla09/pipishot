@@ -1951,7 +1951,7 @@ async function publishShare(browser) {
   assert.match(await page.locator('.share-x').getAttribute('href'), /^https:\/\/x\.com\/intent\/post\?text=/)
   const download = page.waitForEvent('download')
   await page.locator('[data-action=share-instagram]').tap()
-  assert.equal((await download).suggestedFilename(), 'pew-shot-score.png')
+  assert.equal((await download).suggestedFilename(), 'pipishot-score.png')
   await page.getByText(/Open Instagram/).waitFor()
   await page.locator('[data-action=view-ranking]').tap()
   await page.locator('.world-top .rank-title').first().waitFor()

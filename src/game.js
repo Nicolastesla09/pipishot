@@ -4,6 +4,7 @@ import { flowMlPerS, physiqueFactor, CAPACITY_ML } from './bio.js'
 import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopPlan, mopStroke, mopSweep, mopWipe } from './mop.js'
 import { bodyCollider, stepPose } from './rig.js'
 import { starterLevel, COACH_SECONDS } from './starter.js'
+import { SILENT, NINJA, silentLevel, zoneOf, addNoise, calmDown, outcomeOf, seeded } from './silent.js'
 import { spill, stepLiquid, readPuddles } from './liquid.js'
 import { levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
@@ -39,15 +40,25 @@ export { MAX_ITEMS }
 export class Game {
   constructor(index, motion = true, toilet = null, opts = {}) {
     this.index = index
-    this.seed = opts.seed || 0
+    // 3 AM: a fixed room, toilet and physique, and nothing taken from the career.
+    const silent = !!opts.silent
+    if (silent) {
+      toilet = 'classic'
+      // Empty pockets: a refill would undo the tank and noise rules, and none of the run's are spent.
+      opts = { lang: opts.lang, rand: opts.rand, lineRand: opts.lineRand, bottles: 0, supports: 0 }
+    }
+    this.silent = silent ? { noise: 0, peak: 0, points: 0, met: false, lit: false, outcome: '', over: 0 } : undefined
+    this.seed = silent ? SILENT.seed : opts.seed || 0
     this.lang = normalizeLang(opts.lang)
     this.rankPoints = opts.points || 0
     this.evolution = characterLevel(this.rankPoints, this.lang)
     // A Starter stage stands in for the campaign's.
     this.starter = opts.starter
-    const planned = opts.starter === undefined
-      ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day)
-      : starterLevel(opts.starter, this.lang)
+    const planned = silent
+      ? silentLevel(roomName(SILENT.room, this.lang))
+      : opts.starter === undefined
+        ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day)
+        : starterLevel(opts.starter, this.lang)
     this.level = { ...planned, windShift: 0, xShift: 0 }
     this.toilet = toilet || this.level.toiletId || defaultToilet(index)
     this.level.toilet = this.toilet
@@ -129,7 +140,7 @@ export class Game {
     this.fx = []
     this.cooldown = 0
     this.feedback = () => {}
-    this.rand = typeof opts.rand === 'function' ? opts.rand : Math.random
+    this.rand = typeof opts.rand === 'function' ? opts.rand : silent ? seeded(SILENT.seed) : Math.random
     this.lineRand = typeof opts.lineRand === 'function' ? opts.lineRand : Math.random
     this.streak = opts.streak || 0
     this.endKind = ''
@@ -222,7 +233,8 @@ export class Game {
   // Short in-stage remark: one bubble at a time, never cut short (except by a priority 4 line), and
   // small talk is skipped when it could not be read before the next question. Returns whether it spoke.
   say(category, { priority = 2, duration = 2.8, cool = 3.4, reply = false, greet = false } = {}) {
-    if (this.ended || this.cleared || this.endQuote) return false
+    // Nobody talks at 3 AM.
+    if (this.ended || this.cleared || this.endQuote || this.silent) return false
     if (!reply && priority < 4 && this.talk - this.lastSay < cool) return false
     // In Starter nothing talks over the coach line; only the boss's own question and the clock do.
     if (this.starter !== undefined && priority < 4 && this.time < COACH_SECONDS) return false
@@ -484,7 +496,7 @@ export class Game {
     this.emoteUntil = this.time + duration
   }
   useSupport() {
-    if (this.mop || this.timeUp || this.cleared || this.supports <= 0 || this.supportActive || this.ended || this.spent >= TANK) return false
+    if (this.silent?.outcome || this.mop || this.timeUp || this.cleared || this.supports <= 0 || this.supportActive || this.ended || this.spent >= TANK) return false
     this.supports--
     this.supportActive = true
     this.supportFired = false
@@ -500,7 +512,7 @@ export class Game {
   }
   drink() {
     if (
-      this.mop || this.timeUp ||
+      this.mop || this.timeUp || this.silent?.outcome ||
       this.bottles <= 0 ||
       this.ended ||
       this.cleared ||
@@ -527,13 +539,15 @@ export class Game {
     if (this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
     this.shifts++
     this.probed = true
-    const wDir = Math.random() < 0.5 ? -1 : 1
-    const air = this.level.reality ? 0.3 : 1 // Reality Check: indoor air in m/s, and a smaller room
-    const wDelta = (1.0 + Math.random() * 1.0) * air
+    // At 3 AM the draught and the nudge must replay: they come from the seeded generator.
+    const roll = this.silent ? this.rand : Math.random
+    const wDir = roll() < 0.5 ? -1 : 1
+    const air = this.level.reality || this.silent ? 0.3 : 1 // indoor air in m/s, and a smaller room
+    const wDelta = (1.0 + roll() * 1.0) * air
     this.level.windShift = clamp((this.level.windShift || 0) + wDir * wDelta, -3.2 * air, 3.2 * air)
     if (this.level.urinal) return // it is screwed to the wall
-    const xDir = Math.random() < 0.5 ? -1 : 1
-    const xDelta = (0.2 + Math.random() * 0.2) * air
+    const xDir = roll() < 0.5 ? -1 : 1
+    const xDelta = (0.2 + roll() * 0.2) * air
     let nextXShift = clamp((this.level.xShift || 0) + xDir * xDelta, -0.85 * air, 0.65 * air)
     // Never shift the bowl into a mid-room wall barrier.
     if (this.level.wall) {
@@ -584,7 +598,7 @@ export class Game {
     }
   }
   tap(on) {
-    if (this.cleared || this.ended || this.mop) {
+    if (this.cleared || this.ended || this.mop || (on && (this.silent?.outcome || this.silent?.met))) {
       this.firing = false
       this.releasing = false
       this.burstLock = 0
@@ -599,7 +613,7 @@ export class Game {
     if (on && this.spent < TANK && !this.ended) {
       if (!wasFiring) {
         this.bursts++
-        this.burstLock = MIN_BURST
+        this.burstLock = this.level.minBurst || MIN_BURST
         if (this.bursts >= 2) this.triggerAntiProbe()
         // Turned right round: say so before the stream reaches his own legs.
         if (Math.abs(this.angle) > BACKWARD_DEG && !this.said.tauntAim && absurdAim(this)) this.taunt('tauntAim')
@@ -743,7 +757,74 @@ export class Game {
         size: 0.6 + Math.random() * 0.5,
       })
   }
+  // A 3 AM parcel lands once: it makes its noise and, inside the bowl, counts its volume once.
+  silentSplash(d, hit) {
+    const s = this.silent
+    const zone = zoneOf(hit, d.y)
+    const volume = d.vol ?? 1
+    const inside = zone in NINJA
+    if (!s.outcome) {
+      s.landed ??= this.time
+      s.noise = addNoise(s.noise, zone, volume)
+      s.peak = Math.max(s.peak, s.noise)
+      if (inside) {
+        const was = this.rating
+        this.hits = Math.min(TANK, this.hits + volume)
+        s.points += NINJA[zone] * volume
+        this.impact = this.time
+        if (this.rating > was) this.feedback('star')
+      }
+      if (hit.type === 'self') {
+        this.zone = hit.zone
+        this.reaction = Math.max(this.reaction, 1.05)
+        this.selfHits++
+        if (this.selfStains.filter((z) => z === hit.zone).length < 4) this.selfStains.push(hit.zone)
+      }
+      if (!s.lit && s.noise >= SILENT.light) {
+        s.lit = true
+        this.feedback('lid')
+      }
+      if (this.rating >= 1) s.met = true
+      if (s.met || s.noise >= SILENT.alarm) this.interruptStream()
+      if (s.noise >= SILENT.alarm) this.silentEnd('alarm')
+    }
+    if (zone === 'water') this.crown(d)
+    else if (zone !== 'porcelain') spill(this, d, hit)
+    if (this.time - (this.lastSplash || 0) > 0.09) {
+      this.feedback(zone === 'porcelain' ? 'hush' : zone === 'water' ? 'splash' : 'miss')
+      this.lastSplash = this.time
+    }
+    if (!this.motion) return
+    const loud = zone === 'porcelain' ? 1 : 4
+    for (let i = 0; i < loud; i++)
+      this.fx.push({ x: d.x, y: d.y + 0.01, vx: (Math.random() - 0.5) * (0.3 + loud * 0.4),
+        vy: 0.3 + Math.random() * loud * 0.45, color: zone === 'porcelain' ? '#fff2a8' : zone === 'water' ? '#b9f5ff' : '#ffd95e',
+        life: 0.14 + Math.random() * 0.16, surface: 0, size: 0.6 + Math.random() * 0.8 })
+  }
+  silentEnd(outcome) {
+    const s = this.silent
+    if (s.outcome) return
+    s.outcome = outcome
+    this.interruptStream()
+    this.cleared = outcome === 'win'
+    this.endMood = outcome === 'win' ? 'relieved' : outcome === 'alarm' ? 'shocked' : 'embarrassed'
+    if (outcome === 'alarm') this.feedback('door')
+  }
+  // The end of a 3 AM step: who has won, and how long the room is left on show afterwards.
+  stepSilent() {
+    const s = this.silent
+    if (!s.outcome) {
+      const outcome = outcomeOf({ noise: s.noise, met: s.met, airborne: this.drops.length > 0,
+        empty: this.spent >= TANK, timeUp: this.timeUp })
+      if (outcome) this.silentEnd(outcome)
+      return
+    }
+    s.over += STEP
+    // The card waits: the family at the door (or his relief) is the punchline.
+    this.ended = s.over > (s.outcome === 'alarm' ? 1.9 : 1.2)
+  }
   splash(d, hit) {
+    if (this.silent) return this.silentSplash(d, hit)
     if (this.level.fixture) {
       if (hit.fix) d = this.catchOn(d, hit)
       else {
@@ -1027,7 +1108,11 @@ export class Game {
     this.reaction = Math.max(0, this.reaction - STEP)
     this.drinkAnim = Math.max(0, this.drinkAnim - STEP)
     stepPose(this, STEP)
-    if (this.mop) this.stepMop()
+    if (this.silent) {
+      // The verdict freezes the meter where it was.
+      if (!this.silent.outcome) this.silent.noise = calmDown(this.silent.noise, STEP)
+      if (this.firing && this.timeUp) this.interruptStream()
+    } else if (this.mop) this.stepMop()
     else this.stepEvents()
     if (this.cooldown > 0) this.cooldown--
     if (this.firing) this.emit()
@@ -1064,7 +1149,8 @@ export class Game {
     })
     this.time = ++this.ticks * STEP
     if (this.slowmo && this.motion) this.lag += STEP / SLOWMO - STEP
-    if (this.cleared) {
+    if (this.silent) this.stepSilent()
+    else if (this.cleared) {
       this.settle = (this.settle || 0) + STEP
       if ((!this.drops.length && !this.spray.length && this.settle > 0.72) || this.settle > 1.25) {
         this.ended = true

@@ -69,7 +69,7 @@ function drawCard(c, info, lang, link) {
     c.font = weight + ' ' + px + 'px ' + FONT
     c.fillText(text, SIZE / 2, y, SIZE - 160)
   }
-  line('PEW SHOT', 190, 80, '#ffffff')
+  line('PIPISHOT', 190, 80, '#ffffff')
   line(formatNumber(info.score, lang), 450, 210, '#ffd45c')
   line('PTS', 525, 48, '#cfe9ea')
   line(titleName(info.index, lang), 700, 76, '#ffffff')
@@ -87,7 +87,7 @@ export async function cardFile(info, lang, link) {
   const blob = canvas.convertToBlob
     ? await canvas.convertToBlob({ type: 'image/png' })
     : await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode'))), 'image/png'))
-  return new File([blob], 'pew-shot-score.png', { type: 'image/png' })
+  return new File([blob], 'pipishot-score.png', { type: 'image/png' })
 }
 
 export function downloadFile(file) {

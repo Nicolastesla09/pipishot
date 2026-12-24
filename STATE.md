@@ -1,4 +1,22 @@
-# STATE — Pew Shot
+# STATE: PipiShot · M1-M4
+
+## Goal
+M1 3 AM Silent Mode, M2 Instant Replay, M3 Save Clip, M4 Ghost Challenge (spec: PEW_SHOT_CLAUDE.md, outside the repo).
+
+## Decisions (M1)
+- Rules live in `src/silent.js` (version 1); `Game` takes `opts.silent`; drawing in `src/silentart.js`.
+- Fixed room 41, classic toilet, rookie physique, fresh pockets, seeded rand. Input: `angle`, `power`, `tap`, `drink`, `useSupport`, per tick.
+- A 3 AM link settles nothing. A mid-stage campaign game is kept in memory and restored paused.
+
+## Status
+- Done: rename to PipiShot; M1 first pass, `tests/silent.test.js`, `tests/silent-browser.cjs`.
+- Now: review fixes (guidance place, framing, porcelain strip, pause before the result card, pockets), then full checks.
+- Not started: M2, M3, M4.
+
+## Run
+`npm run build`, `npm start`, open `/?mode=3am`. `npm test`; `node tests/silent-browser.cjs` with `CHROME_BIN`.
+
+# Earlier: STATE — PipiShot
 
 ## Goal
 Finish the work Antigravity left half-done, then add two dog-stage rules:
