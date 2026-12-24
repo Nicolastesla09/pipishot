@@ -33,7 +33,7 @@ M5 to M9d of PEW_SHOT_CLAUDE.md (outside the repo), on top of M1-M4. Local commi
 e69307c languages · 7a8e6ef daily rules · 023c8f3 specials, bar, gauntlet · a717f14 titles · 8417c21 Crossing Streams · 3f81411 Pass the phone · b389a26 rooms · 768e49c wiring of M5-M9c · 0b0f3ef M9d · bad7383 README · 080e946 storage fix. Rules and page wiring share files, so the commits before 768e49c do not build into a whole game on their own.
 
 ## Results (2026-12-24, Windows, Playwright Chromium)
-- `npm test`: 536/536. After that run only the storage fix below and its test were added; the ten suites that cover it: 135/135.
+- `npm test` on the final code (080e946): 537/537, about 13 minutes.
 - Browser suites pass: daily, specials, bar, lang, duel, pass, room, custom; silent, replay, challenge; auth and silent on an `AUTH_REQUIRED` build; every check of `tests/browser.cjs`. Room and custom fail by timeout when three heavy jobs share the machine; alone they pass.
 - Room proof: two browser profiles, connection of one cut in mid-round, same verdict on both, rematch, reload, deadline, full, wrong and expired rooms.
 - Found and fixed at the end: since M5 the game did not start where storage is forbidden (`tests/browser.cjs offline`).
