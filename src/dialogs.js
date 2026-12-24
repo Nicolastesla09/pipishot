@@ -15,6 +15,7 @@ import { toiletName } from './toilets.js'
 import { t, weatherMeta, formatNumber, roomName, fixtureName } from './i18n.js'
 import { standing, titleIndex } from './titles.js'
 import { st, titleName } from './share-i18n.js'
+import { rt } from './replay-i18n.js'
 import { shareTargets, shareText } from './share.js'
 
 const button = (action, contents, style = '') =>
@@ -219,6 +220,36 @@ function srResult(sr, lang) {
   )
 }
 
+// Watch the moment again, or keep it: on every result card, won or lost.
+const clipRow = (game, lang) => game.moment
+  ? '<div class="secondary clips">' +
+    button('replay', icon('play') + '<span>' + rt(lang, 'watch') + '</span>') +
+    button('clip', icon('save') + '<span>' + rt(lang, 'save') + '</span>') + '</div>'
+  : ''
+
+// The replay itself: the canvas is painted by clip.js; the buttons follow its state.
+export function replayDialog(lang, { state, note, file, canShare, kind }) {
+  const say = note === 'ready' || note === 'readyStill' ? rt(lang, note) : state === 'recording' ? rt(lang, 'recording') : note ? rt(lang, note) : ''
+  const small = (action, iconName, key) => button(action, icon(iconName) + '<span>' + rt(lang, key) + '</span>')
+  const actions = state === 'recording'
+    ? button('replay-stop', '<span class="lbl">' + rt(lang, 'cancel') + '</span>', 'big calm')
+    : file
+      ? (canShare
+          ? button('clip-share', icon('more') + '<span class="lbl">' + rt(lang, 'shareClip') + '</span>', 'big') +
+            '<div class="secondary">' + small('clip-file', 'save', 'file') + small('clip-dare', 'link', 'copyDare') + '</div>'
+          : button('clip-file', icon('save') + '<span class="lbl">' + rt(lang, 'file') + '</span>', 'big') +
+            '<div class="secondary">' + small('replay-again', 'again', 'again') + small('clip-dare', 'link', 'copyDare') + '</div>')
+      : button('clip-save', icon('save') + '<span class="lbl">' + rt(lang, 'save') + '</span>', 'big') +
+        '<div class="secondary">' + small('replay-again', 'again', 'again') + '</div>'
+  return (
+    '<div class="replay" data-state="' + state + '"><div class="menu-head">' + title('<span>' + rt(lang, 'title') + '</span>') + closeBtn(lang) + '</div>' +
+    '<canvas id="clip" role="img" aria-label="' + rt(lang, kind) + '"></canvas>' +
+    '<div class="replay-side"><p class="share-toast" role="status">' + say + '</p>' +
+    '<div class="replay-actions">' + actions +
+    button('replay-close', rt(lang, 'back'), 'gate-ghost') + '</div></div></div>'
+  )
+}
+
 // 3 AM keeps its own short menu: nothing of the run is in play.
 export function silentPause(lang, soundOn = true, hapticsOn = true) {
   return (
@@ -256,6 +287,7 @@ function silentResult(game, lang) {
     tile(t(lang, 'silentPoints'), formatNumber(Math.round(points), lang)) +
     '</dl><div class="result-actions">' +
     button('retry', icon('again') + '<span class="lbl">' + t(lang, 'silentRetry') + '</span>', 'big') +
+    clipRow(game, lang) +
     '<div class="secondary">' + button('leave-silent', icon('flag') + '<span>' + t(lang, 'silentLeave') + '</span>') +
     '</div></div></div></div>'
   )
@@ -658,6 +690,7 @@ function starterResult(game, data, lang) {
     (won ? '' : '<p class="carried">' + t(lang, 'starterSafe') + '</p>') +
     '<div class="result-actions">' +
     button(won || done ? 'next' : 'retry', icon(won || done ? 'play' : 'again') + '<span class="lbl">' + t(lang, label) + '</span>', 'big') +
+    clipRow(game, lang) +
     '</div></div></div>'
   )
 }
@@ -776,6 +809,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     guestBanner +
     '<div class="result-actions">' +
     actions +
+    clipRow(game, lang) +
     '</div></div></div>'
   )
 }

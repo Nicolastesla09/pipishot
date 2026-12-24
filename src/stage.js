@@ -74,9 +74,13 @@ let safeTop = 0
 let ceiling = 0
 const toast = document.querySelector('#realityBanner')
 let lastGame
+// While a replay is on, the stage is not the screen but a small upright film set (see openStudio).
+let studio = null
 export function getZoom() {
   return { mode: zoomMode, factor: userZoom, percent: Math.round(userZoom * 100) }
 }
+// The player's own zoom, which a replay leaves aside.
+const framing = () => (studio ? 1 : userZoom)
 export function setZoom(action) {
   if (action === 'in') {
     userZoom = clamp(Math.round((userZoom + 0.15) * 100) / 100, 0.6, 1.5)
@@ -117,16 +121,16 @@ function changeRoom(index, level = lastGame?.level) {
 // changes, and the room is only repainted when its inputs (size, dpr, ground) change.
 // Layout-only changes (banner/HUD text reflowing) merely refresh cached numbers.
 function resize(repaint = false) {
-  const nextDpr = Math.min(window.devicePixelRatio, qualityCap)
-  const nextW = canvas.clientWidth
-  const nextH = canvas.clientHeight
+  const nextDpr = studio?.dpr || Math.min(window.devicePixelRatio, qualityCap)
+  const nextW = studio?.w || canvas.clientWidth
+  const nextH = studio?.h || canvas.clientHeight
   if (!nextW || !nextH) return
   measureControls()
-  const meterTop = deck.getBoundingClientRect().top
-  const bannerBottom = banner.getBoundingClientRect().bottom
+  const meterTop = studio ? nextH * 0.9 : deck.getBoundingClientRect().top
+  const bannerBottom = studio ? nextH * 0.2 : banner.getBoundingClientRect().bottom
   const nextGround = Math.round(meterTop - clamp(nextH * 0.017, 4, 20))
   roomAbove = nextGround - bannerBottom - 12
-  reserve = envHud ? Math.max(0, envHud.getBoundingClientRect().bottom - bannerBottom) : 0
+  reserve = envHud && !studio ? Math.max(0, envHud.getBoundingClientRect().bottom - bannerBottom) : 0
   safeTop = bannerBottom + reserve + 4
   const sized = nextDpr !== dpr || nextW !== w || nextH !== h
   const regrounded = nextGround !== ground
@@ -140,11 +144,18 @@ function resize(repaint = false) {
     canvas.height = background.canvas.height = Math.round(h * dpr)
     background.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
+  proportions()
+  if (sized || regrounded || repaint) changeRoom(lastGame?.level.room || 0)
+  if (lastGame) draw(lastGame)
+}
+function proportions() {
   const portrait = clamp((ground / w - 0.57) / 0.67, 0, 1)
   baseX = Math.min(w / (WIDTH + portrait * 1.86), ground / 3.88)
   baseY = Math.min(baseX * (1.02 + portrait * 0.94), ground / 3.84)
-  if (sized || regrounded || repaint) changeRoom(lastGame?.level.room || 0)
-  if (lastGame) draw(lastGame)
+  if (!studio) return
+  // The turn keeps the proportions it was played in: the drops were flown in them.
+  baseY = Math.min(baseX * studio.aspect, ground / 3.84)
+  baseX = baseY / studio.aspect
 }
 // ResizeObserver can fire dozens of times a second while HUD text changes width;
 // coalesce into at most one measurement per frame.
@@ -167,6 +178,7 @@ for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
 let controls = []
 const controlEls = document.querySelectorAll('#srBadge, #runBadge, .stat.goal, #ranking, #sound, #pause, #lang, #zoom, #env-hud > *')
 function measureControls() {
+  if (studio) return (controls = [])
   const o = canvas.getBoundingClientRect()
   controls = [...controlEls]
     .map((el) => el.getBoundingClientRect())
@@ -202,7 +214,7 @@ function realMetrics(g) {
   const fit = clamp(Math.min(w / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
   nearBlend = g.motion ? nearBlend + ((g.slowmo ? 1 : 0) - nearBlend) * 0.14 : 0
   if (nearBlend < 0.001) nearBlend = 0
-  zoom = fit * userZoom * (1 + 0.28 * nearBlend)
+  zoom = fit * framing() * (1 + 0.28 * nearBlend)
   const sx = baseX * zoom,
     sy = baseY * zoom
   const rimX = targetX(g.level, g.time),
@@ -222,7 +234,7 @@ function urinalMetrics(g) {
   const fit = clamp(Math.min(w / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
   nearBlend = g.motion ? nearBlend + ((g.slowmo ? 1 : 0) - nearBlend) * 0.14 : 0
   if (nearBlend < 0.001) nearBlend = 0
-  const still = fit * userZoom,
+  const still = fit * framing(),
     push = 1 + 0.08 * nearBlend
   zoom = still * push
   const sx = baseX * zoom,
@@ -256,9 +268,9 @@ function restroom(m, g) {
 // 3 AM: one scale both ways, so the picture is the collision geometry on every screen.
 function silentMetrics(g) {
   const [left, right] = silentSpan()
-  zoom = userZoom
+  zoom = framing()
   // On its side the chips sit left of the room, not over it.
-  const s = Math.min(w / (right - left), (roomAbove - (w > h ? 0 : reserve)) / SILENT_HEIGHT) * userZoom
+  const s = Math.min(w / (right - left), (roomAbove - (w > h ? 0 : reserve)) / SILENT_HEIGHT) * framing()
   const X = (x) => w * 0.5 + (x - (left + right) / 2) * s,
     Y = (y) => ground - y * s
   return { w, h, ground, sx: s, sy: s, u: s, X, Y }
@@ -282,7 +294,7 @@ function metrics(g) {
   if (g.level.rope) stagePeak = Math.max(stagePeak, standY(g.level) + 2.1)
   const hudReserve = reserve + (g.level.rope ? 18 : 0)
   const fitScale = clamp((roomAbove - hudReserve) / (baseY * (stagePeak + 0.12)), 0.46, 1)
-  const targetZoom = fitScale * userZoom
+  const targetZoom = fitScale * framing()
   zoom = lastGame === g && g.motion ? zoom + (targetZoom - zoom) * 0.22 : targetZoom
   if (Math.abs(zoom - targetZoom) < 0.001) zoom = targetZoom
   const sx = baseX * zoom,
@@ -933,15 +945,21 @@ export function draw(g) {
   if (moved) backdrop.style.transformOrigin = backdrop.style.transform = ''
   if (moved || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather || paintedMood !== g.level.mood)
     changeRoom(g.level.room, g.level)
-  g.aspect = g.level.silent ? 1 : baseY / baseX
-  g.level.scale = bowlScale(g.aspect) * (g.level.widen || 1)
+  if (!studio) {
+    g.aspect = g.level.silent ? 1 : baseY / baseX
+    g.level.scale = bowlScale(g.aspect) * (g.level.widen || 1)
+  } else if (studio.aspect !== g.aspect) {
+    studio.aspect = g.aspect
+    proportions()
+    changeRoom(g.level.room, g.level)
+  }
   const m = metrics(g)
   lastGame = g
   const level = g.level,
     tx = targetX(level, g.time),
     lift = level.lift || 0
   const over = g.silent && (g.silent.outcome || g.silent.met)
-  const showAim = !g.ended && !over && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
+  const showAim = !studio && !g.ended && !over && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
   let forecast = null
   if (showAim) {
     const w = weatherOf(level)
@@ -1018,7 +1036,7 @@ export function draw(g) {
   drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
   if (g.silent) drawSilentFront(b, m, g)
-  ceiling = toast && !toast.hidden ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
+  ceiling = toast && !toast.hidden && !studio ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
   // Under the aim arc and the stream, so it never hides them.
   // 3 AM has its clock there, and the goal in the pill above.
   if (!g.silent) drawGoalTag(m, g, tx)
@@ -1048,11 +1066,71 @@ export function draw(g) {
   }
   if (g.soClose && g.time < g.soClose.until) drawSoClose(m, g)
   drawBlocked(m, g)
-  const guide = g.silent ? drawGuide(b, m, g, safeTop) : ''
+  const guide = g.silent && !studio ? drawGuide(b, m, g, safeTop) : ''
   if (canvas.dataset.guide !== guide) canvas.dataset.guide = guide
   if (!g.mop) drawSpeech(m, g, p)
   if (returning) {
     c.fillStyle = 'rgba(5,15,20,' + Math.sin(Math.PI * returnProgress).toFixed(3) + ')'
     c.fillRect(0, 0, w, h)
   }
+  return m
+}
+
+// ---- The studio ---------------------------------------------------------------------------------
+// A replay is drawn by the same code as the game, on a 9:16 set of its own size, whatever the shape
+// of the screen. Meanwhile the page hides the stage itself (body.studio).
+const SET = { w: 360, h: 640, dpr: 2.5 }
+export function openStudio(g) {
+  studio = { ...SET, aspect: g.aspect }
+  lastGame = g
+  document.body.classList.add('studio')
+  resize(true)
+}
+export function closeStudio(g) {
+  if (!studio) return
+  studio = null
+  lastGame = g
+  document.body.classList.remove('studio')
+  backdrop.style.transform = backdrop.style.transformOrigin = gloom.style.transform = ''
+  resize(true)
+}
+// Copy what was just drawn into `out`, framed by a camera that moves in on (x, y), in the room's own
+// units, as `push` goes from 0 to 1. It never looks past the edge of the set.
+export function film(out, m, { x, y, zoom = 1, push = 0 }) {
+  const k = 1 + (zoom - 1) * push
+  const vw = w / k,
+    vh = h / k
+  const aimX = x === undefined ? w / 2 : m.X(x),
+    aimY = y === undefined ? ground - h * 0.2 : m.Y(y)
+  const left = clamp(w / 2 + (aimX - w / 2) * push - vw / 2, 0, w - vw),
+    top = clamp(h / 2 + (aimY - h / 2) * push - vh / 2, 0, h - vh)
+  const s = out.canvas.width / vw
+  const camera = () => out.setTransform(s, 0, 0, s, -left * s, -top * s)
+  out.save()
+  camera()
+  out.fillStyle = '#0e1116'
+  out.fillRect(0, 0, w, h)
+  // The room's layer may be shaken or pushed in by a style of its own.
+  for (const el of [backdrop, gloom]) {
+    if (el.hidden) continue
+    camera()
+    out.globalAlpha = el === gloom ? Number(gloom.style.opacity || 1) : 1
+    if (el.style.transform) {
+      const at = el.style.transformOrigin ? 0 : 1
+      const own = new DOMMatrix(el.style.transform)
+      out.translate((at * w) / 2, (at * h) / 2)
+      out.transform(own.a, own.b, own.c, own.d, own.e, own.f)
+      out.translate((-at * w) / 2, (-at * h) / 2)
+    }
+    out.drawImage(el, 0, 0, w, h)
+  }
+  camera()
+  if (moodShade && !moodShade.hidden) {
+    out.globalAlpha = Number(moodShade.style.opacity || 0)
+    out.fillStyle = '#000'
+    out.fillRect(0, 0, w, h)
+  }
+  out.globalAlpha = 1
+  out.drawImage(canvas, 0, 0, w, h)
+  out.restore()
 }

@@ -1,10 +1,12 @@
 import { TOTAL_LEVELS } from './levels.js'
 import { AUTH_REQUIRED, disableGoogleAutoSelect, googleButton, logout, preloadGoogle, session, setNickname } from './auth.js'
-import { pauseMenu, silentPause, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
+import { pauseMenu, silentPause, replayDialog, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
 import { standing } from './titles.js'
 import { st } from './share-i18n.js'
 import { cardFile, copyText, downloadFile, gameLink, shareText } from './share.js'
+import { Theatre } from './clip.js'
+import { rt } from './replay-i18n.js'
 import { Sounds } from './audio.js'
 import {
   career,
@@ -699,10 +701,10 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
     fixture: testFixture(),
     // Every step starts with the same full pockets, and nobody drops by while he learns.
     ...(practice && { starter, bottles: undefined, bottleTypes: undefined, supports: undefined, streak: 0 }),
+    // Stuck twice on a step: the whole aim line comes on by itself, free.
+    helped: practice && starterLosses[starter] >= 2,
     visit: practice ? undefined : visitFromHash(),
   })
-  // Stuck twice on a step: the whole aim line comes on by itself, free.
-  if (practice && starterLosses[starter] >= 2) game.supportActive = true
   game.feedback = (event) => {
     audio.play(event)
   }
@@ -730,6 +732,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
 
 // Put the game just made or brought back on screen, and set it running unless it starts paused.
 function present(startPaused) {
+  theatre.close()
   paused = startPaused
   drag = null
   currentDialog = null
@@ -1094,6 +1097,31 @@ async function nativeShare(payload) {
     return error?.name === 'AbortError'
   }
 }
+// ---- The replay and its clip ---------------------------------------------------------------------
+const theatre = new Theatre({ audio, lang: () => lang, changed: () => currentDialog === 'replay' && show('replay', true) })
+const theatreView = () => ({
+  state: theatre.state, note: theatre.note, file: theatre.file,
+  canShare: !!theatre.file && !!navigator.canShare?.({ files: [theatre.file] }),
+})
+function openReplay(record) {
+  if (!game.ended || !game.moment) return
+  show('replay')
+  if (record) theatre.record()
+  else theatre.play()
+}
+async function clipAction(name) {
+  const { file } = theatre
+  if (!file) return
+  const url = gameLink()
+  const dare = rt(lang, game.moment.kind) + ' · ' + rt(lang, 'dare', { url })
+  if (name === 'clip-share') {
+    if (!(await nativeShare({ files: [file], text: dare }))) shareToast(rt(lang, 'failed'))
+  } else if (name === 'clip-file') {
+    downloadFile(file)
+    shareToast(rt(lang, 'saved'))
+  } else shareToast((await copyText(dare)) ? rt(lang, 'copied') : rt(lang, 'copyFailed', { url }))
+}
+
 async function shareAction(name) {
   if (!proposal) return
   const url = gameLink()
@@ -1179,9 +1207,10 @@ function show(mode, keep = false) {
   const editingName = !!oldName && document.activeElement === oldName
   const selection = editingName ? [oldName.selectionStart, oldName.selectionEnd] : null
   const focused = keep ? document.activeElement?.closest?.('#panel [data-action]')?.dataset.action : null
+  if (mode !== 'replay') theatre.close()
   paused = true
   drag = null
-  game.interruptStream()
+  game.halt()
   stop()
   audio.ambientWeather('calm', 0)
   currentDialog = mode
@@ -1197,12 +1226,14 @@ function show(mode, keep = false) {
       guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
       confirmNew: newRunArmed,
     }),
+    replay: () => replayDialog(lang, { ...theatreView(), kind: game.moment.kind }),
     publish: () => publishDialog(proposal, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
   }
   const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
   modal.dataset.mode = mode
+  if (mode === 'replay') theatre.show(game, $('clip'))
   if (!modal.open) modal.showModal()
   syncModalClasses()
   const slot = $('panel').querySelector('.pause-lang')
@@ -1308,6 +1339,28 @@ function action(name) {
       break
     case 'leave-silent':
       leaveSilent()
+      break
+    case 'replay':
+    case 'clip':
+      openReplay(name === 'clip')
+      break
+    case 'replay-again':
+      theatre.play()
+      break
+    case 'clip-save':
+      theatre.record()
+      break
+    case 'replay-stop':
+      theatre.halt()
+      theatre.move('ended')
+      break
+    case 'replay-close':
+      show('result')
+      break
+    case 'clip-share':
+    case 'clip-file':
+    case 'clip-dare':
+      clipAction(name)
       break
     case 'skip-starter':
       leaveStarter()
@@ -1504,7 +1557,7 @@ const sceneTrigger = (id) => 'scene' + id
 function releaseScene(e) {
   if (trigger === sceneTrigger(e.pointerId)) {
     // A lifted finger ends the burst as usual; a touch taken away stops the water at once.
-    if (e.type !== 'pointerup') game.interruptStream()
+    if (e.type !== 'pointerup') game.halt()
     stop()
   }
   if (touches.delete(e.pointerId)) {
@@ -1524,7 +1577,7 @@ scene.onpointerdown = (e) => {
       scene.setPointerCapture(e.pointerId)
       pinched = true
       if (drag && trigger === sceneTrigger(drag.id)) {
-        game.interruptStream() // a pinch is not a shot
+        game.halt() // a pinch is not a shot
         stop()
       }
       if (drag && touches.has(drag.id)) {
@@ -1547,7 +1600,7 @@ scene.oncontextmenu = (e) => e.preventDefault()
 // A turned phone or a resized window moves everything under the finger: stop the water.
 window.addEventListener('resize', () => {
   if (!game?.silent || trigger === null) return
-  game.interruptStream()
+  game.halt()
   stop()
   drag = null
 })
@@ -1659,12 +1712,13 @@ document.addEventListener('keyup', (e) => {
 function loseFocus() {
   if (!game) return
   if (!paused && (game.firing || game.drops.length || game.spray.length || game.level.move || game.level.timeLimit || game.mop)) show('pause')
-  game.interruptStream()
+  game.halt()
   stop()
   drag = null
   resetTouches()
 }
 window.addEventListener('blur', loseFocus)
+document.addEventListener('visibilitychange', () => document.hidden && theatre.hidden())
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) loseFocus()
   else {
@@ -1905,7 +1959,7 @@ function showAccountGate(mode, error = false) {
   accountGate.dataset.mode = mode
   paused = true
   stop()
-  game?.interruptStream()
+  game?.halt()
   audio.ambientWeather('calm', 0)
   const closeX = '<button type="button" class="stepped tool" data-auth="cancel" aria-label="' + t(lang, 'close') + '">' + icon('close') + '</button>'
   const langSlot = '<div class="gate-lang"></div>'

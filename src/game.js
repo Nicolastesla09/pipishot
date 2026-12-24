@@ -5,6 +5,7 @@ import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopPlan, m
 import { bodyCollider, stepPose } from './rig.js'
 import { starterLevel, COACH_SECONDS } from './starter.js'
 import { SILENT, NINJA, silentLevel, zoneOf, addNoise, calmDown, outcomeOf, seeded } from './silent.js'
+import { momentOf, better } from './moments.js'
 import { spill, stepLiquid, readPuddles } from './liquid.js'
 import { levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
@@ -40,14 +41,24 @@ export { MAX_ITEMS }
 export class Game {
   constructor(index, motion = true, toilet = null, opts = {}) {
     this.index = index
+    // Everything a replay needs: how the stage was made, each input by step, each line that was said.
+    const { rand, lineRand, tape, luck, ...setup } = opts
+    this.luck = tape ? tape.luck : luck ?? Math.floor(Math.random() * 0x7fffffff)
+    this.replayed = tape || null
+    this.lineAt = 0
+    this.steps = 0
+    this.tape = tape || { index, motion, toilet, setup: structuredClone(setup), luck: this.luck, inputs: [], lines: [] }
+    this.moment = null
+    this.lastLanding = null
     // 3 AM: a fixed room, toilet and physique, and nothing taken from the career.
     const silent = !!opts.silent
     if (silent) {
       toilet = 'classic'
       // Empty pockets: a refill would undo the tank and noise rules, and none of the run's are spent.
       opts = { lang: opts.lang, rand: opts.rand, lineRand: opts.lineRand, bottles: 0, supports: 0 }
+      this.luck = SILENT.seed
     }
-    this.silent = silent ? { noise: 0, peak: 0, points: 0, met: false, lit: false, outcome: '', over: 0 } : undefined
+    this.silent = silent ? { noise: 0, peak: 0, points: 0, met: false, lit: false, outcome: '', over: 0, at: 0 } : undefined
     this.seed = silent ? SILENT.seed : opts.seed || 0
     this.lang = normalizeLang(opts.lang)
     this.rankPoints = opts.points || 0
@@ -140,7 +151,11 @@ export class Game {
     this.fx = []
     this.cooldown = 0
     this.feedback = () => {}
-    this.rand = typeof opts.rand === 'function' ? opts.rand : silent ? seeded(SILENT.seed) : Math.random
+    // Three separate sources, so that decoration can never move an outcome: what a drop at the lip
+    // does, where an anti-probe jump goes, and how things look.
+    this.rand = typeof opts.rand === 'function' ? opts.rand : seeded(this.luck)
+    this.fate = silent ? this.rand : seeded(this.luck ^ 0x2545f491)
+    this.decor = seeded(this.luck ^ 0x5bd1e995)
     this.lineRand = typeof opts.lineRand === 'function' ? opts.lineRand : Math.random
     this.streak = opts.streak || 0
     this.endKind = ''
@@ -161,7 +176,40 @@ export class Game {
     this.soClose = null // the marker at the drain hole after a near miss
     this.asking = false
     this.mop = null
+    if (opts.helped) this.supportActive = true
+    this.sampled = [this.angle, this.power, this.aspect, this.level.scale]
     if (opts.mop) this.startMop(opts.mop.done || 0, opts.mop.puddles, opts.mop.scale)
+  }
+  // ---- The tape ------------------------------------------------------------------------------------
+  // Inputs are written down against the step they came before. A replayed game writes nothing.
+  note(code, ...args) {
+    if (this.replayed || this.ended) return
+    this.sample()
+    this.tape.inputs.push([this.steps, code, ...args])
+  }
+  // The dials and the shape of the screen may be set at any time: they are read as each step begins.
+  sample() {
+    const [angle, power, aspect, scale] = this.sampled
+    if (this.angle !== angle || this.power !== power) this.tape.inputs.push([this.steps, 'a', this.angle, this.power])
+    if (this.aspect !== aspect || this.level.scale !== scale) this.tape.inputs.push([this.steps, 'v', this.aspect, this.level.scale])
+    else if (this.angle === angle && this.power === power) return
+    this.sampled = [this.angle, this.power, this.aspect, this.level.scale]
+  }
+  // A line is chosen once. A replay reads it back, and leaves the memory of what was said alone.
+  choose(pick) {
+    if (this.replayed) return this.replayed.lines[this.lineAt++]
+    const line = pick()
+    this.tape.lines.push(line)
+    return line
+  }
+  // The one thing worth seeing again.
+  spot(kind, at, weight = 0) {
+    this.moment = better(this.moment, momentOf(kind, this.steps, at, weight))
+  }
+  // The stream cut off from outside: a second finger, a lost window, a menu.
+  halt() {
+    this.note('x')
+    this.interruptStream()
   }
   // Splashed drops in the air, wet streaks on the wall and, for a fixture, where the water has gone.
   resetSplash() {
@@ -245,7 +293,7 @@ export class Game {
     }
     if (this.talking && !(priority >= 4 && priority > this.speech.priority)) return false
     if (priority < 3 && this.speech.text && this.talk < this.speech.until + 1.5) return false
-    const text = pickChatter(category, this.lang, this.lineRand)
+    const text = this.choose(() => pickChatter(category, this.lang, this.lineRand))
     if (!text) return false
     duration = Math.max(duration, readTime(text, this.lang))
     if (priority < 4 && !greet && this.level.boss && !this.mop && nextAsk(this.level.boss, this.time) - this.time < duration) return false
@@ -256,7 +304,7 @@ export class Game {
   }
   // His question, goodbye or idead.
   asks(kind, category, least = 0) {
-    const text = pickChatter(category, this.lang, this.lineRand)
+    const text = this.choose(() => pickChatter(category, this.lang, this.lineRand))
     const length = Math.max(least, readTime(text, this.lang))
     this.ask = { kind, text, started: this.talk, until: this.talk + length }
   }
@@ -274,7 +322,7 @@ export class Game {
     if (this.visit?.index !== v.index) {
       // Mr. Idead brings the family on his second visit, or every other time he drops by.
       const family = idead && (this.forceFamily ?? (v.index > 0 ||
-        (visitSchedule(boss).length === 1 && pickFamilyTurn(this.lineRand))))
+        (visitSchedule(boss).length === 1 && this.choose(() => pickFamilyTurn(this.lineRand)))))
       this.visit = { index: v.index, family, asked: false, parted: false, left: false, line: 0 }
       this.feedback('door')
       // The stickman says who it is, while he walks in.
@@ -288,7 +336,7 @@ export class Game {
       this.speech.until = Math.min(this.speech.until, this.talk)
       if (it) {
         // He stares first. The bubble then grows a line at a time.
-        this.ask = { kind: 'ask', text: '...', lines: pickItSet(v.index === 0, this.lang, this.lineRand), shown: 0,
+        this.ask = { kind: 'ask', text: '...', lines: this.choose(() => pickItSet(v.index === 0, this.lang, this.lineRand)), shown: 0,
           started: this.talk, until: this.talk + 30 }
       } else {
         const category = this.visit.family ? 'ideadFamily'
@@ -378,6 +426,7 @@ export class Game {
   mopPress() {
     const m = this.mop
     if (!this.mopReady) return false
+    this.note('m')
     m.cleaning = true
     m.t = 0
     this.feedback('mop')
@@ -385,6 +434,7 @@ export class Game {
   }
   endMop() {
     if (!this.mop?.complete) return
+    this.note('e')
     this.ticks = 0
     this.mop = null
     this.wetSpots = []
@@ -467,6 +517,7 @@ export class Game {
     )
   }
   setLang(lang) {
+    this.note('l', normalizeLang(lang))
     this.lang = normalizeLang(lang)
     this.level.name = roomName(this.level.room, this.lang)
     this.evolution = characterLevel(this.rankPoints, this.lang)
@@ -475,7 +526,7 @@ export class Game {
   // conveyed by emotes and expressions, never by text bubbles.
   endSpeech(category) {
     this.endKind = category
-    this.endQuote = pickSpeech(category, this.lang, this.lineRand)
+    this.endQuote = this.choose(() => pickSpeech(category, this.lang, this.lineRand))
     this.ask = this.later = null
     this.wantAsk = false
     this.speech = { text: this.endQuote, until: this.talk + Math.max(6, readTime(this.endQuote, this.lang)), priority: 5, started: this.talk }
@@ -497,6 +548,7 @@ export class Game {
   }
   useSupport() {
     if (this.silent?.outcome || this.mop || this.timeUp || this.cleared || this.supports <= 0 || this.supportActive || this.ended || this.spent >= TANK) return false
+    this.note('s')
     this.supports--
     this.supportActive = true
     this.supportFired = false
@@ -520,6 +572,7 @@ export class Game {
       this.spent >= TANK
     )
       return false
+    this.note('d')
     const d = this.drinkInfo
     this.spent = Math.max(0, this.spent - (d.waterRefill || WATER_BOOST))
     this.bottleTypes.shift()
@@ -539,8 +592,7 @@ export class Game {
     if (this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
     this.shifts++
     this.probed = true
-    // At 3 AM the draught and the nudge must replay: they come from the seeded generator.
-    const roll = this.silent ? this.rand : Math.random
+    const roll = this.fate
     const wDir = roll() < 0.5 ? -1 : 1
     const air = this.level.reality || this.silent ? 0.3 : 1 // indoor air in m/s, and a smaller room
     const wDelta = (1.0 + roll() * 1.0) * air
@@ -598,6 +650,7 @@ export class Game {
     }
   }
   tap(on) {
+    if (on || this.firing) this.note('t', on ? 1 : 0)
     if (this.cleared || this.ended || this.mop || (on && (this.silent?.outcome || this.silent?.met))) {
       this.firing = false
       this.releasing = false
@@ -676,25 +729,25 @@ export class Game {
     if (!this.motion) return
     const sparks = ['#eafcff', '#bfe9f4', '#ffffff', '#9fd6e8']
     for (let i = 0; i < 4; i++) {
-      const a = Math.atan2(hit.ny, hit.nx) + (Math.random() - 0.5) * 1.4
-      const v = 1.6 + Math.random() * 2.2
+      const a = Math.atan2(hit.ny, hit.nx) + (this.decor() - 0.5) * 1.4
+      const v = 1.6 + this.decor() * 2.2
       this.fx.push({
         x: d.x,
         y: d.y,
         vx: Math.cos(a) * v,
         vy: Math.sin(a) * v,
         color: sparks[i % sparks.length],
-        life: 0.22 + Math.random() * 0.2,
+        life: 0.22 + this.decor() * 0.2,
         surface: 0,
-        size: 1.2 + Math.random() * 1.1,
+        size: 1.2 + this.decor() * 1.1,
       })
     }
   }
   celebrate(d) {
     const confetti = ['#f2f4f7', '#d9b44a', '#a8b4c0', '#e6cf8b']
     for (let i = 0; i < 24; i++) {
-      const a = Math.random() * Math.PI,
-        v = 2 + Math.random() * 2
+      const a = this.decor() * Math.PI,
+        v = 2 + this.decor() * 2
       this.fx.push({
         x: d.x,
         y: d.y,
@@ -702,8 +755,8 @@ export class Game {
         vy: 1.3 + Math.sin(a) * v,
         confetti: true,
         color: confetti[i % confetti.length],
-        life: 0.5 + Math.random() * 0.42,
-        size: 1.2 + Math.random() * 0.9,
+        life: 0.5 + this.decor() * 0.42,
+        size: 1.2 + this.decor() * 0.9,
       })
     }
   }
@@ -729,12 +782,12 @@ export class Game {
       this.fx.push({
         x: d.x + side * 0.03,
         y: d.y + 0.01,
-        vx: side * (0.35 + Math.random() * 0.7),
-        vy: (0.7 + Math.random() * 0.9) * (this.level.fixture ? 1.7 : 1), // up out of a pot
+        vx: side * (0.35 + this.decor() * 0.7),
+        vy: (0.7 + this.decor() * 0.9) * (this.level.fixture ? 1.7 : 1), // up out of a pot
         color: i < 4 ? '#ffe27a' : '#fffbe0',
-        life: 0.16 + Math.random() * 0.14,
+        life: 0.16 + this.decor() * 0.14,
         surface: d.y - 0.03,
-        size: 0.8 + Math.random() * 0.7,
+        size: 0.8 + this.decor() * 0.7,
       })
     }
   }
@@ -745,16 +798,16 @@ export class Game {
     const run = dimsOf(this.level).porcelain[hit.run]
     addFilm(this.films, run, hit.seg, hit.u, arcNear(run, [0, 0]), d.vol ?? 1, mat)
     if (this.fx.length > MAX_FX) return
-    for (const s of impact(d.vx, d.vy, hit.nx, hit.ny, mat, Math.random).drops)
+    for (const s of impact(d.vx, d.vy, hit.nx, hit.ny, mat, this.decor).drops)
       this.fx.push({
         x: d.x + hit.nx * 0.01,
         y: d.y + hit.ny * 0.01,
         vx: s.vx * 0.6,
         vy: s.vy * 0.6,
         color: '#ffe57a',
-        life: 0.14 + Math.random() * 0.14,
+        life: 0.14 + this.decor() * 0.14,
         surface: 0,
-        size: 0.6 + Math.random() * 0.5,
+        size: 0.6 + this.decor() * 0.5,
       })
   }
   // A 3 AM parcel lands once: it makes its noise and, inside the bowl, counts its volume once.
@@ -782,12 +835,15 @@ export class Game {
       }
       if (!s.lit && s.noise >= SILENT.light) {
         s.lit = true
+        this.spot('light', d)
         this.feedback('lid')
       }
       if (this.rating >= 1) s.met = true
       if (s.met || s.noise >= SILENT.alarm) this.interruptStream()
       if (s.noise >= SILENT.alarm) this.silentEnd('alarm')
+      else if (hit.type === 'self') this.spot('friendly', d)
     }
+    this.lastLanding = { x: d.x, y: d.y }
     if (zone === 'water') this.crown(d)
     else if (zone !== 'porcelain') spill(this, d, hit)
     if (this.time - (this.lastSplash || 0) > 0.09) {
@@ -797,18 +853,29 @@ export class Game {
     if (!this.motion) return
     const loud = zone === 'porcelain' ? 1 : 4
     for (let i = 0; i < loud; i++)
-      this.fx.push({ x: d.x, y: d.y + 0.01, vx: (Math.random() - 0.5) * (0.3 + loud * 0.4),
-        vy: 0.3 + Math.random() * loud * 0.45, color: zone === 'porcelain' ? '#fff2a8' : zone === 'water' ? '#b9f5ff' : '#ffd95e',
-        life: 0.14 + Math.random() * 0.16, surface: 0, size: 0.6 + Math.random() * 0.8 })
+      this.fx.push({ x: d.x, y: d.y + 0.01, vx: (this.decor() - 0.5) * (0.3 + loud * 0.4),
+        vy: 0.3 + this.decor() * loud * 0.45, color: zone === 'porcelain' ? '#fff2a8' : zone === 'water' ? '#b9f5ff' : '#ffd95e',
+        life: 0.14 + this.decor() * 0.16, surface: 0, size: 0.6 + this.decor() * 0.8 })
   }
   silentEnd(outcome) {
     const s = this.silent
     if (s.outcome) return
     s.outcome = outcome
+    s.at = this.steps
     this.interruptStream()
     this.cleared = outcome === 'win'
     this.endMood = outcome === 'win' ? 'relieved' : outcome === 'alarm' ? 'shocked' : 'embarrassed'
-    if (outcome === 'alarm') this.feedback('door')
+    if (outcome === 'alarm') {
+      this.spot('house')
+      this.feedback('door')
+    } else if (outcome === 'win') this.spot('ninja', this.lastLanding)
+    else this.spotLoss()
+  }
+  // One unit short is said only when it is true: whole units, and one more would have done it.
+  spotLoss() {
+    const whole = !this.level.reality && !this.level.fixture && Number.isInteger(this.hits)
+    const close = whole && stars(this.hits, this.level.goals) < 1 && stars(this.hits + 1, this.level.goals) >= 1
+    this.spot(close ? 'oneDrop' : 'short', this.lastLanding)
   }
   // The end of a 3 AM step: who has won, and how long the room is left on show afterwards.
   stepSilent() {
@@ -843,6 +910,7 @@ export class Game {
       this.say('leak', { priority: 2, cool: 6 })
     }
     const wet = hit.type === 'water'
+    if (!d.sec) this.lastLanding = { x: d.x, y: d.y }
     const isToiletSolid = hit.type === 'rim' || hit.type === 'lid' || hit.type === 'base'
     const mat = isToiletSolid ? toiletMaterial(this.level.urinal ? 'classic' : this.toilet) : null
     if (wet) {
@@ -860,6 +928,7 @@ export class Game {
       if ((d.bounces || 0) >= 1) {
         this.scoredBankHits += d.vol ?? 1
         this.maxBouncesScored = Math.max(this.maxBouncesScored, d.bounces)
+        this.spot('professor', d, d.bounces)
         if (!this.trickPop || this.time - this.trickPop.started > 0.5) {
           const label = d.bounces >= 2 ? t(this.lang, 'popBankN', { n: d.bounces }) : t(this.lang, 'popBank')
           this.trickPop = { text: label, x: d.x, y: d.y + 0.36, started: this.time, until: this.time + 1.0 }
@@ -884,7 +953,8 @@ export class Game {
           this.bankHits > 0 ||
           (this.bursts <= 1 && this.wetSpots.length <= 2) ||
           this.time - (this.began || 0) < 4.5
-        this.endMood = pickMood(true)
+        this.endMood = this.choose(() => pickMood(true))
+        this.spot('clean', d)
         this.endSpeech(this.winKind)
         if (this.motion) this.celebrate(d)
       }
@@ -903,6 +973,7 @@ export class Game {
         this.reaction = Math.max(this.reaction, 1.05)
       }
       this.selfHits++
+      this.spot('friendly', d, d.bounces || 0)
       // A wet patch stays on his clothes (or in his hair) for the rest of the stage.
       if (this.selfStains.filter((z) => z === hit.zone).length < 4) this.selfStains.push(hit.zone)
       this.taunt('tauntSelf')
@@ -946,24 +1017,24 @@ export class Game {
         this.fx.push({
           x: d.x,
           y: d.y + 0.015,
-          vx: inDir * (0.55 + Math.random() * 0.95),
-          vy: 0.75 + Math.random() * 1.15,
+          vx: inDir * (0.55 + this.decor() * 0.95),
+          vy: 0.75 + this.decor() * 1.15,
           color: i < 2 ? '#ffd95e' : '#9eeeff',
-          life: 0.22 + Math.random() * 0.16,
+          life: 0.22 + this.decor() * 0.16,
           surface: d.y - 0.06,
-          size: 1.0 + Math.random() * 0.9,
+          size: 1.0 + this.decor() * 0.9,
         })
       }
       for (let i = 0; i < 2; i++) {
         this.fx.push({
           x: d.x,
           y: d.y + 0.01,
-          vx: -inDir * (0.45 + Math.random() * 0.85),
-          vy: 0.65 + Math.random() * 0.9,
+          vx: -inDir * (0.45 + this.decor() * 0.85),
+          vy: 0.65 + this.decor() * 0.9,
           color: '#ffe899',
-          life: 0.18 + Math.random() * 0.14,
+          life: 0.18 + this.decor() * 0.14,
           surface: 0,
-          size: 0.75 + Math.random() * 0.6,
+          size: 0.75 + this.decor() * 0.6,
         })
       }
     } else if (hit.type === 'rim' && hit.ny > 0.35 && !this.level.fixture) {
@@ -975,12 +1046,12 @@ export class Game {
           this.fx.push({
             x: d.x,
             y: d.y + 0.015,
-            vx: inDir * (0.45 + Math.random() * 0.75),
-            vy: 0.55 + Math.random() * 0.85,
+            vx: inDir * (0.45 + this.decor() * 0.75),
+            vy: 0.55 + this.decor() * 0.85,
             color: '#ffe57a',
-            life: 0.2 + Math.random() * 0.14,
+            life: 0.2 + this.decor() * 0.14,
             surface: d.y - 0.08,
-            size: 0.8 + Math.random() * 0.6,
+            size: 0.8 + this.decor() * 0.6,
           })
         }
       }
@@ -988,22 +1059,22 @@ export class Game {
     // Tangential momentum survives contact; material properties drive realistic bounce spread.
     const dot = d.vx * hit.nx + d.vy * hit.ny
     for (let i = 0; i < count; i++) {
-      const impulse = dot * (0.1 + rest * 0.34 + Math.random() * 0.2)
-      const spreadX = (Math.random() - 0.5) * (1.8 + scatter * Math.max(1.1, speed * 0.48))
+      const impulse = dot * (0.1 + rest * 0.34 + this.decor() * 0.2)
+      const spreadX = (this.decor() - 0.5) * (1.8 + scatter * Math.max(1.1, speed * 0.48))
       const vx = (d.vx - dot * hit.nx) * (0.16 + rest * 0.22) - impulse * hit.nx + spreadX
       const vy =
         (d.vy - dot * hit.ny) * (0.12 + rest * 0.18) -
         impulse * hit.ny +
-        Math.random() * (0.85 + rest * 0.95)
+        this.decor() * (0.85 + rest * 0.95)
       this.fx.push({
         x: d.x,
         y: d.y,
         vx,
         vy,
         color: colors[i % colors.length],
-        life: 0.18 + Math.random() * (0.22 + rest * 0.14),
+        life: 0.18 + this.decor() * (0.22 + rest * 0.14),
         surface: hit.ny ? d.y : 0,
-        size: Math.random() * 1.4 + 0.6,
+        size: this.decor() * 1.4 + 0.6,
       })
     }
   }
@@ -1042,6 +1113,7 @@ export class Game {
       this.pestOut = pOut
     }
     if (this.shotBlock && this.firing) {
+      if (this.bossState?.looking) this.spot('review')
       this.interruptStream()
       this.denyShot()
     }
@@ -1105,6 +1177,8 @@ export class Game {
   }
   step() {
     if (this.ended) return
+    if (!this.replayed) this.sample()
+    this.steps++
     this.reaction = Math.max(0, this.reaction - STEP)
     this.drinkAnim = Math.max(0, this.drinkAnim - STEP)
     stepPose(this, STEP)
@@ -1159,7 +1233,8 @@ export class Game {
       }
     } else if ((this.spent === TANK || this.timeUp) && !this.drops.length && !this.spray.length) {
       if (!this.endMood) {
-        this.endMood = pickMood(false)
+        this.endMood = this.choose(() => pickMood(false))
+        this.spotLoss()
         this.endSpeech(this.loseKind)
       }
       this.settle = (this.settle || 0) + STEP

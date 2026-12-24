@@ -1,6 +1,9 @@
 import { STEP, G, RIM, targetX, clamp, weatherOf, dimsOf } from './physics.js'
 import { impact, toiletSurface } from './fixtures.js'
 
+// Looks only, from the game's own source for decoration, so a replay shows the same puddles.
+const decor = (g) => (g.decor || Math.random)()
+
 // Secondary water has its own life cycle. It can transfer volume into a
 // puddle but can never be counted a second time by the scoring system.
 function pool(g, d) {
@@ -79,10 +82,10 @@ export function spill(g, d, hit, mat = null) {
       const baseAngle = Math.atan2(ry, rx)
       const count = Math.max(1, Math.min(bounceCount, Math.round((speed / 3.4) * (1 - absorb) * bounceCount)))
       // The way they leave follows the same impact as on the fixtures (looks only).
-      const flung = impact(d.vx, d.vy, nx, ny, toiletSurface(g.level.toilet), Math.random).drops
+      const flung = impact(d.vx, d.vy, nx, ny, toiletSurface(g.level.toilet), () => decor(g)).drops
       for (let i = 0; i < count; i++) {
-        const randA = (Math.random() - 0.5) * Math.PI * 0.78 * scatter
-        const randS = 0.35 + Math.random() * 0.5
+        const randA = (decor(g) - 0.5) * Math.PI * 0.78 * scatter
+        const randS = 0.35 + decor(g) * 0.5
         const mag = Math.min(4.6, speed * rest * (0.22 + 0.26 * randS))
         const out = flung.length ? flung[i % flung.length] : null
         const ang = out ? Math.atan2(out.vy, out.vx) + randA * 0.5 : baseAngle + randA
@@ -90,9 +93,9 @@ export function spill(g, d, hit, mat = null) {
           x: d.x + nx * 0.025,
           y: Math.max(0.03, d.y + ny * 0.025),
           vx: Math.cos(ang) * mag,
-          vy: Math.abs(Math.sin(ang) * mag) * 0.42 + (0.22 + Math.random() * 0.55) * rest,
-          seed: Math.random(),
-          volume: 0.55 + Math.random() * 0.5,
+          vy: Math.abs(Math.sin(ang) * mag) * 0.42 + (0.22 + decor(g) * 0.55) * rest,
+          seed: decor(g),
+          volume: 0.55 + decor(g) * 0.5,
           age: 0,
           state: 'air',
           trace: [],
@@ -101,7 +104,7 @@ export function spill(g, d, hit, mat = null) {
       // The glaze slide below is shaped for the arcade bowl; a life-size one just scatters.
       if (g.level.reality) return
       // Highly hydrophobic or portal surfaces scatter without leaving a slow glaze bead.
-      if (Math.random() > absorb + 0.55 && speed * rest > 3.6) return
+      if (decor(g) > absorb + 0.55 && speed * rest > 3.6) return
     }
 
     const dx =

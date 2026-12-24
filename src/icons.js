@@ -23,6 +23,7 @@ const shapes = {
   pause:
     '<rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor" stroke="none"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor" stroke="none"/>',
   menu: '<path stroke-width="2.6" d="M4 7h16M4 12h16M4 17h16"/>',
+  save: '<path stroke-width="2.6" d="M12 3.500v11.500M7 10.500l5 5 5-5M4.500 20.500h15"/>',
   again: '<path stroke-width="2.6" d="M4 10a8.2 8.2 0 1 1 .5 6M4 4v6h6"/>',
   globe: '<circle cx="12" cy="12" r="9.3"/><path d="M2.7 12h18.6M12 2.7c-5.6 5.3-5.6 13.3 0 18.6M12 2.7c5.6 5.3 5.6 13.3 0 18.6"/>',
   check: '<path stroke-width="3" d="m4 13 5 5L20 6"/>',

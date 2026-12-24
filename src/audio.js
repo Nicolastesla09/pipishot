@@ -87,6 +87,22 @@ export class Sounds {
       /* Audio is optional. */
     }
   }
+  // The game's own sound as a track for a clip, or null when there is none to hear. Never a microphone.
+  tap() {
+    if (!this.on || !this.output || this.ctx?.state !== 'running') return null
+    try {
+      this.side ||= this.ctx.createMediaStreamDestination()
+      this.output.connect(this.side)
+      return this.side.stream.getAudioTracks()[0] || null
+    } catch {
+      return null
+    }
+  }
+  untap() {
+    try {
+      this.output.disconnect(this.side)
+    } catch {}
+  }
   toggle() {
     this.on = !this.on
     this.unlock()

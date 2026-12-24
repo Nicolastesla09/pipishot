@@ -4717,3 +4717,104 @@ dialog p.silent-how {
 dialog[data-mode='result'] .result.silent-card h2 {
   font-size: clamp(21px, 6.4vw, 30px);
 }
+
+/* ---- Replay and clip ------------------------------------------------------------------------ */
+/* The stage is busy drawing the replay on a set of its own size: only the clip shows it. */
+body.studio #scene,
+body.studio #backdrop,
+body.studio #gloom,
+body.studio #moodshade {
+  visibility: hidden;
+}
+.result-actions .clips {
+  margin-top: 10px;
+}
+.replay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.replay .menu-head {
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  justify-content: space-between;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.replay .menu-head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.replay .menu-head .tool {
+  position: static;
+  width: 40px;
+  height: 40px;
+}
+#clip {
+  display: block;
+  height: min(56vh, 620px);
+  height: min(56dvh, 620px);
+  aspect-ratio: 9 / 16;
+  border-radius: 14px;
+  background: #0e1116;
+  box-shadow: 0 0 0 2px #4b97a0;
+}
+.replay[data-state='recording'] #clip {
+  box-shadow: 0 0 0 3px #ff5a4d;
+}
+.replay-side {
+  width: 100%;
+}
+.replay .share-toast {
+  min-height: 20px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  text-align: center;
+}
+.replay-actions .secondary {
+  margin-top: 12px;
+}
+.replay-actions .secondary button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.replay-actions .secondary svg {
+  width: 18px;
+  height: 18px;
+}
+.replay-actions .big.calm {
+  filter: saturate(0.35);
+}
+.replay-actions .gate-ghost {
+  width: 100%;
+  margin-top: 6px;
+  min-height: 40px;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .replay {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 18px;
+  }
+  .replay .menu-head {
+    grid-column: 2;
+  }
+  #clip {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    height: 76vh;
+    height: 76dvh;
+  }
+}
