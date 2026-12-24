@@ -2,7 +2,7 @@
 
 A physics-based stickman aiming game built with vanilla JavaScript and HTML5 Canvas, packaged into `dist/index.html` with embedded fonts, artwork, and synthesized Web Audio. Twelve rooms, eleven men's rooms and the two layers of each of twelve arcade fixtures are pictures in `dist/scenes/`, fetched only when a stage needs them; without them (offline, or the page saved on its own) painted stand-ins are used.
 
-Defaults to **English**, with instant live switching between **EN / ES** (English, Spanish).
+Seven languages, switched live: English, Spanish, Chinese, Vietnamese, Japanese, Brazilian Portuguese and Indonesian. The first visit follows the browser's language and falls back to English.
 
 ## Features
 
@@ -30,11 +30,24 @@ Defaults to **English**, with instant live switching between **EN / ES** (Englis
 
 Go without waking the house: open `/?mode=3am`, or use the **3 AM** button in the pause menu (and on the sign-in title screen). One fixed room, 30 s, no login and no Starter. Land 58% in the bowl; the glowing porcelain is quiet, water and floor are loud. The hall light comes on at 80 noise and the family at 100. Hold on the play field to fire and drag to aim; the sliders, Fire button and `Space` also work. No bottles or aim supports. It never writes to the campaign, score or rank.
 
+## Other modes
+
+All of them are under **Modes** in the pause menu. They keep to themselves: none of them changes the campaign, its score or its rank. A turn outside the campaign is named by a code, and `/?play=<code>` opens it directly.
+
+- **Daily puzzle** (`/?mode=daily`): one room a day, the same for everybody, changing at 00:00 UTC. Three goes count, the rest is practice. Best score and streak stay in this browser.
+- **Special stages** (`t-boss`, `t-drunk`, `t-trick`, `t-shake`, `t-fan`, `t-slip`, `t-flush`, `t-bell`, `t-sensor`, `t-bidet`, `t-plane`, `t-zero`) and the **gauntlet**: twenty of them on three hearts, a boss every fifth.
+- **Open bar** (`t-free-1` to `t-free-3`): no clock and no score, ten drinks with ten side effects, at most two at work.
+- **Crossing Streams**: two players on one keyboard (WASD and Space against the arrows and Enter) or on the two halves of a touch screen. Three rounds. Streams that meet knock each other away.
+- **Pass the phone**: two people take turns on the same challenge. The second can play against the ghost of the first.
+- **Private room**: two devices play the same challenge at the same moment, invited by link or six-character code. It needs the API and the table of `0003_rooms.sql`. See [Private rooms](#private-rooms).
+- **Challenge maker**: pick room, weather, obstacle, twist, distance, goal and time. The link is only made from a turn that clears the stage, and whoever opens it plays at once. The recipe is in the code (`c-1…`, see `src/custom.js`), and nothing outside its lists is accepted.
+- **Streamer Mode**: hides the lesser controls, the player's own name and room codes, and keeps a corner free for a webcam (left, right or none). Crossing Streams keeps its own full screen without that corner. `V` plays the last turn again at any time, in or out of this mode.
+
 ## Replay, clip and ghost challenge
 
 - **Instant replay**: when a turn had a moment worth seeing (a clean clear, a near miss, a boss who turned round, the house waking up), the result card offers **Replay**: about five seconds with a slow-motion middle. It is played again from the inputs, not filmed, so it shows exactly what happened. It never starts by itself, and with reduced motion on it stays at normal speed.
 - **Save clip**: the same moment as a 720 x 1280 video with sound, MP4 where the browser can record it and WebM elsewhere. A browser that cannot record saves a picture instead. Nothing is uploaded.
-- **Ghost challenge** (3 AM only): **Challenge** on the result card makes a link to that night. Whoever opens it plays the same room and tank against a pale ghost stream and a mark on the noise bar. A win beats a loss; then the lower peak noise, more ninja points and the shorter time decide. If both lose, more in the bowl wins. The link holds only the inputs: no name, account or claimed result, and the receiver's own game works out how the night ended. Links kept on the server last 30 days; if the server does not answer, a longer link that carries the whole night is made instead.
+- **Ghost challenge** (3 AM, the daily puzzle, special stages and built challenges): **Challenge** on the result card makes a link to that turn. Whoever opens it plays the same room and tank against a pale ghost stream. Outside 3 AM the higher score wins. In 3 AM there is a mark on the noise bar too: a win beats a loss; then the lower peak noise, more ninja points and the shorter time decide. If both lose, more in the bowl wins. The link holds only the inputs: no name, account or claimed result, and the receiver's own game works out how the night ended. Links kept on the server last 30 days; if the server does not answer, a longer link that carries the whole night is made instead.
 
 ## How to Play
 
@@ -43,8 +56,8 @@ Go without waking the house: open `/?mode=3am`, or use the **3 AM** button in th
 - **Water & Bottles**: The yellow bar tracks a 200-unit tank. Press B or tap the bottle row to use the highlighted bottle. Excellent clears can award your own drink, orange juice or lavender tea, or aim support. Orange juice adds more water and lavender tea trades some water for steadier aim in changing weather. A run starts with three bottles and carries up to five.
 - **Scoring**: Wait for the last drop to settle. Hit the 1-star goal percentage to advance. Pause (`Esc` / `P`) to view 2- and 3-star targets, active weather effects, toilet skin, vibration toggle, and language selector.
 - **Zoom**: Roll the mouse wheel over the scene, pinch on touch screens, or use the zoom pill or `+` / `-` / `0` (60–150%).
-- **Shortcuts**: `Esc` / `P` pause, `R` retry stage (once per stage, resets streak), `B` drink bottle, `M` toggle sound, `Space` fire.
-- **Language**: Use the **`EN | ES`** pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
+- **Shortcuts**: `Esc` / `P` pause, `R` retry stage (once per stage, resets streak), `B` drink bottle, `M` toggle sound, `V` replay the last turn, `Space` fire.
+- **Language**: Use the language pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
 
 ## Development
 
@@ -83,6 +96,15 @@ CHROME_BIN=/path/to/chromium node tests/replay-browser.cjs     # scenes, clip, f
 CHROME_BIN=/path/to/chromium node tests/challenge-browser.cjs  # duel, trouble, sizes
 ```
 
+The newer modes each have a suite that starts its own server and runs the real API code in memory, so it needs a build but no `npm start`. Screenshots go to `output/playwright/`:
+
+```sh
+npm run build
+node --test tests/daily-browser.cjs      # also: specials, bar, lang, duel, pass, room, custom
+```
+
+`room` uses two separate browser profiles and cuts the connection of one in the middle of a round. `CHROME_BIN` is optional in all suites; without it Playwright's own Chromium is used.
+
 ## Architecture
 
 - `src/physics.js` — 2D ballistic model (`g = 9.81 m/s²`, `1/120 s` fixed step), weather physics (`drag`, `speedScale`, `sway`, `thermal`, `staminaRate`), gusting wind, swept ceramic/wall/bumper collisions, billiards reflections, `predict()`, and `telemetry()`.
@@ -94,6 +116,12 @@ CHROME_BIN=/path/to/chromium node tests/challenge-browser.cjs  # duel, trouble, 
 - `src/clip.js` — shows a replay in its dialog and films it at 9:16.
 - `src/dare.js`, `src/nights.js`, `src/challenge.js` — the challenge format (shared with the Worker), who won, and making and opening links.
 - `worker/challenge.js` — keeps challenges for 30 days.
+- `src/trial.js`, `src/custom.js` — every turn outside the campaign from its code alone: daily puzzles, specials, gauntlet, open bar and built challenges. Raise `TRIAL.version` when a change makes the same inputs end differently.
+- `src/specials.js`, `src/bar.js`, `src/trialart.js` — the rules of the special stages and drinks, and their drawing. `src/daily.js`, `src/progress.js` — what the browser remembers of them.
+- `src/duel.js`, `src/duelart.js`, `src/duelplay.js` — Crossing Streams: a mirror-symmetric engine, its drawing, its screen and keys.
+- `src/pass.js`, `src/duocards.js` — Pass the phone. `src/online.js`, `src/roomcards.js`, `worker/room.js` — private rooms.
+- `src/modes.js`, `src/maker.js`, `src/streamer.js` — the Modes menu, the challenge maker and Streamer Mode.
+- `src/lang/`, `src/lines-*.js`, `src/duo-i18n.js`, `src/trial-i18n.js` — texts by language.
 - `src/liquid.js` — Secondary splash runoff, ceramic adhesion, coalescence, floor bounces, rolling, and puddles (never double-counted for scoring).
 - `src/rig.js` — 2D inverse-kinematics stickman pose, recoil spring, weather shiver/sway, and capsule self-collision zones.
 - `src/runner.js` — Layered stickman renderer with 5 win moods, 5 lose moods, weather expressions, and self-hit reactions.
@@ -108,7 +136,7 @@ CHROME_BIN=/path/to/chromium node tests/challenge-browser.cjs  # duel, trouble, 
 - `src/boss.js` / `src/bossart.js` — boss turn schedule and nerves, and the boss drawn in three outfits; `src/urinal.js` / `src/bossroom.js` — the seven urinals (sizes, what the stream strikes, stage layout) and the painted restroom.
 - `src/dog.js` / `src/dogart.js` — guard-dog schedule (pure function of time), which stages get a dog or a drunk stickman, and the dog drawing.
 - `src/audio.js` — Procedural Web Audio engine (jet, splashes, bounce clack, weather bed, flush sweep, fanfares) and `navigator.vibrate` haptics.
-- `src/i18n.js` — Centralized `en` and `es` translations for UI, rooms, weather, toilets, and skill-rating tiers.
+- `src/i18n.js` — Centralized translations (`en`, `es`, `zh`, and the packs of `src/lang/`) for UI, rooms, weather, toilets, and skill-rating tiers.
 - `src/dialogs.js` — Pause, unlocked-only Stage Picker, local Leaderboard, and Results modals.
 - `src/ranking.js` — Point calculation, character evolutions, skill rating (the only Bronze-to-Legend ladder), career persistence, and legacy save migration.
 - `src/main.js`, `src/icons.js`, `src/index.html`, `src/ui.css` — Input handling, HUD, responsive layout, and live language switching.
@@ -135,8 +163,13 @@ The game works offline; the world rank needs a tiny API in the same Pages projec
    The D1 database keeps its original name, `pipishot`. If it already exists, skip creation and schema setup and bind the existing one, or scores and accounts start empty.
 3. `npx wrangler d1 execute pipishot --remote --file worker/schema.sql`
    Then `npx wrangler d1 execute pipishot --remote --file worker/migrations/0002_challenges.sql`, also on a database that already exists. It only adds the table for ghost challenges; until it is applied, the game makes the longer links that need no server.
+   Then `npx wrangler d1 execute pipishot --remote --file worker/migrations/0003_rooms.sql`, which only adds the table for private rooms. Until it is applied, opening a room says that the server cannot be reached.
 4. `npm run build` then `npx wrangler pages deploy dist --project-name pipishot` (the `functions/` folder is picked up automatically).
    If the project is connected to Git instead, set build command `npm run build`, output `dist`, and bind D1 as `DB` in Pages > Settings > Bindings.
+
+### Private rooms
+
+The project is Pages Functions and D1 only, with no Durable Objects or sockets, so a room is one D1 row that both browsers ask for every 1.6 to 2 seconds. The server says when a round starts and closes and keeps each side's inputs, which can only grow. It keeps no names: seats are random keys stored as digests. Each browser plays both sets of inputs and reaches the same verdict. A player whose connection drops plays on, and his inputs go out with the next answer that gets through; a turn that is not in 80 seconds after the start is lost. A room closes two hours after its last round began.
 
 Players can save an optional nickname on their device and view the global Top 5 without posting.
 The world ranking uses the last score the player explicitly agreed to post. A local best and a
@@ -163,6 +196,7 @@ For local D1, configure a local Wrangler file based on `wrangler.example.jsonc`,
 npx wrangler d1 execute pipishot --local --file worker/schema.sql
 npx wrangler d1 execute pipishot --local --file worker/migrations/0001_accounts.sql
 npx wrangler d1 execute pipishot --local --file worker/migrations/0002_challenges.sql
+npx wrangler d1 execute pipishot --local --file worker/migrations/0003_rooms.sql
 AUTH_REQUIRED=true npm run build
 npx wrangler pages dev dist --binding AUTH_REQUIRED=true --binding APP_ORIGIN=https://localhost:8788 --binding GOOGLE_CLIENT_ID=YOUR_WEB_CLIENT_ID --local-protocol=https
 ```
