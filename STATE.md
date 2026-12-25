@@ -14,7 +14,7 @@ Four new people in the men's room and a slogan for the curly boss, roaches that 
 - [x] In the campaign's men's room the stickman is the size of the office people, about 1.57 m (`ROOM` in `src/rig.js`), drawn and hit alike; the outlet has not moved. Reality Check stages and trials now draw the smaller head their collider already had.
 
 ## Left for the owner
-- Production D1: apply `0002_challenges.sql` and `0003_rooms.sql`. On 2026-12-25 `/api/challenge/<id>` and `/api/room/<id>` answered 500 on the live site while `/api/rank` worked, which is what missing tables look like.
+- [x] Production D1 has `0002_challenges.sql` and `0003_rooms.sql` (2026-12-25): on the live site a challenge was saved and read back, and a room took two players through a round.
 - A privacy page before Google sign-in or a store listing goes public.
 - Real phones and Safari, including installing; a room between two devices.
 
@@ -174,7 +174,7 @@ M1 3 AM Silent Mode, M2 Instant Replay, M3 Save Clip, M4 Ghost Challenge (spec: 
 
 ## Decisions (M2-M4)
 - A challenge holds inputs only; the receiver's game replays them, so a result cannot be claimed. A change to the 3 AM rules or the physics must raise `SILENT.version`, or old links end differently.
-- `?c=<id>` needs D1 table `challenges` (`worker/migrations/0002_challenges.sql`, **not applied to production**). Without it the game makes a `#c=` link that carries the night.
+- `?c=<id>` needs D1 table `challenges` (`worker/migrations/0002_challenges.sql`, applied to production 2026-12-25). Without it the game makes a `#c=` link that carries the night.
 - Looks use `game.decor`, never `rand` or `fate`: an extra draw there would break every tape.
 
 ## Status
