@@ -1,4 +1,22 @@
-# STATE: PipiShot · office cast, slow roaches, installable game
+# STATE: PipiShot · nerves in the men's room, a pause button
+
+## Goal
+Men's-room stages had become too easy: when a boss, Mr. Idead, the IT man or the developers come in, the stickman must shake so that the hole is really hard to hit. And a pause button that looks like one.
+
+## Checklist
+- [x] `level.nerves` (order 4 men's rooms only; 0.7 at the first, 1 after 17 stages): `nerveLevel` and `nerveShot` in `src/boss.js`, up to 2.5 degrees and 22% of launch speed, in waves of 2.4-3 s, dying away 6 s after he has gone. Pure functions of (level, time). The body, knees and face follow them (`src/rig.js`).
+- [x] By person: bosses, Mr. Idead, the IT man and groups 1; colleagues, relatives, the caretaker and the ideas man 0.3; the sleep leader 0.25; the kind manager and the senior colleague 0.
+- [x] The wind no longer shifts on the 3rd and 6th burst on these stages: he is made to stop there anyway.
+- [x] `#hold` beside the menu: a small card with Resume and Menu. `P` opens and closes it, `Esc` still opens the menu.
+
+Measured with a bot that has human-like hands (casual / good / pro, share of stages passed, before then after): frightening visits 29/81/97 then 8/45/74; bosses at the next urinal 15/43/79 then 13/37/67; friendly visits unchanged at 60/92/100.
+
+## Known limits
+- Waiting for the lull of a wave does not pay: the bot that does it passes fewer stages than the one that keeps firing (34 against 45), as the clock runs.
+- Casual hands pass few frightening visits. `NERVES`, `VISITING` and `BESIDE` in `src/boss.js` set the strength.
+- Runs begun on order 4 get the nerves at once; orders 1-3 and trials play as before.
+
+# Earlier: PipiShot · office cast, slow roaches, installable game
 
 ## Goal
 Four new people in the men's room and a slogan for the curly boss, roaches that are slow and real enough to shiver at, and a game that can be installed on a phone.

@@ -360,6 +360,12 @@ function silentResult(game, lang, dare) {
   )
 }
 
+// The pause button's card: stop for a moment, without the whole menu. `note`: what a live room must know.
+export const holdCard = (lang, note) =>
+  '<div class="met hold">' + title('<span>' + t(lang, 'paused') + '</span>') + (note ? '<p class="rules">' + note + '</p>' : '') +
+  button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
+  button('pause', icon('menu') + '<span>' + t(lang, 'menu') + '</span>', 'gate-ghost') + '</div>'
+
 export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, confirmNew = false, view = {}) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)

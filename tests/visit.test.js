@@ -3,9 +3,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { VISIT, CHATTER, readTime } from '../src/character.js'
-import { bossSchedule, visitSchedule, visitClock, visitOf, eavesdrop, bossTremble, roleOf, personOf, VISIT_BLOCK, IT_SILENCE, IT_STEP, CURLY } from '../src/boss.js'
+import { bossSchedule, visitSchedule, visitClock, visitOf, eavesdrop, bossTremble, nerveLevel, nerveShot, HEART, roleOf, personOf, VISIT_BLOCK, IT_SILENCE, IT_STEP, CURLY } from '../src/boss.js'
 import { BOSS_STAGES, RESTROOM_STAGES, levelAt } from '../src/levels.js'
-import { STEP, REAL_M, dimsOf } from '../src/physics.js'
+import { STEP, REAL_M, dimsOf, effectiveShot } from '../src/physics.js'
+import { trialOf, SPECIALS, runCode, RUN_LENGTH, RUN_BOSS } from '../src/trial.js'
+import { starterLevel } from '../src/starter.js'
 import { pose } from '../src/rig.js'
 import { LANGS, t } from '../src/i18n.js'
 
@@ -230,4 +232,67 @@ test('in a men\'s room he is the size of the office people; elsewhere and in tri
   const trial = pose({ ...g, level: { ...g.level, fixed: true } }, 1, false)
   assert.deepEqual([trial.headScale, trial.thick], [0.87, 1])
   assert.ok(trial.hip[1] < -90)
+})
+
+test('nerves tell on the shot only in the men\'s rooms of the current order', () => {
+  for (const index of [...BOSS_STAGES, ...RESTROOM_STAGES]) {
+    const now = levelAt(index, 1, 'en', 4)
+    assert.ok(now.nerves >= 0.7 && now.nerves <= 1)
+    for (const order of [1, 2, 3]) {
+      const old = levelAt(index, 1, 'en', order)
+      if (!old.boss) continue
+      assert.equal(old.nerves, undefined)
+      for (let t = 0; t < 25; t += 0.21)
+        assert.equal(effectiveShot(45, 60, 100, old, t).angle, 45 + bossTremble(old, t))
+    }
+  }
+  assert.equal(levelAt(BOSS_STAGES[0], 1, 'en', 4).nerves, 0.7)
+  assert.equal(levelAt(BOSS_STAGES.at(-1), 1, 'en', 4).nerves, 1)
+  assert.equal(levelAt(0, 1, 'en', 4).nerves, undefined)
+  assert.equal(starterLevel(2).nerves, undefined)
+  for (const code of [...SPECIALS.map((name) => 't-' + name), ...Array.from({ length: RUN_LENGTH / RUN_BOSS }, (_, i) => runCode((i + 1) * RUN_BOSS))])
+    assert.equal(trialOf(code).level.nerves, undefined, code)
+})
+
+test('nerves: calm before the door and with friends, full while he may fire, in waves, then dying away', () => {
+  const g = make({ visit: 6, orderVersion: 4 }, BOSS_STAGES[4])
+  const level = g.level
+  const [first, second] = visitSchedule(level.boss)
+  const seen = (from, to) => {
+    const values = []
+    for (let t = from; t < to; t += STEP) values.push(nerveLevel(level, t))
+    return values
+  }
+  assert.equal(Math.max(...seen(0, first.door)), 0)
+  // He may fire again, and the man is still there: as bad as it gets, with a lull in every wave.
+  const after = seen(first.free, first.free + 3)
+  assert.ok(Math.max(...after) > 0.9 && Math.min(...after) < 0.35, `${Math.min(...after)} ${Math.max(...after)}`)
+  assert.ok(second)
+  // A lone visitor's effect outlasts him, and is gone within HEART seconds.
+  const one = make({ visit: 6, orderVersion: 4 })
+  const [only] = visitSchedule(one.level.boss)
+  assert.ok(Array.from({ length: 300 }, (_, i) => nerveLevel(one.level, only.gone + 0.5 + i * STEP)).some((k) => k > 0.2))
+  assert.equal(nerveLevel(one.level, only.gone + HEART + 0.01), 0)
+  // No step anywhere, and nothing but the level and the clock.
+  let last = 0
+  for (let t = 0; t < level.timeLimit; t += STEP) {
+    const k = nerveLevel(level, t)
+    assert.ok(k >= 0 && k <= 1 && Math.abs(k - last) < 0.06, `${t}: ${last} -> ${k}`)
+    assert.equal(k, nerveLevel({ ...level }, t))
+    assert.deepEqual(nerveShot(level, t), nerveShot({ ...level }, t))
+    last = k
+  }
+  for (const who of [12, 13]) {
+    const friend = make({ visit: who, orderVersion: 4 }, BOSS_STAGES[4])
+    for (let t = 0; t < 25; t += 0.1) assert.equal(nerveLevel(friend.level, t), 0)
+  }
+  // Beside a boss at the next urinal: uneasy, far more as he turns round.
+  const glance = make({ orderVersion: 4 }, BOSS_STAGES[4])
+  const [start, end] = bossSchedule(glance.level.boss)[0]
+  const worst = (from, to) => {
+    let k = 0
+    for (let t = from; t < to; t += STEP) k = Math.max(k, nerveLevel(glance.level, t))
+    return k
+  }
+  assert.ok(worst(end, end + 2) > 2 * worst(0, start - 1.01))
 })

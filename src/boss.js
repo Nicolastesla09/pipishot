@@ -223,3 +223,51 @@ export function bossTremble(level, time) {
   const amplitude = present * (stared ? STARED : 0) + present * (calm + (TREMBLE_WATCHED - calm) * bossTurn(level.boss, time))
   return amplitude * (0.62 * Math.sin(33 * time + p) + 0.38 * Math.sin(53 * time + q))
 }
+
+// Nerves that matter (level.nerves, 0..1 by how far in the stage is; men's rooms of the current order):
+// the stream's angle and speed flutter, so that the drain hole is hard to hit while somebody who
+// frightens him is about. They come in waves, and die away after he has gone.
+export const NERVES = { angle: 2.5, speed: 0.22 } // degrees, and share of launch speed, at the worst
+const BITE = 1.5 // half nerves shake the stream far less than half as much
+const VISITING = 1.25 // somebody right behind him
+const BESIDE = 0.6 // a boss at the next urinal
+export const NERVE_BASE = 0.15 // of his, before he has turned round
+const RISE = 1 // seconds before a turn in which it climbs to the full
+const SETTLE = 2 // and after it, back to the base
+export const HEART = 6 // a visitor has gone: seconds until the heart stops racing
+const MILD = 0.3
+const WEIGHTS = { [IDEAD]: 1, [IT_MAN]: 1, [CARETAKER]: MILD, [IDEAS]: MILD, [SLEEPER]: 0.25, [KIND]: 0, [ELDER]: 0, 4: MILD }
+export const nerveWeight = (boss) => (boss.group ? 1 : WEIGHTS[personOf(boss)] ?? 1)
+function nerveShape(boss, time) {
+  if (boss.kind === 'visit')
+    return Math.max(0, ...visitSchedule(boss).map((v) => time < v.door ? 0
+      : ease(clamp01((time - v.door) / ((v.arrive ?? v.stop) - v.door)) ** 0.6) * ease(clamp01(1 - (time - v.gone) / HEART))))
+  const near = Math.max(0, ...bossSchedule(boss).map(([start, end]) =>
+    ease(clamp01(Math.min((time - start) / RISE + 1, 1 - (time - end) / SETTLE)))))
+  return NERVE_BASE + (1 - NERVE_BASE) * near
+}
+const nerveSeed = (level) => Math.imul((level.tremble | 0) ^ 0x6a09e667, 2654435761) >>> 0
+// 0..1 at `time`, without a step anywhere: rounding must not part predict() from the live clock.
+export function nerveLevel(level, time = 0) {
+  if (!level?.nerves || !level.boss) return 0
+  const boss = level.boss,
+    weight = nerveWeight(boss)
+  if (!weight) return 0
+  const seed = nerveSeed(level)
+  const period = 2.4 + 0.6 * ((seed >>> 16) / 0x10000)
+  const swell = 0.5 + 0.5 * Math.cos((2 * Math.PI * time) / period + ((seed & 0xffff) / 0x10000) * 2 * Math.PI)
+  // A short surge and a long lull.
+  const wave = 0.25 + 0.75 * swell ** 3
+  const grade = level.nerves * Math.min(1, weight * (0.92 + 0.02 * (boss.level || 1))) * (boss.kind === 'visit' ? VISITING : BESIDE)
+  return Math.min(1, grade * nerveShape(boss, time) * wave)
+}
+// What that does to the shot.
+export function nerveShot(level, time = 0) {
+  const k = nerveLevel(level, time) ** BITE
+  if (!k) return { angle: 0, speed: 0 }
+  const p = ((nerveSeed(level) >>> 8) & 0xffff) / 10000
+  return {
+    angle: NERVES.angle * k * (0.65 * Math.sin(12 * time + p) + 0.35 * Math.sin(31 * time + 2 * p)),
+    speed: NERVES.speed * k * (0.65 * Math.sin(10 * time + 3 * p) + 0.35 * Math.sin(27 * time + 5 * p)),
+  }
+}

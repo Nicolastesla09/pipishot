@@ -179,7 +179,7 @@ for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
 // The controls lying over the scene, in canvas pixels: no bubble goes under them. They are read from
 // layout only when the stage resizes or one of them comes, goes or changes size.
 let controls = []
-const controlEls = document.querySelectorAll('#srBadge, #runBadge, .stat.goal, #ranking, #sound, #pause, #lang, #zoom, #env-hud > *')
+const controlEls = document.querySelectorAll('#srBadge, #runBadge, .stat.goal, #ranking, #sound, #hold, #pause, #lang, #zoom, #env-hud > *')
 function measureControls() {
   if (studio) return (controls = [])
   const o = canvas.getBoundingClientRect()

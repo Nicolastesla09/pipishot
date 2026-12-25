@@ -165,7 +165,7 @@ button.held:not(:disabled) {
   --pill-line: 0px;
   --col-gap: 8px;
   --tool-gap: clamp(7px, 0.7vw, 14px);
-  --corner-w: calc(var(--tool) * 3 + var(--tool-gap) * 2);
+  --corner-w: calc(var(--tool) * 4 + var(--tool-gap) * 3);
   --seg-h: 34px;
   --seg-fs: 12.5px;
   --env-top: calc(var(--hud-top) + var(--row-h) + var(--pill-line) + 8px);

@@ -48,6 +48,7 @@ const overlaps = (p) => p.evaluate(() => {
         '#tip',
         '#drink',
         '#sound',
+        '#hold',
         '#pause',
         '#tank',
         '#support',
@@ -2253,6 +2254,83 @@ async function starter(browser) {
   console.log('Starter: three practice steps, nothing counted, loss help, skip and blocked storage OK')
 }
 
+// The pause button: the clock stands still behind its small card, P works it, and the menu is one tap on.
+async function pauseButton(browser) {
+  const p = await load(browser, { viewport: { width: 390, height: 844 } })
+  await p.clock.install()
+  await setSave(p, { seed: 1, sound: false, run: { orderVersion: 4, round: 2, day: DAY } })
+  const clock = () => p.locator('#clock').textContent()
+  const card = p.locator('#panel .hold')
+  const focused = () => p.evaluate(() => document.activeElement?.dataset.action)
+  const stands = async (label) => {
+    const at = await clock()
+    await p.clock.runFor(1500)
+    assert.equal(await clock(), at, label + ' stands still')
+  }
+  const runs = async (label) => {
+    assert.equal(await p.locator('dialog').isVisible(), false, label)
+    const at = await clock()
+    await p.clock.runFor(1500)
+    assert.notEqual(await clock(), at, label + ' runs')
+  }
+  await p.clock.runFor(2000)
+  await p.locator('#hold').click()
+  assert.ok(await card.isVisible())
+  assert.equal(await focused(), 'resume')
+  await stands('paused by the button')
+  await card.locator('[data-action=resume]').click()
+  await runs('resumed')
+  await p.locator('#scene').focus()
+  await p.evaluate(() => document.activeElement.blur())
+  for (const close of ['p', 'Escape', 'Enter', 'Space']) {
+    await p.keyboard.press('p')
+    assert.ok(await card.isVisible(), 'P opens')
+    await stands('paused by P')
+    await p.keyboard.press(close)
+    await runs(close + ' closes')
+    await p.evaluate(() => document.activeElement.blur())
+  }
+  await p.keyboard.press('Escape')
+  assert.equal(await card.count(), 0, 'Esc still opens the menu')
+  assert.ok(await p.locator('#panel .menu-settings').isVisible())
+  await p.keyboard.press('p')
+  await runs('P closes the menu')
+  await p.locator('#hold').click()
+  await card.locator('[data-action=pause]').click()
+  assert.ok(await p.locator('#panel .menu-settings').isVisible(), 'Menu reaches the full menu')
+  // 3 AM has it too.
+  await p.locator('#panel [data-action=silent]').click()
+  await p.clock.runFor(1000)
+  if (!(await p.locator('dialog').isVisible())) {
+    await p.locator('#hold').click()
+    assert.ok(await card.isVisible(), '3 AM')
+    await card.locator('[data-action=resume]').click()
+    assert.equal(await p.locator('dialog').isVisible(), false)
+  }
+  await p.close()
+  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [568, 320], [667, 375], [1280, 720]]) {
+    const page = await load(browser, { viewport: { width, height } })
+    for (const lang of ['en', 'es', 'zh', 'ja', 'pt', 'id']) {
+      await setSave(page, { seed: 1, sound: false, lang, run: { orderVersion: 4, round: 2, day: DAY } })
+      await page.waitForTimeout(150)
+      const label = width + 'x' + height + ' ' + lang
+      assert.deepEqual(await overlaps(page), [], label + ' header')
+      const button = await page.locator('#hold').boundingBox(),
+        menu = await page.locator('#pause').boundingBox()
+      assert.ok(button.width >= Math.min(40, menu.width) && button.height >= Math.min(40, menu.height), label + ' target')
+      assert.ok(button.x + button.width <= menu.x, label + ' left of the menu')
+      await page.locator('#hold').click()
+      assert.ok(await page.locator('dialog').evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && el.scrollHeight <= el.clientHeight + 1
+      }), label + ' card fits')
+      if (lang === 'en') await capture(page, 'pause-' + width + 'x' + height)
+    }
+    await page.close()
+  }
+  console.log('pause button OK')
+}
+
 // Aim support draws its label only once the line reaches the bowl: sweep the aim until it says so.
 async function aimSupport(browser) {
   const p = await load(browser, { viewport: { width: 390, height: 844 } })
@@ -2284,7 +2362,7 @@ async function aimSupport(browser) {
     executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync),
   })
   try {
-    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter, pauseButton }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

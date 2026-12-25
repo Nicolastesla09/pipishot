@@ -1,7 +1,7 @@
 import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } from './physics.js'
 
 import { mopPose } from './mop.js'
-import { bossTurn, eavesdrop, visitSchedule, personOf, supportive } from './boss.js'
+import { bossTurn, nerveLevel, eavesdrop, visitSchedule, personOf, supportive } from './boss.js'
 import { activeBrews } from './bar.js'
 import { acting, eventAt, staggerState, urge } from './specials.js'
 import { ghostAlpha, isHaunted } from './hazards.js'
@@ -78,11 +78,16 @@ export function pose(g, t, motion = g.motion) {
   // Haunted restroom: he is frightened all the time, and far more while she looks out.
   const eye = g.level.ghost && !g.mop ? ghostAlpha(g.level.ghost, t) : 0
   const spook = isHaunted(g.level) && !g.mop ? 0.35 + 0.65 * eye : 0
+  // Where the nerves tell on the shot, what is seen is what the stream does: it swells and eases with them.
+  const racing = g.level.nerves && scared ? nerveLevel(g.level, t) : 0
+  const tense = !scared || !motion ? 0
+    : g.level.nerves ? 0.3 * !alone + 4.2 * racing ** 1.5
+    : alone ? 0 : 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0)
   const shake =
-    (scared && !alone && motion ? 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0) : 0) +
+    tense +
     (spook && motion ? (g.firing ? 1.6 : 0.8) + 2.6 * eye : 0)
   // Knocking knees: they swing against each other over planted feet.
-  const knock = spook && motion ? 2.6 * spook * Math.sin(t * 31) : 0
+  const knock = motion ? (2.6 * spook + 3 * racing ** 2) * Math.sin(t * 31) : 0
   const tremor = shake * (0.65 * Math.sin(t * 39) + 0.35 * Math.sin(t * 67))
   const breath = motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const body = bodyOf(g.level)
@@ -179,7 +184,7 @@ export function pose(g, t, motion = g.motion) {
   else if (urge(g.level) >= 2) mood = 'strained'
   else if (g.silent && !g.silent.outcome && (g.silent.lit || !g.firing)) mood = g.silent.lit ? 'shocked' : 'holding'
   else if (holding) mood = 'holding'
-  else if (g.bossState?.looking || g.pestBlocked || eye > 0.5) mood = 'shocked'
+  else if (g.bossState?.looking || g.pestBlocked || eye > 0.5 || racing > 0.65) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
   // No joke face while the haunted room has him.
   else if (spook) mood = 'nervous'
@@ -187,7 +192,7 @@ export function pose(g, t, motion = g.motion) {
   else if (brews.includes('ice')) mood = 'shivering'
   else if (brews.includes('chilli')) mood = 'sweating'
   else if (brews.includes('energy')) mood = 'super_saiyan'
-  else if (scared) mood = 'nervous'
+  else if (g.level.nerves ? racing > 0.3 : scared) mood = 'nervous'
   else if (g.firing) mood = g.stamina < 30 ? 'strained' : g.power >= 95 ? 'super_saiyan' : 'firing'
   else if (g.angle < -25 || g.angle > 115) mood = 'side_eye'
   else if (drunk) mood = 'drunk'

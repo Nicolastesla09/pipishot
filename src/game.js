@@ -664,8 +664,9 @@ export class Game {
   triggerAntiProbe() {
     // Probing the aim with many short bursts is punished, but sparingly: the crosswind and the bowl
     // jump only on the 3rd and 6th burst (at most MAX_SHIFTS per stage), and by a smaller amount.
-    // A trial keeps still: every drop already costs score there.
-    if (this.trial || this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
+    // A trial keeps still: every drop already costs score there. Where the nerves come in waves,
+    // stopping and starting is how it is played.
+    if (this.trial || this.level.nerves || this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
     this.shifts++
     this.probed = true
     const roll = this.fate

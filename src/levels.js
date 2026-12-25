@@ -136,6 +136,7 @@ export const BOSS_STAGES = [2, 7, 13, 19, 25, 31, 37]
 export const RESTROOM_STAGES = [4, 10, 16, 22, 28, 34, 40]
 const BOSS_VARIANTS = 3
 export const MAX_BOSS_LEVEL = 5
+const NERVES_FULL = 17 // stages after the first men's room until the nerves are at full strength
 
 // Compact builders for obstacle entries (the output is the plain data documented above).
 const ceil = (y = 4.15, x1 = 4.6, x2 = 11.1, bounce = 0.85) => ({ kind: 'ceiling', x1, y1: y, x2, y2: y, bounce })
@@ -1223,6 +1224,8 @@ function arcadeLevel(index, seed, lang, orderVersion) {
   if (level.boss) {
     level.boss = { ...level.boss }
     level.timeLimit = BOSS_TIME_LIMIT
+    // Current order: the nerves tell on the shot, gentlest in a career's first men's rooms.
+    if (orderVersion === GROUPS_ORDER) level.nerves = 0.7 + 0.3 * Math.min(1, (index - BOSS_STAGES[0]) / NERVES_FULL)
     return level
   }
   // Orders 1–3 are archived runs. Resolve the current deal before difficulty, HUD and physics.

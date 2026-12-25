@@ -1,6 +1,6 @@
 import { TOTAL_LEVELS } from './levels.js'
 import { AUTH_REQUIRED, disableGoogleAutoSelect, googleButton, logout, preloadGoogle, session, setNickname } from './auth.js'
-import { pauseMenu, silentPause, replayDialog, metDialog, dareDialog, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
+import { pauseMenu, holdCard, silentPause, replayDialog, metDialog, dareDialog, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
 import { standing } from './titles.js'
 import { st } from './share-i18n.js'
@@ -204,6 +204,8 @@ function applyLangUI() {
   $('ranking').setAttribute('aria-label', t(lang, 'ranking'))
   $('sound').title = t(lang, 'sound') + ' (M)'
   $('sound').setAttribute('aria-label', t(lang, 'sound'))
+  $('hold').title = t(lang, 'pause') + ' (P)'
+  $('hold').setAttribute('aria-label', t(lang, 'pause') + ' (P)')
   $('pause').title = t(lang, 'menu') + ' (Esc)'
   $('pause').setAttribute('aria-label', t(lang, 'menu'))
   const zoomEl = $('zoom')
@@ -1785,6 +1787,7 @@ function show(mode, keep = false) {
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
+    hold: () => holdCard(lang, roomOn() && duo(lang, 'roomPause')),
     ranking: () => ranking(displayData(), canSave, lang, shownBoard(world, stream, lang), rankView(false)),
     pass: () => passPick(lang, dayKey()),
     hand: () => handCard(pass, lang, { rule: ruleOf(pass.code), ghost: ghostOn }),
@@ -1811,7 +1814,7 @@ function show(mode, keep = false) {
   if (mode === 'result') $('panel').insertAdjacentHTML('beforeend', '<div class="pause-lang result-lang"></div>')
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
   // The hub looks like the pause menu.
-  modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room', 'maker'].includes(mode) ? 'met' : mode
+  modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room', 'maker', 'hold'].includes(mode) ? 'met' : mode
   modal.dataset.screen = mode
   if (mode === 'replay') theatre.show(replayed, $('clip'))
   if (!modal.open) modal.showModal()
@@ -2086,6 +2089,10 @@ function action(name) {
     case 'pause':
       show(name)
       break
+    case 'hold':
+      // A turn already over has nothing to hold: its card comes up through the menu.
+      show(game.ended ? 'pause' : name)
+      break
     case 'revive': {
       const res = reviveRun(data, game)
       if (!res.ok) break
@@ -2158,7 +2165,7 @@ $('support').onclick = (e) => {
 }
 // The button comes and goes with the browser's offer, also while the menu is open.
 onInstallChange(() => modal.open && currentDialog === 'pause' && show('pause', true))
-for (const id of ['ranking', 'sound', 'pause']) $(id).onclick = () => action(id)
+for (const id of ['ranking', 'sound', 'hold', 'pause']) $(id).onclick = () => action(id)
 $('mop').onclick = pressMop
 $('skipStarter').onclick = skipStarter
 $('rival').onclick = () => {
@@ -2363,7 +2370,7 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (paused) {
-    if (e.code === 'KeyP' && !e.repeat && currentDialog === 'pause') resume()
+    if (e.code === 'KeyP' && !e.repeat && ['hold', 'pause'].includes(currentDialog)) resume()
     // A held key must not press the button that just took focus, or confirm a New Run.
     if (e.repeat && (e.code === 'Space' || (e.code === 'Enter' && e.target.closest('button')))) e.preventDefault()
     return
@@ -2390,7 +2397,7 @@ document.addEventListener('keydown', (e) => {
   if (e.repeat) return
   if (e.code === 'Escape' || e.code === 'KeyP') {
     e.preventDefault()
-    action('pause')
+    action(e.code === 'KeyP' ? 'hold' : 'pause')
   }
   if (game.bar && /^[0-9]$/.test(e.key)) return serve(DRINK_IDS[(Number(e.key) + 9) % 10])
   if (e.code === 'KeyB') drink()

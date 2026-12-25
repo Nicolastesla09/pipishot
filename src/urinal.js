@@ -128,6 +128,7 @@ export function urinalLevel(level, index, urinal, layout, seed, metresPerUnit, r
     name: level.name,
     space: level.space,
     boss: { ...level.boss },
+    ...(level.nerves && { nerves: level.nerves }),
     timeLimit: level.timeLimit,
     goals: level.goals,
     guide: Math.round(level.guide * 55) / 100,
