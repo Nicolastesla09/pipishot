@@ -4983,6 +4983,10 @@ body.studio #moodshade {
   font-size: 13px;
   text-align: center;
 }
+/* How much of the turn is filmed, without moving anything. */
+.replay[data-state='recording'] .share-toast {
+  background: linear-gradient(#ff5a4d, #ff5a4d) left bottom / calc(var(--done, 0) * 100%) 3px no-repeat;
+}
 .replay-actions .secondary {
   margin-top: 12px;
 }

@@ -3,6 +3,10 @@
 // replay alone: it pays nothing, saves nothing and reaches no server.
 import { Game } from './game.js'
 import { STEP } from './physics.js'
+import { hauntAt } from './haunt.js'
+import { quakeState, lidState, ghostAlpha } from './hazards.js'
+import { bidetState, staggerState, urge } from './specials.js'
+import { dogPosition } from './dog.js'
 
 export const BEFORE = 1.5 // game seconds shown before the moment
 export const AFTER = 1.15 // ... and after it
@@ -10,6 +14,40 @@ const SLOW_FROM = -0.5 // slow motion, in game seconds from the moment
 const SLOW_TO = 0.5
 export const SLOW = 0.35
 const HOLD = 0.5 // the last frame stays this long, in real seconds
+// The whole turn, as it is filmed.
+export const WHOLE_HOLD = 1.2 // long enough to read the punchline
+export const LIMIT = 60 // real seconds; of a longer turn the end is shown
+export const FAST = 3 // waiting, with nothing going on
+const PAST = 90 // game seconds after the last input by which any turn is over
+
+// Whether anything is going on that is worth its own time.
+export function busy(g) {
+  const { level, time } = g
+  if (g.firing || g.drops.length || g.spray.length || g.cleared || g.mop || g.talking || g.shotBlock) return true
+  if (g.reaction > 0 || g.drinkAnim > 0 || g.silent?.outcome || g.silent?.met) return true
+  if (hauntAt(level, time, g.motion)) return true
+  const boss = g.bossState
+  if (boss && (boss.looking || boss.warning || (boss.phase && boss.phase !== 'away'))) return true
+  const pest = g.pestState
+  if (pest && (pest.warning || pest.phase !== 'clear')) return true
+  if (level.dog && dogPosition(level.dog, time) > 0) return true
+  if (level.quake && quakeState(level, time).phase !== 'calm') return true
+  const lid = level.lid && lidState(level, time)
+  if (lid && (lid.warn || lid.shut > 0)) return true
+  if (level.ghost && ghostAlpha(level.ghost, time) > 0) return true
+  if (level.bidet && bidetState(level, time).phase !== 'calm') return true
+  if (level.stagger && staggerState(level, time).phase !== 'calm') return true
+  if (level.shake && urge(level) > 1) return true
+  return !!level.events?.some((e) => time >= e.from && time < e.from + 1.5)
+}
+
+// 0 while she comes at the screen, and a short way back to 1 on either side of it.
+function clearOfHer({ level, time, motion }) {
+  const RAMP = 6
+  for (let i = 0; i < RAMP; i++)
+    for (const t of [time - i * 0.06, time + i * 0.06]) if (hauntAt(level, t, motion)?.phase === 'lunge') return i / RAMP
+  return 1
+}
 
 // A tape as it stands, cut loose from the game still writing it.
 export const copyTape = (tape) => structuredClone(tape)
@@ -49,52 +87,90 @@ export class Player {
   }
 }
 
-// One showing of the moment: find the place on the tape, then play it at camera speed.
+// One showing: find the place on the tape, then play it at camera speed. Either the moment alone, or the
+// whole turn from its first step to its end, the waiting run faster.
 export class Replay {
-  constructor(tape, moment, motion = true) {
+  constructor(tape, moment, motion = true, whole = false) {
     this.player = new Player(tape)
     this.moment = moment
     this.motion = motion // off: no slow motion and no camera move
-    this.from = Math.max(0, moment.step - Math.round(BEFORE / STEP))
-    this.to = moment.step + Math.round(AFTER / STEP)
+    this.whole = whole
+    this.hold = whole ? WHOLE_HOLD : HOLD
+    this.from = whole ? 0 : Math.max(0, moment.step - Math.round(BEFORE / STEP))
+    this.to = whole ? Infinity : moment.step + Math.round(AFTER / STEP)
     this.clock = 0
     this.held = 0
     this.shown = 0 // real seconds on show
+    if (!whole) return
+    // A first run through the tape, to learn where it ends and how long each step will take to show.
+    this.scout = new Player(tape)
+    this.costs = []
+    this.last = (tape.inputs.at(-1)?.[0] || 0) + Math.round(PAST / STEP)
   }
   get game() {
     return this.player.game
   }
   get ready() {
-    return this.game.steps >= this.from || this.game.ended
+    return !this.scout && (this.game.steps >= this.from || this.game.ended)
   }
   // Wind towards the start for up to `ms`, so that a long turn never blocks the page.
   wind(ms = 12) {
     const until = performance.now() + ms
+    while (this.scout) {
+      for (let i = 0; i < 240 && this.scout; i++) {
+        const g = this.scout.game
+        if (g.ended || g.steps >= this.last) this.plan()
+        else {
+          this.costs.push(STEP / this.speedOf(g))
+          this.scout.step()
+        }
+      }
+      if (performance.now() >= until) return this.ready
+    }
     while (!this.ready) {
       for (let i = 0; i < 24 && !this.ready; i++) this.player.step()
       if (performance.now() >= until) break
     }
     return this.ready
   }
+  // As much of the end as fits; `seconds` is how long that will run.
+  plan() {
+    const { costs } = this
+    let left = LIMIT - this.hold,
+      from = costs.length
+    while (from && left >= costs[from - 1]) left -= costs[--from]
+    this.from = from
+    this.to = costs.length
+    this.seconds = LIMIT - left
+    this.scout = this.costs = null
+  }
   // Game seconds from the moment itself.
   get offset() {
     return (this.game.steps - this.moment.step) * STEP
   }
+  speedOf(g) {
+    const offset = (g.steps - this.moment.step) * STEP
+    if (this.motion && offset >= SLOW_FROM && offset < SLOW_TO) return SLOW
+    return this.whole && !busy(g) ? FAST : 1
+  }
   get speed() {
-    return this.motion && this.offset >= SLOW_FROM && this.offset < SLOW_TO ? SLOW : 1
+    return this.speedOf(this.game)
   }
   get done() {
-    return this.held >= HOLD
+    return this.held >= this.hold
   }
   // `dt` real seconds. The turn may end before the shot does: the last frame is held.
   advance(dt) {
     this.shown += dt
-    this.clock += dt * this.speed
-    while (this.clock >= STEP && this.game.steps < this.to && !this.game.ended) {
+    this.clock += dt
+    const over = () => this.game.steps >= this.to || this.game.ended
+    while (!over()) {
+      const cost = STEP / this.speed
+      if (this.clock < cost) break
       this.player.step()
-      this.clock -= STEP
+      this.clock -= cost
     }
-    if (this.game.steps >= this.to || this.game.ended) {
+    if (over()) {
       this.clock = 0
       this.held += dt
     }
@@ -105,6 +181,7 @@ export class Replay {
   get push() {
     if (!this.motion) return 0
     const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k))
-    return Math.min(ease((this.offset + 0.7) / 0.5), ease((0.6 - this.offset) / 0.4))
+    const k = Math.min(ease((this.offset + 0.7) / 0.5), ease((0.6 - this.offset) / 0.4))
+    return k && k * clearOfHer(this.game)
   }
 }

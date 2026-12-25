@@ -9,8 +9,11 @@ import { FONT } from './fonts.js'
 import { badgeOf, paintFace } from './badges.js'
 import { wrapSpeech } from './wrap.js'
 import { logo } from './icons.js'
+import { remux } from './remux.js'
 
 export const CLIP = { width: 720, height: 1280, fps: 30 }
+const BITS = 4_000_000 // a minute stays near 30 MB
+const KEEP = 1 // s filmed before a recording stopped early is worth keeping
 
 // What this browser can really write, best first: H.264 opens everywhere. A bare "video/mp4" may hold
 // anything, so it is only tried last.
@@ -101,9 +104,7 @@ export function factsOf(game, lang) {
   return bits.join(' · ')
 }
 
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
-
-// Plays one turn's moment on a canvas, as often as asked, and records it.
+// Plays one turn's moment on a canvas, as often as asked, and records the turn.
 export class Theatre {
   constructor({ audio, lang, changed }) {
     this.audio = audio
@@ -113,6 +114,8 @@ export class Theatre {
     this.state = 'idle' // idle, playing, recording, ended, ready
     this.file = null
     this.run = 0
+    this.canvas = null
+    this.since = 0 // when the recorder started
   }
   get open() {
     return !!this.game
@@ -127,37 +130,61 @@ export class Theatre {
     }
     this.attach(canvas)
   }
-  // The dialog may be drawn again (another language) while a replay runs: it goes on in the new canvas.
-  attach(canvas) {
-    canvas.width = CLIP.width
-    canvas.height = CLIP.height
-    const old = this.out
-    this.out = canvas.getContext('2d')
-    if (old && this.replay) this.out.drawImage(old.canvas, 0, 0)
+  // One canvas for as long as the theatre is open, put wherever the dialog is drawn: a recording goes
+  // on filming it however often that happens.
+  attach(slot) {
+    this.canvas ||= Object.assign(document.createElement('canvas'), { id: slot.id, width: CLIP.width, height: CLIP.height })
+    if (slot !== this.canvas) {
+      for (const name of ['role', 'aria-label']) this.canvas.setAttribute(name, slot.getAttribute(name))
+      slot.replaceWith(this.canvas)
+    }
+    this.out = this.canvas.getContext('2d')
   }
   close() {
     if (!this.game) return
     this.halt()
     const { game } = this
-    this.game = this.replay = this.out = this.file = null
+    this.game = this.replay = this.out = this.canvas = this.file = null
     this.state = 'idle'
     closeStudio(game)
   }
   halt() {
     this.run++
     this.audio.flow(0)
+    this.audio.stage(null)
     const { recorder } = this
     this.recorder = null
+    this.since = 0
     if (recorder && recorder.state !== 'inactive') recorder.stop()
+    this.wake?.()
+  }
+  get filmed() {
+    return this.since ? (performance.now() - this.since) / 1000 : 0
+  }
+  // Ends a recording where it stands and keeps it, if there is enough of it to keep.
+  keep(why) {
+    if (this.state !== 'recording' || !this.recorder || this.filmed < KEEP) return false
+    // Already over, and only being put right: it is left to finish.
+    if (this.recorder.state === 'inactive') return true
+    this.cut = why
+    this.recorder.stop()
+    this.wake?.()
+    return true
+  }
+  stop() {
+    if (this.keep('ready')) return
+    this.halt()
+    this.move('ended')
   }
   move(state, note = '') {
     this.state = state
     this.note = note
     this.changed()
   }
-  cue() {
+  cue(whole = false) {
     this.halt()
-    this.replay = new Replay(this.game.tape, this.game.moment, this.game.motion)
+    this.cut = ''
+    this.replay = new Replay(this.game.tape, this.game.moment, this.game.motion, whole)
     return this.run
   }
   paint(always) {
@@ -167,75 +194,101 @@ export class Theatre {
     if (!m) return
     const { zoom } = MOMENTS[replay.moment.kind]
     film(this.out, m, { x: replay.moment.x, y: replay.moment.y, zoom, push: replay.push })
-    paintWords(this.out, replay, factsOf(this.game, this.lang()), this.lang(), always, badgeOf(this.game))
+    paintWords(this.out, replay, factsOf(this.game, this.lang()), this.lang(), always || replay.held > 0, badgeOf(this.game))
+  }
+  // The next frame, or sooner if a recording is ended: a hidden page gets no frames.
+  frame() {
+    return new Promise((resolve) => {
+      this.wake = resolve
+      requestAnimationFrame(resolve)
+    })
   }
   // Wind to the start, a slice per frame. False if something else took over meanwhile.
   async wind(run) {
-    while (run === this.run && !this.replay.wind()) await nextFrame()
+    while (run === this.run && !this.replay.wind()) await this.frame()
     return run === this.run
   }
-  // `begin` is called on the first painted frame. Resolves true when it played to the end.
+  // `begin` is called on the first painted frame. Resolves true when it played to the end, or when the
+  // recording of it was ended and is to be kept.
   async roll(run, begin) {
     if (!(await this.wind(run))) return false
     const { replay, audio } = this
     replay.game.feedback = (event) => audio.play(event)
     this.paint()
     begin?.()
-    let last = await nextFrame()
+    let last = await this.frame()
     while (run === this.run) {
-      const now = await nextFrame()
+      const now = await this.frame()
       if (run !== this.run) return false
-      const live = replay.advance(Math.min(0.1, Math.max(0, now - last) / 1000))
+      if (this.cut) break
+      // A slow phone being filmed catches up rather than making the clip longer.
+      const live = replay.advance(Math.min(begin ? 0.25 : 0.1, Math.max(0, now - last) / 1000))
       last = now
       audio.flow(live && !replay.held && replay.game.firing ? Math.round(replay.game.activePower) : 0)
+      audio.stage(replay.game)
       this.paint()
-      if (!live) return true
+      if (begin) this.canvas.parentNode?.style.setProperty('--done', Math.min(1, replay.shown / replay.seconds))
+      if (!live) break
     }
-    return false
+    if (run !== this.run) return false
+    audio.flow(0)
+    audio.stage(null)
+    return true
   }
   async play() {
     const run = this.cue()
     this.move('playing')
     if (await this.roll(run)) this.move(this.file ? 'ready' : 'ended')
   }
-  // Records in real time, once: a second press while it runs, or afterwards, starts nothing new.
+  // Records the whole turn in real time, once: a second press while it runs, or afterwards, starts
+  // nothing new.
   async record() {
     if (this.state === 'recording') return
     if (this.file) return this.move('ready', this.note)
-    const run = this.cue()
+    const run = this.cue(true)
     this.move('recording')
-    let track = null
+    let track = null,
+      awake = null
     try {
       track = this.audio.tap()
-      const type = typeof MediaRecorder === 'function' && this.out.canvas.captureStream ? clipFormat(!!track) : ''
-      if (!type) return await this.still(run)
-      const stream = this.out.canvas.captureStream(CLIP.fps)
+      const type = typeof MediaRecorder === 'function' && this.canvas.captureStream ? clipFormat(!!track) : ''
+      if (!type) return await this.still(this.cue())
+      const stream = this.canvas.captureStream(CLIP.fps)
       if (track) stream.addTrack(track)
-      const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5_000_000 })
+      const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: BITS })
       const parts = []
       recorder.ondataavailable = (e) => e.data.size && parts.push(e.data)
       let broken = false
       recorder.onerror = () => (broken = true)
       const stopped = new Promise((resolve) => (recorder.onstop = resolve))
+      awake = navigator.wakeLock?.request('screen').catch(() => null)
+      // No time slice: the whole file comes at the end, and is put right before it is handed on.
       const whole = await this.roll(run, () => {
         this.recorder = recorder
-        recorder.start(500)
+        this.since = performance.now()
+        recorder.start()
       })
       if (recorder.state !== 'inactive') recorder.stop()
       if (!whole || run !== this.run) return
       await stopped
-      this.recorder = null
       for (const t of stream.getVideoTracks()) t.stop()
       if (run !== this.run) return
       const base = (recorder.mimeType || type).split(';')[0]
-      const blob = new Blob(parts, { type: base })
+      let blob = new Blob(parts, { type: base })
       if (broken || !blob.size) return await this.still(this.cue())
+      try {
+        blob = new Blob([remux(await blob.arrayBuffer())], { type: base })
+      } catch {}
+      if (run !== this.run) return
+      this.recorder = null
+      this.since = 0
       this.file = new File([blob], clipName(this.game.moment.kind, base), { type: base })
-      this.move('ready', 'ready')
+      this.move('ready', this.cut || 'ready')
     } catch {
       if (run === this.run) await this.still(this.cue()).catch(() => this.move('ended', 'failed'))
     } finally {
       if (track) this.audio.untap()
+      awake?.then((lock) => lock?.release().catch(() => {}))
     }
   }
   // No video here: the moment itself as a picture.
@@ -251,9 +304,10 @@ export class Theatre {
     this.file = new File([blob], clipName(replay.moment.kind, 'image/png'), { type: 'image/png' })
     this.move('ready', 'readyStill')
   }
-  // The page went to the background: frames stop there, so a recording would be cut short.
+  // The page went to the background: frames stop there, so a recording ends with what it has.
   hidden() {
     if (this.state !== 'recording' && this.state !== 'playing') return
+    if (this.keep('cut')) return
     const was = this.state
     this.halt()
     this.move('ended', was === 'recording' ? 'interrupted' : '')

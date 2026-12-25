@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { STEP, TANK } from '../src/physics.js'
 import { SILENT } from '../src/silent.js'
-import { Player, Replay, copyTape, BEFORE, AFTER, SLOW } from '../src/replay.js'
+import { Player, Replay, copyTape, busy, BEFORE, AFTER, SLOW, FAST, LIMIT, WHOLE_HOLD } from '../src/replay.js'
+import { hauntAt, haunts } from '../src/haunt.js'
 import { MOMENTS, momentOf, better } from '../src/moments.js'
 
 const DAY = '2026-12-23'
@@ -165,4 +166,100 @@ test('the tape of a long turn stays small', () => {
   const g = play(stage(145, 0), 6000)
   assert.ok(g.steps > 1200)
   assert.ok(JSON.stringify(g.tape).length < 12000, String(JSON.stringify(g.tape).length))
+})
+
+// A turn played to its end: `wait` seconds of aiming, then bursts until the tank or the clock is out.
+function finished(seed, round, wait = 0, opts) {
+  const g = stage(seed, round, opts)
+  run(g, Math.round(wait / STEP))
+  run(g, Math.round(200 / STEP), (i) => {
+    if (i % 90 === 0) g.tap(true)
+    if (i % 90 === 45) g.tap(false)
+  })
+  assert.ok(g.ended && g.moment, seed + '/' + round)
+  return g
+}
+// Shows a whole turn, telling each frame to `seen`.
+function show(g, seen, fps = 30) {
+  const r = new Replay(g.tape, g.moment, g.motion, true)
+  while (!r.wind(50));
+  const from = r.game.steps
+  let live = true
+  while (live) {
+    const speed = r.speed,
+      her = hauntAt(r.game.level, r.game.time, r.game.motion)
+    live = r.advance(1 / fps)
+    seen?.(r, speed, her)
+  }
+  return { r, from }
+}
+
+test('the whole turn is filmed from its first step to the same end', () => {
+  for (const [seed, round] of [[2, 2], [7, 5], [145, 8], [31, 14], [5, 20]]) {
+    const g = finished(seed, round)
+    const tape = JSON.stringify(g.tape)
+    const { r, from } = show(g)
+    assert.equal(from, 0)
+    assert.equal(r.to, g.steps, 'where it ends is known before it starts')
+    assert.deepEqual(story(r.game), story(g), seed + '/' + round)
+    assert.equal(JSON.stringify(g.tape), tape)
+    assert.ok(r.held >= WHOLE_HOLD)
+    assert.ok(Math.abs(r.shown - r.seconds) < 0.2, r.shown + ' of ' + r.seconds)
+  }
+})
+
+test('waiting is not filmed at its own pace, what happens is', () => {
+  const g = finished(7, 5, 30)
+  let waited = 0,
+    ran = 0
+  const { r } = show(g, (r, speed) => {
+    if (speed === FAST) waited += 1 / 30
+    else if (r.game.firing) {
+      assert.ok(speed === 1 || speed === SLOW)
+      ran += 1 / 30
+    }
+  })
+  assert.ok(waited > 7 && waited < 11, 'thirty seconds of aiming in ' + waited)
+  assert.ok(ran > 0.5)
+  assert.ok(r.shown < r.to * STEP, 'shorter than it was lived')
+})
+
+test('a long turn is capped at a minute, and keeps its end', () => {
+  const g = finished(7, 5, 400)
+  const { r, from } = show(g)
+  assert.ok(from > 0)
+  assert.ok(r.shown <= LIMIT + 0.1, 'shown ' + r.shown)
+  assert.ok(r.shown > LIMIT - 1)
+  assert.deepEqual(story(r.game), story(g))
+})
+
+test('the ghost is filmed at her own pace, and the camera leaves her be', () => {
+  const rounds = [8, 9, 10, 11, 12, 13, 14, 15]
+  const round = rounds.find((n) => haunts(stage(1, n, { orderVersion: 4 }).level))
+  const g = finished(1, round, 16, { orderVersion: 4 })
+  const seen = new Set()
+  show(g, (r, speed, before) => {
+    const h = hauntAt(r.game.level, r.game.time, r.game.motion)
+    if (!h || !before) return
+    seen.add(h.phase)
+    assert.ok(speed === 1 || speed === SLOW, h.phase + ' at ' + speed)
+    if (h.phase === 'lunge') assert.equal(r.push, 0)
+  })
+  assert.deepEqual([...seen], ['far', 'near', 'lunge'])
+  // Even when the moment itself falls inside the lunge.
+  const moment = { ...g.moment, step: Math.round((hauntAt(g.level, 15.5)?.start ?? 15) / STEP) }
+  const r = new Replay(g.tape, moment, true, true)
+  while (!r.wind(50));
+  let lunged = 0
+  do if (hauntAt(r.game.level, r.game.time, true)?.phase === 'lunge') assert.equal(r.push, 0), lunged++
+  while (r.advance(1 / 30))
+  assert.ok(lunged > 10)
+})
+
+test('nothing going on is only what is plainly so', () => {
+  const g = stage(7, 5)
+  run(g, 1200)
+  assert.equal(busy(g), false)
+  g.tap(true)
+  assert.equal(busy(g), true)
 })

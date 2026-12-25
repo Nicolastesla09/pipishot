@@ -50,7 +50,7 @@ import { levelAt } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
 import { gravityMps2, toMps } from './units.js'
 import { bandOf, speedColor } from './bio.js'
-import { isHaunted, quakeState } from './hazards.js'
+import { quakeState } from './hazards.js'
 import { hauntAt } from './haunt.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
@@ -1468,8 +1468,9 @@ function stop() {
   game?.tap(false)
   audio.flow(0)
   audio.rumble(0)
-  // Not on a mere release of Fire, which would start the horror bed fading in all over again.
-  if (paused || document.hidden) audio.mood('')
+  // Not on a mere release of Fire, which would start the horror bed fading in all over again, nor
+  // while the replay on show makes the sound.
+  if ((paused || document.hidden) && currentDialog !== 'replay') audio.mood('')
   fire.classList.remove('held')
 }
 
@@ -1990,8 +1991,7 @@ function action(name) {
       theatre.record()
       break
     case 'replay-stop':
-      theatre.halt()
-      theatre.move('ended')
+      theatre.stop()
       break
     case 'replay-close':
       show(game.ended ? 'result' : 'pause')
@@ -2583,9 +2583,7 @@ function frame(now) {
     updateEnvHUD(false)
     if (!game.firing) fire.classList.remove('held')
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
-    audio.mood(game.ended ? '' : isHaunted(game.level) ? 'horror' : game.level.mood)
-    const haunted = (ahead) => (game.ended ? null : hauntAt(game.level, game.time + ahead, game.motion))
-    audio.haunt(haunted(0), haunted(0.09))
+    audio.stage(game)
     draw(game)
     if (game.mop && data.run.cleaning && game.mop.done !== data.run.cleaning.done) {
       data.run.cleaning.done = game.mop.done

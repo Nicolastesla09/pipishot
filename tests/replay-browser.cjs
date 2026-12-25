@@ -1,5 +1,5 @@
 // Replay and clip in a real browser: `npm run build && npm start`, then
-//   CHROME_BIN=/path/to/chromium node tests/replay-browser.cjs [scenes] [clip] [fallback] [sizes]
+//   CHROME_BIN=/path/to/chromium node tests/replay-browser.cjs [scenes] [clip] [whole] [fallback] [sizes]
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const { chromium } = require('playwright')
@@ -97,6 +97,46 @@ const lose = async (p) => {
   await p.keyboard.up('Space')
 }
 
+// The length a phone's gallery reads: the movie header of an MP4, in seconds.
+function headerSeconds(bytes) {
+  const at = bytes.indexOf('mvhd') + 4
+  const version = bytes[at]
+  const scale = bytes.readUInt32BE(at + (version ? 20 : 12))
+  const length = version ? Number(bytes.readBigUInt64BE(at + 24)) : bytes.readUInt32BE(at + 16)
+  return length / scale
+}
+// The saved file, opened again by the browser: its size, length and a frame `at` seconds in.
+const opened = (p, bytes, type, at) => p.evaluate(async ([data, type, at]) => {
+  const raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+  const video = document.createElement('video')
+  video.muted = true
+  video.src = URL.createObjectURL(new Blob([raw], { type }))
+  await new Promise((ok, no) => ((video.onloadedmetadata = ok), (video.onerror = () => no(new Error('unreadable')))))
+  // No reading through: the header has to say it.
+  const duration = video.duration
+  await new Promise((ok) => ((video.onseeked = ok), (video.currentTime = at < 0 ? duration + at : Math.min(duration - 0.2, at))))
+  const c = Object.assign(document.createElement('canvas'), { width: video.videoWidth, height: video.videoHeight })
+  c.getContext('2d').drawImage(video, 0, 0)
+  const { data: px } = c.getContext('2d').getImageData(0, 0, c.width, c.height)
+  const seen = new Set()
+  for (let i = 0; i < px.length; i += 4 * 997) seen.add((px[i] >> 4) + ',' + (px[i + 1] >> 4) + ',' + (px[i + 2] >> 4))
+  return { width: video.videoWidth, height: video.videoHeight, duration, colours: seen.size, frame: c.toDataURL('image/png').split(',')[1] }
+}, [bytes.toString('base64'), type, at])
+async function take(p, name) {
+  const [download] = await Promise.all([p.waitForEvent('download'), press(p, 'clip-file')])
+  const file = out + (name || '') + download.suggestedFilename()
+  await download.saveAs(file)
+  const bytes = fs.readFileSync(file)
+  const kind = file.split('.').pop()
+  // The name matches the bytes, and an MP4 is an ordinary one, whose header tells its length.
+  if (kind === 'webm') assert.equal(bytes.readUInt32BE(0), 0x1a45dfa3)
+  else {
+    assert.equal(bytes.toString('latin1', 4, 8), 'ftyp')
+    assert.equal(bytes.indexOf('moof'), -1, 'fragments left in the file')
+  }
+  return { bytes, kind, name: download.suggestedFilename() }
+}
+
 // A real file, opened again by the browser.
 async function clip(browser) {
   const p = await open(browser, { path: '?mode=3am' })
@@ -108,35 +148,13 @@ async function clip(browser) {
   await shot(p, 'recording')
   await state(p, ['ready'])
   await shot(p, 'ready')
-  const [download] = await Promise.all([p.waitForEvent('download'), press(p, 'clip-file')])
-  const name = download.suggestedFilename()
-  const file = out + name
-  await download.saveAs(file)
-  const bytes = fs.readFileSync(file)
-  const kind = name.split('.').pop()
-  // The name matches the bytes.
-  if (kind === 'webm') assert.equal(bytes.readUInt32BE(0), 0x1a45dfa3)
-  else assert.equal(bytes.toString('latin1', 4, 8), 'ftyp')
-  const info = await p.evaluate(async ([data, type]) => {
-    const raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-    const video = document.createElement('video')
-    video.muted = true
-    video.src = URL.createObjectURL(new Blob([raw], { type }))
-    await new Promise((ok, no) => ((video.onloadedmetadata = ok), (video.onerror = () => no(new Error('unreadable')))))
-    // A recorded WebM may not say how long it is until it has been read through.
-    if (!Number.isFinite(video.duration)) {
-      video.currentTime = 1e6
-      await new Promise((ok) => (video.ondurationchange = () => Number.isFinite(video.duration) && ok()))
-    }
-    const at = Math.min(video.duration - 0.2, 3.4)
-    await new Promise((ok) => ((video.onseeked = ok), (video.currentTime = at)))
-    const c = Object.assign(document.createElement('canvas'), { width: video.videoWidth, height: video.videoHeight })
-    c.getContext('2d').drawImage(video, 0, 0)
-    return { width: video.videoWidth, height: video.videoHeight, duration: video.duration, frame: c.toDataURL('image/png').split(',')[1] }
-  }, [bytes.toString('base64'), 'video/' + kind])
+  const { bytes, kind, name } = await take(p)
+  const info = await opened(p, bytes, 'video/' + kind, 3.4)
   fs.writeFileSync(out + 'clip-frame.png', Buffer.from(info.frame, 'base64'))
   assert.deepEqual([info.width, info.height], [720, 1280])
-  assert.ok(info.duration > 3.8 && info.duration < 8, 'duration ' + info.duration)
+  // The whole night, not only the moment of it: every step up to the verdict, and the hold.
+  assert.ok(info.duration > 4 && info.duration <= 61, 'duration ' + info.duration)
+  if (kind === 'mp4') assert.ok(Math.abs(headerSeconds(bytes) - info.duration) < 0.1)
   console.log('clip: ' + name + ', ' + Math.round(bytes.length / 1024) + ' KiB, ' + info.width + 'x' + info.height + ', ' + info.duration.toFixed(2) + ' s')
   // Closing and pressing again makes a new one; stopping half way leaves no file.
   await press(p, 'replay-close')
@@ -156,6 +174,75 @@ async function clip(browser) {
   await press(p, 'retry')
   assert.equal(await p.locator('#tank').getAttribute('aria-valuenow'), '100')
   await p.context().close()
+}
+
+// A campaign stage, filmed whole: stopped, interrupted and drawn again while it records.
+async function whole(browser) {
+  const p = await open(browser, { save: { seed: 1, starter: 3, run: { orderVersion: 4, round: 2 } } })
+  await p.locator('#angle').fill('48')
+  await lose(p)
+  const before = await saved(p)
+  const file = () => p.locator('[data-action=clip-file]').count()
+  const toast = () => p.locator('.share-toast').innerText()
+  // Stopped at once: nothing is kept.
+  await press(p, 'clip')
+  await state(p, ['recording'])
+  await press(p, 'replay-stop')
+  await state(p, ['ended'])
+  assert.equal(await file(), 0)
+  // Drawn again in another language half way: the same canvas goes on being filmed, to the end.
+  await press(p, 'clip-save')
+  await state(p, ['recording'])
+  const since = Date.now()
+  await p.waitForTimeout(3000)
+  await p.evaluate(() => {
+    window.filming = document.querySelector('#clip')
+    const b = document.createElement('button')
+    b.dataset.action = 'lang:es'
+    document.querySelector('#panel').append(b)
+    b.click()
+  })
+  assert.match(await toast(), /Grabando/)
+  assert.equal(await p.evaluate(() => document.querySelector('#clip') === window.filming), true)
+  await p.waitForTimeout(2000)
+  const done = await p.locator('.replay').evaluate((el) => Number(el.style.getPropertyValue('--done')))
+  assert.ok(done > 0.1 && done < 1, 'progress ' + done)
+  await state(p, ['ready'])
+  const wall = (Date.now() - since) / 1000
+  const full = await take(p, 'whole-')
+  const info = await opened(p, full.bytes, 'video/' + full.kind, -0.5)
+  fs.writeFileSync(out + 'whole-last.png', Buffer.from(info.frame, 'base64'))
+  assert.ok(info.duration > 10 && info.duration <= 61 && Math.abs(info.duration - wall) < 3, info.duration + ' s of ' + wall)
+  assert.ok(info.colours > 20, 'the end of the clip is painted')
+  if (full.kind === 'mp4') assert.ok(Math.abs(headerSeconds(full.bytes) - info.duration) < 0.1)
+  console.log('whole turn: ' + info.duration.toFixed(2) + ' s, ' + Math.round(full.bytes.length / 1024) + ' KiB')
+  // Stopped later, or sent to the background: what was filmed is kept.
+  for (const how of ['stop', 'hidden']) {
+    await press(p, 'replay-close')
+    await press(p, 'clip')
+    await state(p, ['recording'])
+    await p.waitForTimeout(3000)
+    if (how === 'stop') await press(p, 'replay-stop')
+    else await p.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { get: () => true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete document.hidden
+    })
+    await state(p, ['ready'])
+    assert.match(await toast(), how === 'stop' ? /listo/ : /segundo plano/)
+    const part = await take(p, how + '-')
+    const got = await opened(p, part.bytes, 'video/' + part.kind, -0.3)
+    assert.ok(got.duration > 1.5 && got.duration < 6, how + ' ' + got.duration)
+  }
+  // The short moment is still what Watch again and Replay show.
+  await press(p, 'replay-close')
+  const started = Date.now()
+  await press(p, 'replay')
+  await state(p, ['ended'])
+  assert.ok((Date.now() - started) / 1000 < 9)
+  assert.deepEqual({ ...(await saved(p)), lang: before.lang }, before)
+  await p.context().close()
+  console.log('whole turn: stopped, redrawn, hidden')
 }
 
 // No recorder: a picture. A share sheet: used, and cancelling it is no error.
@@ -218,7 +305,7 @@ async function sizes(browser) {
 ;(async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync),
     args: ['--autoplay-policy=no-user-gesture-required'] })
-  const all = { scenes, clip, fallback, sizes }
+  const all = { scenes, clip, whole, fallback, sizes }
   try {
     for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) await all[name](browser)
     assert.deepEqual(errors, [])

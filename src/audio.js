@@ -1,6 +1,8 @@
 // Short filtered noise bursts supply the splash, ambient weather, billiards bounce,
 // flush chime, separate from the score chimes, plus mobile haptic vibration feedback.
 import { MOTIFS } from './moods.js'
+import { hauntAt } from './haunt.js'
+import { isHaunted } from './hazards.js'
 
 // The horror stages' recorded sound (tools/horror_sound.py), fetched only when one begins.
 export const HORROR_FILES = { bed: 'sound/horror-bed.mp3', near: 'sound/ghost-near.mp3', lunge: 'sound/ghost-lunge.mp3' }
@@ -99,6 +101,14 @@ export class Sounds {
       } catch {}
     }
     this.shots.clear()
+  }
+  // All of a stage's own sound, called every frame: its mood, and her. None for a turn that is over or
+  // for no turn at all.
+  stage(game) {
+    const live = game && !game.ended
+    this.mood(live ? (isHaunted(game.level) ? 'horror' : game.level.mood) : '')
+    const haunted = (ahead) => (live ? hauntAt(game.level, game.time + ahead, game.motion) : null)
+    this.haunt(haunted(0), haunted(0.09))
   }
   // What she is doing (hauntAt in haunt.js), called every frame, and what she will be doing a moment
   // from now: the bed falls silent just before she lunges. Each sound starts once, however the frames

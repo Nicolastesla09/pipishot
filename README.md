@@ -56,7 +56,8 @@ All of them are under **Modes** in the pause menu. They keep to themselves: none
 ## Replay, clip and ghost challenge
 
 - **Instant replay**: when a turn had a moment worth seeing (a clean clear, a near miss, a boss who turned round, the house waking up), the result card offers **Replay**: about five seconds with a slow-motion middle. It is played again from the inputs, not filmed, so it shows exactly what happened. It never starts by itself, and with reduced motion on it stays at normal speed.
-- **Save clip**: the same moment as a 720 x 1280 video with sound, MP4 where the browser can record it and WebM elsewhere. A browser that cannot record saves a picture instead. Nothing is uploaded.
+- **Save clip**: the whole turn, from its first step to the result, as a 720 x 1280 video with sound (on horror stages with the soundtrack and the ghost), MP4 where the browser can record it and WebM elsewhere. Aiming with nothing going on runs three times as fast, the moment stays in slow motion, and a clip is at most about a minute: of a longer turn the end is kept. It is recorded as it plays, so it takes as long as it lasts; a bar shows how far it is. **Stop recording**, or leaving the game, keeps what was filmed if that is at least a second. A browser that cannot record saves a picture of the moment instead. Nothing is uploaded.
+- The saved file is put right before it is handed on (`src/remux.js`): a recorder's MP4 is rewritten as an ordinary one and a WebM gets its duration, so that galleries show the true length.
 - **Ghost challenge** (3 AM, the daily puzzle, special stages and built challenges): **Challenge** on the result card makes a link to that turn. Whoever opens it plays the same room and tank against a pale ghost stream. Outside 3 AM the higher score wins. In 3 AM there is a mark on the noise bar too: a win beats a loss; then the lower peak noise, more ninja points and the shorter time decide. If both lose, more in the bowl wins. The link holds only the inputs: no name, account or claimed result, and the receiver's own game works out how the night ended. Links kept on the server last 30 days; if the server does not answer, a longer link that carries the whole night is made instead.
 
 ## How to Play
@@ -102,7 +103,7 @@ CHROME_BIN=/path/to/chromium node tests/silent-browser.cjs
 Replay with clips, and the ghost challenge, have theirs. The second runs the real API code on an in-memory SQLite database, so run it from the repository root:
 
 ```sh
-CHROME_BIN=/path/to/chromium node tests/replay-browser.cjs     # scenes, clip, fallback, sizes
+CHROME_BIN=/path/to/chromium node tests/replay-browser.cjs     # scenes, clip, whole, fallback, sizes
 CHROME_BIN=/path/to/chromium node tests/challenge-browser.cjs  # duel, trouble, sizes
 ```
 

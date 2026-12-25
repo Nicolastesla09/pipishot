@@ -1,4 +1,22 @@
-# STATE: PipiShot · a real ghost and a horror soundtrack
+# STATE: PipiShot · Save clip films the whole stage, and says how long it is
+
+## Goal
+A saved clip showed on phones as under 1 s long, and held only the moment. It must be the whole turn, with what the player heard, and its true length.
+
+## Checklist
+- [x] `src/remux.js`: MediaRecorder's fragmented MP4 kept the lengths of its first flush in its header; it is rewritten as an ordinary MP4 (moov first, every sample as it was). A WebM gets a Duration. Anything not understood is left as it came.
+- [x] `Replay(tape, moment, motion, true)` (`src/replay.js`): from the first step to the end and a 1.2 s hold; waiting runs at 3x, the moment stays slow, at most 60 s, keeping the end. **Replay** and **Watch again** are as before.
+- [x] The theatre plays the horror bed and the ghost's sounds, for replays and clips; the camera is not pushed in during a lunge.
+- [x] The clip is filmed from one canvas of the theatre's own, so redrawing the dialog does not stop it. A bar shows progress, the screen is kept awake, 4 Mbit/s. Stop recording and going to the background keep what was filmed (at least 1 s). The recorder has no time slice any more.
+
+Checked in desktop Chromium with a phone viewport: a 20.5 s horror-stage clip has its header at 20.49 s (before the rewrite the track headers said 0.68 s), packets and timestamps unchanged, the scream audible; with a forced 200 ms slice the header went from 0.000 s to 20.55 s. Unit tests, `tests/replay-browser.cjs` (all parts) and `browser.cjs reviveAndTimer` pass.
+
+## Known limits
+- Not tested on real phones or in Safari: not the file in a gallery app, the share sheet with a file this size, or the wake lock.
+- A clip takes as long to make as it lasts.
+- Rain, quake rumble and the win or lose tune are not in the clip.
+
+# Earlier: PipiShot · a real ghost and a horror soundtrack
 
 ## Goal
 The shadow that crossed the horror stages frightened nobody. In its place: a drowned woman in white who stands far off, comes nearer and then rushes the screen, and a composed soundtrack with a scream.
