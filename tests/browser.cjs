@@ -372,13 +372,10 @@ async function desktop(browser) {
   assert.equal(await remaining(), pausedAt)
   await capture(p, 'pause')
   await click('Resume')
-  // New Run wipes the score: the first tap only arms it, the second one confirms.
+  // New Run starts over at the first tap.
   await p.keyboard.press('Escape')
   await dialog.waitFor()
   await click('New Run')
-  assert.ok(await dialog.isVisible())
-  await p.waitForTimeout(500) // a quicker second tap counts as a double-tap, not a confirmation
-  await p.getByRole('button', { name: 'Tap again to confirm' }).click()
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await remaining(), 100)
   const reset = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
@@ -1243,8 +1240,10 @@ async function realityCheck(browser) {
 // The header language menu: one-line button, listbox, keyboard, and both ways of dismissing it.
 async function langMenu(browser) {
   const { LANGS } = await import('../src/i18n.js')
-  for (const [width, height] of [[320, 568], [360, 740], [568, 320], [1280, 649]]) {
+  for (const [width, height] of [[320, 568], [360, 740], [568, 320], [768, 1024], [1280, 649]]) {
     const mobile = width < 1000
+    // Phones keep the language in the pause menu; only wider screens have the pill in the HUD.
+    const hud = width > 740 && !(width > height && height <= 560)
     const size = width + 'x' + height
     const p = await load(browser, {
       viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1,
@@ -1263,6 +1262,43 @@ async function langMenu(browser) {
         return getComputedStyle(el).whiteSpace === 'nowrap' && el.scrollWidth <= el.clientWidth &&
           Math.max(...tops) - Math.min(...tops) < 2
       }), label + ' button does not wrap')
+    }
+    // Pause menu: the same list, fully on the card; Esc closes only the list.
+    const card = p.locator('dialog[data-mode=pause]')
+    const pauseButton = p.locator('.pause-lang .lang-btn')
+    const inPause = async () => {
+      await press(p.locator('#pause'))
+      await press(pauseButton)
+      await p.waitForTimeout(250)
+      if (width === 360) await capture(p, 'lang_pause_360x740')
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.pause-lang [role=option]')].map((el) => {
+        el.scrollIntoView({ block: 'nearest' })
+        const r = el.getBoundingClientRect()
+        const d = el.closest('dialog').getBoundingClientRect()
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return r.height >= 44 && r.left >= d.left && r.right <= d.right && r.top >= d.top && r.bottom <= d.bottom && el.contains(hit)
+      })), Array(LANGS.length).fill(true), size + ' pause options')
+      await p.keyboard.press('Escape')
+      assert.equal(await pauseButton.getAttribute('aria-expanded'), 'false')
+      assert.equal(await card.isVisible(), true, size + ' Esc keeps the pause menu')
+      for (const code of ['es', 'en', 'zh']) {
+        await pickLang(p, code, mobile, '.pause-lang')
+        assert.equal(await card.isVisible(), true)
+        assert.equal(await p.locator('html').getAttribute('lang'), code === 'zh' ? 'zh-CN' : code)
+        assert.equal(await p.evaluate(() => document.activeElement.closest('.pause-lang') !== null), true)
+        assert.ok(await pauseButton.evaluate((el) => el.scrollWidth <= el.clientWidth), size + ' pause button fits ' + code)
+      }
+      await p.keyboard.press('Escape')
+      await card.waitFor({ state: 'hidden' })
+    }
+    if (!hud) {
+      assert.equal(await p.locator('#lang').isVisible(), false, size + ' no language pill over play')
+      await inPause()
+      assert.equal(await p.locator('#angleLabel').innerText(), '角度')
+      await p.reload()
+      assert.equal(await p.locator('html').getAttribute('lang'), 'zh-CN', 'choice persists')
+      await p.close()
+      continue
     }
     await oneLine(size + ' en')
     const shown = width < 360 ? 'EN' : 'English'
@@ -1350,32 +1386,7 @@ async function langMenu(browser) {
     await p.keyboard.press('Enter')
     await p.locator('dialog[data-mode=pause]').waitFor({ state: 'hidden' })
 
-    // Pause menu: the same list, fully on the card; Esc closes only the list.
-    await press(p.locator('#pause'))
-    const card = p.locator('dialog[data-mode=pause]')
-    const pauseButton = p.locator('.pause-lang .lang-btn')
-    await press(pauseButton)
-    await p.waitForTimeout(250)
-    if (width === 360) await capture(p, 'lang_pause_360x740')
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.pause-lang [role=option]')].map((el) => {
-      el.scrollIntoView({ block: 'nearest' })
-      const r = el.getBoundingClientRect()
-      const d = el.closest('dialog').getBoundingClientRect()
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      return r.height >= 44 && r.left >= d.left && r.right <= d.right && r.top >= d.top && r.bottom <= d.bottom && el.contains(hit)
-    })), Array(LANGS.length).fill(true), size + ' pause options')
-    await p.keyboard.press('Escape')
-    assert.equal(await pauseButton.getAttribute('aria-expanded'), 'false')
-    assert.equal(await card.isVisible(), true, size + ' Esc keeps the pause menu')
-    for (const code of ['en', 'zh']) {
-      await pickLang(p, code, mobile, '.pause-lang')
-      assert.equal(await card.isVisible(), true)
-      assert.equal(await p.locator('html').getAttribute('lang'), code === 'zh' ? 'zh-CN' : code)
-      assert.equal(await p.evaluate(() => document.activeElement.closest('.pause-lang') !== null), true)
-      assert.ok(await pauseButton.evaluate((el) => el.scrollWidth <= el.clientWidth), size + ' pause button fits ' + code)
-    }
-    await p.keyboard.press('Escape')
-    await card.waitFor({ state: 'hidden' })
+    await inPause()
 
     // Keyboard: open, move, choose, and Esc closes the list without opening the pause menu.
     for (const key of ['Enter', 'Space']) {
@@ -1616,7 +1627,6 @@ async function compactHUD(browser) {
     assert.equal(await sign.isVisible(), timed)
     if (mobile) {
       for (const selector of ['#pause', '#drink', '#support', '#fire', '#angle', '#power',
-        '#lang .lang-btn',
         '#zoom [data-zoom=out]', '#zoom [data-zoom=fit]', '#zoom [data-zoom=in]']) {
         const size = await page.locator(selector).boundingBox()
         assert.ok(size.height >= 44 && size.width >= 44, label + ' ' + selector + ' touch target')
@@ -1629,10 +1639,13 @@ async function compactHUD(browser) {
     })), label + ' Fire label fits')
     await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded')
     if (mobile) {
+      assert.equal(await page.locator('#lang').isVisible(), false, label + ' no language pill over play')
       const other = lang === 'es' ? 'en' : 'es'
-      await pickLang(page, other, true)
-      assert.equal(await page.locator('#lang [data-lang=' + other + ']').getAttribute('aria-selected'), 'true')
-      await pickLang(page, lang, true)
+      await page.locator('#pause').tap()
+      await pickLang(page, other, true, '.pause-lang')
+      assert.equal(await page.locator('.pause-lang [data-lang=' + other + ']').getAttribute('aria-selected'), 'true')
+      await pickLang(page, lang, true, '.pause-lang')
+      await page.locator('[data-action="resume"]').first().tap()
       const fit = page.locator('#zoom [data-zoom=fit]')
       await page.locator('#zoom [data-zoom=in]').tap()
       assert.match(await fit.innerText(), /115%/)

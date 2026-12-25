@@ -1,4 +1,20 @@
-# STATE: PipiShot · men's rooms like the other stages, New Run in one tap
+# STATE: PipiShot · a bolder interface
+
+## Goal
+The screens should look good at first sight and keep their colours on phones whose browser forces its own dark mode (Samsung Internet), which turned the gold buttons brown.
+
+## Checklist
+- [x] `src/plates.js` paints the big buttons, the tank's water and the sliders as pictures, which a forced dark mode leaves alone; the CSS gold stays underneath as the fallback. Painted once per size and state.
+- [x] The title screen is the game itself playing (`src/attract.js`, `demo` games in `src/stage.js`): nothing it does is saved, ranked or heard. A still with reduced motion.
+- [x] Result card: the action row is fixed below the scrolling part, one row of numbers, a short revive label with its price on a second line.
+- [x] Pause, hold and result cards share one style. On phones the language is changed from the pause menu, not during play.
+
+## Known limits
+- Samsung Internet itself could not be tested; Chromium's forced dark mode was.
+- On 320x568 the title's stickman is small, and long result cards scroll.
+- Sign-in, name and delete cards keep the older dark card.
+
+# Earlier: PipiShot · men's rooms like the other stages, New Run in one tap
 
 ## Goal
 In the men's rooms the stream left from the belly, was over twice as thick and everything was drawn much bigger than on the other stages; the stickman's bubbles were too big; New Run asked for a second tap.

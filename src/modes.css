@@ -255,30 +255,13 @@ dialog .badge-row {
   font-size: 12px;
   font-weight: 600;
 }
-.gate-modes {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 6px;
-  color: #cfe9ee;
-  font-size: 14px;
-  font-weight: 800;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .menu-3am.menu-modes {
-  margin-top: 0;
-  border-color: #d9a441;
-  background: linear-gradient(160deg, #56401a, #241a0a);
+  border-top: 1px solid #ffffff24;
+  background: linear-gradient(160deg, #3a2c12, #1c1408);
   color: #fff1d6;
 }
 .menu-3am.menu-modes b {
-  flex: 1 1 45%;
   color: #ffd45c;
-  font-size: 15px;
-  line-height: 1.2;
-}
-.menu-3am.menu-modes span {
-  flex: 1 1 55%;
 }
 .hub-day {
   display: grid;

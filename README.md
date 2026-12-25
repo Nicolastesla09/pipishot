@@ -67,7 +67,7 @@ All of them are under **Modes** in the pause menu. They keep to themselves: none
 - **Scoring**: Wait for the last drop to settle. Hit the 1-star goal percentage to advance. The pause button (`P`) stops the game on a small card; the menu (`Esc`) shows 2- and 3-star targets, active weather effects, toilet skin, vibration toggle, and language selector.
 - **Zoom**: Roll the mouse wheel over the scene, pinch on touch screens, or use the zoom pill or `+` / `-` / `0` (60–150%).
 - **Shortcuts**: `P` pause, `Esc` menu, `R` retry stage (once per stage, resets streak), `B` drink bottle, `M` toggle sound, `V` replay the last turn, `Space` fire.
-- **Language**: Use the language pill in the top-right corner (or inside Pause) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
+- **Language**: Use the language pill in the top-right corner on wide screens (on phones: inside the menu or on the title screen) to switch languages immediately. Selection, stars, career seed, sound, and haptics persist in `localStorage`.
 
 ## Development
 

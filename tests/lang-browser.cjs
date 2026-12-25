@@ -20,6 +20,14 @@ const choose = async (p, root, code) => {
   await p.locator(root + ' .lang-btn').click()
   await p.locator(root + ' [data-lang=' + code + ']').click()
 }
+// During play: the pill in the HUD, or on a phone the one in the pause menu.
+const inPlay = async (p, code) => {
+  if (await p.locator('#lang').isVisible()) return choose(p, '#lang', code)
+  await p.locator('#pause').click()
+  await choose(p, '.pause-lang', code)
+  await p.keyboard.press('Escape')
+  await p.locator('dialog').waitFor({ state: 'hidden' })
+}
 
 test('the language changes in the middle of a turn and on its result, and the turn goes on', async () => {
   const p = await open('?play=t-bell', { save: career, down: true })
@@ -30,14 +38,14 @@ test('the language changes in the middle of a turn and on its result, and the tu
   const before = await tank(p)
   assert.ok(before < 100)
   for (const code of LANGS.slice(1)) {
-    await choose(p, '#lang', code)
+    await inPlay(p, code)
     assert.equal(await p.evaluate(() => document.documentElement.lang), HTML_LANG[code])
     assert.equal(await p.locator('#angleLabel').innerText().then((s) => s.toLowerCase()), t(code, 'angle').toLowerCase())
     assert.equal(await tank(p), before, code + ': no water lost or gained')
     // The rule goes by itself after 6 s, which the first of these switches is well within.
     if (code === LANGS[1]) assert.match(await p.locator('#realityBanner:not([hidden])').innerText(), new RegExp(tt(code, 'name_bell'), 'i'))
   }
-  await choose(p, '#lang', 'pt')
+  await inPlay(p, 'pt')
   await shot(p, 'mid-turn')
   await p.keyboard.down('Space')
   await result(p)
@@ -67,15 +75,19 @@ test('hub, stage, menu and rules fit every size in the new languages', async () 
       const p = await open('', { opts: sized(size), save: { ...career, lang }, down: true, more: { reducedMotion: 'reduce' } })
       await p.waitForTimeout(300)
       assert.deepEqual(await clash(p), [], 'campaign ' + name)
-      await p.locator('#lang .lang-btn').click()
-      const list = await p.evaluate(() => {
-        const r = document.querySelector('#lang .lang-list').getBoundingClientRect()
+      const hud = await p.locator('#lang').isVisible()
+      if (!hud) await p.locator('#pause').click()
+      const root = hud ? '#lang' : '.pause-lang'
+      await p.locator(root + ' .lang-btn').click()
+      await p.waitForTimeout(200)
+      const list = await p.evaluate((root) => {
+        const r = document.querySelector(root + ' .lang-list').getBoundingClientRect()
         return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth
-      })
+      }, root)
       assert.ok(list, 'the list stays on screen: ' + name)
       if (lang === 'pt') await shot(p, 'list-' + name)
       await p.keyboard.press('Escape')
-      await p.keyboard.press('Escape')
+      if (hud) await p.keyboard.press('Escape')
       await shot(p, 'pause-' + name)
       assert.deepEqual(await spill(p), [], 'pause ' + name)
       await press(p, 'modes')
@@ -123,7 +135,7 @@ test('a previous Vietnamese save keeps its run and opens in English', async () =
   assert.equal(await p.locator('html').getAttribute('lang'), 'en')
   assert.equal(await p.title(), t('en', 'pageTitle'))
   assert.deepEqual(await p.locator('#lang [data-lang]').evaluateAll((items) => items.map((el) => el.dataset.lang)), LANGS)
-  await choose(p, '#lang', 'ja')
+  await inPlay(p, 'ja')
   await p.reload()
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
   assert.equal(saved.lang, 'ja')

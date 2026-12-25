@@ -258,8 +258,6 @@ body.dueling main {
   min-height: 54px;
   font-size: 18px;
   font-weight: 900;
-  color: #1c1402;
-  background: linear-gradient(180deg, #ffd45c, #e0a51f);
 }
 .duel-card svg {
   width: 20px;

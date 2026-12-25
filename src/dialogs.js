@@ -210,16 +210,16 @@ function srResult(sr, lang) {
     '" style="--c:' +
     after.color +
     '">' +
-    banner +
     '<div class="sr-line">' +
     emblem(after.id, dir ? 'pulse' : '') +
+    '<div class="sr-line-col">' + banner +
     '<span class="sr-line-text"><strong>' +
     srText(sr.after, lang) +
     '</strong><b class="sr-delta ' +
     cls +
     '">(' +
     signed(sr.delta) +
-    ')</b></span></div></div>'
+    ')</b></span></div></div></div>'
   )
 }
 
@@ -362,7 +362,8 @@ function silentResult(game, lang, dare) {
 
 // The pause button's card: stop for a moment, without the whole menu. `note`: what a live room must know.
 export const holdCard = (lang, note) =>
-  '<div class="met hold">' + title('<span>' + t(lang, 'paused') + '</span>') + (note ? '<p class="rules">' + note + '</p>' : '') +
+  '<div class="met hold"><div class="menu-head">' + title('<span>' + t(lang, 'paused') + '</span>') + '</div>' +
+  (note ? '<p class="rules">' + note + '</p>' : '') +
   button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
   button('pause', icon('menu') + '<span>' + t(lang, 'menu') + '</span>', 'gate-ghost') + '</div>'
 
@@ -434,8 +435,10 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
         '</span></button>') +
     button('ranking', icon('trophy') + '<span class="lbl">' + t(lang, 'ranking') + '</span>', 'tile menu-rank') +
     '</div>' +
+    '<div class="menu-more">' +
     button('silent', '<b>' + t(lang, 'silentMode') + '</b><span>' + t(lang, 'silentAsk') + '</span>', 'menu-3am') +
     button('modes', '<b>' + tt(lang, 'modes') + '</b><span>' + tt(lang, 'modesAsk') + '</span>', 'menu-3am menu-modes') +
+    '</div>' +
     '</div><div class="menu-col">' +
     '<section class="menu-settings" aria-label="' +
     t(lang, 'settings') +
@@ -815,10 +818,10 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
       t(lang, 'score') +
       '</small><p><strong>' +
       count(data.run?.score || 0) +
-      '</strong></p><small class="need">' +
-      (game.timeUp ? t(lang, 'timeUpNote') + ' · ' : '') +
-      t(lang, 'needGoal', { goal: game.level.goals[0] }) +
-      '</small></div>'
+      '</strong></p></div>'
+  const need = won
+    ? ''
+    : '<p class="need">' + (game.timeUp ? t(lang, 'timeUpNote') + ' · ' : '') + t(lang, 'needGoal', { goal: game.level.goals[0] }) + '</p>'
   const tiles =
     '<dl class="result-tiles">' +
     (won
@@ -859,10 +862,10 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
   const actions = won
     ? primary('next', 'play', t(lang, 'nextChallenge')) + secondary(rankBtn)
     : canRevive(data, game)
-      ? primary('revive', 'again', t(lang, 'reviveBtn'), ' revive') + secondary(rankBtn, newBtn)
+      ? primary('revive', 'again', t(lang, 'reviveBtn') + '<small>' + icon('bottle') + t(lang, 'reviveCost') + '</small>', ' revive') + secondary(rankBtn, newBtn)
       : primary('newrun', 'flag', t(lang, 'newRun')) + secondary(rankBtn)
   return (
-    '<div class="result ' + (won ? 'won' : 'lost') + '"><div class="result-main">' +
+    '<div class="result ' + (won ? 'won' : 'lost') + '"><div class="result-scroll"><div class="result-main">' +
     '<div class="stars" role="img" aria-label="' +
     game.rating +
     '">' +
@@ -871,16 +874,17 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     title('<span>' + summary + '</span>') +
     quote +
     badgeRow(game, lang) +
-    heroScore +
     '</div><div class="result-side">' +
-    tiles +
+    '<div class="result-score">' + heroScore + tiles + '</div>' +
+    need +
     srResult(game.sr, lang) +
     (banners ? '<div class="result-banners">' + banners + '</div>' : '') +
     carried +
     guestBanner +
+    '</div></div>' +
     '<div class="result-actions">' +
     actions +
     clipRow(game, lang) +
-    '</div></div></div>'
+    '</div></div>'
   )
 }

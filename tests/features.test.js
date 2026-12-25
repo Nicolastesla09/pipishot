@@ -69,8 +69,8 @@ test('the Run Over dialog offers Revive only when it is allowed (en + es)', () =
   data.run.bottles = 3
   const g = lostGame(data)
   g.score = undefined
-  assert.match(results(g, data, 'en'), /data-action="revive"[^>]*>.*Scrub for \+1 life \(−3 drinks\)/)
-  assert.match(results(g, data, 'es'), /Fregar por \+1 vida \(−3 bebidas\)/)
+  assert.match(results(g, data, 'en'), /data-action="revive"[^>]*>.*Scrub \+1 life<small>.*−3 drinks/)
+  assert.match(results(g, data, 'es'), /Fregar \+1 vida<small>.*−3 bebidas/)
   data.run.bottles = 2
   assert.doesNotMatch(results(g, data, 'en'), /data-action="revive"/)
   data.run.bottles = 5
@@ -606,7 +606,7 @@ test('every room has a surface material; the campaign visits each room exactly o
 
 test('new UI strings exist in EN and ES', () => {
   for (const key of [
-    'reviveBtn', 'reviveNote', 'revivedNote', 'mopBtn', 'mopBusy', 'mopHint', 'mopReady', 'clockLabel', 'dogNote',
+    'reviveBtn', 'reviveCost', 'reviveNote', 'revivedNote', 'mopBtn', 'mopBusy', 'mopHint', 'mopReady', 'clockLabel', 'dogNote',
     'dogWait', 'timeUpNote', 'drunk_light', 'drunk_medium', 'drunk_heavy', 'drunkNote',
   ]) {
     assert.ok(UI.en[key] && UI.es[key], key)

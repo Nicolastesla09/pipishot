@@ -1016,7 +1016,7 @@ export function draw(g) {
     tx = targetX(level, g.time),
     lift = level.lift || 0
   const over = g.silent && (g.silent.outcome || g.silent.met)
-  const showAim = !studio && !g.ended && !over && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
+  const showAim = !studio && !g.demo && !g.ended && !over && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
   let forecast = null
   // 3 AM shows the launch direction only, so skip the landing prediction.
   if (showAim && !g.silent) {
@@ -1105,7 +1105,7 @@ export function draw(g) {
   ceiling = toast && !toast.hidden && !studio ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
   // Under the aim arc and the stream, so it never hides them.
   // 3 AM has its clock there, and the goal in the pill above.
-  if (!g.silent) drawGoalTag(m, g, tx)
+  if (!g.silent && !g.demo) drawGoalTag(m, g, tx)
   if (showAim) aim(b, m, g, forecast, t, p.shotAngle)
   // After the alarm, the last drops no longer count. Fade both streams before the faces appear.
   const alarm = g.silent?.outcome === 'alarm'
@@ -1141,7 +1141,7 @@ export function draw(g) {
   drawBlocked(m, g)
   const guide = g.silent && !studio ? drawGuide(b, m, g, safeTop) : ''
   if (canvas.dataset.guide !== guide) canvas.dataset.guide = guide
-  if (!g.mop) drawSpeech(m, g, p)
+  if (!g.mop && !g.demo) drawSpeech(m, g, p)
   if (returning) {
     c.fillStyle = 'rgba(5,15,20,' + Math.sin(Math.PI * returnProgress).toFixed(3) + ')'
     c.fillRect(0, 0, w, h)
