@@ -564,7 +564,6 @@ test('pause menu offers Retry (with cost), shows it disabled once used, and hide
   assert.match(used, /Reintento usado/)
   assert.match(pauseMenu(g, true, 'en', data), /Retry used/)
   assert.match(pauseMenu(g, true, 'es', data), /Reintento usado/)
-  assert.match(pauseMenu(g, true, 'en', data, true, true), /newrun confirm[^>]*>.*Tap again to confirm/)
   g.ended = true
   assert.doesNotMatch(pauseMenu(g, true, 'en', data), /data-action="retry"/)
 })

@@ -872,7 +872,6 @@ async function leaveStarterIfRanked() {
 }
 
 function start(index, keepToilet = false, mop = false, startPaused = false, starter = undefined) {
-  disarmNewRun()
   guestOffer = null
   $('notice').textContent = ''
   stop()
@@ -975,7 +974,6 @@ function setModeURL(code) {
 // `keep`: the card in front stays up while the stage behind it changes.
 function startApart(code, startPaused = false, keep = false) {
   leaveStage(code)
-  disarmNewRun()
   guestOffer = null
   go = null
   $('notice').textContent = ''
@@ -1420,43 +1418,6 @@ function srNotice(delta, prefix = '') {
   game.noticeEnd = game.time + 3.5
 }
 
-// New run wipes the score, so it takes two taps within 3 s while there is still a run to lose.
-// A second tap sooner than 450 ms is a double-tap, not a confirmation.
-let newRunArmed = false,
-  newRunArmedAt = 0,
-  newRunTimer = 0
-function disarmNewRun() {
-  clearTimeout(newRunTimer)
-  newRunArmed = false
-  labelResultNewRun()
-}
-// The result card is relabelled in place: a re-render would replay its stars and count-up.
-function labelResultNewRun() {
-  const el = currentDialog === 'result' && $('panel').querySelector('.secondary .newrun')
-  if (!el) return
-  el.classList.toggle('confirm', newRunArmed)
-  el.querySelector('span').textContent = t(lang, newRunArmed ? 'newRunConfirm' : 'newRun')
-}
-function confirmNewRun(proceed) {
-  if (newRunArmed) {
-    if (performance.now() - newRunArmedAt < 450) return
-    disarmNewRun()
-    proceed()
-    return
-  }
-  const redraw = () => {
-    if (currentDialog === 'pause') show('pause', true)
-    else labelResultNewRun()
-  }
-  newRunArmed = true
-  newRunArmedAt = performance.now()
-  newRunTimer = setTimeout(() => {
-    newRunArmed = false
-    redraw()
-  }, 3000)
-  redraw()
-}
-
 // A fresh result card ignores its buttons briefly: a finger or held key may still be going.
 let settleTimer = 0
 function settleResult(on) {
@@ -1465,8 +1426,17 @@ function settleResult(on) {
   if (on) settleTimer = setTimeout(() => modal.classList.remove('settling'), 600)
 }
 
+// The second tap of a double-tap on New Run would land on the new game's controls.
+let freshAt = -Infinity
+for (const type of ['pointerdown', 'click'])
+  window.addEventListener(type, (e) => {
+    if (performance.now() - freshAt > 450) return
+    e.stopPropagation()
+    e.preventDefault()
+  }, true)
+
 function startNewRun() {
-  disarmNewRun()
+  freshAt = performance.now()
   // Abandoning a stage in progress through New Run settles that attempt as a loss too.
   settleAbandoned(data)
   if (!AUTH_REQUIRED || (game.ended && !game.rating)) rememberCompletedRun()
@@ -1757,7 +1727,6 @@ function show(mode, keep = false) {
   hudLang.close()
   panelLang?.close()
   if (!keep) {
-    disarmNewRun()
     settleResult(mode === 'result' || mode === 'hand' || mode === 'room')
     if (mode === 'pause') {
       pauseBoard = undefined
@@ -1781,7 +1750,7 @@ function show(mode, keep = false) {
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
+    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, {
       quip: idle.lang === lang ? idle.text : (idle = { lang, text: pickChatter('idle', lang) }).text,
       board: pauseBoard, cache: rankCache(), install: canInstall(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
@@ -1798,7 +1767,6 @@ function show(mode, keep = false) {
       const duel = dare && apart() ? { mine: nightOf(game), theirs: dare.night } : null
       return game.trial ? trialCard(game, lang, { dare: duel, day: goView(), run: inRun, best: progress.best[game.code], edit: ownStage() }) : results(game, data, lang, {
         guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
-        confirmNew: newRunArmed,
         dare: duel,
       })
     },
@@ -1894,7 +1862,6 @@ function resume() {
     if (currentDialog !== 'result') show('result')
     return
   }
-  disarmNewRun()
   modal.close()
   paused = false
   currentDialog = null
@@ -2022,8 +1989,7 @@ function action(name) {
       break
     case 'newrun':
       if (apart() || (game.starter !== undefined && data.starter < STARTER_DONE)) break
-      if (currentDialog === 'pause') confirmNewRun(startNewRun)
-      else if (currentDialog === 'result' && canRevive(data, game)) confirmNewRun(endOrRestart)
+      if (currentDialog === 'pause') startNewRun()
       else endOrRestart()
       break
     case 'ranking':
@@ -2371,7 +2337,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (paused) {
     if (e.code === 'KeyP' && !e.repeat && ['hold', 'pause'].includes(currentDialog)) resume()
-    // A held key must not press the button that just took focus, or confirm a New Run.
+    // A held key must not press the button that just took focus.
     if (e.repeat && (e.code === 'Space' || (e.code === 'Enter' && e.target.closest('button')))) e.preventDefault()
     return
   }

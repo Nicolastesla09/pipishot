@@ -19,6 +19,8 @@ export const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi))
 // are 1.75 m, a game second is a second, and the stream follows bio.js. Arcade stages are untouched.
 export const REAL_M = 0.875 // metres per world unit
 export const REAL_RELEASE_M = 0.9
+// The campaign's men's room: he is only 1.57 m there, so he holds it lower.
+export const ROOM_RELEASE_M = 0.79
 export const REAL_RIM_M = 0.4
 export const REAL_G = G / REAL_M
 const REAL_DRAG = 0.35 // 1/s, linear drag of the drop train in still or fan-driven air
@@ -30,7 +32,7 @@ export function dimsOf(level) {
     const f = levelFixture(level)
     return f ? fixtureDims(f) : ARCADE_DIMS
   }
-  if (level.urinal) return urinalDims(level.urinal, level.drain)
+  if (level.urinal) return urinalDims(level.urinal, level.drain, level.fixed)
   const opening = level.opening || 0.36,
     drain = level.drain || opening
   const key = opening + '|' + drain
@@ -53,13 +55,13 @@ function fixtureDims(f) {
   return d
 }
 // A urinal: `rim` is its front lip, `floor` the height of the drain hole, where the water counts.
-function urinalDims(id, drain) {
-  const key = id + '|' + drain
+function urinalDims(id, drain, fixed) {
+  const key = id + '|' + drain + '|' + !!fixed
   let d = realDims.get(key)
   if (!d) {
     const u = urinalOf(id),
       half = drain / 2 / REAL_M
-    d = { oy: REAL_RELEASE_M / REAL_M, rim: u.lip / REAL_M, floor: u.drainY / REAL_M, wall: u.wall / REAL_M,
+    d = { oy: (fixed ? REAL_RELEASE_M : ROOM_RELEASE_M) / REAL_M, rim: u.lip / REAL_M, floor: u.drainY / REAL_M, wall: u.wall / REAL_M,
       front: u.under.at(-1)[0] / REAL_M, kx: half / HALF, ky: u.lip / REAL_M / RIM, drain: half,
       porcelain: porcelain(id, drain / 2).map((run) => run.map(([x, y]) => [x / REAL_M, y / REAL_M])) }
     realDims.set(key, d)

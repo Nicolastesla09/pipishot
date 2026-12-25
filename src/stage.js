@@ -230,6 +230,9 @@ function realMetrics(g) {
 const stageBase = () => [baseX, baseY]
 // Boss stages: the whole men's room, with the door in the middle. A near miss pushes in on the drain,
 // never so far that the painted room would show its edge.
+// The campaign stands back so he is about as big as elsewhere; further than 0.55 bares the room's edge.
+const ROOM_FIT = 0.72,
+  ROOM_FIT_MIN = 0.55
 function urinalMetrics(g) {
   const room = scene(g.level, ORIGIN.x, REAL_M)
   const left = room.wallLeft - 0.15,
@@ -241,7 +244,7 @@ function urinalMetrics(g) {
   const fit = clamp(Math.min(w / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
   nearBlend = g.motion ? nearBlend + ((g.slowmo ? 1 : 0) - nearBlend) * 0.14 : 0
   if (nearBlend < 0.001) nearBlend = 0
-  const still = fit * framing(),
+  const still = fit * (g.level.fixed ? framing() : Math.max(ROOM_FIT_MIN, ROOM_FIT * framing())),
     push = 1 + 0.08 * nearBlend
   zoom = still * push
   const sx = baseX * zoom,
@@ -253,7 +256,11 @@ function urinalMetrics(g) {
   const x0 = (x) => w * 0.5 + (x - room.door) * baseX * still,
     y0 = (y) => ground - y * baseY * still
   const rest = { w, h, ground, sx: baseX * still, sy: baseY * still, u: baseY * still, X: x0, Y: y0 }
-  return { w, h, ground, sx, sy, u: sy, X, Y, rest, push, shift: (centre - room.door) * sx }
+  // The campaign draws its water as thick as on a plain stage on this screen, however near the camera is.
+  const jet = g.level.fixed
+    ? undefined
+    : 0.9 * baseY * clamp((roomAbove - reserve) / (baseY * 2.97), 0.46, 1) * framing() * push
+  return { w, h, ground, sx, sy, u: sy, jet, X, Y, rest, push, shift: (centre - room.door) * sx }
 }
 
 // The men's room is painted once on the static layer; a near-miss push-in just scales that layer.
@@ -407,31 +414,32 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   const { u, w } = m
   let [from, to] = [8, right ? Math.min(w - 8, right) : w - 8]
   if (right && to - from < 130) return false
-  // Large enough to read at a glance: 15 px on phones (either way up), 16 px or more on desktop.
-  let fontSize = w < 700 || m.h < 500 ? 15 : Math.round(clamp(u * 0.135, 16, 18))
+  // His remarks are small; what a boss or visitor says matters, so it is a size up.
+  const phone = w < 700 || m.h < 500
+  let fontSize = (phone ? 12 : Math.round(clamp(u * 0.105, 13, 14))) + (speech === g.ask ? 1 : 0)
   c.save()
   c.globalAlpha = alpha
-  c.font = `${whisper ? 'italic 700' : '800'} ${fontSize}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+  c.font = `${whisper ? 'italic ' : ''}700 ${fontSize}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
   // The narrowest screens, and a column of four (the IT man), are set tighter to fit over a head.
   const tight = w < 360 || text.split('\n').length > 2
-  const padX = 11,
-    padY = tight ? 5 : 7
+  const padX = 9,
+    padY = tight ? 4 : 5
   const measure = (s) => c.measureText(s).width
   let lines = text.split('\n')
   const wrap = (width) => lines.flatMap((line) => wrapSpeech(line, width - padX * 2, measure))
-  let room = Math.min(to - from, fontSize > 15 ? 340 : 280),
+  let room = Math.min(to - from, phone ? 244 : 280),
     rows = wrap(room)
   // At most three lines (the IT man's four are four): widen the bubble instead.
   while (rows.length > Math.max(3, text.split('\n').length) && room < to - from) {
     room = Math.min(to - from, room + 24)
     rows = wrap(room)
   }
-  let lineH = fontSize + (tight ? 2 : 4)
+  let lineH = fontSize + (tight ? 2 : 3)
   let bw, bh, above
   const size = () => {
     bw = Math.min(to - from, Math.max(...rows.map((r) => measure(r))) + padX * 2)
     bh = fontSize + padY * 2 + (rows.length - 1) * lineH + (timer ? 9 : 0)
-    above = anchorY - bh - 12
+    above = anchorY - bh - 10
   }
   size()
   // A tall man leaves little over his head. A column then goes two sentences to a line, and on the
@@ -439,18 +447,19 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   if (above < ceiling - 8 && m.h >= 400 && (lines.length > 2 || w < 360)) {
     if (lines.length > 2) lines = lines.flatMap((line, i) => (i % 2 ? [] : [line + (lines[i + 1] ? ' ' + lines[i + 1] : '')]))
     to = right ? Math.min(w - 8, right + 0.3 * u) : w - 8
-    room = Math.min(to - from, 340)
+    room = Math.min(to - from, 280)
     if (w < 360) {
-      c.font = c.font.replace(fontSize + 'px', '13px')
-      fontSize = 13
-      lineH = 15
+      const small = Math.min(fontSize, 12)
+      c.font = c.font.replace(fontSize + 'px', small + 'px')
+      fontSize = small
+      lineH = small + 2
     }
     rows = wrap(room)
     size()
   }
   // Tall visitors leave little over their heads: wider, with a line less.
   if (g.level.boss?.kind === 'visit' && above < ceiling && rows.length > 1) {
-    room = Math.min(to - from, 460)
+    room = Math.min(to - from, 400)
     rows = wrap(room)
     size()
   }
@@ -479,7 +488,7 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   let bx, by
   const place = () => {
     bx = beside ? sideX : behind ? anchorX - reach - bw : clamp(anchorX - bw * (right ? 0.5 : 0.25), from, to - bw)
-    by = Math.max(ceiling, anchorY - bh - 12)
+    by = Math.max(ceiling, anchorY - bh - 10)
   }
   place()
   // Never under a control: it slides sideways; failing that it takes one more line; failing that too
@@ -506,22 +515,22 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   }
   // The tail stays with the speaker, leaning towards him if the bubble had to move.
   const moved = Math.abs(bx - home) > 0.5
-  const tailX = clamp(anchorX, bx + 14, bx + bw - 14)
+  const tailX = clamp(anchorX, bx + 11, bx + bw - 11)
   // Where there is little room left over his head, the tail is shorter.
-  const tip = clamp(anchorY, by + bh + 3, by + bh + 9)
+  const tip = clamp(anchorY, by + bh + 3, by + bh + 7)
   const side = moved && bx + bw > anchorX ? null : beside ? 'left' : behind ? 'right' : null
   const tail = side === 'left'
-    ? [[bx + 1, by + 8], [bx - 9, by + 13], [bx + 1, by + 18]]
+    ? [[bx + 1, by + 6], [bx - 7, by + 10], [bx + 1, by + 14]]
     : side === 'right'
-    ? [[bx + bw - 1, by + 8], [bx + bw + 9, by + 16], [bx + bw - 1, by + 20]]
-    : [[tailX - 6, by + bh - 1], [clamp(anchorX, tailX - 24, tailX + 24) + 2, tip], [tailX + 8, by + bh - 1]]
+    ? [[bx + bw - 1, by + 6], [bx + bw + 7, by + 12], [bx + bw - 1, by + 15]]
+    : [[tailX - 5, by + bh - 1], [clamp(anchorX, tailX - 19, tailX + 19) + 2, tip], [tailX + 6, by + bh - 1]]
 
   // Drop shadow & comic speech bubble
   c.shadowColor = '#04121966'
   c.shadowBlur = 10
   c.shadowOffsetY = 3
   if (whisper) c.setLineDash([4, 4])
-  b.box(bx, by, bw, bh, 12, fill, '#10242c', 2)
+  b.box(bx, by, bw, bh, 9, fill, '#10242c', 2)
   c.setLineDash([])
   c.shadowBlur = 0
   c.shadowOffsetY = 0

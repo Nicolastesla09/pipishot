@@ -204,8 +204,9 @@ function inside(f, x, y) {
 const head = [0, 0]
 export function films(b, m, g) {
   if (!g.films.length) return
-  const { X, Y, u } = m,
-    { c } = b
+  const { X, Y } = m,
+    { c } = b,
+    u = m.jet || m.u
   const level = g.level
   const tx = targetX(level, g.time),
     lift = level.lift || 0,
@@ -268,8 +269,9 @@ const dot = (path, x, y, rx, ry, angle) => {
 // Volume flux through each section is constant. Slower water near the apex widens.
 // `front` draws whatever stands in front of the stream; the stray drops and spray go over it.
 export function stream(b, m, g, front) {
-  const { X, Y, u } = m,
-    { c, fill, oval } = b
+  const { X, Y } = m,
+    { c, fill, oval } = b,
+    u = m.jet || m.u // the size of the water, which the men's room keeps smaller than its scale
   const sx = m.sx,
     sy = m.sy
   // One path per colour for the whole jet, so touching pieces share one edge. Ovals wind the same way
@@ -417,7 +419,7 @@ export function stream(b, m, g, front) {
   function add(d) {
     const speed = Math.max(1.75, Math.hypot(d.vx, d.vy))
     const press = clamp((d.pressure ?? 100) / 100, 0, 1)
-    const r = Math.max(1.5, u * 0.03 * (0.58 + 0.42 * press) * Math.sqrt(8.4 / speed))
+    const r = Math.max(1.5, u * 0.03 * (0.58 + 0.42 * press) * Math.sqrt((m.jet ? 4.2 : 8.4) / speed))
     const gravity = d.ay < 0 ? -d.ay : 9.81
     let frac = 0,
       broken = false
@@ -556,7 +558,7 @@ export function stream(b, m, g, front) {
   for (const p of g.fx) {
     const x = X(p.x),
       y = Y(p.y),
-      r = u * p.size * 0.011 * clamp(p.life * 7, 0, 1)
+      r = (p.confetti ? m.u : u) * p.size * 0.011 * clamp(p.life * 7, 0, 1)
     if (p.confetti) {
       c.save()
       c.translate(x, y)

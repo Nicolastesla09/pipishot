@@ -305,9 +305,15 @@ h1 {
   .stat.goal.pulse #tip {
     animation: goal-pulse 0.8s ease-in-out 3;
   }
+  /* The pause button is 3 px away on the narrowest phones. */
+  @media (max-width: 340px) {
+    .stat.goal.pulse #tip {
+      --nudge: 1.07;
+    }
+  }
   @keyframes goal-pulse {
     45% {
-      scale: 1.14;
+      scale: var(--nudge, 1.14);
       color: var(--gold);
       filter: brightness(1.3);
     }
@@ -1959,24 +1965,6 @@ dialog[data-mode='pause'] .menu-head .tool {
 .menu-actions .retry:disabled {
   opacity: 0.5;
 }
-dialog[data-mode='pause'] .menu-actions .stepped.newrun.confirm,
-dialog[data-mode='result'] .secondary .stepped.newrun.confirm {
-  background: linear-gradient(180deg, #d94a60, #9c2438);
-  border-color: #ff9aa8;
-  animation: confirm-pulse 0.9s ease-in-out infinite alternate;
-}
-.menu-actions .newrun.confirm svg,
-.result-actions .secondary .newrun.confirm svg {
-  color: #fff;
-}
-@keyframes confirm-pulse {
-  from {
-    outline: 0 solid #ff5d7466;
-  }
-  to {
-    outline: 5px solid #ff5d7433;
-  }
-}
 .menu-settings {
   display: flex;
   align-items: stretch;
@@ -2386,13 +2374,6 @@ dialog.settling .result-actions {
     rotate: -40deg;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  dialog[data-mode='pause'] .menu-actions .stepped.newrun.confirm,
-  dialog[data-mode='result'] .secondary .stepped.newrun.confirm {
-    animation: none;
-  }
-}
-
 /* Wide screens: two columns, so neither card needs to scroll. */
 @media (min-width: 700px) {
   dialog[data-mode='pause'],

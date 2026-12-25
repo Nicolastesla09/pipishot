@@ -227,7 +227,7 @@ export function bossTremble(level, time) {
 // Nerves that matter (level.nerves, 0..1 by how far in the stage is; men's rooms of the current order):
 // the stream's angle and speed flutter, so that the drain hole is hard to hit while somebody who
 // frightens him is about. They come in waves, and die away after he has gone.
-export const NERVES = { angle: 2.5, speed: 0.22 } // degrees, and share of launch speed, at the worst
+export const NERVES = { angle: 2.7, speed: 0.235 } // degrees, and share of launch speed, at the worst
 const BITE = 1.5 // half nerves shake the stream far less than half as much
 const VISITING = 1.25 // somebody right behind him
 const BESIDE = 0.6 // a boss at the next urinal

@@ -27,11 +27,11 @@ export function stepPose(g, dt) {
 
 // Sprite proportions (100 units = 1 world unit). Reality Check stages use an adult build, with the
 // hands where a 1.75 m man holds them (about 0.9 m up) and a smaller head. In the men's room he is
-// the size of the office people, about 1.57 m: smaller head, shorter arms (`arm`, `far`) and thinner
-// lines (`thick`). Trials keep the adult build, which their recorded shots collide with.
+// the size of the office people, about 1.57 m: smaller head, shorter arms (`arm`, `far`), thinner
+// lines (`thick`), and long legs for his torso so the hip stays above his hands. Trials keep the adult build, which their recorded shots collide with.
 const CARTOON = { hip: -81, torso: 55, neck: 35, thigh: 40, shin: 39, odd: 1, head: 1, arm: [34, 33], far: [31, 32], thick: 1 }
 const ADULT = { ...CARTOON, hip: -96, torso: 47, neck: 31, thigh: 49, shin: 48, odd: 0, head: 0.87 }
-const ROOM = { hip: -90, torso: 43, neck: 25, thigh: 46, shin: 45, odd: 0, head: 0.7, arm: [29, 28], far: [27, 27], thick: 0.85 }
+const ROOM = { hip: -92.5, torso: 40.5, neck: 25, thigh: 46.5, shin: 46, odd: 0, head: 0.7, arm: [29, 28], far: [27, 27], thick: 0.85 }
 export const inMensRoom = (level) => !!level?.urinal && !level.fixed
 const bodyOf = (level) => (inMensRoom(level) ? ROOM : level?.reality ? ADULT : CARTOON)
 

@@ -1,4 +1,19 @@
-# STATE: PipiShot · nerves in the men's room, a pause button
+# STATE: PipiShot · men's rooms like the other stages, New Run in one tap
+
+## Goal
+In the men's rooms the stream left from the belly, was over twice as thick and everything was drawn much bigger than on the other stages; the stickman's bubbles were too big; New Run asked for a second tap.
+
+## Checklist
+- [x] Campaign men's rooms release at 0.79 m (`ROOM_RELEASE_M`), at the crotch of the 1.57 m body (`ROOM` in `src/rig.js`). Trials keep 0.9 m.
+- [x] The jet there is as thick on screen as on a plain stage (`jet` in `urinalMetrics`, `src/water.js`), and the camera stands back (`ROOM_FIT`).
+- [x] Bubbles: his 12 px on phones and 13-14 on desktop, bosses and visitors a size up.
+- [x] New Run starts at the first tap; for 450 ms after it a second tap does nothing.
+
+## Known limits
+- The lower outlet makes men's rooms more forgiving, so `NERVES` went up a little (2.7 degrees, 23.5%). Bot pass rates, casual / good / pro: frightening visits 13/48/70, bosses at the next urinal 18/39/71, friendly visits 69/91/100.
+- On phones he is still about a third taller there than on plain stages: further back, the drain hole gets too small to see.
+
+# Earlier: PipiShot · nerves in the men's room, a pause button
 
 ## Goal
 Men's-room stages had become too easy: when a boss, Mr. Idead, the IT man or the developers come in, the stickman must shake so that the hole is really hard to hit. And a pause button that looks like one.

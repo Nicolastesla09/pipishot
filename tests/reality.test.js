@@ -81,12 +81,15 @@ test('tolerance: each layout is within 30% of the arcade hit window at its posit
     const ratio = hitWindow(real(i)) / arcade(i)
     assert.ok(ratio >= 0.7 && ratio <= 1.3, `stage ${i}: ${ratio.toFixed(2)}`)
   }
-  const late = median([44, 47, 50, 53, 56, 59, 62, 65, 68].map(arcade))
+  // Endless stages against the late ones of their own kind: the men's rooms, where he holds it
+  // lower, are more forgiving than the rest.
+  const kinds = Object.groupBy([44, 47, 50, 53, 56, 59, 62, 65, 68], (i) => !!levelAt(i, 1, 'en', 2).urinal)
+  const late = { false: median(kinds.false.map(arcade)), true: median(kinds.true.map(arcade)) }
   for (let i = TOTAL_LEVELS; i < TOTAL_LEVELS + 80; i++) {
     const day = dayFor(i)
     const l = levelAt(i, 1, 'en', 2, day)
     if (!l.reality) continue
-    const ratio = hitWindow(l) / late
+    const ratio = hitWindow(l) / late[!!l.urinal]
     assert.ok(ratio >= 0.7 && ratio <= 1.3, `endless ${i}: ${ratio.toFixed(2)}`)
   }
 })

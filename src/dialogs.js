@@ -366,7 +366,7 @@ export const holdCard = (lang, note) =>
   button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
   button('pause', icon('menu') + '<span>' + t(lang, 'menu') + '</span>', 'gate-ghost') + '</div>'
 
-export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, confirmNew = false, view = {}) {
+export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, view = {}) {
   const goals = game.level.goals.join('%, ') + '%'
   const wMeta = weatherMeta(game.level.weather || 'calm', lang)
   const drink = game.drinkInfo
@@ -427,12 +427,10 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     (game.ended ? '' : retryBtn(lang, game.starter === undefined && !!data?.run?.retried, game.starter !== undefined)) +
     (practice
       ? button('skip-starter', icon('play') + '<span class="lbl">' + t(lang, 'starterSkipMenu') + '</span>', 'tile skip-starter')
-      : '<button class="stepped tile newrun' +
-        (confirmNew ? ' confirm' : '') +
-        '" data-action="newrun">' +
+      : '<button class="stepped tile newrun" data-action="newrun">' +
         icon('flag') +
         '<span class="lbl">' +
-        t(lang, confirmNew ? 'newRunConfirm' : 'newRun') +
+        t(lang, 'newRun') +
         '</span></button>') +
     button('ranking', icon('trophy') + '<span class="lbl">' + t(lang, 'ranking') + '</span>', 'tile menu-rank') +
     '</div>' +
@@ -854,12 +852,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     : ''
   const secondary = (...buttons) => '<div class="secondary">' + buttons.join('') + '</div>'
   const rankBtn = button('ranking', icon('trophy') + '<span>' + t(lang, 'ranking') + '</span>')
-  // Armed look and label for the lost card's two-tap New Run (main.js also toggles it in place).
-  const newBtn = button(
-    'newrun',
-    icon('flag') + '<span>' + t(lang, view.confirmNew ? 'newRunConfirm' : 'newRun') + '</span>',
-    'newrun' + (view.confirmNew ? ' confirm' : ''),
-  )
+  const newBtn = button('newrun', icon('flag') + '<span>' + t(lang, 'newRun') + '</span>', 'newrun')
   const primary = (action, iconName, label, extra = '') =>
     button(action, icon(iconName) + '<span class="lbl">' + label + '</span>', 'big' + extra)
   // A won card has no New Run, so a fast tap cannot wipe the run.

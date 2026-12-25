@@ -731,7 +731,7 @@ async function goalHints(browser) {
   await p.close()
   console.log('Goal notice, scene tag and HUD goal in three languages OK')
 }
-// A fast tapper must not wipe a run from the result card or the pause menu.
+// New Run takes one tap, but never from a card that has only just opened.
 async function newRunSafety(browser) {
   const p = await load(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   await p.clock.install()
@@ -791,40 +791,31 @@ async function newRunSafety(browser) {
   await p.clock.runFor(700)
   assert.equal(await settling(), false)
   await shots('lost')
-  const stars = await p.locator('.result .stars').elementHandle()
-  await poke('newrun', 2)
-  assert.equal(await mode(), 'result', 'a double click keeps the run')
-  assert.equal((await run()).bottles, 3)
-  assert.equal(await button('newrun').innerText(), 'Tap again to confirm')
-  assert.ok(await stars.evaluate((el) => el.isConnected), 'the card is not re-rendered')
-  await shots('armed')
-  await p.clock.runFor(3100)
-  assert.equal(await button('newrun').innerText(), 'New Run', 'disarms after 3 s')
-  // Ranking and back: the card settles again, then works.
+  // Ranking and back: the card settles again.
   await button('ranking').click()
   await p.keyboard.press('Escape')
   await card.waitFor()
   await p.clock.runFor(700)
   assert.equal(await settling(), false)
-  await poke('newrun')
-  await p.clock.runFor(600)
-  await poke('newrun')
-  await p.clock.runFor(100)
-  assert.equal(await mode(), '', 'a slow second click starts over')
-  assert.equal(await p.getAttribute('#tank', 'aria-valuenow'), '100')
-
-  // Pause menu: the same double-click guard.
-  await p.keyboard.press('Escape')
   const seed = () => p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).seed)
-  const before = await seed()
+  const tank = () => p.getAttribute('#tank', 'aria-valuenow')
+  // One tap starts over, and the rest of a double tap does nothing in the new game.
+  let before = await seed()
   await poke('newrun', 2)
-  assert.equal(await mode(), 'pause')
-  assert.equal(await seed(), before)
   await p.clock.runFor(600)
-  await poke('newrun')
-  await p.clock.runFor(100)
   assert.equal(await mode(), '')
   assert.notEqual(await seed(), before)
+  assert.equal(await tank(), '100')
+  assert.equal((await run()).bottles, 3)
+
+  // Pause menu: the same.
+  await p.keyboard.press('Escape')
+  before = await seed()
+  await poke('newrun', 2)
+  await p.clock.runFor(600)
+  assert.equal(await mode(), '')
+  assert.notEqual(await seed(), before)
+  assert.equal(await tank(), '100')
 
   // A won card offers no New Run.
   const { Game } = await import('../src/game.js')
@@ -1130,8 +1121,8 @@ async function visitor(browser) {
       const long = await p.evaluate(([lines, source]) => {
         const wrap = new Function('return ' + source)()
         const c = document.createElement('canvas').getContext('2d')
-        c.font = '800 15px "Be Vietnam Pro", "PingFang SC", "Noto Sans CJK SC", sans-serif'
-        return lines.filter((line) => wrap(line, 304 - 22, (s) => c.measureText(s).width).length > 3)
+        c.font = '700 13px "Be Vietnam Pro", "PingFang SC", "Noto Sans CJK SC", sans-serif'
+        return lines.filter((line) => wrap(line, 244 - 18, (s) => c.measureText(s).width).length > 3)
       }, [lines, wrapSpeech.toString()])
       assert.deepEqual(long, [], 'more than three rows at 320 px')
     }

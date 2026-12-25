@@ -79,10 +79,10 @@ test('the Run Over dialog offers Revive only when it is allowed (en + es)', () =
   assert.match(results(g, data, 'en'), /data-action="newrun"/)
 })
 
-test('result card: no New Run after a win, two-tap New Run beside Revive, one big one when the run is over', () => {
+test('result card: no New Run after a win, New Run beside Revive, one big one when the run is over', () => {
   const data = career({})
   data.run.bottles = 3
-  const actions = (g, view) => results(g, data, 'en', view).split('class="result-actions">')[1]
+  const actions = (g) => results(g, data, 'en').split('class="result-actions">')[1]
   const won = lostGame(data)
   won.hits = 150
   won.score = { points: 100, time: 8, runScore: 100, streak: 1, bottles: 3, supports: 3 }
@@ -90,7 +90,6 @@ test('result card: no New Run after a win, two-tap New Run beside Revive, one bi
   assert.doesNotMatch(actions(won), /newrun/)
   const lost = lostGame(data)
   assert.match(actions(lost), /class="stepped big revive" data-action="revive".*<div class="secondary">.*data-action="ranking".*class="stepped newrun" data-action="newrun".*New Run/)
-  assert.match(actions(lost, { confirmNew: true }), /newrun confirm[^>]*data-action="newrun">.*Tap again to confirm/)
   data.run.revived = true
   assert.match(actions(lost), /class="stepped big" data-action="newrun".*New Run.*<div class="secondary">.*data-action="ranking"/)
   assert.equal(actions(lost).match(/data-action="newrun"/g).length, 1)

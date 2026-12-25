@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { VISIT, CHATTER, readTime } from '../src/character.js'
 import { bossSchedule, visitSchedule, visitClock, visitOf, eavesdrop, bossTremble, nerveLevel, nerveShot, HEART, roleOf, personOf, VISIT_BLOCK, IT_SILENCE, IT_STEP, CURLY } from '../src/boss.js'
-import { BOSS_STAGES, RESTROOM_STAGES, levelAt } from '../src/levels.js'
+import { BOSS_STAGES, RESTROOM_STAGES, TOTAL_LEVELS, levelAt } from '../src/levels.js'
 import { STEP, REAL_M, dimsOf, effectiveShot } from '../src/physics.js'
 import { trialOf, SPECIALS, runCode, RUN_LENGTH, RUN_BOSS } from '../src/trial.js'
 import { starterLevel } from '../src/starter.js'
-import { pose } from '../src/rig.js'
+import { pose, inMensRoom } from '../src/rig.js'
 import { LANGS, t } from '../src/i18n.js'
 
 const words = (s) => s.split(/\s+/).filter(Boolean).length
@@ -295,4 +295,17 @@ test('nerves: calm before the door and with friends, full while he may fire, in 
     return k
   }
   assert.ok(worst(end, end + 2) > 2 * worst(0, start - 1.01))
+})
+
+test('in every campaign men\'s room his hands are just below his hip; trials keep their release height', () => {
+  const rooms = Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i, 1, 'en', 2)).filter(inMensRoom)
+  assert.ok(rooms.length > 0)
+  for (const level of rooms) {
+    const g = make()
+    g.level = level
+    const { hip, grip } = pose(g, 1, false)
+    const below = grip[1] - hip[1]
+    assert.ok(below >= 2 && below <= 7, `${level.name}: ${below}`)
+    assert.ok(Math.abs(dimsOf({ ...level, fixed: true }).oy * REAL_M - 0.9) < 1e-9)
+  }
 })
