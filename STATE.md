@@ -10,6 +10,7 @@ Four new people in the men's room and a slogan for the curly boss, roaches that 
 - [x] Roaches (`src/pests.js`): stop-and-go walks, gait by ground covered, sweeping feelers, a few about from the start, and one close-up on the glass per scare (`art/scenes/roach-close.webp`). Fewer, longer scares in order 4 (`pest.slow`), at most 34% of the clock as before.
 - [x] Install: `src/manifest.json`, `src/sw.js`, `src/install.js`, `art/icons`, `art/screenshots`. The page comes from the network first and from the cache offline; pictures are filed by content hash. "Install the game" is in the pause menu where the browser allows it.
 - [x] The first Starter hint no longer covers Fire on small phones. The home page has a link preview.
+- [x] Mr. Idead (6) wears a tucked-in striped shirt with rolled sleeves, black trousers, a belt, a watch, thin glasses and green slides in place of the yellow suit, on every stage order.
 
 ## Left for the owner
 - Production D1: apply `0002_challenges.sql` and `0003_rooms.sql`. On 2026-12-25 `/api/challenge/<id>` and `/api/room/<id>` answered 500 on the live site while `/api/rank` worked, which is what missing tables look like.

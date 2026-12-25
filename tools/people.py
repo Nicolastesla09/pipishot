@@ -68,8 +68,9 @@ BOSSES = [
          detail={'stomach/stomach-pregnant-incr': .25, 'head/head-round': .4, 'cheek/l-cheek-volume-incr': .4, 'cheek/r-cheek-volume-incr': .4, 'nose/nose-point-up': .5,
                  'mouth/mouth-scale-horiz-incr': .5, 'eyes/l-eye-scale-incr': .4, 'eyes/r-eye-scale-incr': .4},
          skin='middleage_lightskinned_male_diffuse.png', tint=(.99, .93, .87), bald=False, hair='short04', haircol=(30, 22, 18), comb='back', smile=1.25, stubble=.18,
-         face=dict(lid=-.28, brow=.55, doubt=0, jaw=0, ee=0, units={'mouth-corner-puller': .9, 'mouth-upward-retraction': .25, 'mouth-part-later': .7}), teeth=(226, 214, 184), brows='eyebrow001', browcol=(34, 24, 20), eyes='brown', outfit='blazer', hands=True,
-         suit=(198, 148, 26), tie=((24, 24, 27), (24, 24, 27))),
+         face=dict(lid=-.28, brow=.55, doubt=0, jaw=0, ee=0, units={'mouth-corner-puller': .9, 'mouth-upward-retraction': .25, 'mouth-part-later': .7}), teeth=(226, 214, 184), brows='eyebrow001', browcol=(34, 24, 20), eyes='brown', outfit='chinos', cloth='male_casualsuit03', shoes=None, hands=True,
+         shirt=(207, 201, 216), stripes=(122, 112, 148), fine=True, legs=(32, 30, 32), suit=(32, 30, 32), fade=.1, tucked=True, roll=(200, 196, 208),
+         watch=True, slides=(38, 78, 48), sole=.03, glasses='rect'),
     dict(name='itman', top=1.58, years=35, mix=dict(caucasian=.5, asian=.5), weight=-.55, muscle=-.5, height=.1, head=1.10,
          detail={'head/head-oval': .5, 'eyes/l-eye-bag-incr': .9, 'eyes/r-eye-bag-incr': .9, 'nose/nose-volume-incr': .15, 'cheek/l-cheek-volume-decr': .5, 'cheek/r-cheek-volume-decr': .5},
          skin='young_lightskinned_male_diffuse.png', tint=(.93, .92, .91), bald=False, hair='short02', haircol=(22, 19, 18), comb='shag', smile=0, shoes='shoes02', stubble=.55,
@@ -335,8 +336,6 @@ def suit_texture(b, path):
         yy, xx = np.mgrid[0:h, 0:w]; spot = ((xx % 14 - 7) ** 2 + ((yy + 7 * ((xx // 14) % 2)) % 14 - 7) ** 2) < 9
         tie = np.where(spot[..., None], np.array(cols[0], float), np.array(cols[1], float))
     out[at] = tie[at]
-    if b.get('outfit') == 'blazer':
-        out[(lum > 105) | at] = (22, 22, 25)
     p = f'{OUT}/tex/suit-{b["name"]}.png'; save(Image.fromarray(out.clip(0, 255).astype(np.uint8)), p); return p
 
 def tinted_alpha(src, col, path, gain=1.0):
@@ -403,8 +402,8 @@ class Person:
             self.floor = swap(self.proxies['shoes'].fit(raw))[:, 2].min()
             self.s = b['top'] / (body[bv, 2].max() - self.floor)
         else:  # bare feet on a sole
-            low = body[bv, 2].min()
-            self.s = (b['top'] - SOLE) / (body[bv, 2].max() - low); self.floor = low - SOLE / self.s
+            low = body[bv, 2].min(); sole = b.get('sole', SOLE)
+            self.s = (b['top'] - sole) / (body[bv, 2].max() - low); self.floor = low - sole / self.s
         rig.head = self.place(rig.head); rig.tail = self.place(rig.tail)
 
     def bigger(self, v, w):
@@ -611,7 +610,7 @@ def cut_clothes(P, M, legs):
         nonlocal keep
         low = legs & (v[:, 2] < z)
         keep &= ~low[suit.fv].all(1); v[low, 2] = z
-    knee, ankle = rig.head[rig.ix['lowerleg01.L']][2], rig.head[rig.ix['foot.L']][2]
+    knee = rig.head[rig.ix['lowerleg01.L']][2]
     if outfit == 'cargo':
         extra['hem'] = knee - .012 * H; hem_at(extra['hem']); show |= body[:, 2] < extra['hem'] + .05
         for s_ in 'LR':
@@ -626,11 +625,12 @@ def cut_clothes(P, M, legs):
         for s_ in 'LR':
             t, _ = arm_param(rig, body, s_, 'upperarm01', 'lowerarm01')
             show |= ((side_weights(rig, 'upperarm01', s_) > .5) & (t > .45)) | (side_weights(rig, 'lowerarm01', s_) > .3)
+    if outfit == 'tee' or b.get('tucked'):
         extra['belt'] = v[legs, 2].max() - .03
         tuck = ~legs & (v[:, 2] < extra['belt'])
         keep &= ~tuck[suit.fv].all(1); v[tuck, 2] = extra['belt'] - .004
-    if outfit == 'blazer':
-        extra['hem'] = ankle + .075; hem_at(extra['hem']); show |= (body[:, 2] < extra['hem'] + .05) & (body[:, 2] > ankle + .012)
+    if b.get('tucked'):  # a shirt: the trousers stop at the belt, so nothing of them stands over it
+        v[legs, 2] = np.minimum(v[legs, 2], extra['belt'] + .008)
     if outfit == 'chinos' and not b.get('long_sleeves'):
         cw = P.pw['suit']
         for s_ in 'LR':
@@ -642,6 +642,21 @@ def cut_clothes(P, M, legs):
             tb, _ = arm_param(rig, body, s_, 'lowerarm01', 'wrist')
             show |= (side_weights(rig, 'lowerarm01', s_) > .5) & (tb > .12)
     return keep, show, extra
+
+def close_front(P, rest, posed):
+    """Button the shirt: the two front edges of this garment lap loosely enough for a side view to see in
+    between, so each pair of facing points below the collar is made one."""
+    count = {}
+    for f in P.proxies['suit'].fv:
+        for a, b_ in zip(f, np.roll(f, -1)):
+            if a != b_: e = (min(a, b_), max(a, b_)); count[e] = count.get(e, 0) + 1
+    edge = np.unique([i for e, n in count.items() if n == 1 for i in e])
+    neck = P.rig.head[P.rig.ix['neck01']]; x, y, z = rest[edge].T
+    front = (np.abs(x - .004) < .024) & (y < neck[1]) & (z < neck[2] - .09)
+    one, other = edge[front & (x > .004)], edge[front & (x <= .004)]
+    for i in one:
+        j = other[np.argmin(np.linalg.norm(rest[other] - rest[i], axis=1))]
+        if abs(rest[j, 2] - rest[i, 2]) < .012: posed[i] = posed[j] = (posed[i] + posed[j]) / 2
 
 def hand_axes(rig, s_):
     w = rig.head[rig.ix[f'wrist.{s_}']]
@@ -786,43 +801,49 @@ def build(P, st, parent):
         for i in idx: tv[i] += unit(np.array([tv[i][0] - mid[0], tv[i][1] - mid[1], 0])) * .009
     if b['name'] == 'smell2':  # two sizes too big
         for i in np.where(jacket)[0]: tv[i] += unit(np.array([tv[i][0] - mid[0], tv[i][1] - mid[1], 0])) * .016
+    if b.get('tucked'):  # the shirt goes in at the waist and blouses a little above the belt
+        waist = extra['belt'] + mid[2] - rig.head[rig.ix['root']][2]
+        for i in np.where(jacket & (armw < .5) & (tv[:, 2] < waist + .09))[0]:
+            flat = np.array([tv[i][0] - mid[0], tv[i][1] - mid[1], 0]); r = np.linalg.norm(flat); out = flat / r
+            q = hit(legs, np.array([mid[0], mid[1], waist - .006]) + out * .6, -out)
+            if q is None: continue
+            u = np.clip((tv[i][2] - waist - .014) / .076, 0, 1) * (1 - armw[i]); inner = float(np.dot(q - mid, out)) + .002
+            if r > inner: tv[i] -= out * (r - inner) * (1 - u)
+    if b.get('tucked'): close_front(P, M['suit'], tv)
     mats = materials(P, jacket, trousers)
     hide_v = set(suit.hidden) | (set(pr['shoes'].hidden) if 'shoes' in pr else set())
     drop = np.zeros(len(base.co), bool); drop[list(hide_v)] = True
     drop &= ~show
+    if b.get('tucked'):  # no shoulder through the shirt
+        for s_ in 'LR':
+            t, _ = arm_param(rig, M['body'], s_, 'upperarm01', 'lowerarm01')
+            drop |= (side_weights(rig, 'clavicle', s_) > .3) & (t < .75)
     for s_ in pocket_sides:
         hand = side_weights(rig, 'wrist', s_)
         drop |= hand > .2
-        if outfit in ('suit', 'blazer', 'hoodie'): drop |= side_weights(rig, 'upperarm01', s_) > .6
+        if outfit in ('suit', 'hoodie'): drop |= side_weights(rig, 'upperarm01', s_) > .6
     keep = base.body & ~drop[base.fv].all(1)
     for s_ in pocket_sides: keep &= ~(side_weights(rig, 'wrist', s_)[base.fv] > .2).any(1)
     body_v = V['body']
     if b['name'] in ('beard', 'smell3'): body_v = sock_feet(P, M['body'], body_v)
     skin_o = mesh('body', body_v, base.fv, base.uv, base.fuv, mats['skin'], 0, parent, keep)
     used = np.array(sorted({int(x) for f in base.fv[keep] for x in f}))
-    paint_body(P, skin_o, M['body'], used, extra)
+    paint_body(P, skin_o, M['body'], used)
     sm = skin_o.modifiers.new('s', 'SUBSURF'); sm.levels = sm.render_levels = 2
     mesh('suit', tv, suit.fv, suit.uv, suit.fuv, mats['suit'], 1, parent, kept)
     for k in ('shoes', 'eyes', 'brows', 'lashes', 'teeth', 'tongue', 'hair'):
         if k not in pr: continue
         if k == 'hair' and b['name'] == 'tall': continue
         p = pr[k]; only = enamel(p) if k == 'teeth' else None
-        if k == 'shoes' and b['name'] == 'idead': only = P.place(swap(p.fit(P.rest_raw)))[p.fv, 2].mean(1) <= rig.head[rig.ix['foot.L']][2] + .004
         mesh(k, V[k], p.fv, p.uv, p.fuv, mats[k], 1 if k in ('shoes', 'teeth', 'tongue') else 0, parent, only)
-    if b['name'] == 'idead':  # the sock that rises out of each shoe, in loud bands
-        p = pr['shoes']; z = P.place(swap(p.fit(P.rest_raw)))[:, 2]
-        high = z[p.fv].mean(1) - (rig.head[rig.ix['foot.L']][2] + .004)
-        for i, col in enumerate(((214, 40, 90), (245, 190, 40), (20, 150, 160), (120, 60, 170))):
-            band = (high > 0) & ((high / .012).astype(int) % 4 == i)
-            if band.any(): mesh(f'sock{i}', V['shoes'] + 0, p.fv, p.uv, p.fuv, mat(f'sock{i}', rgb(*col), .9), 1, parent, band)
     if b['name'] == 'tall': curls(P, V['hair'], pr['hair'], rig, pose, parent)
     comb = 'part' if b['name'] == 'short' else b.get('comb')
     if comb: combed(P, V['hair'], pr['hair'], rig, pose, parent, comb)
     catchlights(P, V['eyes'], parent)
     trim(P, V, tv, suit, jacket, trousers, pockets if outfit != 'hoodie' else {}, parent, pose)
-    if outfit == 'tee': belt(P, tv, suit, kept, jacket, armw, extra['belt'], pose0, parent)
+    if 'belt' in extra: belt(P, tv, suit, trousers[suit.fv[:, 0]] if b.get('tucked') else kept, jacket, armw, extra['belt'], pose0, parent)
     extras(P, st, M, V, tv, jacket, trousers, kept, used, pose, parent, extra)
-    if b.get('glasses'): glasses(P, V, pose, parent)
+    if b.get('glasses'): glasses(P, V, pose, parent, 'rect' if b['glasses'] == 'rect' else 'round')
     return info
 
 def uvmask(proxy, faces, size):
@@ -874,10 +895,43 @@ def sweat(P, out, food=False):
         out = out * (1 - m) + np.array((104, 70, 38)) * m
     return out
 
+def fine_shirt(P, im, out, upper):
+    """Close, thin stripes that run down the body and along the arms, a chest pocket on his left and buttons.
+
+    The garment's own picture is striped, so each cut piece of it says which way the stripes run."""
+    b = P.b; suit = P.proxies['suit']; h, w = out.shape[:2]; lum = im @ [.299, .587, .114]
+    faces = np.where(upper[suit.fv[:, 0]])[0]; comp = components(len(suit.uv), suit.fuv[faces])[suit.fuv[faces][:, 0]]
+    shirt, ink = np.array(b['shirt'], float), np.array(b['stripes'], float)
+    yy, xx = np.mgrid[0:h, 0:w]
+    gx, gy = np.abs(np.diff(lum, axis=1, append=0)), np.abs(np.diff(lum, axis=0, append=0))
+    for c in np.unique(comp):
+        sel = np.zeros(len(suit.fv), bool); sel[faces[comp == c]] = True
+        mask = uvmask(suit, sel, (w, h)); core = np.array(Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(13))) > 0
+        uv = suit.uv[suit.fuv[sel]].reshape(-1, 2); long_, short_ = sorted(np.ptp(uv, axis=0), reverse=True)
+        out[mask] = shirt
+        if short_ < .2 * long_: continue  # the collar stays plain
+        axis = xx if gx[core].mean() > gy[core].mean() else yy
+        out[mask & (axis % 18 < 7)] = shirt * .38 + ink * .62
+    # pocket and buttons, placed by where they sit on the body
+    v = P.place(swap(suit.fit(P.rest_raw))); H = b['top']
+    def texel(x, z):  # the front of the shirt at x, z
+        ids = suit.fv[faces]; cen = v[ids].mean(1)
+        near = np.hypot(cen[:, 0] - x, cen[:, 2] - z) + (cen[:, 1] > np.median(cen[:, 1])) * 9
+        f = faces[int(np.argmin(near))]; uv = suit.uv[suit.fuv[f]].mean(0)
+        span = np.linalg.norm(np.ptp(suit.uv[suit.fuv[f]], axis=0)) * w / max(np.linalg.norm(np.ptp(v[suit.fv[f]][:, [0, 2]], axis=0)), 1e-4)
+        return uv[0] * w, (1 - uv[1]) * h, span  # span: texels per metre
+    pic = Image.fromarray(out.clip(0, 255).astype(np.uint8)); d = ImageDraw.Draw(pic)
+    x, y, k = texel(.075, .70 * H); a, c_ = .042 * k, .048 * k
+    d.line([(x - a, y - c_), (x - a, y + c_ * .7), (x, y + c_), (x + a, y + c_ * .7), (x + a, y - c_), (x - a, y - c_)], fill=(122, 114, 142), width=7)
+    for z in np.linspace(.75, .60, 4):
+        x, y, k = texel(0, z * H); r = .006 * k
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(112, 106, 128))
+    out[:] = np.array(pic, float)
+
 def cloth_texture(P, upper, legs):
     b = P.b; suit = P.proxies['suit']; outfit = b.get('outfit', 'suit')
     src = [f for f in sorted(os.listdir(suit.dir)) if f.endswith('diffuse.png')][0]
-    if outfit in ('suit', 'blazer'): return suit_texture(b, f'{suit.dir}/{src}')
+    if outfit == 'suit': return suit_texture(b, f'{suit.dir}/{src}')
     im = np.array(Image.open(f'{suit.dir}/{src}').convert('RGB'), float); h, w = im.shape[:2]; out = im.copy()
     up = uvmask(suit, upper[suit.fv[:, 0]], (w, h)); lg = uvmask(suit, legs[suit.fv[:, 0]], (w, h))
     if outfit == 'holiday':
@@ -897,8 +951,9 @@ def cloth_texture(P, upper, legs):
             off = 0 if col[0] < 100 else step // 2
             for axis in (xx, yy): sel = up & ((axis + off) % step < 12); out[sel] = out[sel] * (1 - k) + np.array(col) * k
     if outfit == 'chinos':
-        repaint(im, out, up, b.get('shirt', (168, 198, 232)), .12); repaint(im, out, lg, b.get('legs', (172, 146, 106)), .22)
-        if 'stripes' in b:  # thin pale stripes
+        repaint(im, out, up, b.get('shirt', (168, 198, 232)), .12); repaint(im, out, lg, b.get('legs', (172, 146, 106)), b.get('fade', .22))
+        if b.get('fine'): fine_shirt(P, im, out, upper)
+        elif 'stripes' in b:  # thin pale stripes
             sel = up & (np.mgrid[0:h, 0:w][1] % 26 < 7); out[sel] = out[sel] * .45 + np.array(b['stripes'], float) * .55
         if b.get('rumpled'):  # creased, slept in
             rnd = np.random.default_rng(5)
@@ -1022,11 +1077,11 @@ def catchlights(P, ev, parent):
         p = c + d * r * 1.06
         ball(*p, r * size, r * size, r * size, glint, parent)
 
-def glasses(P, V, pose, parent):
-    """Round wire spectacles: two rims, a bridge and the arms back to the ears, carried by the head."""
+def glasses(P, V, pose, parent, shape='round'):
+    """Wire spectacles, round or thin rounded rectangles: two rims, a bridge and the arms back to the ears, carried by the head."""
     R = pose[0][P.rig.ix['head']]
     fwd = R @ np.array([0, -1.0, 0]); side = R @ np.array([1.0, 0, 0]); up = R @ np.array([0, 0, 1.0])
-    k = P.b['head'] / 1.08; wire = .0025 * k
+    k = P.b['head'] / 1.08; wire = (.0019 if shape == 'rect' else .0025) * k
     metal = mat('frame', rgb(42, 40, 44), .3, .7)
     ev = V['eyes']; rest_x = P.proxies['eyes'].fit(P.rest_raw)[:, 0]
     eyes = [(1 if side_[0] else -1, (ev[sel].min(0) + ev[sel].max(0)) / 2, np.ptp(ev[sel] @ fwd) / 2) for sel, side_ in ((rest_x > 0, (True,)), (rest_x < 0, (False,)))]
@@ -1037,34 +1092,39 @@ def glasses(P, V, pose, parent):
     half = float(np.percentile(np.abs((body[near] - mid) @ side), 97)) if near.any() else apart * 1.2
     half = min(half, apart * 1.35)
     rims = []
+    wide = rr * .92 if shape == 'rect' else rr  # half the width of a rim
     for sg, c, r in eyes:
         o = c + fwd * (r + .010) - up * .003; rims.append((sg, o))
-        t = tube([tuple(o + side * math.cos(a) * rr + up * math.sin(a) * rr) for a in np.linspace(0, 2 * math.pi, 17)[:-1]], [wire] * 16, metal, parent)
+        if shape == 'rect':  # wider than high, with soft corners
+            sq = lambda v: math.copysign(abs(v) ** .5, v)
+            rim = [o + side * sq(math.cos(a)) * wide + up * sq(math.sin(a)) * rr * .68 for a in np.linspace(0, 2 * math.pi, 25)[:-1]]
+        else: rim = [o + side * math.cos(a) * rr + up * math.sin(a) * rr for a in np.linspace(0, 2 * math.pi, 17)[:-1]]
+        t = tube([tuple(q) for q in rim], [wire] * len(rim), metal, parent)
         t.data.splines[0].use_cyclic_u = True
-        a = o + side * sg * rr + up * rr * .25
+        a = o + side * sg * wide + up * rr * .25
         b_ = mid + side * sg * (half + .006) - fwd * .012 + up * .006
         c_ = mid + side * sg * (half + .008) - fwd * .085 + up * .004
         d_ = mid + side * sg * (half + .001) - fwd * .112 - up * .020
         tube([tuple(q) for q in (a, a * .5 + b_ * .5 + side * sg * .004, b_, c_, d_)], [wire * .9] * 5, metal, parent)
     (s0, o0), (s1, o1) = rims
-    p0 = o0 - side * s0 * rr + up * rr * .3; p1 = o1 - side * s1 * rr + up * rr * .3
+    p0 = o0 - side * s0 * wide + up * rr * .3; p1 = o1 - side * s1 * wide + up * rr * .3
     tube([tuple(p0), tuple((p0 + p1) / 2 + up * .006 + fwd * .003), tuple(p1)], [wire] * 3, metal, parent)
 
 def belt(P, tv, suit, kept, jacket, armw, z, pose0, parent):
     """A leather band and buckle where the tee goes into the jeans."""
-    tree = bvh(tv, suit.fv[kept & (armw[suit.fv[:, 0]] < .25)]); c = P.rig.at(pose0, 'root')
+    tree = bvh(tv, suit.fv[kept & (armw[suit.fv[:, 0]] < .25)]); slim = P.b.get('tucked'); half = .013 if slim else .017; c = P.rig.at(pose0, 'root')
     zz = z + (c[2] - P.rig.head[P.rig.ix['root']][2])
     leather = mat('belt', rgb(62, 40, 26), .4, coat=.3); metal = mat('buckle', (.55, .52, .45), .3, 1)
     pts, faces = [], []
     for i in range(72):
         a = i / 72 * 2 * math.pi; d = np.array([math.sin(a), -math.cos(a), 0])
         hits = [hit(tree, np.array([c[0], c[1], zz + dz]) + d * .6, -d) for dz in (-.02, 0, .02)]
-        r = max([float(np.dot(q - c, d)) for q in hits if q is not None] or [.1]) + .005
-        pts += [(c[0] + d[0] * r, c[1] + d[1] * r, zz + dz) for dz in (-.017, .017)]
+        r = max([float(np.dot(q - c, d)) for q in hits if q is not None] or [.1]) + (.003 if slim else .005)
+        pts += [(c[0] + d[0] * r, c[1] + d[1] * r, zz + dz) for dz in (-half, half)]
         j = 2 * i; k = 2 * ((i + 1) % 72); faces.append([j, k, k + 1, j + 1])
     me = D.meshes.new('belt'); me.from_pydata(pts, [], faces); me.update()
     o = D.objects.new('belt', me); bpy.context.collection.objects.link(o); add(o, leather, True, parent)
-    front = np.array(pts[0]) + np.array([0, -.004, .017])
+    front = np.array(pts[0]) + np.array([0, -.004, half])
     box(*front, .02, .004, .015, metal, .003, parent)
 
 def trim(P, V, tv, suit, jacket, trousers, pockets, parent, pose):
@@ -1363,7 +1423,7 @@ def inward(co, faces, used, box):
         out[k] = tree.ray_cast(Vector(co[i] + dn * .012), Vector(dn), .35)[0] is not None
     return out
 
-def paint_body(P, o, rest, used, extra):
+def paint_body(P, o, rest, used):
     """Beard shadow, tired eyes, a clean shiny scalp and socks, as data on the skin's points."""
     b, rig = P.b, P.rig
     def put(name, val, kind='FLOAT'):
@@ -1421,10 +1481,6 @@ def paint_body(P, o, rest, used, extra):
     if b['name'] in ('beard', 'smell3'):
         top = ankle + .085; sock = np.clip((top + .006 - z) / .016, 0, 1) ** 1.5; scol[:] = (*rgb(214, 206, 188), 1)
         scol[(z > top - .022) & (z < top - .012)] = (*rgb(150, 40, 40), 1)
-    if b['name'] == 'idead':
-        top = extra['hem'] + .06; sock = np.clip((top - z) / .004, 0, 1)
-        stripes = np.array([rgb(214, 40, 90), rgb(245, 190, 40), rgb(20, 150, 160), rgb(120, 60, 170)])
-        scol[:, :3] = stripes[((z / .017).astype(int)) % 4]; scol[:, 3] = 1
     put('sock', sock); put('sockcol', scol, 'FLOAT_COLOR')
 
 def surface(P, v, mask, used, count, rnd):
@@ -1537,6 +1593,65 @@ def sandals(P, rest, used, pose, parent):
             loft([[move((x, y0 - width, z)), move((x, y0 + width, z))] for x, z in prof], leather, parent, sub=1, close=False)
         strap(ankle[1] - .085, .014); strap(ankle[1] - .035, .011)
 
+def slides(P, rest, used, pose, parent):
+    """Rubber slides: a thick sole that bends at the ball of the foot and one broad, holed band over it."""
+    rubber = mat('slide', rgb(*P.b['slides']), .55, noise_amt=.06, scale=80)
+    hole = mat('slidehole', rgb(*[c * .35 for c in P.b['slides']]), .8)
+    R, T = pose; rig = P.rig; thick = P.b.get('sole', SOLE)
+    for s_, k in (('L', 1), ('R', -1)):
+        i, j = rig.ix[f'foot.{s_}'], rig.ix[f'toe3-1.{s_}']
+        v = rest[used]; ankle = rig.head[i]
+        foot = v[(v[:, 2] < ankle[2] * .9) & (v[:, 0] * k > 0)]
+        z0 = foot[:, 2].min(); toe, heel = foot[:, 1].min(), foot[:, 1].max(); ball_y = rig.head[j][1]
+        def move(p):  # ahead of the ball it goes with the toes
+            p = np.array(p, float); u = min(1.0, max(0.0, (ball_y + .012 - p[1]) / .03))
+            return tuple((R[i] @ p + T[i]) * (1 - u) + (R[j] @ p + T[j]) * u)
+        def across(y):
+            near = foot[(np.abs(foot[:, 1] - y) < .012) & (foot[:, 2] < z0 + .04)]
+            return (near[:, 0].min(), near[:, 0].max()) if len(near) > 2 else (ankle[0] - .02, ankle[0] + .02)
+        rings = []
+        ys = np.linspace(toe - .010, heel + .010, 18)
+        for n, y in enumerate(ys):
+            lo, hi = across(min(max(y, toe + .012), heel - .012)); c = (lo + hi) / 2
+            end = min(n, len(ys) - 1 - n); w = ((hi - lo) / 2 + .008) * (.68, .9, 1)[min(end, 2)]
+            top, bot = z0 + .001, z0 - thick + .001
+            rings.append([move((c + dx * w, y, z)) for dx, z in ((-.86, bot), (.86, bot), (1, bot + .007), (1, top - .007), (.9, top), (-.9, top), (-1, top - .007), (-1, bot + .007))])
+        loft(rings, rubber, parent, sub=1)
+        rows = []
+        for y in np.linspace(toe + .048, toe + .125, 6):
+            near = foot[np.abs(foot[:, 1] - y) < .009]
+            lo, hi = across(y); xs = np.linspace(lo, hi, 9); step = xs[1] - xs[0]
+            high = [max([p[2] for p in near if abs(p[0] - x) <= step] or [z0 + .02]) for x in xs]
+            top = [(x + (x - xs[4]) * .10, z + .008) for x, z in zip(xs, high)]
+            rows.append((y, [(lo - .010, z0 - .004), (lo - .010, z0 + .012)] + top + [(hi + .010, z0 + .012), (hi + .010, z0 - .004)]))
+        band = loft([[move((x, y, z)) for x, z in prof] for y, prof in rows], rubber, parent, sub=1, close=False)
+        skin = band.modifiers.new('t', 'SOLIDIFY'); skin.thickness = .0045; skin.offset = 0
+        for row, at in ((1, 4), (1, 8), (2, 6), (3, 4), (3, 8), (4, 6)):
+            y, prof = rows[row]; x, z = prof[at]
+            ball(*move((x, y, z + .0022)), .0048, .0062, .0022, hole, parent)
+
+def watch(P, V, M, pose, parent):
+    """A round black watch on a black strap, on the left wrist."""
+    rig = P.rig; R = pose[0]; rest = M['body']
+    black = mat('strapk', rgb(20, 20, 22), .5); case = mat('case', rgb(26, 26, 30), .22, .5, coat=.6); glass = mat('dial', rgb(8, 10, 16), .05, coat=1)
+    t, _ = arm_param(rig, rest, 'L', 'lowerarm01', 'wrist')
+    near = (side_weights(rig, 'lowerarm01', 'L') + rig.W[:, rig.ix['wrist.L']] > .6) & (np.abs(t - .90) < .06)
+    pts = V['body'][near]
+    if len(pts) < 8: return
+    a = unit(rig.at(pose, 'wrist.L') - rig.at(pose, 'lowerarm01.L')); c = pts.mean(0)
+    back = -(R[rig.ix['wrist.L']] @ hand_axes(rig, 'L')[1]); back = unit(back - a * np.dot(back, a)); e = np.cross(a, back)
+    flat = pts - c; flat = flat - np.outer(flat @ a, a); ang = np.arctan2(flat @ e, flat @ back); rad = np.linalg.norm(flat, axis=1)
+    def reach(q):
+        d = np.abs(np.angle(np.exp(1j * (ang - q))))
+        return float((rad * np.exp(-(d / .35) ** 2)).sum() / np.exp(-(d / .35) ** 2).sum()) + .0015
+    around = [(q, reach(q)) for q in np.linspace(-math.pi, math.pi, 33)[:-1]]
+    rings = [[tuple(c + a * off + (back * math.cos(q) + e * math.sin(q)) * r) for off in (-.010, .010)] for q, r in around]
+    band = loft(rings + rings[:1], black, parent, sub=0, close=False)
+    skin = band.modifiers.new('t', 'SOLIDIFY'); skin.thickness = .0035; skin.offset = 0
+    top = c + back * (reach(0) + .001)
+    cylinder(top - back * .002, top + back * .008, .020, case, parent)
+    cylinder(top + back * .0075, top + back * .0092, .0155, glass, parent)
+
 def cylinder(p0, p1, r, m, parent, verts=32):
     p0, p1 = Vector(p0), Vector(p1); d = p1 - p0
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=d.length, location=(p0 + p1) / 2)
@@ -1603,26 +1718,6 @@ def surface_front(tree):
 
 def ribbon(pts, m, parent, w=.0055):
     if len(pts) > 2: loft([[tuple(q + np.array([-w, 0, 0])), tuple(q + np.array([w, 0, 0]))] for q in pts], m, parent, sub=0, close=False)
-
-def badges(P, tv, jf, pose, parent):
-    """Mr. Idead's lanyard, weighed down with every badge he has collected."""
-    rig = P.rig; H = P.b['top']; front = surface_front(bvh(tv, jf)); neck = rig.at(pose, 'neck01')
-    strap = mat('strap2', rgb(214, 40, 90), .5)
-    end = np.array([neck[0] - .012, neck[2] - .155 * H])
-    for k in (-1, 1):
-        start = np.array([neck[0] + k * .045 * H, neck[2] - .004 * H])
-        pts = [q for q in (front(*(start * (1 - i / 10) + end * (i / 10))) for i in range(11)) if q is not None]
-        ribbon(pts, strap, parent)
-        tube([tuple(q + np.array([0, -.004, 0])) for q in pts], [.0045] * len(pts), strap, parent)  # shows edge-on
-    cols = [(245, 190, 40), (20, 150, 160), (120, 60, 170), (230, 232, 236), (40, 160, 70), (230, 90, 30)]
-    spots = [(-.028, -.012), (.002, -.022), (.030, -.010), (-.014, -.052), (.018, -.056), (0, -.092)]
-    for i, (dx, dz) in enumerate(spots):
-        p = front(end[0] + dx, end[1] + dz)
-        if p is None: continue
-        y = p[1] - .003 - .001 * i; m = mat(f'badge{i}', rgb(*cols[i]), .25, coat=.6); white = mat(f'bw{i}', rgb(242, 242, 236), .4)
-        if i % 2: ball(p[0], y, p[2], .017, .004, .017, m, parent); ball(p[0], y - .0035, p[2], .007, .002, .007, white, parent)
-        else:
-            box(p[0], y, p[2], .03, .004, .042, m, .003, parent); box(p[0], y - .0026, p[2] - .006, .022, .001, .008, white, 0, parent)
 
 def holiday_front(P, tv, jf, pose, parent):
     """A row of buttons."""
@@ -1756,7 +1851,9 @@ def extras(P, st, M, V, tv, jacket, trousers, kept, used, pose, parent, extra):
     if name == 'caretaker' and not P.busy: mop(P, st, pose, parent)
     if name == 'idead':
         if not st.get('urinal'): notebook(P, pose, parent)
-        badges(P, tv, jf, pose, parent)
+        sleeve_rolls(P, pose, M, parent)
+    if b.get('watch'): watch(P, V, M, pose, parent)
+    if b.get('slides'): slides(P, M['body'], used, pose, parent)
     if name == 'itman': it_gear(P, tv, jf, pose, parent)
     if name.startswith('smell'): untidy(P, st, M, V, used, pose, parent)
     if name == 'smell1': sandals(P, M['body'], used, pose, parent)
@@ -1772,7 +1869,7 @@ def extras(P, st, M, V, tv, jacket, trousers, kept, used, pose, parent, extra):
 
 def sleeve_rolls(P, pose, M, parent):
     rig = P.rig; R, T = pose
-    cloth = mat('roll', rgb(158, 188, 224), .8, noise_amt=.06, scale=200, bump=.2)
+    cloth = mat('roll', rgb(*P.b.get('roll', (158, 188, 224))), .8, noise_amt=.06, scale=200, bump=.2)
     for s_ in 'LR':
         i = rig.ix[f'lowerarm01.{s_}']
         t, axis = arm_param(rig, M['suit'], s_, 'lowerarm01', 'wrist')

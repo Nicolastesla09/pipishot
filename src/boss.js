@@ -30,7 +30,7 @@ const VISIT_GAP = 7 // at least this long between two visits
 // level.boss.who: 0-3 bosses, 4 a colleague, then these (art/scenes/man-<who> draws each).
 export const IDEAD = 6 // Mr. Idead, team leader
 export const IT_MAN = 7
-export const RELATIVES = [4, 1, 3] // Mr. Idead's family: the first not in his suit
+export const RELATIVES = [4, 1, 3] // Mr. Idead's family
 export const CARETAKER = 5
 export const CURLY = 2 // the boss with the curly hair and the slogan
 // The office cast that order version 4 adds.
