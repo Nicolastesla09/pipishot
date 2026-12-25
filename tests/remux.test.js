@@ -38,9 +38,9 @@ const trak = (t) => box('trak',
       full('stts', 0, 0, u32(0)), full('stsc', 0, 0, u32(0)), full('stsz', 0, 0, u32(0, 0)), full('stco', 0, 0, u32(0))))))
 
 // `explicit` gives each traf its own base offset; otherwise it counts from its moof.
-function movie({ explicit = false, base = BIG } = {}) {
+function movie({ explicit = false, base = BIG, hollow = false, mute = false } = {}) {
   const video = samplesOf(VIDEO),
-    audio = samplesOf(AUDIO)
+    audio = mute ? [] : samplesOf(AUDIO)
   const ftyp = box('ftyp', Buffer.from('iso6'), u32(1), Buffer.from('iso6mp41'))
   const moov = box('moov', full('mvhd', 0, 0, u32(0, 0, MOVIE, 400), Buffer.alloc(80)), trak(VIDEO), trak(AUDIO),
     box('mvex', full('trex', 0, 0, u32(1, 1, VIDEO.step, 0, NON_SYNC)), full('trex', 0, 0, u32(2, 1, 0, 0, 0))))
@@ -80,6 +80,9 @@ function movie({ explicit = false, base = BIG } = {}) {
     push(build([first, first + bytes(half[0]), first + bytes(vids)]))
     push(box('mdat', [...vids, ...auds].map((s) => s.data)))
   }
+  // Sound that ended before the picture: a last run of nothing, its clock back at 0.
+  if (hollow) push(box('moof', full('mfhd', 0, 0, u32(99)), box('traf',
+    full('tfhd', 0, 0x20020, u32(2, 0)), full('tfdt', 1, 0, u64(0)), full('trun', 1, 0x301, u32(0, 0)))))
   push(box('mfra', full('mfro', 0, 0, u32(16))))
   return { file: new Uint8Array(cat(out)), video, audio }
 }
@@ -140,7 +143,7 @@ function read(bytes) {
 }
 
 test('a fragmented MP4 becomes an ordinary one with its true length', () => {
-  for (const options of [{}, { explicit: true }, { base: 0 }]) {
+  for (const options of [{}, { explicit: true }, { base: 0 }, { hollow: true }]) {
     const { file, video, audio } = movie(options)
     const before = file.slice()
     const out = remux(file)
@@ -165,6 +168,14 @@ test('a fragmented MP4 becomes an ordinary one with its true length', () => {
     assert.equal(v.elst, null)
     assert.deepEqual(a.elst.map((n) => n | 0), [500, -1, 0x10000, 2400, 0, 0x10000])
   }
+})
+
+test('a track that never got a sample is left out', () => {
+  const { file, video } = movie({ mute: true })
+  const got = read(remux(file))
+  assert.equal(got.duration, 3000)
+  assert.equal(got.tracks.length, 1)
+  assert.equal(got.tracks[0].data.length, video.length)
 })
 
 // ---- WebM -----------------------------------------------------------------------------------------

@@ -161,8 +161,10 @@ function mp4(bytes, view) {
       if (flags & 16) d.size = word()
       if (flags & 32) d.flags = word()
 
+      const truns = kids.filter((b) => b.type === 'trun')
       const tfdt = kids.find((b) => b.type === 'tfdt')
-      if (tfdt) {
+      // A run of nothing (sound that ended before the picture) comes with a clock of 0.
+      if (tfdt && truns.some((b) => view.getUint32(b.body + 4))) {
         const time = view.getUint8(tfdt.body) ? u64(view, tfdt.body + 4) : view.getUint32(tfdt.body + 4)
         const last = t.samples[t.samples.length - 1]
         // A gap or an overlap between fragments belongs to the sample before it.
@@ -173,7 +175,7 @@ function mp4(bytes, view) {
         t.time = time
       }
       let data = base
-      for (const trun of kids.filter((b) => b.type === 'trun')) {
+      for (const trun of truns) {
         const has = view.getUint32(trun.body) & 0xffffff
         const signed = view.getUint8(trun.body) > 0
         const count = view.getUint32(trun.body + 4)
@@ -202,7 +204,7 @@ function mp4(bytes, view) {
     }
   }
   const used = [...tracks.values()].filter((t) => t.samples.length)
-  need(used.length && used.length === tracks.size)
+  need(used.length)
   const origin = Math.min(...used.map((t) => t.start / t.scale))
 
   const payload = chunks.reduce((n, c) => n + c.size, 0)
@@ -251,9 +253,10 @@ function mp4(bytes, view) {
   }
   const header = () => {
     let next = 0
-    const list = [...tracks.values()]
+    // A track that never got a sample is left out.
+    const list = [...tracks.values()].map((t) => (t.samples.length ? trak(t) : new Uint8Array(0)))
     return box('moov', ...parts.filter((b) => b.type !== 'mvex').map((b) =>
-      b.type === 'mvhd' ? timed(bytes, b, movie) : b.type === 'trak' ? trak(list[next++]) : bytes.subarray(b.start, b.end)))
+      b.type === 'mvhd' ? timed(bytes, b, movie) : b.type === 'trak' ? list[next++] : bytes.subarray(b.start, b.end)))
   }
   const ftyp = one(top, 'ftyp')
   const mdatHead = new Uint8Array(wide ? 16 : 8)
