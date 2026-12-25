@@ -12,7 +12,7 @@ Four new people in the men's room and a slogan for the curly boss, roaches that 
 - [x] The first Starter hint no longer covers Fire on small phones. The home page has a link preview.
 
 ## Left for the owner
-- Production D1: apply `0002_challenges.sql` and `0003_rooms.sql` if not done; challenge links and private rooms need them.
+- Production D1: apply `0002_challenges.sql` and `0003_rooms.sql`. On 2026-12-25 `/api/challenge/<id>` and `/api/room/<id>` answered 500 on the live site while `/api/rank` worked, which is what missing tables look like.
 - A privacy page before Google sign-in or a store listing goes public.
 - Real phones and Safari, including installing; a room between two devices.
 
