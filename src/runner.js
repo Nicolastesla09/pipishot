@@ -140,9 +140,18 @@ function limb(b, a, z, r, far = false) {
   c.restore()
 }
 
-function shoe({ fill, stroke, c, linear }, point, back, pal, evoId) {
+// Scales by `k` about (x, y); at 1 the canvas is not touched.
+function shrink(c, k, x = 0, y = 0, ky = k) {
+  if (k === 1 && ky === 1) return
+  c.translate(x, y)
+  c.scale(k, ky)
+  c.translate(-x, -y)
+}
+
+function shoe({ fill, stroke, c, linear }, point, back, pal, evoId, k) {
   c.save()
   c.translate(...point)
+  shrink(c, k, 0, 10) // the sole stays on the floor
   if (back) c.scale(0.97, 1)
   fill('M-10 3 Q-9 -7 -6 -7 L1 -5 Q4 -12 9 -6 L13 -3 Q24 -2 23 5 Q23 9 17 10 L-8 10 Q-12 9 -10 3', ink)
   fill('M-9 4 L-8 -5 L-3 -5 L2 -3 L6 -8 Q11 -6 13 -3 Q21 -2 22 5 L6 8 Z', linear(-4, -8, 0, 7, ...pal.shoe))
@@ -157,9 +166,10 @@ function shoe({ fill, stroke, c, linear }, point, back, pal, evoId) {
   c.restore()
 }
 
-function glove({ c, oval, radial }, point, far) {
+function glove({ c, oval, radial }, point, far, k) {
   c.save()
   c.translate(...point)
+  shrink(c, k)
   oval(
     0,
     0,
@@ -211,6 +221,7 @@ function head(b, p, t) {
   c.save()
   c.translate(...p.head)
   c.rotate(p.nod)
+  shrink(c, p.headScale)
 
   // Minimalist, understated tier silhouettes behind/around the head
   if (evoId === 'ninja') {
@@ -636,11 +647,12 @@ function stains(b, p, zones) {
     let from = p.shoulders,
       to = p.hip
     if (zone === 'leg') [from, to] = seen[zone] % 2 ? [p.frontKnee, p.frontFoot] : [p.backKnee, p.backFoot]
-    if (zone === 'head') from = to = [p.head[0] + 6, p.head[1] - 20]
-    const x = from[0] + (to[0] - from[0]) * k + dx,
+    const s = zone === 'head' ? p.headScale : p.thick
+    if (zone === 'head') from = to = [p.head[0] + 6 * s, p.head[1] - 20 * s]
+    const x = from[0] + (to[0] - from[0]) * k + dx * s,
       y = from[1] + (to[1] - from[1]) * k
-    b.oval(x, y, rx * 0.9, ry, 'rgba(150,130,40,0.5)')
-    b.oval(x - 1, y - 1.5, rx * 0.45, ry * 0.4, 'rgba(215,235,120,0.45)')
+    b.oval(x, y, rx * 0.9 * s, ry * s, 'rgba(150,130,40,0.5)')
+    b.oval(x - s, y - 1.5 * s, rx * 0.45 * s, ry * 0.4 * s, 'rgba(215,235,120,0.45)')
   }
 }
 
@@ -648,7 +660,8 @@ export function runner(b, pose, t) {
   const p = { ...pose, appearance: runnerAppearance(pose.evolution) }
   const { c, fill, stroke, oval, linear, radial } = b
   const evoId = p.appearance?.id || 'brawler'
-  const bulk = p.appearance?.bulk || 1
+  const thick = p.thick ?? 1
+  const bulk = (p.appearance?.bulk || 1) * thick
   const pal = getPal(p)
   c.lineJoin = 'round'
   c.lineCap = 'round'
@@ -670,6 +683,8 @@ export function runner(b, pose, t) {
     [hx, hy] = hip
 
   // Restrained, tasteful tier back-gear (no neon glow auras, no floating rings/lightning)
+  c.save()
+  shrink(c, thick, sx, sy)
   if (evoId === 'ninja') {
     c.save()
     c.translate(sx - 6, sy + 14)
@@ -709,16 +724,17 @@ export function runner(b, pose, t) {
     )
     c.restore()
   }
+  c.restore()
 
   limb(b, hip, frontKnee, 6.6 * bulk, true)
   limb(b, frontKnee, frontFoot, 6.2 * bulk, true)
-  shoe(b, frontFoot, true, pal, evoId)
+  shoe(b, frontFoot, true, pal, evoId, thick)
   limb(b, farShoulder, farElbow, 5.5 * bulk, true)
   limb(b, farElbow, farHand, 5.2 * bulk, true)
-  glove(b, farHand, true)
+  glove(b, farHand, true, thick)
   limb(b, hip, backKnee, 7.1 * bulk)
   limb(b, backKnee, backFoot, 6.5 * bulk)
-  shoe(b, backFoot, false, pal, evoId)
+  shoe(b, backFoot, false, pal, evoId, thick)
 
   const torso = `M${sx} ${sy} Q${sx + 0.4 * (hx - sx) - 4} ${sy + 0.53 * (hy - sy)} ${hx} ${hy}`
   stroke(torso, ink, 19.5 * bulk)
@@ -729,7 +745,9 @@ export function runner(b, pose, t) {
   )
   oval(hx, hy, 9.2 * bulk, 9.1 * bulk, '#181b21')
 
-  // Minimalist matte sticker-man torso outfits
+  // Minimalist matte sticker-man torso outfits, narrowed about the middle of his back
+  c.save()
+  shrink(c, thick, (sx + hx) / 2, 0, 1)
   if (evoId === 'brawler') {
     // Clean minimalist off-white tee / tracksuit over dark limbs
     fill(
@@ -776,8 +794,9 @@ export function runner(b, pose, t) {
       fill(`M${sx + nx - 1.8} ${sy + 8} L${sx + nx + 1.8} ${sy + 8} L${sx + nx} ${sy + 14} Z`, '#e6dfd0', ink, 0.8)
     }
   }
+  c.restore()
 
-  limb(b, shoulders, p.head, 6.2 * Math.min(1.18, bulk))
+  limb(b, shoulders, p.head, 6.2 * Math.min(1.18 * thick, bulk))
   limb(b, shoulders, elbow, 5.95 * bulk)
   limb(b, elbow, grip, 5.65 * bulk)
   const [ex, ey] = elbow,
@@ -785,14 +804,15 @@ export function runner(b, pose, t) {
   c.save()
   c.translate(gx + (ex - gx) * 0.31, gy + (ey - gy) * 0.31)
   c.rotate(Math.atan2(gy - ey, gx - ex))
+  shrink(c, thick)
   fill('M-2.8 -5.5 L2.8 -5.5 L2.8 5.5 L-2.8 5.5Z', linear(0, -5.5, 0, 5.5, ...pal.wrist))
   c.restore()
 
   if (p.mop) {
     mopProp(b, p)
-    glove(b, farHand, true)
+    glove(b, farHand, true, thick)
   }
-  glove(b, grip, false)
+  glove(b, grip, false, thick)
   stains(b, p, ['body', 'leg'])
   head(b, p, t)
   stains(b, p, ['head'])
@@ -802,6 +822,7 @@ export function runner(b, pose, t) {
     c.save()
     c.translate(p.farHand[0], p.farHand[1])
     c.rotate(-0.82 - p.drinking * 0.52)
+    shrink(c, p.headScale)
     if (d.vessel === 'sports') {
       b.box(-7.5, -26, 15, 24, 4, '#eef2f5', ink, 1.3)
       b.box(-6, -16, 12, 12, 2, linear(-6, -16, 6, -4, d.accent, d.color))

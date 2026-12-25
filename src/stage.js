@@ -660,7 +660,7 @@ function drawSpeech(m, g, p) {
   const factor = u / 100
   const head = () => [
     X(p.mop?.x ?? originOf(g.level, g.time).x) + p.head[0] * factor,
-    Y(p.mop?.y ?? standY(g.level)) + (p.head[1] - 42) * factor,
+    Y(p.mop?.y ?? standY(g.level)) + (p.head[1] - 42 * p.headScale) * factor,
   ]
   let said = null
   if (g.confident) sparkle(b, m, g, ...head())
@@ -682,7 +682,9 @@ function drawSpeech(m, g, p) {
     if (g.ask.chirp && bubbles[0]) notes(g, bubbles[0])
     said = { who: 'visitor', text: g.ask.text }
   } else if (g.talking) {
-    drawBubble(b, m, g, g.speech, ...head(), undefined, 0, 0, g.level.mood === 'horror')
+    let [x, y] = head()
+    if (tagged && m.w < 400) y = Math.min(y, him.top - 22) // no room beside a name tag: over it
+    drawBubble(b, m, g, g.speech, x, y, undefined, 0, 0, g.level.mood === 'horror')
     said = { who: 'stickman', text: g.speech.text }
   }
   if (said && bubbles[0]) said.box = bubbles[0].map(Math.round)

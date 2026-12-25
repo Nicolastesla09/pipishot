@@ -11,6 +11,7 @@ Four new people in the men's room and a slogan for the curly boss, roaches that 
 - [x] Install: `src/manifest.json`, `src/sw.js`, `src/install.js`, `art/icons`, `art/screenshots`. The page comes from the network first and from the cache offline; pictures are filed by content hash. "Install the game" is in the pause menu where the browser allows it.
 - [x] The first Starter hint no longer covers Fire on small phones. The home page has a link preview.
 - [x] Mr. Idead (6) wears a tucked-in striped shirt with rolled sleeves, black trousers, a belt, a watch, thin glasses and green slides in place of the yellow suit, on every stage order.
+- [x] In the campaign's men's room the stickman is the size of the office people, about 1.57 m (`ROOM` in `src/rig.js`), drawn and hit alike; the outlet has not moved. Reality Check stages and trials now draw the smaller head their collider already had.
 
 ## Left for the owner
 - Production D1: apply `0002_challenges.sql` and `0003_rooms.sql`. On 2026-12-25 `/api/challenge/<id>` and `/api/room/<id>` answered 500 on the live site while `/api/rank` worked, which is what missing tables look like.

@@ -6,6 +6,7 @@ import { prng } from './paint.js'
 import { windAt, originOf, targetX } from './physics.js'
 import { sheet, ready } from './restroomart.js'
 import { picture } from './scenes.js'
+import { inMensRoom } from './rig.js'
 
 export const PEST_ROOMS = {
   9: 'cellar',
@@ -676,7 +677,7 @@ function roomOf(level, m, scale) {
   const o = originOf(level, 0),
     tx = targetX(level, 0),
     k = level.scale || 1
-  const headY = o.y + 0.82
+  const headY = o.y + (inMensRoom(level) ? 0.66 : 0.82)
   const wide = 0.62 * k + (level.move || 0)
   const boxes = [
     // The bowl, from the floor to above its rim.

@@ -26,10 +26,14 @@ export function stepPose(g, dt) {
 }
 
 // Sprite proportions (100 units = 1 world unit). Reality Check stages use an adult build, with the
-// hands where a 1.75 m man holds them (about 0.9 m up) and a smaller head.
-const CARTOON = { hip: -81, torso: 55, neck: 35, thigh: 40, shin: 39, odd: 1, head: 1 }
-const ADULT = { hip: -96, torso: 47, neck: 31, thigh: 49, shin: 48, odd: 0, head: 0.87 }
-const bodyOf = (level) => (level?.reality ? ADULT : CARTOON)
+// hands where a 1.75 m man holds them (about 0.9 m up) and a smaller head. In the men's room he is
+// the size of the office people, about 1.57 m: smaller head, shorter arms (`arm`, `far`) and thinner
+// lines (`thick`). Trials keep the adult build, which their recorded shots collide with.
+const CARTOON = { hip: -81, torso: 55, neck: 35, thigh: 40, shin: 39, odd: 1, head: 1, arm: [34, 33], far: [31, 32], thick: 1 }
+const ADULT = { ...CARTOON, hip: -96, torso: 47, neck: 31, thigh: 49, shin: 48, odd: 0, head: 0.87 }
+const ROOM = { hip: -90, torso: 43, neck: 25, thigh: 46, shin: 45, odd: 0, head: 0.7, arm: [29, 28], far: [27, 27], thick: 0.85 }
+export const inMensRoom = (level) => !!level?.urinal && !level.fixed
+const bodyOf = (level) => (inMensRoom(level) ? ROOM : level?.reality ? ADULT : CARTOON)
 
 const farShoulderOf = (shoulders) => [shoulders[0] + 2, shoulders[1] + 0.5]
 
@@ -132,20 +136,21 @@ export function pose(g, t, motion = g.motion) {
       ? Math.sin(clamp((0.9 - g.drinkAnim) / 0.9, 0, 1) * Math.PI)
       : 0
   const baseHand = [grip[0] + 0.5, grip[1] - 5]
-  const mouthTarget = [head[0] + 24, head[1] + 15]
+  const mouthTarget = [head[0] + 24 * body.head, head[1] + 15 * body.head]
+  const reach = (body.far[0] + body.far[1]) / 63 // how far the free arm's gestures go
   let farHand = [
     baseHand[0] + (mouthTarget[0] - baseHand[0]) * drinking,
     baseHand[1] + (mouthTarget[1] - baseHand[1]) * drinking,
   ]
   if (g.level.rope) {
     // Free arm held out behind and up like a balance pole, flapping with the wobble.
-    const out = [farShoulderOf(shoulders)[0] - 54 + balance * 6, farShoulderOf(shoulders)[1] - 20 - balance * 14]
+    const out = [farShoulderOf(shoulders)[0] + (balance * 6 - 54) * reach, farShoulderOf(shoulders)[1] - (20 + balance * 14) * reach]
     farHand = [farHand[0] + (out[0] - farHand[0]) * (1 - drinking), farHand[1] + (out[1] - farHand[1]) * (1 - drinking)]
   }
   if (pestFear && motion && !drinking) {
     const waveHand = [
-      shoulders[0] + 18 + 10 * Math.sin(t * 28),
-      shoulders[1] - 24 + 8 * Math.cos(t * 24),
+      shoulders[0] + (18 + 10 * Math.sin(t * 28)) * reach,
+      shoulders[1] - (24 - 8 * Math.cos(t * 24)) * reach,
     ]
     farHand = [
       farHand[0] + (waveHand[0] - farHand[0]) * pestFear,
@@ -154,13 +159,13 @@ export function pose(g, t, motion = g.motion) {
   }
   if (panic) {
     const flailHand = [
-      shoulders[0] + 22 + 16 * Math.sin(t * 34),
-      shoulders[1] - 28 + 14 * Math.cos(t * 29),
+      shoulders[0] + (22 + 16 * Math.sin(t * 34)) * reach,
+      shoulders[1] - (28 - 14 * Math.cos(t * 29)) * reach,
     ]
     const k = panic * (1 - drinking)
     farHand = [farHand[0] + (flailHand[0] - farHand[0]) * k, farHand[1] + (flailHand[1] - farHand[1]) * k]
   }
-  const elbow = joint(shoulders, grip, 34, 33, -1)
+  const elbow = joint(shoulders, grip, ...body.arm, -1)
   const backKnee = joint(hip, backFoot, body.thigh, body.shin, 1),
     frontKnee = joint(hip, frontFoot, body.thigh, body.shin + 0.5 * body.odd, 1)
   backKnee[0] += knock
@@ -203,9 +208,10 @@ export function pose(g, t, motion = g.motion) {
     backKnee,
     frontKnee,
     headScale: body.head,
+    thick: body.thick,
     farShoulder,
     farHand,
-    farElbow: joint(farShoulder, farHand, 31, 32, 1),
+    farElbow: joint(farShoulder, farHand, ...body.far, 1),
     zone,
     mood,
     weather,
@@ -260,7 +266,7 @@ export function cleaningPose(g, t) {
   const body = bodyOf(g.level)
   const hip = [-15 + shift * 0.55, body.hip + 8 + 16 * bend + frame.lift * 0.38]
   const shoulders = [-14 + shift + frame.lean * 10, hip[1] - body.torso + 4 + 10 * bend]
-  const head = [shoulders[0] + 6 + 5 * bend, shoulders[1] - body.neck + 5 * bend]
+  const head = [shoulders[0] + (6 + 5 * bend) * body.head, shoulders[1] - body.neck + 5 * bend]
   const backFoot = walkingFoot(-32, 0, frame, aspect)
   const frontFoot = walkingFoot(18, 0.5, frame, aspect)
   const farShoulder = farShoulderOf(shoulders)
@@ -276,8 +282,8 @@ export function cleaningPose(g, t) {
     ...p, hip, shoulders, head, grip, farHand, farShoulder, backFoot, frontFoot,
     backKnee: joint(hip, backFoot, body.thigh, body.shin, 1),
     frontKnee: joint(hip, frontFoot, body.thigh, body.shin + 0.5 * body.odd, 1),
-    elbow: joint(shoulders, grip, 34, 33, -1),
-    farElbow: joint(farShoulder, farHand, 31, 32, 1),
+    elbow: joint(shoulders, grip, ...body.arm, -1),
+    farElbow: joint(farShoulder, farHand, ...body.far, 1),
     mood: 'sad', nod: 0.15 + bend * 0.22, rope: false,
     mop: { ...frame, brush, handle },
   }
@@ -294,21 +300,21 @@ export function bodyCollider(g) {
     outlet = dimsOf(g.level).oy * 100
   const zones = [
     ['head', p.head, p.head, 33 * p.headScale],
-    ['body', p.head, p.shoulders, 7],
-    ['body', p.shoulders, p.hip, 10],
-    ['body', p.farShoulder, p.farElbow, 6],
-    ['body', p.shoulders, p.elbow, 6],
-    ['body', p.elbow, p.grip, 6],
-    ['body', p.farElbow, p.farHand, 5.8],
+    ['body', p.head, p.shoulders, 7 * p.thick],
+    ['body', p.shoulders, p.hip, 10 * p.thick],
+    ['body', p.farShoulder, p.farElbow, 6 * p.thick],
+    ['body', p.shoulders, p.elbow, 6 * p.thick],
+    ['body', p.elbow, p.grip, 6 * p.thick],
+    ['body', p.farElbow, p.farHand, 5.8 * p.thick],
   ]
   for (const [knee, foot] of [
     [p.frontKnee, p.frontFoot],
     [p.backKnee, p.backFoot],
   ]) {
     zones.push(
-      ['leg', p.hip, knee, 7],
-      ['leg', knee, foot, 7],
-      ['leg', foot, [foot[0] + 14, foot[1] + 4], 8],
+      ['leg', p.hip, knee, 7 * p.thick],
+      ['leg', knee, foot, 7 * p.thick],
+      ['leg', foot, [foot[0] + 14 * p.thick, foot[1] + 4], 8 * p.thick],
     )
   }
   return (x, y, dx, dy) => {

@@ -5,7 +5,7 @@ import { Game } from '../src/game.js'
 import { VISIT, CHATTER, readTime } from '../src/character.js'
 import { bossSchedule, visitSchedule, visitClock, visitOf, eavesdrop, bossTremble, roleOf, personOf, VISIT_BLOCK, IT_SILENCE, IT_STEP, CURLY } from '../src/boss.js'
 import { BOSS_STAGES, RESTROOM_STAGES, levelAt } from '../src/levels.js'
-import { STEP } from '../src/physics.js'
+import { STEP, REAL_M, dimsOf } from '../src/physics.js'
 import { pose } from '../src/rig.js'
 import { LANGS, t } from '../src/i18n.js'
 
@@ -211,4 +211,23 @@ test('the IT man stares, then blocks line by line while the stickman eavesdrops'
   const colleague = make({ visit: 4 })
   assert.equal(eavesdrop(colleague.level.boss, visitSchedule(colleague.level.boss)[0].stop + 1).big, false)
   assert.equal(eavesdrop(make({ visit: 0 }).level.boss, 8), null)
+})
+
+test('in a men\'s room he is the size of the office people; elsewhere and in trials he is as before', () => {
+  const g = make()
+  const p = pose(g, 1, false)
+  const top = ((-p.head[1] + 32.5 * p.headScale) * REAL_M) / 100
+  assert.ok(top > 1.45 && top < 1.65, `${top} m`)
+  assert.ok(p.shoulders[1] > p.head[1] && p.backFoot[1] === -10 && p.frontFoot[1] === -10)
+  assert.deepEqual(p.grip, [-4.5, -dimsOf(g.level).oy * 100 + 1.5])
+
+  // A stage with no urinal keeps the cartoon build.
+  const plain = pose(new Game(0, false, null, { seed: 1 }), 1, false)
+  assert.deepEqual([plain.headScale, plain.thick], [1, 1])
+  assert.equal(Math.round(plain.hip[1]), -81)
+
+  // A trial's recorded shots collide with the adult build it was made with.
+  const trial = pose({ ...g, level: { ...g.level, fixed: true } }, 1, false)
+  assert.deepEqual([trial.headScale, trial.thick], [0.87, 1])
+  assert.ok(trial.hip[1] < -90)
 })
