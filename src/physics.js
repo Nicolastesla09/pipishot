@@ -1,7 +1,7 @@
 // World coordinates in metres, with positive Y pointing up from the floor.
 import { quakeAccel, quakeJiggle, lidClosed, frightOf } from './hazards.js'
 import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
-import { bossTremble } from './boss.js'
+import { bossTremble, CONFIDENT_SWAY, CONFIDENT_WIND } from './boss.js'
 import { urinalOf, porcelain } from './urinal.js'
 import { MATERIALS, impact, levelFixture } from './fixtures.js'
 import { BOWL } from './silent.js'
@@ -1098,9 +1098,9 @@ export function telemetry(game) {
   const followed = followedDrop(game)
   const live = !!followed
   const buffActive = game.time < (game.buffUntil || 0)
-  const swayScale = (game.evolution?.swayScale ?? 1) * (buffActive ? game.swayBuff || 1 : 1)
+  const swayScale = (game.evolution?.swayScale ?? 1) * (buffActive ? game.swayBuff || 1 : 1) * (game.confident ? CONFIDENT_SWAY : 1)
   const speedScaleBonus = buffActive ? game.speedBuff || 1 : 1
-  const windScale = buffActive ? game.windShield || 1 : 1
+  const windScale = (buffActive ? game.windShield || 1 : 1) * (game.confident ? CONFIDENT_WIND : 1)
   const d = live
     ? followed
     : launch(

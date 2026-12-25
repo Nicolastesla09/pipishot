@@ -440,6 +440,9 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
     toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
     '</section>' +
+    // Only where it can be installed, and never in the installed game (src/install.js).
+    (view.install ? button('install', icon('save') + '<span>' + t(lang, 'installApp') + '</span>', 'menu-signin menu-install') +
+      '<p class="share-toast" role="status"></p>' : '') +
     '<div class="profile-row"><dl class="pause-profile">' +
     cell(t(lang, 'worldName'), esc(view.guestAuth ? t(lang, 'guestLabel') : (data?.name || t(lang, 'worldNoName')))) +
     cell(t(lang, 'worldRank'), '<div id="pauseWorldRank" role="status">' +

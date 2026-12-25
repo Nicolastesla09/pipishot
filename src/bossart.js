@@ -3,7 +3,8 @@
 // pockets. His views are rendered by tools/restroom.py; one suit per boss variant.
 import { ORIGIN, REAL_M, clamp, originOf } from './physics.js'
 import { urinalOf, scene } from './urinal.js'
-import { bossTurn, personOf, castOf, visitSchedule, IDEAD, IT_MAN, BLOCK_ME, VISIT_WALK, IT_SILENCE, RELATIVES } from './boss.js'
+import { bossTurn, personOf, castOf, visitSchedule, IDEAD, IT_MAN, BLOCK_ME, VISIT_WALK, IT_SILENCE, RELATIVES,
+  bossSchedule, supportive, WARNING_TIME, SLEEPER, KIND, ELDER, IDEAS } from './boss.js'
 import { sheet, ready, place, bossPicture, headPicture, shrink, footOf } from './restroomart.js'
 import { roomTone } from './bossroom.js'
 import {
@@ -15,6 +16,8 @@ const SUITS = 3
 const ease = (k) => k * k * (3 - 2 * k)
 const DOOR_DEPTH = 0.85 // metres behind the stickman's line
 const BULB_FALL = 2.2 // seconds after he stops
+const WAKE = 0.5 // the sleep leader's eyes stay wide this long into a look
+const IDEA = 1.2 // and the ideas man's finger up this long into his line
 
 // Where his feet are now, how large he looks there, and how far round he and his head are.
 function stance(m, g) {
@@ -285,10 +288,14 @@ function visitorFrame(g, own, s, who, speaking) {
   if (who === IDEAD && bulb >= 0) return { name: bulb < BULB_FALL ? 'idea' : 'dejected' }
   // The IT man stares until he has something to block.
   if (who === IT_MAN && stay && bulb < IT_SILENCE) return { name: g.motion && blinking(g.time, who) ? 'stare-blink' : 'stare' }
+  // The ideas man: finger up as it strikes him, then he talks.
+  if (who === IDEAS && speaking && g.talk - g.ask.started < IDEA && has('idea')) return { name: 'idea' }
   if (speaking) return { name: g.motion ? mouthFrame(g.ask.text, g.talk - g.ask.started) : 'talk-small' }
   // His question asked: a smirk (the colleague at the end of his gossip, the tall boss before he turns
   // away), or the caretaker gets on with the floor.
   if (stay && has('smirk')) return { name: 'smirk' }
+  // The two who came to help: thumbs up once their line is said, until they turn away.
+  if (stay && (who === KIND || who === ELDER) && bulb >= 0 && has('thumb')) return { name: 'thumb' }
   if (stay && has('mop-0')) return { name: 'mop-' + (g.motion ? Math.floor(g.time * 4) % 4 : 0) }
   return { name: g.motion && blinking(g.time, who) ? 'talk-blink' : 'talk-rest' }
 }
@@ -463,7 +470,7 @@ function drawVisitor(b, m, g) {
   }
   // Above his name tag.
   const { top } = sizeOf(who)
-  if (state.warning) warning(b, m, g, s.x, s.y - top * k - 42)
+  if (state.warning) (supportive(who) ? heart : warning)(b, m, g, s.x, s.y - top * k - 42)
   if (idead && g.time >= v.stop) {
     const r = bulbRadius(m.u)
     const at = !bulbBeside(m, s.y - top * k)
@@ -471,6 +478,78 @@ function drawVisitor(b, m, g) {
       : { x: s.x - sizeOf(who).nose * k - r, y: low(m) ? s.y - 0.6 * k : s.y - top * k + r * 1.6 }
     drawBulb(b, m, g, at, { x: grave, y: m.ground }, g.time - v.stop)
   }
+}
+
+// A friend is coming: a small soft heart where the others bring a warning.
+function heart(b, m, g, x, y) {
+  const { c } = b
+  const size = (m.u / 100) * (1 + Math.sin((g.motion ? g.time : 0) * 6) * 0.08)
+  c.save()
+  c.translate(x, y)
+  c.scale(size, size)
+  c.beginPath()
+  c.moveTo(0, 11)
+  c.bezierCurveTo(-22, -3, -11, -18, 0, -6)
+  c.bezierCurveTo(11, -18, 22, -3, 0, 11)
+  c.fillStyle = '#ff8fa8'
+  c.strokeStyle = '#3a1420'
+  c.lineWidth = 2
+  c.fill()
+  c.stroke()
+  c.restore()
+}
+
+// The sleep leader's "Z z z", rising from the back of his head, away from the stickman and the target.
+// Still under reduced motion.
+function snore(b, m, g, x, top) {
+  const { c } = b
+  c.save()
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.lineJoin = 'round'
+  c.lineWidth = 3
+  c.strokeStyle = '#1c2a3acc'
+  c.fillStyle = '#dceeff'
+  for (let i = 0; i < 3; i++) {
+    const phase = g.motion ? (g.time * 0.4 + i / 3) % 1 : (i + 0.5) / 3
+    const size = Math.round(Math.max(9, m.u * (0.14 + 0.12 * phase)))
+    const zx = Math.max(size, x - m.u * (0.16 + 0.26 * phase)),
+      zy = top + m.u * (0.08 - 0.5 * phase)
+    c.globalAlpha = g.motion ? Math.min(1, 4 * phase, 2.5 * (1 - phase)) : 0.9
+    c.font = `900 ${size}px "Be Vietnam Pro", sans-serif`
+    const z = i === 2 ? 'Z' : 'z'
+    c.strokeText(z, zx, zy)
+    c.fillText(z, zx, zy)
+  }
+  c.restore()
+}
+
+// Gold glints over the stickman's head as confidence arrives: (x, y) is just above his hair.
+export const SPARKLE = 1.6 // seconds
+export function sparkle(b, m, g, x, y) {
+  const since = g.time - g.confidentAt
+  if (!g.confident || since >= SPARKLE) return
+  const { c } = b
+  c.save()
+  c.fillStyle = '#ffe36a'
+  c.strokeStyle = '#6b4a05'
+  c.lineWidth = 1.5
+  c.globalAlpha = Math.min(1, (SPARKLE - since) / 0.4)
+  for (const [i, [dx, dy, size]] of [[-0.3, 0.02, 0.07], [0.02, -0.14, 0.1], [0.32, 0.0, 0.06]].entries()) {
+    const r = m.u * size * (g.motion ? 0.7 + 0.3 * Math.sin(since * 9 + i * 2) : 1)
+    const cx = x + dx * m.u,
+      cy = y + dy * m.u - (g.motion ? since * 0.06 * m.u : 0)
+    c.beginPath()
+    for (let n = 0; n < 8; n++) {
+      const a = (n * Math.PI) / 4,
+        rr = n % 2 ? r * 0.3 : r
+      c[n ? 'lineTo' : 'moveTo'](cx + rr * Math.sin(a), cy - rr * Math.cos(a))
+    }
+    c.closePath()
+    c.stroke()
+    c.fill()
+  }
+  c.restore()
 }
 
 // He is about to speak (or turn): a warning mark.
@@ -519,7 +598,10 @@ export function drawBoss(b, m, g) {
     const coming = e < 1 && s.walk < 0.985
     // The tall boss smirks as he turns away again. The glance itself is over by then.
     const sly = !coming && !state.looking && !state.warning && look > 0.4 && own.atlas.frames.has('smirk')
-    const name = coming ? stepping(g, own, s, X(s.room.door), DOOR_DEPTH) : sly ? 'smirk' : urinalFrame(look)
+    let name = coming ? stepping(g, own, s, X(s.room.door), DOOR_DEPTH) : sly ? 'smirk' : urinalFrame(look)
+    // The sleep leader jolts awake as he comes round.
+    if (who === SLEEPER && name === 'urinal-look' && own.atlas.frames.has('awake') &&
+      bossSchedule(g.level.boss).some(([from]) => g.time >= from - WARNING_TIME && g.time < from + WAKE)) name = 'awake'
     person(b, g, 'boss', own, name, s, { mirror: coming, sy: coming ? 1 : 1 + breathe })
   } else {
     floorShadow(b, s)
@@ -529,4 +611,6 @@ export function drawBoss(b, m, g) {
   }
   c.restore()
   if (state.warning) warning(b, m, g, s.x, y - sizeOf(who).top * k - 42)
+  // Asleep at his urinal.
+  if (who === SLEEPER && e === 1 && turn === 0 && !state.warning) snore(b, m, g, s.x, y - sizeOf(who).top * k)
 }

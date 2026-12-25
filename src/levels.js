@@ -1,4 +1,4 @@
-import { CASTS } from './boss.js'
+import { CASTS, CURLY, SLEEPER, KIND, ELDER, IDEAS } from './boss.js'
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
 import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS, PLACE_DOG_ROOMS } from './dog.js'
 import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
@@ -88,6 +88,8 @@ export const BOSS_TIME_LIMIT = 25
  * Groups    Order version 4 (GROUPS_ORDER), dealt to new runs, is version 3 with two group scenes: once
  *           a campaign each, and now and then in endless, a visit becomes level.boss.group 'devs' (who
  *           8) or 'flatter' (who 2, with plot 0|1). Versions 1-3 are frozen: saved runs continue on them.
+ *           It also adds the office cast (see officeCast): who 11 the sleep leader (urinal only), 12-14
+ *           the kind manager, the senior colleague and the ideas man (visitors only).
  *
  * Boss      level.boss = { variant: 0-2 (glance schedule), level: 1-5 (glance intensity) }, and in
  *           version 3 also look: 0-13 (which men's room), who (which man; otherwise the variant stands
@@ -626,13 +628,17 @@ function dealTarget(history, stage, random) {
   return { toiletId }
 }
 
-// Which man: never the one met last. Visitors are 0-7, the others 0-3; `special` names Mr. Idead or
-// the IT man, the rest are picked.
+// Order version 4's endless deals from these: the office cast has joined.
+const OFFICE_VISITORS = [0, 1, 2, 3, 4, 5, KIND, ELDER, IDEAS]
+const OFFICE_GLANCERS = [0, 1, 2, 3, SLEEPER]
+// Which man: never the one met last. Visitors are 0-7, the others 0-3 (version 4 has its own lists);
+// `special` names Mr. Idead or the IT man, the rest are picked.
 function nextWho(history, visit, special, random) {
   // Right after the flatterers, neither of the two comes back alone.
   const met = history.lastGroup === 'flatter' ? CASTS.flatter : []
   history.lastGroup = undefined
-  const others = [...Array(visit ? IDEAD : 4).keys()].filter((who) => who !== history.who && !met.includes(who))
+  const pool = history.groups ? (visit ? OFFICE_VISITORS : OFFICE_GLANCERS) : [...Array(visit ? IDEAD : 4).keys()]
+  const others = pool.filter((who) => who !== history.who && !met.includes(who))
   history.visits.push(visit)
   if (visit) {
     history.sinceIdead = special === IDEAD ? 0 : history.sinceIdead + 1
@@ -690,6 +696,54 @@ function campaignMoods(carried, random) {
 }
 
 const dealCache = new Map()
+// Version 4's office cast, laid over the men's rooms with a stream of its own, so earlier picks stay.
+// The ideas man has Mr. Idead's second visit; the kind manager and the senior colleague share the one
+// ordinary visit and one glance stage made into a visit; the sleep leader takes a glance stage; and the
+// curly man is met at the urinal at least once. The first men's room stays as it was.
+function officeCast(men, seed) {
+  const random = makeRng(Math.imul(seed | 0, 2654435761) ^ 0xbb67ae85)
+  // The first of `list` that passes each wish in turn; a wish nothing meets is dropped.
+  const choose = (list, ...wishes) =>
+    pickOf(wishes.reduce((from, wish) => (from.some(wish) ? from.filter(wish) : from), list), random)
+  const stages = [...men.keys()]
+  men[stages.filter((k) => men[k].who === IDEAD).at(-1)].who = IDEAS
+  const [one, other] = shuffled([KIND, ELDER], random)
+  let ordinary = men.findIndex((d) => d.visit && !d.group && ![IDEAD, IT_MAN, IDEAS].includes(d.who))
+  // Whether a visit at k would make three in a row.
+  const crowded = (k) => [k - 2, k - 1, k].some((s) => [s, s + 1, s + 2].every((j) => j === k || men[j]?.visit))
+  const room = () => {
+    const first = men.findIndex((d) => d.visit)
+    return stages.filter((k) => k > first && !men[k].visit && !crowded(k))
+  }
+  if (!room().length) {
+    // Every other men's room would make three visits running: the ordinary visit moves to open one.
+    const from = ordinary,
+      beside = [men[from - 1], men[from + 1]]
+    for (const to of shuffled(stages.filter((k) => k > 0 && !men[k].visit), random)) {
+      men[from].visit = false
+      const fits = !crowded(to)
+      men[to].visit = true
+      if (fits && !men.find((d) => d.visit).group && room().length) {
+        ordinary = to
+        break
+      }
+      men[to].visit = false
+      men[from].visit = true
+    }
+    if (ordinary !== from)
+      men[from].who = choose(OFFICE_GLANCERS.filter((who) => who !== SLEEPER && beside.every((d) => d?.who !== who) &&
+        !(beside.some((d) => d?.group === 'flatter') && CASTS.flatter.includes(who))))
+  }
+  men[ordinary].who = one
+  const added = choose(room(),
+    (k) => !men[k - 1]?.group && !men[k + 1]?.group,
+    (k) => k >= 2) // boss level 2 or more
+  Object.assign(men[added], { visit: true, who: other })
+  const glances = () => stages.filter((k) => k > 0 && !men[k].visit)
+  men[choose(glances(), (k) => k < men.length / 2)].who = SLEEPER
+  if (!men.some((d) => !d.visit && d.who === CURLY))
+    men[choose(glances().filter((k) => men[k].who !== SLEEPER && men[k - 1].who !== CURLY && men[k + 1]?.who !== CURLY))].who = CURLY
+}
 // Version 4's two group scenes, laid over a version 3 campaign: only who drops in changes. They take
 // two of the visits that are neither Mr. Idead's nor the IT man's, never the first visit and never
 // next to each other; where no two such visits exist, one visit moves to another men's room first.
@@ -731,14 +785,18 @@ function groupDeal(seed) {
   Object.assign(men[flat], { who: CASTS.flatter[1], group: 'flatter', plot: (seed >>> 0) % 2 })
   for (const k of [flat - 1, flat + 1])
     if (men[k] && CASTS.flatter.includes(men[k].who)) men[k].who = another(k, CASTS.flatter)
+  officeCast(men, seed)
   const deals = [...base.deals]
   MENS_STAGES.forEach((index, k) => (deals[index] = men[k]))
   // Endless goes on from here.
   const last = men.at(-1)
+  const visitors = men.filter((d) => d.visit).map((d) => d.who)
   const history = {
     ...base.history,
     who: last.who,
     visits: men.map((d) => d.visit),
+    sinceIdead: visitors.length - 1 - visitors.lastIndexOf(IDEAD),
+    sinceIt: visitors.length - 1 - visitors.lastIndexOf(IT_MAN),
     lastGroup: last.group,
     groups: true,
     plots: (seed >>> 0) % 2 + 1,
@@ -1179,7 +1237,7 @@ function arcadeLevel(index, seed, lang, orderVersion) {
     level.dog = dogOf(index, seed)
     level.timeLimit = DOG_TIME_LIMIT
   } else if (PEST_ROOMS[level.room]) {
-    level.pest = pestOf(index, seed)
+    level.pest = orderVersion === GROUPS_ORDER ? { ...pestOf(index, seed), slow: true } : pestOf(index, seed)
     level.timeLimit = PEST_TIME_LIMIT
   }
   // Timed dog/boss/pest stages already have the clock against you: they never stack with a drunk stickman.

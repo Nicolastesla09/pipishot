@@ -1,4 +1,25 @@
-# STATE: PipiShot · fright in the Haunted Restroom
+# STATE: PipiShot · office cast, slow roaches, installable game
+
+## Goal
+Four new people in the men's room and a slogan for the curly boss, roaches that are slow and real enough to shiver at, and a game that can be installed on a phone.
+
+## Checklist
+- [x] People 11-14 (`tools/people.py`, `art/scenes/man-11..14`): sleep leader (pees asleep, wakes to ask about the deadline), kind manager, senior colleague in the red T-shirt, ideas man with round glasses. Rules in `src/boss.js`, `src/game.js`; dealing in `officeCast` (`src/levels.js`), order 4 only.
+- [x] The kind manager and the senior colleague never block and never make him tremble. The first leaves him confident until the stage ends (sway x0.5, wind x0.6); the second gives a free aim support.
+- [x] The curly boss (2) has his own lines: "Yeah yeah, that's right. Remember that!"
+- [x] Roaches (`src/pests.js`): stop-and-go walks, gait by ground covered, sweeping feelers, a few about from the start, and one close-up on the glass per scare (`art/scenes/roach-close.webp`). Fewer, longer scares in order 4 (`pest.slow`), at most 34% of the clock as before.
+- [x] Install: `src/manifest.json`, `src/sw.js`, `src/install.js`, `art/icons`, `art/screenshots`. The page comes from the network first and from the cache offline; pictures are filed by content hash. "Install the game" is in the pause menu where the browser allows it.
+- [x] The first Starter hint no longer covers Fire on small phones. The home page has a link preview.
+
+## Left for the owner
+- Production D1: apply `0002_challenges.sql` and `0003_rooms.sql` if not done; challenge links and private rooms need them.
+- A privacy page before Google sign-in or a store listing goes public.
+- Real phones and Safari, including installing; a room between two devices.
+
+## Stopping point
+Runs begun on orders 1-3 keep their levels. They get the new roach drawing and the curly boss's lines, not the new people. On Reality Check days a roach room has no roaches (`realityLevel` drops `pest`), as before.
+
+# Earlier: PipiShot · fright in the Haunted Restroom
 
 ## Goal
 In the haunted room the stickman is scared and shakes while he pees, and the shaking really throws the stream off.

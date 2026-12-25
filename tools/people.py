@@ -8,8 +8,10 @@ none of it is copied into the repository. MakeHuman's LICENSE.md releases the bu
 older package still carry the earlier AGPL3 text.
 BOSS: 0 bald and stocky, 1 short with hair, 2 tall with very curly hair and a smile his eyes do not share, 3 bald with a long white
 beard and shorts, 4 the chatty colleague, 5 the caretaker, 6 Mr. Idead, 7 the IT man, 8 to 10 three
-untidy programmers. All are made-up adults. 4 to 6 also have nod; 6 also has eureka and crest; 2, 4
+untidy programmers, 11 the sleep leader, 12 the manager with a heart, 13 the older colleague in the red T-shirt,
+14 the ideas man. All are made-up adults. 4 to 6 also have nod; 6 also has eureka and crest; 2, 4
 and 6 have urinal; 4 and 6 have smirk; 7 to 10 have stare; 8 to 10 have armpit.
+`sheet` also gives 11 an `awake` frame, 12 and 13 `thumb` and 14 `idea`.
 `sheet` writes man-<n>.webp and man-<n>.json (name, x, y, w, h and the floor anchor ax, ay of each
 picture, 232 px per metre) into OUT, for art/scenes; FRAMES=dir keeps the single frames between runs.
 The other actions write transparent PNGs at 300 px per metre. Environment: SCALE=2 (2x), PPM, SPP, THREADS,
@@ -89,10 +91,35 @@ BOSSES = [
          skin='middleage_lightskinned_male_diffuse.png', tint=(.97, .91, .87), bald=True, hair=None, haircol=(86, 66, 48), smile=.1, stubble=.75,
          brows='eyebrow001', browcol=(70, 52, 38), eyes='grey', outfit='checked', cloth='male_casualsuit03', shoes=None, legs=(84, 80, 76),
          hands=True, sweat=True),
+    # 11-14, who joined later. The sleep leader does everything asleep: his base face is shut eyes and a slack mouth.
+    dict(name='sleepy', top=1.50, years=42, mix=dict(caucasian=.5, asian=.5), weight=.2, muscle=-.2, height=-.1, head=1.12,
+         detail={'stomach/stomach-pregnant-incr': .3, 'head/head-oval': .3, 'nose/nose-volume-incr': .35, 'cheek/l-cheek-volume-incr': .2, 'cheek/r-cheek-volume-incr': .2,
+                 'eyes/l-eye-bag-incr': 1.0, 'eyes/r-eye-bag-incr': 1.0},
+         skin='middleage_lightskinned_male_diffuse.png', tint=(.95, .91, .89), bald=False, hair='short02', haircol=(20, 17, 16), comb='messy', bedhead=True, smile=-.1, stubble=.4, rings=.65,
+         face=dict(blink=.94, jaw=.2, brow=.15, doubt=0), brows='eyebrow001', browcol=(26, 20, 18), eyes='brown', outfit='chinos', cloth='male_casualsuit03',
+         shirt=(172, 188, 210), legs=(40, 48, 72), suit=(40, 48, 72), long_sleeves=True, rumpled=True, hands=True, nod=.25, stoop=.35),
+    dict(name='kind', top=1.56, years=48, mix=dict(caucasian=.6, asian=.4), weight=.15, muscle=.15, height=.05, head=1.11,
+         detail={'head/head-square': .25, 'chin/chin-width-incr': .3, 'nose/nose-volume-incr': .25, 'neck/neck-scale-horiz-incr': .3, 'eyes/l-eye-bag-incr': .25, 'eyes/r-eye-bag-incr': .25},
+         skin='middleage_lightskinned_male_diffuse.png', skin2=('old_lightskinned_male_diffuse.png', .3), tint=(.98, .91, .85), bald=False, hair='short04', haircol=(104, 98, 92), comb='part', smile=.9, stubble=.12,
+         face=dict(lid=.05, brow=.3, doubt=0, units={'mouth-corner-puller': .9, 'mouth-elevation': .15}), brows='eyebrow001', browcol=(78, 68, 60), eyes='brown',
+         suit=(92, 76, 58), tie=((20, 104, 108), (58, 146, 146)), hands=True),
+    dict(name='elder', top=1.46, years=58, mix=dict(asian=.6, caucasian=.4), weight=.15, muscle=.15, height=-.25, head=1.13,
+         detail={'head/head-square': .3, 'nose/nose-volume-incr': .45, 'chin/chin-width-incr': .3, 'neck/neck-scale-horiz-incr': .3, 'stomach/stomach-pregnant-incr': .15,
+                 'eyes/l-eye-bag-incr': .5, 'eyes/r-eye-bag-incr': .5},
+         skin='middleage_lightskinned_male_diffuse.png', skin2=('old_lightskinned_male_diffuse.png', .7), tint=(.92, .84, .77), bald=False, hair='short02', haircol=(44, 36, 32), streak=(168, 164, 158),
+         comb='back', smile=.75, stubble=.2, face=dict(lid=.1, brow=.25, doubt=0, units={'mouth-corner-puller': .75}), brows='eyebrow001', browcol=(70, 62, 56), eyes='brown',
+         outfit='tee', cloth='male_casualsuit06', shoes='shoes02', tee=(196, 30, 34), suit=(66, 92, 128), hands=True, stoop=.6, hunch=1.0),
+    dict(name='ideas', top=1.72, years=29, mix=dict(caucasian=.8, asian=.2), weight=-.95, muscle=-.6, height=.8, head=1.08,
+         detail={'head/head-oval': .7, 'nose/nose-volume-incr': .2, 'nose/nose-point-up': .3, 'cheek/l-cheek-volume-decr': .3, 'cheek/r-cheek-volume-decr': .3,
+                 'eyes/l-eye-scale-incr': .35, 'eyes/r-eye-scale-incr': .35},
+         skin='young_lightskinned_male_diffuse.png', tint=(.97, .92, .88), bald=False, hair='short02', haircol=(96, 62, 36), comb='messy', smile=1.0, stubble=.12,
+         face=dict(lid=-.2, brow=.5, doubt=0, units={'mouth-corner-puller': .8, 'mouth-part-later': .6}), teeth=(226, 216, 190), brows='eyebrow001', browcol=(76, 50, 32), eyes='brownlight',
+         outfit='chinos', cloth='male_casualsuit03', shoes='shoes02', shirt=(228, 230, 234), stripes=(96, 132, 186), legs=(58, 84, 128), suit=(58, 84, 128), long_sleeves=True, hands=True, glasses=True),
 ]
 WINDOW = [(-.42, .42, -.02, 1.42), (-.42, .42, -.02, 1.42), (-.50, .50, -.02, 1.88), (-.42, .42, -.02, 1.46),
           (-.50, .50, -.02, 1.64), (-.55, .55, -.02, 1.57), (-.52, .52, -.02, 1.72), (-.46, .46, -.02, 1.67),
-          (-.55, .55, -.02, 1.72), (-.48, .48, -.02, 1.80), (-.48, .48, -.02, 1.62)]
+          (-.55, .55, -.02, 1.72), (-.48, .48, -.02, 1.80), (-.48, .48, -.02, 1.62),
+          (-.48, .48, -.02, 1.70), (-.52, .52, -.02, 1.76), (-.48, .48, -.02, 1.66), (-.52, .52, -.02, 1.96)]
 
 # ------------------------------------------------------------------ MakeHuman data
 def npz(path):
@@ -516,7 +543,7 @@ def stand_pose(P, st):
     local['spine04'] = rz(yaw) @ rx(lean * .5); local['spine02'] = rz(yaw * 1.7)
     chest = st.get('chest', 0); head = st.get('head', 0)
     if chest: local['spine01'] = rz(chest)
-    for n, f in (('neck01', .25), ('neck02', .25), ('neck03', .2), ('head', .3)): local[n] = rz((head - (0 if phase is None else yaw * 1.7)) * f) @ rx((st.get('nod', 0) - lean * .5) * f)
+    for n, f in (('neck01', .25), ('neck02', .25), ('neck03', .2), ('head', .3)): local[n] = rz((head - (0 if phase is None else yaw * 1.7)) * f) @ rx((st.get('nod', 0) + P.b.get('nod', 0) - lean * .5) * f)
     # the eyes go a little further than the head
     for s_ in 'LR': local[f'eye.{s_}'] = rz(st.get('eyes', 0) + st.get('face', {}).get('look', 0))
     slump = st.get('slump', 0) + P.b.get('stoop', 0); breathe = st.get('breathe', 0)
@@ -524,6 +551,10 @@ def stand_pose(P, st):
         local['spine02'] = rz(yaw * 1.7) @ rx(.13 * slump - .022 * breathe)
         local['shoulder01.L'] = ry((.2 * slump) - .03 * breathe); local['shoulder01.R'] = ry(-(.2 * slump) + .03 * breathe)
         local['neck02'] = local['neck02'] @ rx(.07 * slump); local['head'] = local['head'] @ rx(-.02 * slump + .14 * st.get('slump', 0))
+    if P.b.get('hunch'):  # a rounded upper back, the head carried forward with its chin up
+        h = P.b['hunch']
+        local['spine03'] = rx(.13 * h); local['spine02'] = local['spine02'] @ rx(.11 * h)
+        local['neck01'] = local['neck01'] @ rx(.04 * h); local['head'] = local['head'] @ rx(-.24 * h)
     pose0 = rig.pose(local, world, move)
     info = dict(feet=feet, move=move)
     for s_ in 'LR':
@@ -600,7 +631,7 @@ def cut_clothes(P, M, legs):
         keep &= ~tuck[suit.fv].all(1); v[tuck, 2] = extra['belt'] - .004
     if outfit == 'blazer':
         extra['hem'] = ankle + .075; hem_at(extra['hem']); show |= (body[:, 2] < extra['hem'] + .05) & (body[:, 2] > ankle + .012)
-    if outfit == 'chinos':
+    if outfit == 'chinos' and not b.get('long_sleeves'):
         cw = P.pw['suit']
         for s_ in 'LR':
             w = cw[:, rig.tree(f'lowerarm01.{s_}')].sum(1)
@@ -638,6 +669,12 @@ def free_arm(P, local, world, pose0, s_, spec, anchor, turn_):
             name = f'finger{i}-{j}.{s_}'; k = rig.ix[name]
             d = unit(rig.tail[k] - rig.head[k]); axis = unit(np.cross(d, palm))
             local[name] = rot(Vector(axis), math.radians(deg * (.6 if j == 1 else 1.0) * (.5 if i == 1 else 1.0)))
+    if 'thumb' in spec:  # the thumb stood straight up (its own rest pose leans along the palm)
+        k = rig.ix[f'finger1-1.{s_}']
+        now = Rw @ unit(rig.tail[rig.ix[f'finger1-3.{s_}']] - rig.head[k])
+        turn = np.array(Vector(now).rotation_difference(Vector(turn_ @ unit(np.array(spec['thumb'], float)))).to_matrix())
+        world[f'finger1-1.{s_}'] = turn @ Rw
+        for j in (2, 3): local[f'finger1-{j}.{s_}'] = np.eye(3)
 
 def smooth_shoulders(P, v, suit, pose):
     """Skinning pinches the top of each sleeve: relax the cloth there."""
@@ -785,6 +822,7 @@ def build(P, st, parent):
     trim(P, V, tv, suit, jacket, trousers, pockets if outfit != 'hoodie' else {}, parent, pose)
     if outfit == 'tee': belt(P, tv, suit, kept, jacket, armw, extra['belt'], pose0, parent)
     extras(P, st, M, V, tv, jacket, trousers, kept, used, pose, parent, extra)
+    if b.get('glasses'): glasses(P, V, pose, parent)
     return info
 
 def uvmask(proxy, faces, size):
@@ -859,7 +897,13 @@ def cloth_texture(P, upper, legs):
             off = 0 if col[0] < 100 else step // 2
             for axis in (xx, yy): sel = up & ((axis + off) % step < 12); out[sel] = out[sel] * (1 - k) + np.array(col) * k
     if outfit == 'chinos':
-        repaint(im, out, up, (168, 198, 232), .12); repaint(im, out, lg, (172, 146, 106), .22)
+        repaint(im, out, up, b.get('shirt', (168, 198, 232)), .12); repaint(im, out, lg, b.get('legs', (172, 146, 106)), .22)
+        if 'stripes' in b:  # thin pale stripes
+            sel = up & (np.mgrid[0:h, 0:w][1] % 26 < 7); out[sel] = out[sel] * .45 + np.array(b['stripes'], float) * .55
+        if b.get('rumpled'):  # creased, slept in
+            rnd = np.random.default_rng(5)
+            crease = Image.fromarray(rnd.integers(0, 256, (h // 24, w // 48), np.uint8).astype(np.uint8)).resize((w, h), Image.BICUBIC)
+            out[up] *= np.clip(1 + (np.array(crease, float)[up] - 128) / 128 * .16, .8, 1.14)[:, None]
     if outfit == 'overalls':
         repaint(im, out, up, (74, 74, 78), .25); repaint(im, out, lg, (88, 108, 128), .5)
     if outfit == 'hoodie':  # black top, a faded grey T-shirt where the striped one showed, dark jeans
@@ -977,6 +1021,34 @@ def catchlights(P, ev, parent):
         d = unit(fwd + toward * .3 + np.array([0, 0, .03]))
         p = c + d * r * 1.06
         ball(*p, r * size, r * size, r * size, glint, parent)
+
+def glasses(P, V, pose, parent):
+    """Round wire spectacles: two rims, a bridge and the arms back to the ears, carried by the head."""
+    R = pose[0][P.rig.ix['head']]
+    fwd = R @ np.array([0, -1.0, 0]); side = R @ np.array([1.0, 0, 0]); up = R @ np.array([0, 0, 1.0])
+    k = P.b['head'] / 1.08; wire = .0025 * k
+    metal = mat('frame', rgb(42, 40, 44), .3, .7)
+    ev = V['eyes']; rest_x = P.proxies['eyes'].fit(P.rest_raw)[:, 0]
+    eyes = [(1 if side_[0] else -1, (ev[sel].min(0) + ev[sel].max(0)) / 2, np.ptp(ev[sel] @ fwd) / 2) for sel, side_ in ((rest_x > 0, (True,)), (rest_x < 0, (False,)))]
+    mid = (eyes[0][1] + eyes[1][1]) / 2
+    apart = abs(float(np.dot(eyes[0][1] - eyes[1][1], side)))
+    rr = min(.030 * k, apart / 2 - .003)
+    body = V['body']; near = (np.abs((body - mid) @ up) < .012) & (np.abs((body - mid) @ fwd + .05) < .05)
+    half = float(np.percentile(np.abs((body[near] - mid) @ side), 97)) if near.any() else apart * 1.2
+    half = min(half, apart * 1.35)
+    rims = []
+    for sg, c, r in eyes:
+        o = c + fwd * (r + .010) - up * .003; rims.append((sg, o))
+        t = tube([tuple(o + side * math.cos(a) * rr + up * math.sin(a) * rr) for a in np.linspace(0, 2 * math.pi, 17)[:-1]], [wire] * 16, metal, parent)
+        t.data.splines[0].use_cyclic_u = True
+        a = o + side * sg * rr + up * rr * .25
+        b_ = mid + side * sg * (half + .006) - fwd * .012 + up * .006
+        c_ = mid + side * sg * (half + .008) - fwd * .085 + up * .004
+        d_ = mid + side * sg * (half + .001) - fwd * .112 - up * .020
+        tube([tuple(q) for q in (a, a * .5 + b_ * .5 + side * sg * .004, b_, c_, d_)], [wire * .9] * 5, metal, parent)
+    (s0, o0), (s1, o1) = rims
+    p0 = o0 - side * s0 * rr + up * rr * .3; p1 = o1 - side * s1 * rr + up * rr * .3
+    tube([tuple(p0), tuple((p0 + p1) / 2 + up * .006 + fwd * .003), tuple(p1)], [wire] * 3, metal, parent)
 
 def belt(P, tv, suit, kept, jacket, armw, z, pose0, parent):
     """A leather band and buckle where the tee goes into the jeans."""
@@ -1110,12 +1182,26 @@ def combed(P, hv, proxy, rig, pose, parent, style='part'):
             n = unit(q - centre)
             pts.append(q + n * lift * math.sin(math.pi * min(1, s / 6)) ** .5 + np.array([rnd.uniform(-1, 1) for _ in range(3)]) * .0005)
         strands.append(pts)
-    if style == 'back':  # the cowlick that will not lie down
+    if style == 'back' and P.b['name'] in ('idead', 'smell1'):  # the cowlick that will not lie down
         front = hv[np.argmax(hv @ (up * .8 - back * .6))]
         for _ in range(260):
             r0 = front + side * rnd.uniform(-.008, .014) + back * rnd.uniform(0, .02) - up * .004
             h_ = rnd.uniform(.03, .048); bend = rnd.uniform(.6, 1.0)
             strands.append([r0 + up * h_ * math.sin(q_ * 2.0) - back * h_ * bend * q_ * q_ + side * .012 * q_ * q_ for q_ in (j / 7 for j in range(8))])
+    if P.b.get('bedhead'):  # slept on: tufts standing out where the pillow left them
+        for dx, dy, lean in ((-.045, .02, -.9), (.012, .055, .5), (.05, -.01, 1.0), (-.01, -.035, -.3)):
+            aim_ = unit(up + side * dx * 12 - back * dy * 6)
+            root = tree.ray_cast(Vector(centre + aim_ * .4), Vector(-aim_))[0]
+            if root is None: continue
+            root = np.array(root)
+            for _ in range(130):
+                r0 = root + side * rnd.uniform(-.012, .012) + back * rnd.uniform(-.012, .012) - up * .005
+                h_ = rnd.uniform(.028, .05)
+                strands.append([r0 + aim_ * h_ * t + side * lean * .03 * t * t - up * .012 * t * t * t for t in (j / 7 for j in range(8))])
+    if 'streak' in P.b:  # going grey in streaks, by where each strand starts
+        grey = [math.sin(np.dot(q[0], side) * 330) + rnd.uniform(-.9, .9) > .55 for q in strands]
+        strands_object('streak', [q for q, g in zip(strands, grey) if g], .00046, rgb(*P.b['streak']), parent, .36, .35)
+        strands = [q for q, g in zip(strands, grey) if not g]
     strands_object('combed', strands, .00042, rgb(*P.b['haircol']), parent, .36, .35)
 
 def curls(P, hv, proxy, rig, pose, parent):
@@ -1180,6 +1266,7 @@ CREST = dict(at=(-.17, -.03, -.33), fingers=(.1, -.3, -1), palm=(1, 0, 0), pole=
 NOTE = dict(at=(.085, -.135, -.075), fingers=(-1, -.1, .25), palm=(0, 1, 0), pole=(1, .1, -.7), curl=(20, 25, 35, 40, 45))
 MUG = dict(at=(-.085, -.165, -.075), fingers=(.55, -.83, 0), palm=(.83, .55, 0), pole=(-.8, .3, -.6), curl=(35, 45, 55, 62, 68))
 CHAT = dict(at=(.17, -.14, -.14), fingers=(.15, -.95, .25), palm=(-.6, -.1, .8), pole=(.8, .5, -.5), curl=(5, 10, 18, 25, 30))
+THUMB = dict(at=(-.235, -.14, .005), fingers=(.15, -1, 0), palm=(1, .15, 0), pole=(-1, .3, -.9), curl=(0, 100, 105, 105, 105), thumb=(-.1, -.15, 1))
 MOP = dict(at=(-.19, -.11, -.09), fingers=(.45, -.9, 0), palm=(.9, .45, 0), pole=(-.8, .4, -.5), curl=(40, 65, 72, 78, 82))
 # a laptop clamped under the arm: elbow close, forearm along its underside
 LAPTOP = dict(at=(.125, -.115, -.235), fingers=(-.25, -.95, -.1), palm=(-.45, 0, .9), pole=(.45, 1, .1), curl=(25, 30, 40, 48, 55))
@@ -1192,6 +1279,12 @@ CAN = dict(at=(-.11, -.14, -.13), fingers=(.5, -.86, 0), palm=(.86, .5, 0), pole
 PEN = dict(at=(-.09, -.15, -.13), fingers=(.6, -.7, .3), palm=(.6, .7, .2), pole=(-.8, .4, -.5), curl=(40, 45, 70, 80, 85))
 
 def arm_specs(P, st):
+    specs = arm_poses(P, st)
+    if P.b.get('hunch'):  # the arm frame leans with the back: low hands come forward again, out of the belly
+        specs = {s_: dict(a, at=tuple(np.array(a['at']) + (0, -.1 if st.get('urinal') else -.06, 0))) if a['at'][2] < -.2 else a for s_, a in specs.items()}
+    return specs
+
+def arm_poses(P, st):
     name = P.b['name']; ph = st.get('phase'); g = st.get('g', 0)
     if st.get('urinal'): return dict(L=CLASP, R=mirror(dict(CLASP, at=(.042, -.14, -.305))))
     swing = 0 if ph is None else .085 * math.cos(2 * math.pi * ph)
@@ -1201,6 +1294,17 @@ def arm_specs(P, st):
     def shift(spec, d, k):
         a = dict(spec); a['at'] = tuple(np.array(a['at']) + np.array(d) * k); return a
     if name == 'itman': return dict(L=LAPTOP)
+    if name == 'sleepy': return dict(L=hang(True), R=hang(False))
+    if name in ('kind', 'elder'):
+        if ph is not None: return dict(L=hang(True), R=hang(False))
+        welcome = shift(CHAT, (.015, -.01, .045), g) if name == 'kind' else hang(True)
+        if st.get('thumb'): return dict(L=welcome if name == 'kind' else hang(True), R=THUMB)
+        return dict(L=welcome, R=hang(False))
+    if name == 'ideas':  # one finger up whenever he is on his feet and still
+        if ph is not None: return dict(L=hang(True), R=hang(False))
+        right = shift(IDEA, (-.012, -.02, .035), g)
+        if st.get('eureka'): right = blend(right, EUREKA, st['eureka'])
+        return dict(L=hang(True), R=right)
     if name.startswith('smell'):
         if ph is not None: base = dict(L=hang(True), R=hang(False))
         else: base = dict(L=hang(True), R=hang(False))
@@ -1748,9 +1852,20 @@ def sheet_frames(n):
         out.append(('idea', dict(eureka=1.1, nod=-.08, face=dict(brow=1.25, jaw=.6, lid=-.36)), quarter))
         out.append(('dejected', dict(slump=1.0, face=dict(smile=-.85, brow=.05, jaw=0, ee=0, lid=.17, units={'mouth-depression': .5})), quarter))
     if n == 7: out += [('stare', {}, quarter), ('stare-blink', dict(face=dict(blink=1)), quarter)]
-    if n >= 8:
+    if 8 <= n <= 10:
         out += [('stare-0', dict(stare=1), side - CHEAT), ('stare-1', dict(stare=1, nod=.13), side - CHEAT),
                 ('armpit', dict(scratch=1.0, head=.15), side - CHEAT)]
+    if n == 11:  # he talks with his eyes half open, sleeps at the wall and jolts awake to ask about the deadline
+        wide = dict(blink=0, lid=-.4, brow=1.5, smile=.1, units={'eye-left-opened-up': 1.0, 'eye-right-opened-up': 1.0})
+        def doze(name, st):
+            if name.startswith('talk-') and name != 'talk-blink': return dict(st, face=dict(st['face'], blink=.45))
+            if name in ('urinal-wall', 'urinal-half'): return dict(st, nod=.2)
+            if name == 'urinal-look': return dict(st, nod=-.2, face=dict(wide, jaw=.1))
+            return st
+        out = [(name, doze(name, st), angle) for name, st, angle in out]
+        out.append(('awake', dict(nod=-.27, face=dict(wide, jaw=.75, oh=.5)), quarter))
+    if n in (12, 13): out.append(('thumb', dict(thumb=1, face=dict(jaw=.3)), quarter))
+    if n == 14: out.append(('idea', dict(eureka=1.1, nod=-.08, face=dict(brow=1.1, jaw=.6, lid=-.34)), quarter))
     return out
 
 def bleed(rgba):
@@ -1836,13 +1951,13 @@ def main(argv):
     elif what == 'walk':
         jobs = [(f'{name}-walk-{i:02d}', dict(phase=i / 16, sway=.012 * math.sin(4 * math.pi * (i / 16 - .15))), math.pi / 2 - CHEAT, win, ppm, 48) for i in range(16)]
     elif what == 'talk':
-        if n >= 7: loop = MUMBLE
+        if 7 <= n <= 10: loop = MUMBLE
         elif n < 4: loop = [dict(face=f, sway=.006 * math.sin(i * .9)) for i, f in enumerate(TALK)]
         else: loop = [dict(face=dict(f), g=g, nod=d) for f, g, d in CHATTER]
         jobs = [(f'{name}-talk-{i:02d}', st, math.pi / 2 - CHEAT, win, ppm, 48) for i, st in enumerate(loop)]
-    elif what == 'stare' and n >= 8:  # a slow nod, one rare blink
+    elif what == 'stare' and 8 <= n <= 10:  # a slow nod, one rare blink
         jobs = [(f'{name}-stare-{i:02d}', dict(stare=1, nod=.13 * math.sin(math.pi * i / 7) ** 2, face=dict(blink=1) if i == 6 else {}), math.pi / 2 - CHEAT, win, ppm, 48) for i in range(8)]
-    elif what == 'armpit' and n >= 8:
+    elif what == 'armpit' and 8 <= n <= 10:
         jobs = [(f'{name}-armpit-{i:02d}', dict(scratch=k, head=.15 * k), math.pi / 2 - CHEAT, win, ppm, 48) for i, k in enumerate((.35, .75, 1.0, .93))]
     elif what == 'stare' and n == 7:
         jobs = [(f'{name}-stare-{i:02d}', st, math.pi / 2 - CHEAT, win, ppm, 48) for i, st in enumerate(STARE)]

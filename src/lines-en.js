@@ -1336,4 +1336,180 @@ Me forward this to me.
 Unpaid ear, unpaid everything.
 That's right. Wrong, but right.
 `),
+  sleeperAsk: rows(`
+Zzz... deadline today?
+Is it done today, or not yet?
+Huh? Wha... today, done?
+Deadline. Today. Zzz...
+I dreamt you were late.
+Not asleep. Tracking the deadline.
+Today's today, right? Done?
+Five more minutes... is it finished?
+Who's snoring? Anyway, today, yes?
+I'm resting my eyes. Deadline?
+Zzz... ship it... today... zzz.
+Was that yesterday's deadline? Or today's?
+My pillow asked. Done yet?
+Wake me when it's done. Today?
+`),
+  kindAsk: rows(`
+Take your time. I've got your back.
+Need anything? I'll sort it out.
+I told them no overtime for you.
+You're doing great. Really.
+Mistakes happen. I'll take this one.
+No rush. The deadline moved, gently.
+I saw your work. Lovely stuff.
+Go home on time today, okay?
+That client? Leave them to me.
+You matter more than the report.
+I believe in you. Completely.
+Lunch is on me today.
+`),
+  kindBye: rows(`
+Proud of you. See you.
+I'm on your side. Always.
+Right, you've got this.
+Door's always open. Bye for now.
+Shout if you need me.
+Take care of yourself, yeah?
+`),
+  kindReply: rows(`
+Thanks, boss! I feel ten feet tall.
+Thanks, boss! Now watch this.
+You're the best. Watch me aim.
+Boss, I could fill any bowl.
+I'm crying. Only from my eyes.
+Thank you! My bladder believes too.
+Watch and be proud, boss.
+Steady as a rock now. Thanks!
+With you behind me? Easy.
+Best manager ever. Thank you!
+`),
+  elderAsk: rows(`
+Anything hard, just ask me, okay?
+Stuck? Come find me. Any time.
+I made that mistake in '98. Relax.
+Steady now. I've got you.
+Want my old notes? All yours.
+No silly questions. Only silly forms.
+Breathe out first. Works every time.
+I'll check it with you later.
+You're learning fast. Faster than me.
+That bug? Met it. We'll win.
+Heavy week? Hand me half.
+Little tip: feet apart, mind calm.
+`),
+  elderBye: rows(`
+Go well, young one.
+You know where my desk is.
+Easy does it. See you.
+Tea later? My treat.
+Keep at it. You're fine.
+Call me anytime. Truly.
+`),
+  elderReply: rows(`
+Thank you, big bro!
+Big bro, you're a lifesaver!
+Wise words. Watch this, big bro.
+I'll do you proud, big bro!
+Teach me forever, big bro.
+Thanks! I feel twice as steady.
+Big bro knows. Big bro helps.
+That's the secret? Thank you!
+Noted, big bro. Here goes.
+When I grow up: big bro.
+`),
+  ideasAsk: rows(`
+What if urinals had a subscription?
+An app that reminds you to blink.
+Waterproof tea bags. Think about it.
+Let's put the meeting inside a meeting.
+Solar torch. Only works at noon.
+Silent alarm clocks. Total peace.
+A chair for standing on. Standing chair.
+Glass hammers, for gentle building.
+Umbrellas with holes. You'd feel rain.
+Paper shredder that prints it back.
+Ice cubes, but pre-melted. Saves time.
+A ladder that only goes down.
+Left socks only. Halve our costs.
+Spoons with a tiny fork hole.
+Diet water. Now with less water.
+A mirror that shows yesterday. Retro.
+Inflatable dartboard. Huge market.
+We charge the battery with itself.
+`),
+  ideasBye: rows(`
+Patent pending. Tell nobody.
+I'll send a deck. Ninety slides.
+Sleep on it. I didn't.
+More where that came from. Sadly.
+Investors will weep. Bye!
+Back to the napkin. Ciao!
+`),
+  ideasReply: rows(`
+Sure. Put it in the bin.
+Wow. That is a sentence.
+I'll think about it. Never.
+Bold. Very bold. No.
+Have you told anyone? Don't.
+Mm. Science will miss this one.
+Noted. Then quietly unnoted.
+Incredible. Truly not credible.
+My pee has better ideas.
+Brilliant. Now let me concentrate.
+`),
+  curlyAsk: rows(`
+Yeah yeah, that's right. Remember that!
+That's right, that's right. Remember!
+Yeah yeah. Report by five. Remember that!
+Yeah yeah, you're working late. Remember that!
+That's right, meeting at nine. Remember that!
+Yeah yeah, replies are due. Remember that!
+That's right, I'm the boss. Remember that!
+Yeah yeah, done yet? Remember that!
+That's right, budget's tight. Remember that!
+Yeah yeah, check your email. Remember that!
+That's right, no excuses. Remember that!
+Yeah yeah yeah, that's right. Remember!
+Yeah yeah, smile on calls. Remember that!
+That's right, quality first. Remember that!
+`),
+  curlyBye: rows(`
+Yeah yeah, I'm off. Remember that!
+That's right, goodbye. Remember that!
+Yeah yeah, carry on. Remember!
+That's right, see you. Don't forget!
+Yeah yeah, that's right. Bye now.
+Yeah yeah, later. Remember everything!
+`),
+  greetSleeper: rows(`
+Morning, boss. Are you awake?
+Hi boss... sweet dreams, ya ya.
+Shh... mi boss sleep good.
+Hello boss, how am I snoring?
+Boss! Great great nap.
+`),
+  greetKind: rows(`
+Hello nice boss!
+Kind boss! Ya ya, mi happy.
+Hi boss, you make me phin.
+Good boss! Great great!
+Morning, best manager. How am I?
+`),
+  greetElder: rows(`
+Hi, big bro!
+Big bro! Ya ya, excellent.
+Morning, big bro. Mi good!
+Yo big bro, how am I doing?
+Senior big bro! Great great!
+`),
+  greetIdeas: rows(`
+Oh no. Hi, ideas man.
+Hello ideas guy, ya ya...
+Ideas man! Great great... great.
+Hi, any new ideas? Please no.
+Yo, idea factory. Mi busy.
+`),
 }

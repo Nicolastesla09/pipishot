@@ -2,6 +2,11 @@
 
     python tools/critters.py OUT dog|roach [FRAME ...]      then      python tools/pack_critters.py OUT
 
+    python tools/critters.py OUT close [FRAME ...]     then      python tools/pack_critters.py OUT close
+
+"close" is the roach seen on the glass, a finer model in six frames of a tripod walk, without its feelers
+(src/pests.js draws those); it packs to art/scenes/roach-close.webp.
+
 The dog faces right: eight frames of his gallop, then standing, and barking twice. The roaches are seen
 from above, heading right: four frames of crawling, then four in flight.
 """
@@ -121,6 +126,111 @@ def roach(step=None,flap=None):
             for j in(.45,.6,.75): x0=a+(c+.04+s_-a)*j; y0=(.16+(b-.16)*j)*k; tube([(x0,y0,.10),(x0-.06,y0+.05*k,.08)],[.007,.002],leg,e)
         tube([(-.62,.07*k,.1),(-.84,.15*k,.12)],[.016,.005],leg,e)
 ROACH=[lambda i=i:roach(step=i/4) for i in range(4)]+[lambda f=f:roach(flap=f) for f in(-1,-.33,.33,1)]
+# ---------------------------------------------------------------- the roach on the glass (body 1.4 long, heading +x)
+def painted(name,rough,coat,bump=0,scale=60):
+    """A material that takes its colour from the mesh, with a fine grain."""
+    m=mat(name,(.1,.03,.01),rough,coat=coat,noise_amt=.01,scale=scale,bump=bump); nt=m.node_tree; p=nt.nodes['Principled BSDF']
+    at=nt.nodes.new('ShaderNodeAttribute'); at.attribute_name='c'
+    n=nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=14; n.inputs['Detail'].default_value=7
+    r=nt.nodes.new('ShaderNodeValToRGB'); e=r.color_ramp.elements; e[0].position=.33; e[0].color=(.62,.58,.55,1); e[1].position=.7; e[1].color=(1.25,1.2,1.1,1)
+    mx=nt.nodes.new('ShaderNodeMixRGB'); mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1
+    co=nt.nodes.new('ShaderNodeTexCoord'); nt.links.new(co.outputs['Object'],n.inputs['Vector']); nt.links.new(n.outputs[0],r.inputs[0])
+    nt.links.new(at.outputs['Color'],mx.inputs[1]); nt.links.new(r.outputs[0],mx.inputs[2]); nt.links.new(mx.outputs[0],p.inputs['Base Color'])
+    return m
+def surface(rows,m,colour,parent):
+    """A sheet through rows of points; colour(u,v) with u along and v across, both 0..1."""
+    bm=bmesh.new(); R=[[bm.verts.new(q) for q in r] for r in rows]
+    for a,b in zip(R,R[1:]):
+        for i in range(len(a)-1): bm.faces.new((a[i],a[i+1],b[i+1],b[i]))
+    bmesh.ops.recalc_face_normals(bm,faces=bm.faces); me=D.meshes.new('s'); bm.to_mesh(me)
+    ca=me.color_attributes.new('c','FLOAT_COLOR','POINT'); n=len(rows[0])
+    for j in range(len(me.vertices)): ca.data[j].color=(*colour((j//n)/(len(rows)-1),(j%n)/(n-1)),1)
+    o=D.objects.new('s',me); bpy.context.collection.objects.link(o); return add(o,m,True,parent)
+mix=lambda a,b,k: tuple(a[i]+(b[i]-a[i])*max(0,min(1,k)) for i in range(3))
+def cone(a,b,r,m,parent): return tube([a,b],[r,.0006],m,parent,3)
+def close(step):
+    random.seed(5)
+    e=empty(0,0,1.5); e.rotation_euler=(math.pi/2,0,0)
+    CHEST=(.135,.030,.007); DEEP=(.040,.009,.004); PALE=(.55,.30,.075)
+    wingm=painted('tegmen',.23,.8,.25,90); shield=painted('shield',.3,.7,.35,70)
+    legm=mat('leg',(.085,.024,.007),.28,coat=.6,noise_amt=.35,scale=30); spine=mat('spine',(.035,.011,.004),.35)
+    dark=mat('dark',(.028,.008,.004),.3,coat=.6,noise_amt=.3,scale=25); joint=mat('joint',(.16,.055,.012),.35,coat=.5)
+    eye=mat('eye',(.006,.004,.003),.07,coat=1); vein=mat('vein',(.060,.013,.004),.25,coat=.8); seam=mat('seam',(.010,.003,.002),.5)
+    # belly and the rings of the abdomen, showing at the sides and behind
+    for i in range(8):
+        u=i/7; ball(.10-u*.70,0,.075,.125,.245*math.sin(math.pi*(.78-.56*u)),.065,dark,e)
+    for k in(-1,1):
+        tube([(-.60,.075*k,.08),(-.72,.135*k,.09),(-.82,.165*k,.07)],[.026,.017,.003],dark,e)
+        for j in range(8):
+            t_=j/8; x=-.61-.20*t_; y=(.08+.085*t_)*k; cone((x,y,.085),(x-.035,y+.035*k*(1 if j%2 else -.4),.09),.004,spine,e)
+    # wing cases: the left one laps over the right down the middle
+    def tegmen(k,lift):
+        def half(u): return .262*(math.sin(math.pi*min(1,.30+.70*u))**.62 if u<.999 else 0)+.004
+        def pt(u,v,up=0):
+            x=.27-.99*u; inner=-.045*math.sin(math.pi*min(1,u*1.25))+(.09*max(0,u-.72)**1.3); outer=half(u)*(1 if u<.9 else max(.04,(1-u)*10)**.6)
+            y=inner+(outer-inner)*v
+            return (x,y*k,.105+lift+.105*math.sin(math.pi*(.5*(1-v)+.04))*(1-.55*u*u)+.012*(1-v)+up)
+        rows=[[pt(i/44,j/16) for j in range(17)] for i in range(45)]
+        col=lambda u,v: mix(mix(CHEST,DEEP,.55*max(0,u-.45)+.5*max(0,.35-v)),PALE,max(0,v-.80)*3.4*(1-u)**1.5)
+        o=surface(rows,wingm,col,e); so=o.modifiers.new('t','SOLIDIFY'); so.thickness=.007; so.offset=0
+        for q,(v0,v1) in enumerate(((.08,.12),(.20,.30),(.30,.50),(.42,.66),(.55,.80),(.68,.90),(.80,.96))):
+            end=.93-.055*q
+            tube([pt(.04+(end-.04)*i/10,v0+(v1-v0)*(i/10)**.8,.0055) for i in range(11)],[.0036 if i<8 else .0016 for i in range(11)],vein,e)
+            for b_ in range(3):
+                i=.30+.19*b_; v=v0+(v1-v0)*((i-.04)/(end-.04))**.8 if i<end else None
+                if v: tube([pt(i,v,.005),pt(min(.93,i+.14),min(.98,v+.11),.005)],[.0022,.0008],vein,e)
+        tube([pt(i/20,0,.004) for i in range(21)],[.0042]*21,seam,e)
+    tegmen(-1,0); tegmen(1,.012)
+    # the shield behind the head, pale round the rim with two dark blotches
+    def sh(u,v):
+        a=v*2*math.pi; r=u; c_,s_=math.cos(a),math.sin(a)
+        x=.40+r*c_*(.215 if c_>0 else .19)*(1 if abs(s_)<.9 else .97); y=r*s_*.285*(1-.16*max(0,c_)**2)
+        return (x,y,.19+.062*math.sqrt(max(0,1-r*r))+.012*max(0,r-.86)/.14)
+    def shc(u,v):
+        x,y,_=sh(u,v); blotch=min(math.hypot((x-.385)/.10,(abs(y)-.085)/.075),math.hypot((x-.32)/.13,y/.045))+.16*noise.noise(Vector((x*22,y*22,0)))
+        inner=mix(DEEP,(.11,.028,.006),(blotch-.75)*2)
+        rim=mix(inner,PALE,(u-.60)*6); return mix(rim,(.20,.075,.016),(u-.93)*15)
+    o=surface([[sh(i/22,j/64) for j in range(65)] for i in range(23)],shield,shc,e); so=o.modifiers.new('t','SOLIDIFY'); so.thickness=.012; so.offset=-1
+    # head, eyes, palps and the roots of the feelers
+    ball(.64,0,.13,.115,.135,.085,dark,e)
+    for k in(-1,1):
+        ball(.672,.108*k,.155,.050,.040,.040,eye,e)
+        for j,(x,y,r) in enumerate(((.735,.070,.030),(.772,.086,.022),(.803,.098,.018),(.830,.108,.015))): ball(x,y*k,.165-.004*j,r,r*.85,r*.85,joint if j==1 else dark,e)
+        tube([(.72,.045*k,.10),(.80,.070*k,.08),(.83,.125*k,.05)],[.018,.012,.007],legm,e)
+        for j in(0,1,2): ball(.80+.012*j,(.075+.022*j)*k,.075-.01*j,.014,.012,.012,joint,e)
+    # six legs in two tripods: a foot down slides back under him, a foot up swings forward
+    LEGS=(((.36,.13),(.56,.37),(.80,.45),(.91,.56)),((.13,.15),(.17,.52),(-.08,.66),(-.20,.80)),((-.08,.14),(-.34,.44),(-.72,.55),(-.92,.68)))
+    for k in(-1,1):
+        for n,(root,knee,ankle,toe) in enumerate(LEGS):
+            ph=(step+(0 if (n%2==0)==(k>0) else .5))%1
+            if ph<.5: d=.22*(1-4*ph); lift=0
+            else: q=(ph-.5)*2; d=.22*(-1+2*(q*q*(3-2*q))); lift=math.sin(math.pi*q)
+            R=Vector((root[0],root[1]*k,.07)); K=Vector((knee[0]+d*.45,knee[1]*k*(1-.04*lift),.17+.07*lift))
+            A=Vector((ankle[0]+d*.9,ankle[1]*k*(1-.06*lift),.045+.09*lift)); T=Vector((toe[0]+d,toe[1]*k*(1-.06*lift),.012+.07*lift))
+            thick=(.92,1,1.1)[n]
+            ball(R.x,R.y,R.z,.075,.055,.045,dark,e)
+            mid=R.lerp(K,.45)+Vector((0,0,.012))
+            tube([R,mid,K],[.030*thick,.043*thick,.020*thick],legm,e); ball(*K,.026*thick,.026*thick,.022,joint,e)
+            tube([K,K.lerp(A,.5),A],[.021*thick,.017*thick,.013*thick],legm,e); ball(*A,.016,.016,.014,joint,e)
+            def spines(a,b,count,length,size):
+                dirv=(b-a).normalized(); side=Vector((-dirv.y,dirv.x,0)).normalized()
+                for j in range(count):
+                    s_=1 if j%2 else -1; f=.12+.82*j/max(1,count-1); at=a.lerp(b,f)
+                    out=(side*s_+dirv*.85).normalized()*length*random.uniform(.6,1.25)
+                    cone(at+side*s_*.010,at+out,size,spine,e)
+            spines(K,A,13,.070,.0068); spines(mid,K,6,.032,.0036)
+            prev=A
+            for j in range(1,5):
+                q=A.lerp(T,j/4); tube([prev,q],[.0105-.0012*j,.0092-.0012*j],legm,e); ball(*q,.0095,.0095,.009,joint,e); spines(prev,q,3,.022,.0025); prev=q
+            dirv=(T-A).normalized(); side=Vector((-dirv.y,dirv.x,0)).normalized()
+            for s_ in(-1,1): tube([T,T+dirv*.028+side*s_*.014,T+dirv*.038+side*s_*.030],[.0055,.0035,.0008],spine,e)
+def glass():
+    light(-1.1,-2.0,2.7,.9,.9,34,(1,.96,.9),(math.radians(50),0,math.radians(-28))); light(1.8,-1.7,1.2,.5,1.3,16,(.85,.9,1),(math.radians(100),0,math.radians(48))); light(.2,-1.2,.2,2,.4,7,(1,.85,.7),(math.radians(125),0,0)); light(.6,.5,2.6,1.4,.6,30,(1,.93,.82),(math.radians(-40),0,0))
+if WHAT=='close':
+    for i in range(6):
+        if ONLY and i not in ONLY: continue
+        reset(SPP,int(os.environ.get('THREADS','1'))); glass(); close(i/6); shoot(f'{OUT}/close-{i:02d}.png',-1.18,1.16,.66,2.34,192)
+    sys.exit()
 for i,make in enumerate(DOG if WHAT=='dog' else ROACH):
     if ONLY and i not in ONLY: continue
     reset(SPP); studio(); make()

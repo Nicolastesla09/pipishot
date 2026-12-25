@@ -3532,6 +3532,24 @@ dialog .big.revive {
   flex-wrap: wrap;
 }
 
+/* The line above is the only room a notice has at the foot, and Starter's coach line needs two on a phone:
+   pinned there it grew upwards over Fire. So on a phone it takes its own room in the deck, kept for the
+   whole Starter step so Fire does not move under the thumb when the line goes. */
+@media (max-width: 740px), (max-height: 560px) and (orientation: landscape) {
+  .deck:has(> #notice.coach) {
+    padding-bottom: 0;
+  }
+  .deck > #notice.coach {
+    position: static;
+    display: block;
+    min-height: 2.5em;
+    margin-top: 4px;
+  }
+  .deck > #notice.coach:empty {
+    visibility: hidden;
+  }
+}
+
 @media (max-width: 740px), (max-height: 560px) and (orientation: landscape) {
   .corner-sub {
     position: static;
@@ -4332,6 +4350,16 @@ dialog .big.guest-cta {
   font-weight: 800;
   color: #ead696;
   border-color: rgba(217, 180, 74, 0.38);
+}
+.menu-install {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.menu-install svg {
+  width: 18px;
+  height: 18px;
 }
 @media (max-height: 560px) and (orientation: landscape) {
   #accountGate {

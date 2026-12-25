@@ -14,7 +14,8 @@ import { levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
 import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime } from './character.js'
 import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
-import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP } from './boss.js'
+import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, talkOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP,
+  SLEEPER, KIND, ELDER, CONFIDENT_SWAY, CONFIDENT_WIND } from './boss.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
 import { quakeState, lidState, ghostAlpha, isHaunted } from './hazards.js'
@@ -99,10 +100,14 @@ export class Game {
     this.toilet = toilet || this.level.toiletId || defaultToilet(index)
     this.level.toilet = this.toilet
     // opts.visit (tests, localhost): a men's-room stage played as a visit; a number also picks who.
-    // 'devs' and 'flatter' bring the whole group.
+    // 'devs' and 'flatter' bring the whole group. The sleep leader does not visit: he takes the urinal.
     if (this.level.boss && opts.visit !== undefined && opts.visit !== false) {
       if (typeof opts.visit === 'string') this.level.boss = groupVisit(this.level.boss, opts.visit, (opts.seed || 0) & 1)
-      else {
+      else if (opts.visit === SLEEPER) {
+        this.level.boss = { ...this.level.boss, who: SLEEPER }
+        delete this.level.boss.kind
+        delete this.level.boss.group
+      } else {
         this.level.boss = visitOf(this.level.boss)
         delete this.level.boss.group
         if (typeof opts.visit === 'number') this.level.boss.who = opts.visit
@@ -131,6 +136,8 @@ export class Game {
     this.supports = Number.isInteger(opts.supports) ? clamp(opts.supports, 0, MAX_ITEMS) : SUPPORTS
     this.supportActive = false
     this.supportFired = false
+    this.confident = false // the kind manager has had his say
+    this.confidentAt = 0
     this.bursts = 0
     this.burstLock = 0
     this.releasing = false
@@ -347,7 +354,8 @@ export class Game {
       group = boss.group,
       role = group ? (group === 'devs' ? 'Devs' : 'Flat') : roleOf(person),
       idead = !group && person === IDEAD,
-      it = !group && person === IT_MAN
+      it = !group && person === IT_MAN,
+      talk = talkOf(person)
     if (this.visit?.index !== v.index) {
       // Mr. Idead brings the family on his second visit, or every other time he drops by.
       const family = idead && (this.forceFamily ?? (v.index > 0 ||
@@ -368,10 +376,10 @@ export class Game {
         this.ask = { kind: 'ask', text: '...', lines: this.choose(() => pickItSet(v.index === 0, this.lang, this.lineRand)), shown: 0,
           started: this.talk, until: this.talk + 30 }
       } else {
-        const category = this.visit.family ? 'ideadFamily'
-          : idead ? 'ideadAsk' : role === 'Colleague' || role === 'Caretaker' ? 'visitColleagueAsk' : 'visitBossAsk'
-        this.asks('ask', category, 4)
+        this.asks('ask', this.visit.family ? 'ideadFamily' : talk.ask, 4)
       }
+      if (person === KIND) this.encourage()
+      if (person === ELDER) this.freeSupport()
     }
     const ask = this.ask
     if (ask?.lines) {
@@ -385,9 +393,9 @@ export class Game {
     }
     if (!group && this.time >= v.free && !this.visit.parted) {
       this.visit.parted = true
-      if (!it) this.asks('bye', idead ? 'ideadBye' : 'visitBye')
+      if (!it) this.asks('bye', talk.bye)
       if (!(this.later?.priority >= 4))
-        this.later = { category: idead ? 'ideadReply' : 'visitReply', priority: 3, duration: 0, expires: this.time + 8 }
+        this.later = { category: talk.reply, priority: 3, duration: 0, expires: this.time + 8 }
     }
     if (state.phase === 'out' && !this.visit.left) {
       // A group says no goodbye: he has the last word once they have gone through.
@@ -395,6 +403,21 @@ export class Game {
       this.visit.left = true
       this.feedback('door')
     }
+  }
+  // The kind manager's words: steadier and less blown about, until the stage ends.
+  encourage() {
+    if (this.confident) return
+    this.confident = true
+    this.confidentAt = this.time
+    this.flashEmote('smug', 2.5)
+  }
+  // The older colleague's help: an aim support that costs nothing. It serves the next full burst.
+  freeSupport() {
+    if (this.supportActive) return
+    this.supportActive = true
+    this.supportFired = false
+    this.flashEmote('sniper', 1.6)
+    this.feedback('support')
   }
   // The next line of a group's scene, when its time comes. The flatterers chirp.
   stepScript(v) {
@@ -418,7 +441,7 @@ export class Game {
       this.wantAsk = false
       const first = !this.said.ask && this.level.boss.ask
       this.said.ask = true
-      this.asks('glance', first || 'bossAsk', (this.bossState?.until || this.time) + 0.7 - this.time)
+      this.asks('glance', first || talkOf(personOf(this.level.boss)).glance, (this.bossState?.until || this.time) + 0.7 - this.time)
     }
     const next = this.later
     if (!next || this.askUp || this.talking) return
@@ -480,6 +503,7 @@ export class Game {
     this.ask = this.later = this.visit = null
     this.wantAsk = false
     this.asking = false
+    this.confident = false
     this.say('revive', { priority: 4, duration: 2.6 })
   }
   stepMop() {
@@ -526,6 +550,7 @@ export class Game {
   }
   get activeSwayScale() {
     return this.evolution.swayScale * (this.buffActive ? this.swayBuff : 1) * (this.bar ? this.brews.sway : 1)
+      * (this.confident ? CONFIDENT_SWAY : 1)
   }
   get activeSpeedBuff() {
     const drink = (this.buffActive ? this.speedBuff : 1) * (this.bar ? this.brews.speed : 1)
@@ -536,7 +561,7 @@ export class Game {
     return this.time < this.nearUntil
   }
   get activeWindShield() {
-    return (this.buffActive ? this.windShield : 1) * (this.bar ? this.brews.wind : 1)
+    return (this.buffActive ? this.windShield : 1) * (this.bar ? this.brews.wind : 1) * (this.confident ? CONFIDENT_WIND : 1)
   }
   get brews() {
     return brewFactors(this.level, this.time)

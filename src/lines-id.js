@@ -1299,4 +1299,180 @@ Kuteruskan ini ke aku.
 Telinga tak digaji, semua tak digaji.
 Benar itu. Salah, tapi benar.
 `),
+  sleeperAsk: rows(`
+Zzz... tenggatnya hari ini?
+Selesai hari ini, atau belum?
+Hah? A... hari ini, beres?
+Tenggat. Hari ini. Zzz...
+Aku mimpi kamu telat.
+Tidak tidur. Lagi pantau tenggat.
+Hari ini hari ini, kan? Selesai?
+Lima menit lagi... sudah kelar?
+Siapa ngorok? Pokoknya, hari ini, ya?
+Cuma istirahatkan mata. Tenggatnya?
+Zzz... kirim... hari ini... zzz.
+Tenggatnya kemarin? Atau hari ini?
+Bantalku tanya: sudah beres?
+Bangunkan kalau selesai. Hari ini?
+`),
+  kindAsk: rows(`
+Santai saja. Saya di pihakmu.
+Butuh apa? Biar saya urus.
+Saya bilang: kamu tak usah lembur.
+Kerjamu bagus. Sungguh.
+Salah itu biasa. Ini tanggunganku.
+Tak usah buru-buru. Tenggat kugeser.
+Sudah kulihat kerjamu. Keren sekali.
+Hari ini pulang tepat waktu, ya?
+Klien itu? Serahkan ke saya.
+Kamu lebih penting dari laporan.
+Saya percaya padamu. Sepenuhnya.
+Makan siang hari ini saya traktir.
+`),
+  kindBye: rows(`
+Bangga padamu. Sampai jumpa.
+Saya selalu di pihakmu.
+Ayo, kamu pasti bisa.
+Pintuku selalu terbuka. Dah!
+Panggil saja kalau butuh.
+Jaga diri, ya?
+`),
+  kindReply: rows(`
+Makasih, Pak! Saya merasa raksasa.
+Makasih, Pak! Lihat ini.
+Bapak terbaik. Lihat bidikanku.
+Pak, mangkuk apa pun kupenuhi.
+Saya menangis. Dari mata saja.
+Terima kasih! Kandung kemihku ikut yakin.
+Saksikan dan banggalah, Pak.
+Sekarang setegar batu. Makasih!
+Didukung Bapak? Gampang.
+Manajer terbaik sedunia! Terima kasih!
+`),
+  elderAsk: rows(`
+Ada yang susah, tanya saja, ya?
+Mentok? Cari saya. Kapan saja.
+Salah begitu pernah kulakukan tahun 98.
+Tenang. Ada Abang.
+Mau catatan lamaku? Ambil semua.
+Tak ada tanya bodoh. Formulir, ada.
+Buang napas dulu. Selalu manjur.
+Nanti kita cek bareng.
+Kamu cepat belajar. Lebih dariku.
+Bug itu? Kenal. Kita menang.
+Minggu berat? Bagi aku separuh.
+Tips: kaki lebar, hati tenang.
+`),
+  elderBye: rows(`
+Semangat, Dik.
+Tahu mejaku di mana, kan.
+Pelan-pelan saja. Sampai nanti.
+Ngeteh nanti? Aku traktir.
+Teruskan. Sudah bagus.
+Panggil kapan saja. Serius.
+`),
+  elderReply: rows(`
+Makasih, Bang!
+Bang, Abang penyelamatku!
+Petuah sakti. Lihat ini, Bang.
+Takkan kubuat Abang malu!
+Ajari aku selamanya, Bang.
+Makasih! Tanganku dua kali mantap.
+Abang tahu. Abang bantu.
+Itu rahasianya? Terima kasih!
+Siap, Bang. Ini dia.
+Kalau besar, mau jadi Abang.
+`),
+  ideasAsk: rows(`
+Bagaimana kalau urinoir pakai langganan?
+Aplikasi pengingat untuk berkedip.
+Teh celup anti air. Coba pikirkan.
+Rapat di dalam rapat, yuk.
+Senter tenaga surya. Cuma siang bolong.
+Jam weker bisu. Damai sekali.
+Kursi untuk berdiri. Kursi berdiri.
+Palu kaca, untuk bangun pelan-pelan.
+Payung bolong. Biar terasa hujannya.
+Mesin penghancur kertas yang mencetak ulang.
+Es batu sudah cair. Hemat waktu.
+Tangga yang hanya turun.
+Jual kaus kaki kiri saja. Hemat.
+Sendok berlubang kecil untuk garpu.
+Air diet. Kini kadar airnya kurang.
+Cermin yang menampilkan kemarin. Retro.
+Papan dart tiup. Pasarnya besar.
+Baterai mengisi dirinya sendiri.
+`),
+  ideasBye: rows(`
+Paten diproses. Jangan bilang siapa-siapa.
+Nanti kukirim sembilan puluh slide.
+Pikirkan sambil tidur. Aku belum.
+Masih banyak lagi. Sayangnya.
+Investor bakal menangis. Dah!
+Kembali ke tisu coretan. Dadah!
+`),
+  ideasReply: rows(`
+Boleh. Taruh di tempat sampah.
+Wah. Itu sebuah kalimat.
+Kupikirkan. Tidak akan.
+Berani. Sangat berani. Tidak.
+Sudah cerita ke orang? Jangan.
+Dunia sains harus rela kehilangan.
+Dicatat. Lalu dihapus diam-diam.
+Luar biasa. Memang di luar.
+Pipisku punya ide lebih bagus.
+Cemerlang. Sekarang biar aku fokus.
+`),
+  curlyAsk: rows(`
+Yeah yeah, that's right. Ingat itu!
+That's right, that's right. Ingat!
+Yeah yeah. Laporan jam lima. Ingat itu!
+Yeah yeah, kamu lembur. Ingat itu!
+That's right, rapat jam sembilan. Ingat!
+Yeah yeah, balas surelnya. Ingat itu!
+That's right, saya bosnya. Ingat itu!
+Yeah yeah, sudah beres? Ingat itu!
+That's right, anggaran tipis. Ingat itu!
+Yeah yeah, cek surelmu. Ingat itu!
+That's right, tanpa alasan. Ingat itu!
+Yeah yeah yeah, that's right. Ingat!
+Yeah yeah, senyum saat rapat. Ingat!
+That's right, mutu nomor satu. Ingat!
+`),
+  curlyBye: rows(`
+Yeah yeah, saya pergi. Ingat itu!
+That's right, sampai jumpa. Ingat itu!
+Yeah yeah, lanjutkan. Jangan lupa!
+That's right, dadah. Jangan lupa!
+Yeah yeah, that's right. Sampai nanti.
+Yeah yeah, dah. Ingat semuanya!
+`),
+  greetSleeper: rows(`
+Pagi, Bos. Sudah bangun?
+Halo Bos... mimpi indah, ya ya.
+Sst... mi bos tidur good.
+Halo Bos, bagaimana ngorok saya?
+Bos! Great great tidur siang.
+`),
+  greetKind: rows(`
+Halo, bos baik!
+Bos hati emas! Mi senang.
+Halo Bos, bikin saya phin.
+Bos bagus! Great great!
+Pagi, manajer terbaik. Saya bagaimana?
+`),
+  greetElder: rows(`
+Halo, Bang!
+Abang! Ya ya, excellent.
+Pagi, Bang. Mi good!
+Yo Bang, saya gimana?
+Abang senior! Great great!
+`),
+  greetIdeas: rows(`
+Aduh. Halo, si banyak ide.
+Halo, tukang ide, ya ya...
+Si ide! Great great... great.
+Halo, ide baru? Jangan, please.
+Yo, pabrik ide. Mi sibuk.
+`),
 }

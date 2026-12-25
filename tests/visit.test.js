@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { VISIT, CHATTER, readTime } from '../src/character.js'
-import { bossSchedule, visitSchedule, visitClock, visitOf, eavesdrop, bossTremble, roleOf, VISIT_BLOCK, IT_SILENCE, IT_STEP } from '../src/boss.js'
+import { bossSchedule, visitSchedule, visitClock, visitOf, eavesdrop, bossTremble, roleOf, personOf, VISIT_BLOCK, IT_SILENCE, IT_STEP, CURLY } from '../src/boss.js'
 import { BOSS_STAGES, RESTROOM_STAGES, levelAt } from '../src/levels.js'
 import { STEP } from '../src/physics.js'
 import { pose } from '../src/rig.js'
@@ -149,10 +149,13 @@ test('one bubble at a time, each long enough to read, greeting first and by role
 test('on glance stages the boss is greeted, then asks without talking over anyone', () => {
   for (const lang of LANGS)
     for (const index of [...BOSS_STAGES, ...RESTROOM_STAGES]) {
-      const shown = listen(make({ lang }, index))
+      const g = make({ lang }, index)
+      const shown = listen(g)
       assert.ok(VISIT[lang].greetBoss.includes(shown[0].text), shown[0].text)
       const question = shown.find((s) => s.by === 'visitor')
-      assert.ok(CHATTER[lang].bossAsk.includes(question.text))
+      // The curly man has his own question, slogan and all.
+      const asks = personOf(g.level.boss) === CURLY ? VISIT[lang].curlyAsk : CHATTER[lang].bossAsk
+      assert.ok(asks.includes(question.text), question.text)
       assert.ok(question.until - question.started >= readTime(question.text, lang) - 1e-9)
     }
 })

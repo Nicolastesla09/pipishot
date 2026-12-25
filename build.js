@@ -1,7 +1,9 @@
 import { readFileSync, mkdirSync, writeFileSync, readdirSync, copyFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
 import { shareCardPng } from './src/share-card.js'
 import { CARD_PATH } from './src/scorelink.js'
+const out = process.env.OUT_DIR || 'dist'
 const read = (path) => readFileSync(path, 'utf8')
 const url = (path, mime) => 'data:' + mime + ';base64,' + readFileSync(path).toString('base64')
 const base = 'node_modules/@fontsource/be-vietnam-pro'
@@ -48,13 +50,30 @@ const html = read('src/index.html')
   .replace('/* STYLES */', () => fonts + read('src/ui.css') + read('src/modes.css') + read('src/duel.css') + read('src/stream.css'))
   .replace('/* CODE */', () => result.outputFiles[0].text)
   .replace('</html>', '<!--\n' + licenses.replaceAll('--', '- -') + '-->\n</html>')
-mkdirSync('dist', { recursive: true })
-writeFileSync('dist/index.html', html)
+mkdirSync(out, { recursive: true })
+writeFileSync(out + '/index.html', html)
 // Pictures the game fetches only when a stage needs them (src/scenes.js): rooms, fixtures and people.
-mkdirSync('dist/scenes', { recursive: true })
+mkdirSync(out + '/scenes', { recursive: true })
+const short = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+const files = { scenes: {}, static: {} }
 for (const dir of ['art/scenes', 'art/fixtures'])
   for (const name of existsSync(dir) ? readdirSync(dir) : [])
-    if (name.endsWith('.webp')) copyFileSync(dir + '/' + name, 'dist/scenes/' + name)
+    if (name.endsWith('.webp')) {
+      copyFileSync(dir + '/' + name, out + '/scenes/' + name)
+      files.scenes[name] = short(readFileSync(dir + '/' + name))
+    }
+// The installable app: manifest, icons, the pictures an install dialog shows, and the service worker
+// with every file it may keep, by content.
+for (const dir of ['icons', 'screenshots']) {
+  mkdirSync(out + '/' + dir, { recursive: true })
+  for (const name of readdirSync('art/' + dir)) copyFileSync('art/' + dir + '/' + name, out + '/' + dir + '/' + name)
+}
+for (const name of readdirSync('art/icons')) files.static['/icons/' + name] = short(readFileSync('art/icons/' + name))
+copyFileSync('src/manifest.json', out + '/manifest.webmanifest')
+files.static['/manifest.webmanifest'] = short(readFileSync('src/manifest.json'))
+const worker = read('src/sw.js').replace('const FILES = { scenes: {}, static: {} }', () => 'const FILES = ' + JSON.stringify(files))
+writeFileSync(out + '/sw.js', worker)
+copyFileSync('src/_headers', out + '/_headers')
 // The link preview picture for score links (/s, functions/s.js): a public PNG social sites can fetch.
-writeFileSync('dist' + CARD_PATH, await shareCardPng())
-console.log('PipiShot    dist/index.html   ' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB')
+writeFileSync(out + CARD_PATH, await shareCardPng())
+console.log('PipiShot    ' + out + '/index.html   ' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB')

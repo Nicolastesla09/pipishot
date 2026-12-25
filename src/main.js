@@ -61,6 +61,7 @@ import { starterLevel, finishStarter, STARTER_STAGES, STARTER_DONE, COACH_SECOND
 import { detectLang, normalizeLang, t, weatherMeta, formatNumber, oneDecimal, fixtureName, HTML_LANG } from './i18n.js'
 import { part } from './lang/index.js'
 import { setFont } from './fonts.js'
+import { canInstall, install, onInstallChange } from './install.js'
 
 const $ = (id) => document.getElementById(id)
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -829,7 +830,7 @@ const testFixture = () =>
 // For trying visit stages: #visit or #visit=6 (who drops by), on localhost only.
 function visitFromHash() {
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return undefined
-  const found = location.hash.match(/^#visit(?:=([0-7]|devs|flatter))?$/)
+  const found = location.hash.match(/^#visit(?:=([0-7]|1[1-4]|devs|flatter))?$/)
   return found ? (found[1] === undefined ? true : /\d/.test(found[1]) ? Number(found[1]) : found[1]) : undefined
 }
 
@@ -1780,7 +1781,7 @@ function show(mode, keep = false) {
   const screen = {
     pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, newRunArmed, {
       quip: idle.lang === lang ? idle.text : (idle = { lang, text: pickChatter('idle', lang) }).text,
-      board: pauseBoard, cache: rankCache(),
+      board: pauseBoard, cache: rankCache(), install: canInstall(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
@@ -1927,6 +1928,13 @@ function action(name) {
   if (/^stream\b/.test(name)) return streamAction(name)
   if (name === 'sound' && !$('sound').matches(':focus-visible')) $('sound').blur()
   switch (name) {
+    case 'install':
+      // iPhone and iPad can only be told how; elsewhere the browser asks.
+      if (install() === 'ios') {
+        shareToast(t(lang, 'installIos'))
+        $('panel').querySelector('.share-toast')?.scrollIntoView({ block: 'nearest' })
+      }
+      break
     case 'sound':
       audio.toggle()
       save()
@@ -2148,6 +2156,8 @@ $('support').onpointerdown = (e) => {
 $('support').onclick = (e) => {
   if (!e.detail && !e.pointerType) triggerSupport()
 }
+// The button comes and goes with the browser's offer, also while the menu is open.
+onInstallChange(() => modal.open && currentDialog === 'pause' && show('pause', true))
 for (const id of ['ranking', 'sound', 'pause']) $(id).onclick = () => action(id)
 $('mop').onclick = pressMop
 $('skipStarter').onclick = skipStarter

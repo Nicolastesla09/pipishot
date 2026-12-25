@@ -22,7 +22,8 @@ export function sceneNames(level) {
     return [...(lookOf(level) >= 3 ? ['wc-' + lookOf(level)] : []), ...men.map(personName).filter(Boolean)]
   }
   const fixture = levelFixture(level)
-  return [...(level.room >= 43 ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : [])]
+  // Slow pests bring the close-up roach (src/pests.js).
+  return [...(level.room >= 43 ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(level.pest?.slow ? ['roach-close'] : [])]
 }
 export const onPicture = (listener) => listeners.add(listener)
 

@@ -50,7 +50,7 @@ test('frozen rooms stay wintry and low gravity is confined to space', () => {
   assert.deepEqual(seen, frozen)
 })
 
-test('version 4 is version 3 with two group scenes: once a campaign each, apart, never the first visit', () => {
+test('version 4 is version 3 with two group scenes and the office cast: who drops in changes, nothing else', () => {
   const plots = [0, 0]
   let endless = 0, devs = 0, flats = 0
   for (const seed of SEEDS) {
@@ -76,8 +76,9 @@ test('version 4 is version 3 with two group scenes: once a campaign each, apart,
       if (k > 1) assert.ok(!(s.kind && prev.kind && men[k - 2].kind), at)
     })
     const own = men.slice(0, MENS.length)
-    assert.equal(own.filter((s) => s.kind === 'visit').length, 6, 'seed ' + seed)
-    assert.equal(own.filter((s) => s.who === 6).length, 2)
+    assert.equal(own.filter((s) => s.kind === 'visit').length, 7, 'seed ' + seed)
+    // Mr. Idead has one visit; the ideas man, the two who help and the sleep leader come once each.
+    for (const who of [6, 11, 12, 13, 14]) assert.equal(own.filter((s) => s.who === who).length, 1, `seed ${seed}: ${who}`)
     assert.equal(own.filter((s) => s.who === 7).length, 1)
     assert.equal(own.filter((s) => s.group === 'devs').length, 1, 'seed ' + seed)
     assert.equal(own.filter((s) => s.group === 'flatter').length, 1, 'seed ' + seed)

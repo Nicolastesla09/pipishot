@@ -13,7 +13,7 @@ import { floorWater, aim, stream, films } from './water.js'
 import { levelFixture } from './fixtures.js'
 import { fixtureSprite } from './fixtureart.js'
 import { toiletSprite } from './toilets.js'
-import { drawBoss, figureBox, bulbRadius, bulbBeside, spans } from './bossart.js'
+import { drawBoss, figureBox, bulbRadius, bulbBeside, spans, sparkle } from './bossart.js'
 import { personOf, roleOf, IDEAD, VISIT_BLOCK, IT_SILENCE, IT_STEP } from './boss.js'
 import { paintRestroom, drawRestroom } from './bossroom.js'
 import { onPicture, sceneNames } from './scenes.js'
@@ -663,6 +663,7 @@ function drawSpeech(m, g, p) {
     Y(p.mop?.y ?? standY(g.level)) + (p.head[1] - 42) * factor,
   ]
   let said = null
+  if (g.confident) sparkle(b, m, g, ...head())
   const him = g.level.boss ? figureBox(m, g) : null
   const tagged = him ? nameTag(g) : 0
   if (!g.cleared && g.askUp) {

@@ -1,0 +1,6 @@
+# Cloudflare Pages. The pictures in /scenes/ keep the default, which asks the server again each time.
+/*
+  X-Content-Type-Options: nosniff
+
+/sw.js
+  Cache-Control: no-cache

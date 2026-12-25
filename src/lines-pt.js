@@ -1299,4 +1299,180 @@ Eu encaminho isso pra mim.
 Ouvido sem salário, tudo sem salário.
 Isso mesmo. Errado, mas isso.
 `),
+  sleeperAsk: rows(`
+Zzz... o prazo é hoje?
+Sai hoje, ou ainda não?
+Hã? Quê... hoje, pronto?
+Prazo. Hoje. Zzz...
+Sonhei que você atrasava.
+Não dormi. Estou vigiando o prazo.
+Hoje é hoje, né? Pronto?
+Mais cinco minutinhos... já terminou?
+Quem roncou? Enfim, hoje, né?
+Só descansando os olhos. O prazo?
+Zzz... entrega... hoje... zzz.
+Era pra ontem? Ou hoje?
+Meu travesseiro pergunta: já foi?
+Me acorde quando terminar. Hoje?
+`),
+  kindAsk: rows(`
+Vai no seu tempo. Eu seguro.
+Precisa de algo? Eu resolvo.
+Avisei: hora extra, você não.
+Você está indo muito bem. Sério.
+Errar acontece. Essa eu assumo.
+Sem pressa. Empurrei o prazo, devagarinho.
+Vi seu trabalho. Ficou lindo.
+Hoje saia no horário, tá?
+Aquele cliente? Deixa comigo.
+Você importa mais que o relatório.
+Acredito em você. Totalmente.
+Hoje o almoço é comigo.
+`),
+  kindBye: rows(`
+Orgulho de você. Até mais.
+Estou do seu lado. Sempre.
+Vai lá, você consegue.
+Minha porta está aberta. Tchau!
+Precisou, é só chamar.
+Se cuida, viu?
+`),
+  kindReply: rows(`
+Valeu, chefe! Me sinto gigante.
+Valeu, chefe! Agora olha isso.
+Você é demais. Veja a mira.
+Chefe, hoje encho qualquer vaso.
+Estou chorando. Só pelos olhos.
+Obrigado! Minha bexiga também acredita.
+Olha só e se orgulha, chefe.
+Agora sou uma rocha. Valeu!
+Com você atrás? Moleza.
+Melhor gerente do mundo! Obrigado!
+`),
+  elderAsk: rows(`
+Algo difícil? É só perguntar, tá?
+Travou? Me procura. Quando quiser.
+Cometi esse erro em 98. Relaxa.
+Calma. Estou com você.
+Quer minhas anotações? São suas.
+Não há pergunta boba. Formulário, sim.
+Solte o ar primeiro. Nunca falha.
+Depois a gente revisa junto.
+Você aprende rápido. Mais que eu.
+Esse bug? Conheço. Vamos vencer.
+Semana pesada? Me passa metade.
+Dica: pés firmes, cabeça tranquila.
+`),
+  elderBye: rows(`
+Vai bem, garoto.
+Você sabe onde eu sento.
+Com calma. Até mais.
+Um chá depois? Eu pago.
+Segue assim. Está ótimo.
+Chama quando quiser. De verdade.
+`),
+  elderReply: rows(`
+Valeu, irmãozão!
+Irmãozão, você salvou minha vida!
+Sábias palavras. Olha só, irmãozão.
+Vou te dar orgulho, irmãozão!
+Me ensina pra sempre, irmãozão.
+Valeu! Minha mão firmou em dobro.
+Irmãozão sabe. Irmãozão ajuda.
+Era esse o segredo? Obrigado!
+Anotado, irmãozão. Lá vai.
+Quando crescer, quero ser você.
+`),
+  ideasAsk: rows(`
+E mictório por assinatura, que tal?
+Um app que lembra você de piscar.
+Saquinho de chá impermeável. Pensa.
+Vamos pôr a reunião dentro de outra.
+Lanterna solar. Só funciona ao meio-dia.
+Despertador mudo. Paz total.
+Uma cadeira de ficar em pé.
+Martelo de vidro, para obra delicada.
+Guarda-chuva furado. Você sente a chuva.
+Fragmentadora que imprime tudo de volta.
+Gelo já derretido. Poupa tempo.
+Uma escada que só desce.
+Só meia esquerda. Metade do custo.
+Colher com furinho de garfo.
+Água diet. Agora com menos água.
+Um espelho que mostra ontem. Retrô.
+Alvo de dardos inflável. Mercado enorme.
+A bateria carrega ela mesma.
+`),
+  ideasBye: rows(`
+Patente pendente. Não conta pra ninguém.
+Te mando noventa slides.
+Durma com essa. Eu não dormi.
+Tenho muito mais. Infelizmente.
+Investidores vão chorar. Tchau!
+Voltando ao guardanapo. Fui!
+`),
+  ideasReply: rows(`
+Claro. Anota direto na lixeira.
+Uau. Isso foi uma frase.
+Vou pensar. Nunca.
+Ousado. Muito ousado. Não.
+Contou pra alguém? Não conte.
+A ciência vai ter que perder.
+Anotei. Depois desanotei, discretamente.
+Incrível. Nada crível mesmo.
+Meu xixi tem ideias melhores.
+Genial. Agora deixa eu me concentrar.
+`),
+  curlyAsk: rows(`
+Yeah yeah, that's right. Lembre disso!
+That's right, that's right. Grave isso!
+Yeah yeah. Relatório às cinco. Lembre disso!
+Yeah yeah, hoje vai tarde. Lembre disso!
+That's right, reunião às nove. Lembre disso!
+Yeah yeah, responda os e-mails. Lembre disso!
+That's right, eu mando. Lembre disso!
+Yeah yeah, já fez? Lembre disso!
+That's right, verba curta. Lembre disso!
+Yeah yeah, veja seu e-mail. Lembre disso!
+That's right, sem desculpas. Lembre disso!
+Yeah yeah yeah, that's right. Lembre!
+Yeah yeah, sorria nas chamadas. Lembre!
+That's right, qualidade primeiro. Lembre disso!
+`),
+  curlyBye: rows(`
+Yeah yeah, já vou. Lembre disso!
+That's right, tchau. Lembre disso!
+Yeah yeah, continue. Não esqueça!
+That's right, até mais. Sem esquecer!
+Yeah yeah, that's right. Até logo.
+Yeah yeah, fui. Lembre de tudo!
+`),
+  greetSleeper: rows(`
+Bom dia, chefe. Está acordado?
+Oi chefe... bons sonhos, ya ya.
+Shh... mi chefe dormir bem.
+Oi chefe, como está meu ronco?
+Chefe! Great great soneca.
+`),
+  greetKind: rows(`
+Olá, chefe gente boa!
+Chefe querido! Ya ya, mim feliz.
+Oi chefe, você me deixa phin.
+Bom chefe! Great great!
+Bom dia, chefão. Como eu vou?
+`),
+  greetElder: rows(`
+E aí, irmãozão!
+Irmãozão! Ya ya, excellent.
+Bom dia, irmãozão. Mi good!
+Fala irmãozão, como estou indo?
+Veterano irmãozão! Great great!
+`),
+  greetIdeas: rows(`
+Ih. Oi, homem das ideias.
+Olá, cara das ideias, ya ya...
+Homem das ideias! Great great... great.
+Oi, ideia nova? Não, por favor.
+E aí, fábrica de ideias. Ocupado.
+`),
 }

@@ -1,7 +1,7 @@
 import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } from './physics.js'
 
 import { mopPose } from './mop.js'
-import { bossTurn, eavesdrop, visitSchedule } from './boss.js'
+import { bossTurn, eavesdrop, visitSchedule, personOf, supportive } from './boss.js'
 import { activeBrews } from './bar.js'
 import { acting, eventAt, staggerState, urge } from './specials.js'
 import { ghostAlpha, isHaunted } from './hazards.js'
@@ -63,8 +63,10 @@ export function pose(g, t, motion = g.motion) {
   const fear = (g.bossState?.looking && !ear && !holding) || g.pestBlocked ? (motion ? Math.sin(t * 34) * 0.055 : 0.035) : 0
   const pestFear = g.pestBlocked && !zone ? (motion ? 1 : 0.6) : 0
   const recoil = motion ? g.kick : 0
-  // Boss stages: he trembles all the time, and much more while the boss is turned round.
-  const scared = g.level.urinal && !g.mop
+  // Boss stages: he trembles all the time, and much more while the boss is turned round. Never with a
+  // supportive visitor about, nor once the kind manager has given him confidence.
+  const friendly = g.level.boss?.kind === 'visit' && supportive(personOf(g.level.boss))
+  const scared = g.level.urinal && !g.mop && !friendly && !g.confident
   // A visitor only unnerves him while he is in the room.
   const alone = g.level.boss?.kind === 'visit' && g.bossState?.phase === 'away'
   // The dev team goes on staring after their four seconds.
@@ -106,6 +108,7 @@ export function pose(g, t, motion = g.motion) {
       reel + tip - slip * 0.5 +
       balance * 0.13 -
       pestFear * 0.14 +
+      (g.confident ? -0.09 : 0) + // standing tall, chest out
       panic * ((zone === 'body' ? -0.34 : zone === 'leg' ? 0.18 : 0.24) + 0.16 * Math.sin(t * 32)),
     -0.22,
     1.02,
@@ -163,7 +166,7 @@ export function pose(g, t, motion = g.motion) {
   backKnee[0] += knock
   frontKnee[0] -= knock
   const farShoulder = farShoulderOf(shoulders)
-  let mood = 'focused'
+  let mood = g.confident ? 'smug' : 'focused'
   if (zone) mood = zone
   else if (g.endMood) mood = g.endMood
   else if (ear) mood = 'eavesdrop'
@@ -215,7 +218,8 @@ export function pose(g, t, motion = g.motion) {
     nod:
       loll +
       panic * ((zone === 'head' ? -0.27 : 0.24) + 0.22 * Math.sin(t * 42)) -
-      aim * 0.1 +
+      aim * 0.1 -
+      (g.confident ? 0.07 : 0) + // chin up
       breath * 0.009 +
       recoil * 0.055 +
       shiver * 0.8 -
