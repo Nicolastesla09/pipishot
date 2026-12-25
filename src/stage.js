@@ -448,8 +448,8 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
     rows = wrap(room)
     size()
   }
-  // Tall company leaves little over its heads: wider, with a line less.
-  if (g.level.boss?.group && above < ceiling && rows.length > 1) {
+  // Tall visitors leave little over their heads: wider, with a line less.
+  if (g.level.boss?.kind === 'visit' && above < ceiling && rows.length > 1) {
     room = Math.min(to - from, 460)
     rows = wrap(room)
     size()

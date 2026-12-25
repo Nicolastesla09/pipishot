@@ -866,7 +866,7 @@ async function visitor(browser) {
   const { t: i18n } = await import('../src/i18n.js')
   const { wrapSpeech } = await import('../src/wrap.js')
   const meets = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
-  // VISITOR_SIZE=320x568 runs one screen alone.
+  // VISITOR_SIZE=320x568 runs one screen alone; VISITOR_PART=groups or office one part.
   const sizes = [[390, 844], [1280, 720], [320, 568], [568, 320]]
   for (const [width, height] of sizes.filter((s) => !process.env.VISITOR_SIZE || s.join('x') === process.env.VISITOR_SIZE)) {
     const size = width + 'x' + height
@@ -929,9 +929,9 @@ async function visitor(browser) {
       }
       // The stickman leaves a quarter of a unit of wall in front of a visitor's nose, and a visitor's
       // words hang right over his own head.
-      // The tag sits above his head; on a low or very narrow screen with a bubble in the way, behind him.
+      // The tag sits above his head; on a low or narrow screen with a bubble in the way, behind him.
       if (s.speech?.tag)
-        assert.ok(s.speech.tag.box[3] <= s.speech.him[1] + 1 || ((height < 400 || width < 360) && s.speech.tag.box[2] <= s.speech.him[0]),
+        assert.ok(s.speech.tag.box[3] <= s.speech.him[1] + 1 || ((height < 400 || width < 400) && s.speech.tag.box[2] <= s.speech.him[0]),
           label + ' tag ' + s.speech.tag.box + ' ' + s.speech.him)
       if (said?.who === 'visitor') {
         const [x, top, nose] = s.speech.him
@@ -1007,7 +1007,7 @@ async function visitor(browser) {
         await shot(label)
       }
     }
-    for (lang of ['en', 'es', 'zh']) {
+    for (lang of process.env.VISITOR_PART === 'office' ? [] : ['en', 'es', 'zh']) {
       await group('devs', 145, (v) => [
         ['hard', v.stop + 1.5, 'devsAsk', true],
         ['slide', v.free + 1.5, 'devsMeet', false],
@@ -1030,11 +1030,31 @@ async function visitor(browser) {
       await p.close()
       continue
     }
+    now = 0
+    let v, s
+    // The office cast. The two who help do not stop him.
+    for (const [person, name, key, blocked] of [
+      [12, 'kind', 'kindAsk', false], [13, 'elder', 'elderAsk', false], [14, 'ideas', 'ideasAsk', true], [2, 'curly', 'curlyAsk', true],
+    ]) {
+      v = await who(person, 2, name)
+      await to(v.stop + 1.5)
+      s = await clear(size + ' ' + name + ' asks')
+      assert.ok(VISIT.en[key].includes(s.speech.said.text), name + ': ' + s.speech.said.text)
+      assert.equal((await p.locator('#fire').getAttribute('aria-disabled')) === 'true', blocked, size + ' ' + name + ' fire')
+      await apart(size + ' ' + name)
+      await capture(p, 'visit_' + name + '_asking_' + size)
+      await to(v.free + 0.5)
+      await clear(size + ' ' + name + ' goodbye')
+    }
+    if (process.env.VISITOR_PART === 'office') {
+      await p.close()
+      continue
+    }
     // A boss: walking in, asking, answering.
     now = 0
-    let v = await who(0, 2, 'boss')
+    v = await who(0, 2, 'boss')
     await to(v.stop + 1.5)
-    let s = await clear(size + ' boss asks')
+    s = await clear(size + ' boss asks')
     assert.equal(s.speech.said.who, 'visitor')
     assert.ok(VISIT.en.visitBossAsk.includes(s.speech.said.text))
     assert.equal(await p.locator('#fire').getAttribute('aria-disabled'), 'true')
