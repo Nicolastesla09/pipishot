@@ -1021,6 +1021,7 @@ export function draw(g) {
       !level.events &&
       !level.bidet &&
       !level.lid &&
+      !level.fright &&
       level.tremble == null &&
       !w.swayAmp &&
       !w.gustAdd &&

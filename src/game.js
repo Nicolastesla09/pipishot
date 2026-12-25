@@ -17,7 +17,7 @@ import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
 import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP } from './boss.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
-import { quakeState, lidState, ghostAlpha } from './hazards.js'
+import { quakeState, lidState, ghostAlpha, isHaunted } from './hazards.js'
 import { defaultToilet, toiletMaterial } from './toilets.js'
 import { normalizeLang, roomName, t } from './i18n.js'
 import { BREWS, brewFactors, freshBrew, markDrop, pour, stepBrew } from './bar.js'
@@ -1332,8 +1332,10 @@ export class Game {
       this.say('hurry', { priority: 4, duration: 2.4 })
     }
     // The stage's mood, when he has nothing else to say.
-    if (MOOD_LINES[lvl.mood] && this.time >= (this.said.mood ?? MOOD_FIRST) && !this.talking) {
-      if (this.say(MOOD_LINES[lvl.mood], { priority: 1, duration: 3.4 })) this.said.mood = this.time + MOOD_EVERY
+    // In the haunted restroom nothing is funny or wistful: his small talk is all nerves.
+    const mood = isHaunted(lvl) && lvl.mood ? 'horror' : lvl.mood
+    if (MOOD_LINES[mood] && this.time >= (this.said.mood ?? MOOD_FIRST) && !this.talking) {
+      if (this.say(MOOD_LINES[mood], { priority: 1, duration: 3.4 })) this.said.mood = this.time + MOOD_EVERY
     }
     if (!this.said.low && this.spent >= 150 && this.accuracy < lvl.goals[0] * 0.7) {
       this.said.low = true

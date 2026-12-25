@@ -1,4 +1,18 @@
-# STATE: PipiShot · fixture proportions and ranking previews
+# STATE: PipiShot · fright in the Haunted Restroom
+
+## Goal
+In the haunted room the stickman is scared and shakes while he pees, and the shaking really throws the stream off.
+
+## Checklist
+- [x] `src/hazards.js` `frightOf`: flutter of the launch angle and speed, a pure function of (level, time), so the aim dots, the stream and replays agree. Always 2 degrees and 3.5% of speed, 5 degrees and 9% while the eye shows. Angle alone changes nothing near 45 degrees, where range stands still.
+- [x] `src/rig.js`: trembling body, knocking knees, nervous face (shocked while the eye shows). `src/game.js`: his small talk there is from the horror lines.
+- [x] Reality Check in that room (`level.haunted`): no eye and half the shaking, because a steady aim clears the goal there by only 2-5 points.
+- [x] `src/stage.js` no longer caches the aim dots in that room, and `calmGoalBonus` no longer raises its goal.
+
+## Stopping point
+The stream only flutters in runs of order 4 (`level.fright`). In archived runs (orders 1-3) he looks scared but the levels and the stream are unchanged. Rebuilt `dist/index.html` (3439 KiB). Other rooms with the horror mood are unchanged. Not tested on real phones. No deployment.
+
+# Earlier: PipiShot · fixture proportions and ranking previews
 
 ## Goal
 Keep the toilets and urinals in proportion across screen sizes, and show the shared score and rank in Facebook previews.

@@ -4,6 +4,7 @@ import { mopPose } from './mop.js'
 import { bossTurn, eavesdrop, visitSchedule } from './boss.js'
 import { activeBrews } from './bar.js'
 import { acting, eventAt, staggerState, urge } from './specials.js'
+import { ghostAlpha, isHaunted } from './hazards.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -68,7 +69,14 @@ export function pose(g, t, motion = g.motion) {
   const alone = g.level.boss?.kind === 'visit' && g.bossState?.phase === 'away'
   // The dev team goes on staring after their four seconds.
   const stared = g.level.boss?.group === 'devs' && visitSchedule(g.level.boss).some((v) => t >= v.free && t < v.turn)
-  const shake = scared && !alone && motion ? 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0) : 0
+  // Haunted restroom: he is frightened all the time, and far more while she looks out.
+  const eye = g.level.ghost && !g.mop ? ghostAlpha(g.level.ghost, t) : 0
+  const spook = isHaunted(g.level) && !g.mop ? 0.35 + 0.65 * eye : 0
+  const shake =
+    (scared && !alone && motion ? 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0) : 0) +
+    (spook && motion ? (g.firing ? 1.6 : 0.8) + 2.6 * eye : 0)
+  // Knocking knees: they swing against each other over planted feet.
+  const knock = spook && motion ? 2.6 * spook * Math.sin(t * 31) : 0
   const tremor = shake * (0.65 * Math.sin(t * 39) + 0.35 * Math.sin(t * 67))
   const breath = motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const body = bodyOf(g.level)
@@ -92,6 +100,7 @@ export function pose(g, t, motion = g.motion) {
       (g.power - 65) * 0.0015 +
       shiver + fear +
       (g.silent?.lit && motion ? Math.sin(t * 34) * 0.06 : 0) +
+      (motion ? eye * 0.05 : 0) +
       (ear ? ear.k * (ear.big ? 0.24 : 0.12) : 0) +
       windSway +
       reel + tip - slip * 0.5 +
@@ -149,6 +158,10 @@ export function pose(g, t, motion = g.motion) {
     farHand = [farHand[0] + (flailHand[0] - farHand[0]) * k, farHand[1] + (flailHand[1] - farHand[1]) * k]
   }
   const elbow = joint(shoulders, grip, 34, 33, -1)
+  const backKnee = joint(hip, backFoot, body.thigh, body.shin, 1),
+    frontKnee = joint(hip, frontFoot, body.thigh, body.shin + 0.5 * body.odd, 1)
+  backKnee[0] += knock
+  frontKnee[0] -= knock
   const farShoulder = farShoulderOf(shoulders)
   let mood = 'focused'
   if (zone) mood = zone
@@ -158,8 +171,10 @@ export function pose(g, t, motion = g.motion) {
   else if (urge(g.level) >= 2) mood = 'strained'
   else if (g.silent && !g.silent.outcome && (g.silent.lit || !g.firing)) mood = g.silent.lit ? 'shocked' : 'holding'
   else if (holding) mood = 'holding'
-  else if (g.bossState?.looking || g.pestBlocked) mood = 'shocked'
+  else if (g.bossState?.looking || g.pestBlocked || eye > 0.5) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
+  // No joke face while the haunted room has him.
+  else if (spook) mood = 'nervous'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
   else if (brews.includes('ice')) mood = 'shivering'
   else if (brews.includes('chilli')) mood = 'sweating'
@@ -182,8 +197,8 @@ export function pose(g, t, motion = g.motion) {
     elbow,
     backFoot,
     frontFoot,
-    backKnee: joint(hip, backFoot, body.thigh, body.shin, 1),
-    frontKnee: joint(hip, frontFoot, body.thigh, body.shin + 0.5 * body.odd, 1),
+    backKnee,
+    frontKnee,
     headScale: body.head,
     farShoulder,
     farHand,

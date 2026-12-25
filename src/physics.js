@@ -1,5 +1,5 @@
 // World coordinates in metres, with positive Y pointing up from the floor.
-import { quakeAccel, quakeJiggle, lidClosed } from './hazards.js'
+import { quakeAccel, quakeJiggle, lidClosed, frightOf } from './hazards.js'
 import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
 import { bossTremble } from './boss.js'
 import { urinalOf, porcelain } from './urinal.js'
@@ -225,7 +225,8 @@ export function effectiveShot(
     : 0
   const rope = level?.rope ? ropeBalance(level, time).angle : 0
   const nerves = bossTremble(level, time)
-  const effAngle = angle + sway + rope + nerves + drunkSway(level, time) + specialAngle(level, time, angle) + spread * (w.spread || 1) * 0.53
+  const fright = frightOf(level, time)
+  const effAngle = angle + sway + rope + nerves + drunkSway(level, time) + specialAngle(level, time, angle) + fright.angle + spread * (w.spread || 1) * 0.53
   let speed
   if (level?.reality) {
     // Climate, drink and physique act on the driving pressure; speed goes with its square root.
@@ -239,6 +240,7 @@ export function effectiveShot(
       w.speedScale *
       speedScaleBonus
   }
+  speed *= 1 + fright.speed
   return { angle: effAngle, speed, sway }
 }
 

@@ -868,7 +868,7 @@ export const calmBonusShare = (index) => Math.min(1, Math.max(0, (index - 5) / 1
 export function calmGoalBonus(level) {
   if (!level) return 0
   const moving = (level.bumpers || []).some(movingBumper)
-  if (level.quake || level.lid) return 0
+  if (level.quake || level.lid || level.fright) return 0
   if (level.dog || level.boss || level.pest || level.drunk || level.rope || level.move || moving) return 0
   const wind = Math.abs(level.wind || 0)
   if ((!level.weather || level.weather === 'calm') && wind < 1.0) return 16
@@ -1156,7 +1156,7 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = nu
   const dealt = level.mood && { mood: level.mood, layout: level.layout }
   if (level.boss) return { ...urinalLevel(level, index, ...bossSpot(index, seed), seed, REAL_M, ORIGIN.x), ...dealt }
   if (!realityPick(day, index)) return level
-  return { ...realityLevel(level, index, REAL_M, ORIGIN.x), ...dealt, ...(level.toiletId && { toiletId: level.toiletId }) }
+  return { ...realityLevel(level, index, REAL_M, ORIGIN.x), ...dealt, ...(level.toiletId && { toiletId: level.toiletId }), ...(level.fright && { haunted: true, fright: true }) }
 }
 function arcadeLevel(index, seed, lang, orderVersion) {
   const level = cloneLevel(rawLevel(index, seed, orderVersion), lang)
@@ -1168,7 +1168,10 @@ function arcadeLevel(index, seed, lang, orderVersion) {
     return level
   }
   // Orders 1–3 are archived runs. Resolve the current deal before difficulty, HUD and physics.
-  if (orderVersion === GROUPS_ORDER) level.weather = roomWeather(level.room, level.weather)
+  if (orderVersion === GROUPS_ORDER) {
+    level.weather = roomWeather(level.room, level.weather)
+    if (level.ghost) level.fright = true
+  }
   const warmUp = index < BOSS_STAGES[0]
   if (warmUp) {
     // No dog, pest or drunk before the first boss.

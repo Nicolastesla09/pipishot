@@ -3,7 +3,11 @@
 //   level.quake = { period, duration, amp, phase }  bursts of shaking: `duration` s of every `period` s,
 //                 announced by a short rumble; drops get a lateral acceleration of up to `amp` m/s^2.
 //   level.lid   = { seed }  the toilet lid slams shut and reopens by itself.
-//   level.ghost = { seed }  haunted restroom: an eye peers out of the bowl now and then (visual only).
+//   level.ghost = { seed }  haunted restroom: an eye peers out of the bowl now and then, and he
+//                 looks frightened and trembles.
+//   level.haunted  the same room life size, without the eye.
+//   level.fright   there, in runs of the current order: the trembling also makes the stream's angle and
+//                 speed flutter, far more while the eye shows. Archived runs keep their steady stream.
 
 import { flapState } from './specials.js'
 
@@ -116,6 +120,21 @@ export function ghostAlpha(ghost, time = 0) {
   const a = time - ghostStart(ghost.seed, Math.floor(time / GHOST_PERIOD))
   if (a <= 0 || a >= GHOST_SHOW) return 0
   return Math.min(1, a / GHOST_FADE, (GHOST_SHOW - a) / GHOST_FADE)
+}
+// How badly he shakes, [always, while she shows]: degrees, and share of launch speed. Angle alone does
+// nothing near 45 degrees, where range stands still, so the speed flutters too.
+export const FRIGHT = { angle: [2, 5], speed: [0.035, 0.09] }
+// A life-size stage in that room (level.haunted) has no eye: he is only uneasy, and
+// shakes half as much, because even a steady aim barely clears the goal there.
+export const isHaunted = (level) => !!(level?.ghost || level?.haunted)
+export function frightOf(level, time = 0) {
+  if (!level?.fright) return { angle: 0, speed: 0 }
+  const k = ghostAlpha(level.ghost, time)
+  const amp = ([calm, shows]) => (level.ghost ? calm + (shows - calm) * k : calm / 2)
+  return {
+    angle: amp(FRIGHT.angle) * (0.7 * Math.sin(11 * time + 1) + 0.3 * Math.sin(37 * time + 2)),
+    speed: amp(FRIGHT.speed) * (0.7 * Math.sin(8.3 * time + 0.4) + 0.3 * Math.sin(29 * time + 2.2)),
+  }
 }
 // Opacity of the darkness around the dying bulb. Mostly steady, with short deterministic stutters;
 // `steady` (reduced motion) holds it at the dim level.
