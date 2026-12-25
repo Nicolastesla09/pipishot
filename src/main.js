@@ -687,6 +687,7 @@ function updateEnvHUD(force = false) {
   }
   audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
   updateQuakeHUD()
+  updateHaunt()
 }
 
 // Numbers on screen are SI, from the single unit system in units.js.
@@ -807,6 +808,16 @@ function updateSign() {
     el.innerHTML = '<em aria-hidden="true"></em><i>' + icon(s.icon) + '</i><span>' + tt(lang, 'sg_' + s.key) + '</span>'
   }
   el.querySelector('em').style.transform = 'scaleX(' + Math.round(s.fill * 20) / 20 + ')'
+}
+// A shudder in the hand when she comes at the screen, once for each time.
+let lastLunge = ''
+function updateHaunt() {
+  const h = hauntAt(game.level, game.time, game.motion)
+  if (h?.phase !== 'lunge' || paused || game.ended) return
+  const key = game.index + ':' + h.round
+  if (key === lastLunge) return
+  lastLunge = key
+  audio.vibrate([60, 40, 140], 0)
 }
 let lastQuake = null
 function updateQuakeHUD() {

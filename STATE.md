@@ -1,4 +1,21 @@
-# STATE: PipiShot · a bolder interface
+# STATE: PipiShot · a real ghost and a horror soundtrack
+
+## Goal
+The shadow that crossed the horror stages frightened nobody. In its place: a drowned woman in white who stands far off, comes nearer and then rushes the screen, and a composed soundtrack with a scream.
+
+## Checklist
+- [x] `src/haunt.js`: when she shows herself, a pure function of (level, time). Rounds of 30 s: far, near, lunge; two lunges a stage at most, none with reduced motion. Never in men's rooms, trials or 3 AM.
+- [x] `src/ghost.js` draws her (`art/scenes/ghost-*.webp`, rendered by `tools/ghost.py`). The lunge covers the room but not the toilet, the aim, the stream or the controls. Its tinted copies are made ahead, so the first one does not stutter.
+- [x] `src/audio.js`: a 56 s loop for horror stages and the haunted restroom, ghost sounds on the schedule (`art/sound/*.mp3`, synthesised by `tools/horror_sound.py`). Fetched when such a stage begins; the old drone plays until then.
+- [x] The stickman is nervous when she is near and jumps at the lunge. Looks only: `bodyCollider` poses him without it.
+- [x] No white flash, one darkening and one cut per lunge; the scream is limited to -3.7 dBFS.
+
+## Known limits
+- Replays show her but do not play her sounds.
+- On a slow first download she can come before her pictures or sounds have arrived; she is then not seen or not heard.
+- Not tested on real phones or in Safari.
+
+# Earlier: PipiShot · a bolder interface
 
 ## Goal
 The screens should look good at first sight and keep their colours on phones whose browser forces its own dark mode (Samsung Internet), which turned the gold buttons brown.

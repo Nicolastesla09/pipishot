@@ -5,6 +5,7 @@ import { bossTurn, nerveLevel, eavesdrop, visitSchedule, personOf, supportive } 
 import { activeBrews } from './bar.js'
 import { acting, eventAt, staggerState, urge } from './specials.js'
 import { ghostAlpha, isHaunted } from './hazards.js'
+import { hauntAt } from './haunt.js'
 
 // Local skeleton coordinates are centimetres, +y down, directly below the stream.
 export function joint(a, b, u, v, side) {
@@ -38,7 +39,8 @@ const bodyOf = (level) => (inMensRoom(level) ? ROOM : level?.reality ? ADULT : C
 const farShoulderOf = (shoulders) => [shoulders[0] + 2, shoulders[1] + 0.5]
 
 // `motion` off gives the steady figure that 3 AM collides with, whatever the display settings.
-export function pose(g, t, motion = g.motion) {
+// `look` off leaves out what is only seen: the fright of her showing herself must not move what a drop hits.
+export function pose(g, t, motion = g.motion, look = true) {
   const aim = clamp((g.tilt - 44) / 38, -1, 1) - clamp((g.tilt - 92) / 82, 0, 1)
   const zone = g.reaction > 0 ? g.zone : ''
   const weather = g.level.weather || 'calm'
@@ -83,7 +85,10 @@ export function pose(g, t, motion = g.motion) {
   const tense = !scared || !motion ? 0
     : g.level.nerves ? 0.3 * !alone + 4.2 * racing ** 1.5
     : alone ? 0 : 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0)
+  const haunt = look && !g.mop ? hauntAt(g.level, t, motion) : null
+  const startle = haunt?.phase === 'lunge' ? 5 * (1 - haunt.k) : 0
   const shake =
+    startle +
     tense +
     (spook && motion ? (g.firing ? 1.6 : 0.8) + 2.6 * eye : 0)
   // Knocking knees: they swing against each other over planted feet.
@@ -184,10 +189,10 @@ export function pose(g, t, motion = g.motion) {
   else if (urge(g.level) >= 2) mood = 'strained'
   else if (g.silent && !g.silent.outcome && (g.silent.lit || !g.firing)) mood = g.silent.lit ? 'shocked' : 'holding'
   else if (holding) mood = 'holding'
-  else if (g.bossState?.looking || g.pestBlocked || eye > 0.5 || racing > 0.65) mood = 'shocked'
+  else if (g.bossState?.looking || g.pestBlocked || eye > 0.5 || racing > 0.65 || haunt?.phase === 'lunge') mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
   // No joke face while the haunted room has him.
-  else if (spook) mood = 'nervous'
+  else if (spook || haunt?.phase === 'near') mood = 'nervous'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
   else if (brews.includes('ice')) mood = 'shivering'
   else if (brews.includes('chilli')) mood = 'sweating'
@@ -298,7 +303,7 @@ export function cleaningPose(g, t) {
 // line segment plus a radius. At 120 Hz the samples are at most 3.3 cm apart.
 export function bodyCollider(g) {
   const fixed = g.level.silent || g.level.fixed
-  const p = pose(g, g.time, fixed ? false : g.motion)
+  const p = pose(g, g.time, fixed ? false : g.motion, false)
   const aspect = fixed ? 1 : g.aspect
   const o = originOf(g.level, g.time),
     stand = standY(g.level),

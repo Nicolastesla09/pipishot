@@ -21,6 +21,7 @@ import { scene, urinalOf } from './urinal.js'
 import { drawDog } from './dogart.js'
 import { gradeMood, drawMood, shadeAlpha } from './moods.js'
 import { drawPests } from './pests.js'
+import { drawGhostBehind, drawGhostLunge } from './ghost.js'
 import { quakeState, lidState, gloomAlpha } from './hazards.js'
 import { shakeOffset, drawLid, drawGhost, drawQuakeProps, paintGloom } from './hazardart.js'
 import { drawCabin, drawSpecialsBack, drawSpecialsFront } from './trialart.js'
@@ -1084,6 +1085,8 @@ export function draw(g) {
   const returnProgress = returning ? clamp(g.mop.hold / MOP_RETURN_TIME, 0, 1) : 0
   const actorTime = returnProgress >= 0.5 ? 0 : g.time
   const p = g.mop && returnProgress < 0.5 ? cleaningPose(g, g.time) : pose(g, actorTime)
+  // Below the read-outs at the top, so her head is never behind them.
+  drawGhostBehind(c, m, g, p, safeTop)
   if (level.rope) drawRope(b, m, g, t, p.mop?.y)
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
@@ -1101,6 +1104,12 @@ export function draw(g) {
   mopSparkle(b, m, p, t)
   drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
+  // Her rush at the screen covers the room and everyone in it; the toilet goes back in front, and the
+  // tag, the aim and the stream are drawn after, so the shot is still seen.
+  if (drawGhostLunge(c, m, g, safeTop)) {
+    if (fixture) drawFixtureBack(m, g, fixture, tx, t)
+    else drawBowl(m, g, t, tx, lift)
+  }
   if (g.silent) drawSilentFront(b, m, g)
   ceiling = toast && !toast.hidden && !studio ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
   // Under the aim arc and the stream, so it never hides them.

@@ -119,18 +119,6 @@ const beam = () =>
     }
   })
 const lampGlow = () => sprite('lamp', 128, 128, (g) => radial(g, 64, 64, 64, 'rgba(255,164,64,0.8)', 'rgba(255,140,40,0)'))
-// Somebody's shadow: head, shoulders and nothing else to make out.
-const shadow = () =>
-  sprite('shadow', 120, 240, (g) => {
-    for (let i = 6; i >= 0; i--) {
-      g.fillStyle = 'rgba(0,0,0,0.11)'
-      g.beginPath()
-      g.ellipse(60, 52, 22 + i * 2, 28 + i * 2, 0, 0, Math.PI * 2)
-      g.ellipse(60, 158, 36 + i * 3, 80 + i * 2, 0, 0, Math.PI * 2)
-      g.fill()
-    }
-  })
-
 function duck(c, s) {
   c.fillStyle = '#f2c83c'
   c.beginPath()
@@ -268,13 +256,6 @@ export function drawMood(c, m, g) {
       c.stroke()
     }
   } else if (mood === 'horror') {
-    // Now and then somebody walks past behind the wall light. Not in the men's room, where the
-    // shadow would fall across the urinals.
-    const pass = moving && !g.level.urinal ? frac((t + 12) / 17) * 17 : 99
-    if (pass < 7) {
-      c.globalAlpha = Math.min(1, pass, 7 - pass) * 0.6
-      c.drawImage(shadow(), w * (1.05 - pass / 6.2), seam - u * 1.45, u * 0.75, u * 1.5)
-    }
     // Eyes in the far corner.
     const shut = moving && (frac(t / 4.7) > 0.95 || frac(t / 11) < 0.25)
     if (!shut) {

@@ -139,6 +139,7 @@ node --test tests/daily-browser.cjs      # also: specials, bar, lang, duel, pass
 - `src/toilets.js` — Classic porcelain sprite plus 6 cached procedural 640×640 toilet skins calibrated to the physics collider.
 - `src/room.js` — 4 photographic rooms, 6 procedural architectural rooms, climate overlays (sand, snow, rain, storm lightning, haze, low-gravity dust) and the room dispatcher.
 - `src/rooms2.js` — 10 more painted backdrops (Circus Big Top, Rooftop at Night, Subway Station, Spaceship Lab, Ice Cave, Jungle Temple, Ship Deck in a Storm, Neon Arcade, Factory Floor, Moon Base), each painted once with a mirrored floor reflection.
+- `src/haunt.js`, `src/ghost.js` — the woman of the horror stages: when she shows herself (a pure function of level and time) and how she is drawn. Pictures from `tools/ghost.py`, sound from `tools/horror_sound.py`.
 - `src/rooms3.js`, `src/hazards.js`, `src/hazardart.js` — the Bamboo Stilt House, Japanese House and Haunted Restroom; quake, lid and ghost schedules (pure functions of time) and their drawing.
 - `src/units.js`, `src/taunt.js` — the unit system behind the HUD numbers; when to mock the aim.
 - `src/stage.js` — DPR-aware canvas composition, floor reflections, dynamic zoom fitting, speech bubble renderer, and frame orchestration.
