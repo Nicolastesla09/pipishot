@@ -50,7 +50,8 @@ import { levelAt } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
 import { gravityMps2, toMps } from './units.js'
 import { bandOf, speedColor } from './bio.js'
-import { quakeState } from './hazards.js'
+import { isHaunted, quakeState } from './hazards.js'
+import { hauntAt } from './haunt.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, setGhost, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
@@ -934,6 +935,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
 function present(startPaused) {
   theatre.close()
   paused = startPaused
+  if (paused) audio.mood('')
   drag = null
   currentDialog = null
   lastBottles = lastSupports = lastSpent = lastRating = -1
@@ -1455,7 +1457,8 @@ function stop() {
   game?.tap(false)
   audio.flow(0)
   audio.rumble(0)
-  audio.mood('')
+  // Not on a mere release of Fire, which would start the horror bed fading in all over again.
+  if (paused || document.hidden) audio.mood('')
   fire.classList.remove('held')
 }
 
@@ -2569,7 +2572,9 @@ function frame(now) {
     updateEnvHUD(false)
     if (!game.firing) fire.classList.remove('held')
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
-    audio.mood(game.ended ? '' : game.level.mood)
+    audio.mood(game.ended ? '' : isHaunted(game.level) ? 'horror' : game.level.mood)
+    const haunted = (ahead) => (game.ended ? null : hauntAt(game.level, game.time + ahead, game.motion))
+    audio.haunt(haunted(0), haunted(0.09))
     draw(game)
     if (game.mop && data.run.cleaning && game.mop.done !== data.run.cleaning.done) {
       data.run.cleaning.done = game.mop.done

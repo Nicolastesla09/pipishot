@@ -2,6 +2,14 @@
 // flush chime, separate from the score chimes, plus mobile haptic vibration feedback.
 import { MOTIFS } from './moods.js'
 
+// The horror stages' recorded sound (tools/horror_sound.py), fetched only when one begins.
+export const HORROR_FILES = { bed: 'sound/horror-bed.mp3', near: 'sound/ghost-near.mp3', lunge: 'sound/ghost-lunge.mp3' }
+// The part of the bed's buffer that loops, s: one whole period, clear of the decoder's edges.
+export const BED_LOOP = [0.5, 56.5]
+const BED_IN = 2 // s of fade when the bed starts
+const BED_OUT = 0.4
+const DUCKED = 1.4 // s the bed stays silent from the start of the scream
+
 export class Sounds {
   constructor(enabled, haptics = true) {
     this.on = enabled
@@ -12,6 +20,111 @@ export class Sounds {
     this.ambient = null
     this.ambientWeatherType = 'calm'
     this.quake = null
+    this.clips = {} // name -> { buffer, failed }
+    this.bed = null
+    this.bedAt = BED_LOOP[0] // where in its loop the bed goes on from
+    this.shots = new Set()
+    this.hauntKey = ''
+  }
+  // Fetch and decode a horror file, once. A failure is tried again when a horror stage next begins.
+  load(name) {
+    const old = this.clips[name]
+    if (old && !old.failed) return
+    const clip = (this.clips[name] = { buffer: null, failed: false })
+    const ctx = this.ctx
+    Promise.resolve()
+      .then(() => fetch(HORROR_FILES[name]))
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status))
+        return res.arrayBuffer()
+      })
+      .then((data) => new Promise((done, fail) => ctx.decodeAudioData(data, done, fail)?.catch?.(fail)))
+      .then((buffer) => (clip.buffer = buffer))
+      .catch(() => (clip.failed = true))
+  }
+  startBed(buffer) {
+    const c = this.ctx,
+      t = c.currentTime
+    const source = c.createBufferSource(),
+      duck = c.createGain(),
+      fade = c.createGain()
+    source.buffer = buffer
+    source.loop = true
+    source.loopStart = BED_LOOP[0]
+    source.loopEnd = BED_LOOP[1]
+    fade.gain.value = 0
+    fade.gain.setValueAtTime(0, t)
+    fade.gain.linearRampToValueAtTime(1, t + BED_IN)
+    source.connect(duck).connect(fade).connect(this.output)
+    source.start(t, this.bedAt)
+    this.bed = { source, duck: duck.gain, fade: fade.gain, since: t, from: this.bedAt, held: false }
+  }
+  stopBed() {
+    if (!this.bed) return
+    const { source, fade, since, from } = this.bed,
+      t = this.ctx.currentTime
+    const [start, end] = BED_LOOP
+    this.bedAt = start + ((from - start + t - since) % (end - start))
+    this.bed = null
+    try {
+      const now = fade.value
+      fade.cancelScheduledValues(t)
+      fade.setValueAtTime(now, t)
+      fade.linearRampToValueAtTime(0, t + BED_OUT)
+      source.stop(t + BED_OUT + 0.05)
+    } catch {}
+  }
+  // A one-off of hers, from the first sound in the file: whatever silence the decoder left is skipped.
+  shot(name) {
+    const buffer = this.clips[name]?.buffer
+    if (!buffer || !this.on || !this.output || this.ctx?.state !== 'running') return
+    const data = buffer.getChannelData(0)
+    let first = 0
+    while (first < data.length && Math.abs(data[first]) < 0.01) first++
+    const c = this.ctx,
+      source = c.createBufferSource(),
+      gain = c.createGain()
+    source.buffer = buffer
+    source.connect(gain).connect(this.output)
+    const shot = { source, gain: gain.gain }
+    this.shots.add(shot)
+    source.onended = () => this.shots.delete(shot)
+    source.start(c.currentTime, Math.max(0, first / buffer.sampleRate - 0.002))
+  }
+  hush() {
+    for (const { source, gain } of this.shots) {
+      try {
+        gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
+        source.stop(this.ctx.currentTime + 0.15)
+      } catch {}
+    }
+    this.shots.clear()
+  }
+  // What she is doing (hauntAt in haunt.js), called every frame, and what she will be doing a moment
+  // from now: the bed falls silent just before she lunges. Each sound starts once, however the frames
+  // fall and even if the game is paused in the middle of it.
+  haunt(h, soon) {
+    const key = h ? h.phase + ':' + h.start : ''
+    const lunge = h?.phase === 'lunge'
+    const entered = key !== this.hauntKey
+    this.hauntKey = key
+    const bed = this.bed
+    if (entered && lunge) {
+      if (bed) {
+        const t = this.ctx.currentTime
+        bed.duck.cancelScheduledValues(t)
+        bed.duck.setValueAtTime(bed.held ? 0 : 1, t)
+        bed.duck.linearRampToValueAtTime(0, t + 0.008)
+        bed.duck.setTargetAtTime(1, t + DUCKED, 0.5)
+        bed.held = false
+      }
+      this.shot('lunge')
+    } else if (entered && h?.phase === 'near') this.shot('near')
+    if (!bed || lunge) return
+    const hold = soon?.phase === 'lunge'
+    if (hold === bed.held) return
+    bed.held = hold
+    bed.duck.setTargetAtTime(hold ? 0 : 1, this.ctx.currentTime, hold ? 0.008 : 0.2)
   }
   // Low rumble under an earthquake burst; `amount` 0..1, 0 stops it.
   rumble(amount) {
@@ -40,19 +153,33 @@ export class Sounds {
     const wanted = live && MOTIFS[name] ? name : ''
     if (wanted !== this.moodName) {
       this.moodName = wanted
-      if (this.drone) {
-        this.drone.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1)
-        for (const osc of this.drone.oscs) osc.stop(this.ctx.currentTime + 0.5)
-        this.drone = null
-      }
-      if (!wanted) return
+      this.stopDrone()
+      this.stopBed()
+      if (!wanted) return this.hush()
       this.motifAt = this.ctx.currentTime + MOTIFS[wanted].first
-      if (wanted === 'horror') this.drone = this.hum([55, 82.6], 0.022)
+      if (wanted === 'horror') for (const file in HORROR_FILES) this.load(file)
     }
-    if (!wanted || this.ctx.currentTime < this.motifAt) return
+    if (!wanted) return
+    if (wanted === 'horror') {
+      // The recorded bed stands in for the drone and creak, which stay for when it cannot be had.
+      if (this.bed) return
+      const buffer = this.clips.bed?.buffer
+      if (buffer) {
+        this.stopDrone()
+        return this.startBed(buffer)
+      }
+      this.drone ||= this.hum([55, 82.6], 0.022)
+    }
+    if (this.ctx.currentTime < this.motifAt) return
     const motif = MOTIFS[wanted]
     this.motifAt = this.ctx.currentTime + motif.every
     for (const [freq, delay, dur, volume, type, end = freq] of motif.notes) this.tone(freq, dur, end, volume, delay, type)
+  }
+  stopDrone() {
+    if (!this.drone) return
+    this.drone.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1)
+    for (const osc of this.drone.oscs) osc.stop(this.ctx.currentTime + 0.5)
+    this.drone = null
   }
   // Two low sines left sounding, faded in.
   hum(freqs, volume) {

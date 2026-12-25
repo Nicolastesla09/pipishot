@@ -9,12 +9,13 @@ const WAIT = 4000 // a network slower than this and the held page opens instead
 const keys = new Map()
 for (const [name, hash] of Object.entries(FILES.scenes)) keys.set('/scenes/' + name, '/scenes/' + name + '?h=' + hash)
 for (const [path, hash] of Object.entries(FILES.static)) keys.set(path, path + '?h=' + hash)
+for (const [name, hash] of Object.entries(FILES.sound || {})) keys.set('/sound/' + name, '/sound/' + name + '?h=' + hash)
 
 // Only a whole answer from our own server is worth keeping. The type is checked too: some hosts answer
 // a missing file with the page and a 200.
 const good = (res, type) => !!res && res.ok && res.type === 'basic' && !res.redirected &&
   (res.headers.get('content-type') || '').startsWith(type)
-const typeOf = (path) => path.endsWith('.webp') || path.endsWith('.png') ? 'image/' : 'application/'
+const typeOf = (path) => path.endsWith('.webp') || path.endsWith('.png') ? 'image/' : path.endsWith('.mp3') ? 'audio/' : 'application/'
 
 // A full disk (or no storage at all) is not an error here: the game goes on from the network.
 async function keep(cache, key, res) {
@@ -102,7 +103,7 @@ self.addEventListener('activate', (event) => {
 // had or kept (offline, disk full) ends it; the next launch carries on.
 let filling
 function fill() {
-  const queue = Object.keys(FILES.scenes).map((name) => '/scenes/' + name)
+  const queue = [...Object.keys(FILES.scenes).map((name) => '/scenes/' + name), ...Object.keys(FILES.sound || {}).map((name) => '/sound/' + name)]
   let stop = false
   const one = async () => {
     while (!stop && queue.length) {

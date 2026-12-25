@@ -37,6 +37,13 @@ createServer(async (req, res) => {
     })
     return
   }
+  const sound = path.match(/^\/sound\/(horror-bed|ghost-near|ghost-lunge)\.mp3$/)
+  if (sound) {
+    return readFile(new URL('.' + path, dist), (e, mp3) => {
+      if (e) return res.writeHead(404).end()
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end(mp3)
+    })
+  }
   if (APP.has(path)) {
     return readFile(new URL('.' + path, dist), (e, body) => {
       if (e) return res.writeHead(404).end()

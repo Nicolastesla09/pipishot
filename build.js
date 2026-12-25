@@ -55,13 +55,19 @@ writeFileSync(out + '/index.html', html)
 // Pictures the game fetches only when a stage needs them (src/scenes.js): rooms, fixtures and people.
 mkdirSync(out + '/scenes', { recursive: true })
 const short = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 12)
-const files = { scenes: {}, static: {} }
+const files = { scenes: {}, static: {}, sound: {} }
 for (const dir of ['art/scenes', 'art/fixtures'])
   for (const name of existsSync(dir) ? readdirSync(dir) : [])
     if (name.endsWith('.webp')) {
       copyFileSync(dir + '/' + name, out + '/scenes/' + name)
       files.scenes[name] = short(readFileSync(dir + '/' + name))
     }
+// The horror stages' sound (tools/horror_sound.py), fetched when one first begins (src/audio.js).
+mkdirSync(out + '/sound', { recursive: true })
+for (const name of readdirSync('art/sound')) {
+  copyFileSync('art/sound/' + name, out + '/sound/' + name)
+  files.sound[name] = short(readFileSync('art/sound/' + name))
+}
 // The installable app: manifest, icons, the pictures an install dialog shows, and the service worker
 // with every file it may keep, by content.
 for (const dir of ['icons', 'screenshots']) {
