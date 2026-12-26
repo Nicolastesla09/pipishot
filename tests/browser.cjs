@@ -379,7 +379,7 @@ async function desktop(browser) {
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await remaining(), 100)
   const reset = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
-  assert.equal(reset.run.orderVersion, 4)
+  assert.equal(reset.run.orderVersion, 5)
   assert.notEqual(reset.seed, 145)
   // Use a reproducible opening for the fixed-angle win assertions below.
   await setSave(p, {
@@ -1126,7 +1126,7 @@ async function visitor(browser) {
       const long = await p.evaluate(([lines, source]) => {
         const wrap = new Function('return ' + source)()
         const c = document.createElement('canvas').getContext('2d')
-        c.font = '700 13px "Be Vietnam Pro", "PingFang SC", "Noto Sans CJK SC", sans-serif'
+        c.font = '700 13px "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", sans-serif'
         return lines.filter((line) => wrap(line, 244 - 18, (s) => c.measureText(s).width).length > 3)
       }, [lines, wrapSpeech.toString()])
       assert.deepEqual(long, [], 'more than three rows at 320 px')
@@ -2214,7 +2214,7 @@ async function starter(browser) {
   assert.equal(await skip.isHidden(), true)
   await p.close()
 
-  // Starter rooms fetch no picture; the last step fetches the man in it and what stage 1 will need.
+  // Starter rooms fetch no picture but their own bowl's; the last step fetches the man in it and what stage 1 will need.
   const { levelAt } = await import('../src/levels.js')
   const { sceneNames } = await import('../src/scenes.js')
   let seed = 1
@@ -2230,7 +2230,9 @@ async function starter(browser) {
       { seed, starter: step, run: { orderVersion: 3, day: DAY } })
     await s.goto(url)
     await s.waitForTimeout(800)
-    assert.deepEqual(fetched.sort(), step === 2 ? [...new Set(['man-0.webp', ...wanted])].sort() : [], 'pictures on step ' + (step + 1))
+    const bowls = fetched.filter((name) => /^toilet-/.test(name) && !(step === 2 && wanted.includes(name)))
+    assert.ok(bowls.length < 2, 'bowls on step ' + (step + 1) + ': ' + bowls)
+    assert.deepEqual(fetched.filter((name) => !bowls.includes(name)).sort(), step === 2 ? [...new Set(['man-0.webp', ...wanted])].sort() : [], 'pictures on step ' + (step + 1))
     await s.close()
   }
 

@@ -305,7 +305,9 @@ export function career(stored) {
   const starter = Number.isInteger(stored?.starter) && stored.starter >= 0 && stored.starter <= STARTER_DONE
     ? stored.starter
     : isNewcomer(stored) ? 0 : STARTER_DONE
-  return { best, records, seed, run, bestScore, bestStreak, name, pid, ...sr, attempt, realityClears, seen, starter }
+  // The horror acts met (haunt.js).
+  const scares = typeof stored?.scares === 'string' ? stored.scares.slice(0, 48) : ''
+  return { best, records, seed, run, bestScore, bestStreak, name, pid, ...sr, attempt, realityClears, seen, starter, ...(scares && { scares }) }
 }
 
 export const total = (data) => data.records.reduce((n, r) => n + r.points, 0)

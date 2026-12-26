@@ -25,7 +25,7 @@ export function busy(g) {
   const { level, time } = g
   if (g.firing || g.drops.length || g.spray.length || g.cleared || g.mop || g.talking || g.shotBlock) return true
   if (g.reaction > 0 || g.drinkAnim > 0 || g.silent?.outcome || g.silent?.met) return true
-  if (hauntAt(level, time, g.motion)) return true
+  if (hauntAt(level, time, g.motion, g.cast)) return true
   const boss = g.bossState
   if (boss && (boss.looking || boss.warning || (boss.phase && boss.phase !== 'away'))) return true
   const pest = g.pestState
@@ -42,10 +42,10 @@ export function busy(g) {
 }
 
 // 0 while she comes at the screen, and a short way back to 1 on either side of it.
-function clearOfHer({ level, time, motion }) {
+function clearOfHer({ level, time, motion, cast }) {
   const RAMP = 6
   for (let i = 0; i < RAMP; i++)
-    for (const t of [time - i * 0.06, time + i * 0.06]) if (hauntAt(level, t, motion)?.phase === 'lunge') return i / RAMP
+    for (const t of [time - i * 0.06, time + i * 0.06]) if (hauntAt(level, t, motion, cast)?.phase === 'lunge') return i / RAMP
   return 1
 }
 
@@ -80,6 +80,7 @@ export class Player {
     else if (code === 'm') g.mopPress()
     else if (code === 'e') g.endMop()
     else if (code === 'l') g.setLang(a)
+    else if (code === 'c') g.recast(a, b)
     else if (code === 'v') {
       g.aspect = a
       g.level.scale = b

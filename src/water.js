@@ -2,6 +2,7 @@ import { t as translate } from './i18n.js'
 import { clamp, effectiveShot, targetX, originOf, dimsOf } from './physics.js'
 import { pointAt, levelFixture } from './fixtures.js'
 import { MARK_LIFE, tintOf } from './bar.js'
+import { FONT } from './fonts.js'
 
 const CASING = 'rgba(28, 14, 2, 0.88)' // dark edge round everything that shows where the pee goes
 let goldDotSprite, mintDotSprite
@@ -129,7 +130,7 @@ export function aim(b, m, game, forecast, t, shotAngle) {
         ? translate(game.lang, 'aimBank', { n: forecast.bounces })
         : translate(game.lang, 'aimLocked')
       c.save()
-      c.font = '800 10px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
+      c.font = '800 10px ' + FONT
       c.textAlign = 'center'
       c.strokeStyle = '#071d22dd'
       c.lineWidth = 3

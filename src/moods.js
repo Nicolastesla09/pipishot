@@ -5,6 +5,7 @@
 
 // The stickman's own remarks in each mood (lines-<lang>.js).
 import { isOldPlace } from './places.js'
+import { omensAt } from './haunt.js'
 
 export const MOOD_LINES = { comic: 'moodComic', calm: 'moodCalm', sad: 'moodSad', horror: 'moodHorror' }
 export const MOOD_FIRST = 4.5 // s into a stage before the first of them
@@ -208,7 +209,7 @@ function pigeon(c, s, blink) {
 }
 
 // Drawn first on the scene canvas, so everything else in the scene stands in front of it.
-export function drawMood(c, m, g) {
+export function drawMood(c, m, g, hush = false) {
   const mood = g.level.mood
   if (!mood) return
   const { w, ground, u } = m
@@ -218,7 +219,7 @@ export function drawMood(c, m, g) {
     v = Math.max(u, 85) // small things stay readable on a phone
   c.save()
   if (mood === 'comic') {
-    const drawn = moving && gagAt(g.index, t)
+    const drawn = moving && !hush && gagAt(g.index, t)
     // No rubber duck or paper roll in an old place: a bird, or over the swamp a dragonfly.
     const gag = drawn && isOldPlace(g.level.room) ? { ...drawn, kind: g.level.room === 55 ? 'dragonfly' : 'pigeon' } : drawn
     if (gag) {
@@ -298,7 +299,9 @@ export function drawMood(c, m, g) {
     }
   } else if (mood === 'horror') {
     // Eyes in the far corner.
-    const shut = moving && (frac(t / 4.7) > 0.95 || frac(t / 11) < 0.25)
+    // Once they are missed, they stay away.
+    const gone = omensAt(g.level, g.time, g.motion, g.cast).some((o) => o.omen === 'gone' && o.t > 0.3)
+    const shut = gone || (moving && (frac(t / 4.7) > 0.95 || frac(t / 11) < 0.25))
     if (!shut) {
       const x = w - Math.max(u * 0.22, w * 0.05),
         y = ground - u * 1.55,

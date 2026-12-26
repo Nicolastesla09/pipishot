@@ -7,9 +7,9 @@ import { PEOPLE, personName } from './people.js'
 import { personOf, castOf, RELATIVES, IDEAD } from './boss.js'
 import { SNAKE } from './office.js'
 
-// A stage needs at most five (a men's room and, for Mr. Idead's family, four men), and the next one is
-// fetched while he plays: ten in use, with room to spare so neither stage's pictures are ever dropped.
-export const KEEP = 12
+// A stage needs at most ten (a horror stage: the room, the toilet, her and two other acts), and the next one is
+// fetched while he plays: under sixteen in use, with room to spare so neither stage's pictures are ever dropped.
+export const KEEP = 16
 const held = new Map() // name -> { img, ok, failed }, the least recently used first
 const listeners = new Set()
 

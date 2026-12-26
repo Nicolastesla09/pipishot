@@ -86,18 +86,19 @@ export function pose(g, t, motion = g.motion, look = true) {
   const tense = !scared || !motion ? 0
     : g.level.nerves ? 0.3 * !alone + 4.2 * racing ** 1.5
     : alone ? 0 : 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0)
-  const haunt = look && !g.mop ? hauntAt(g.level, t, motion) : null
+  const haunt = look && !g.mop ? hauntAt(g.level, t, motion, g.cast) : null
+  const still = haunt?.act === 'smile' // he stops dead
   const startle = haunt?.phase === 'lunge' ? 5 * (1 - haunt.k) : 0
-  const shake =
+  const shake = still ? 0 :
     startle +
     tense +
     (spook && motion ? (g.firing ? 1.6 : 0.8) + 2.6 * eye : 0)
   // Knocking knees: they swing against each other over planted feet.
-  const knock = motion ? (2.6 * spook + 3 * racing ** 2) * Math.sin(t * 31) : 0
+  const knock = motion && !still ? (2.6 * spook + 3 * racing ** 2) * Math.sin(t * 31) : 0
   // The snake at his ear: he stiffens and leans away (looks only, like her fright).
   const stiff = look && !g.mop && g.level.snake ? snakeNear(g.level, t) : 0
   const tremor = shake * (0.65 * Math.sin(t * 39) + 0.35 * Math.sin(t * 67))
-  const breath = motion ? (1 - stiff) * Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
+  const breath = motion && !still ? (1 - stiff) * Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const body = bodyOf(g.level)
   // Special stages (looks only: the figure that is hit stands still, see `motion`). He hops, then shakes,
   // when he has to hold it; leans into a lurch before it comes; and his feet go from under him.
@@ -197,7 +198,7 @@ export function pose(g, t, motion = g.motion, look = true) {
   else if (drinking > 0.15) mood = 'drinking'
   else if (stiff > 0.5) mood = 'nervous'
   // No joke face while the haunted room has him.
-  else if (spook || haunt?.phase === 'near') mood = 'nervous'
+  else if (spook || haunt?.phase === 'near' || (haunt?.act && haunt.act !== 'smile')) mood = 'nervous'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
   else if (brews.includes('ice')) mood = 'shivering'
   else if (brews.includes('chilli')) mood = 'sweating'
