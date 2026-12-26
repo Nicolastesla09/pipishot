@@ -116,11 +116,17 @@ BOSSES = [
          skin='young_lightskinned_male_diffuse.png', tint=(.97, .92, .88), bald=False, hair='short02', haircol=(96, 62, 36), comb='messy', smile=1.0, stubble=.12,
          face=dict(lid=-.2, brow=.5, doubt=0, units={'mouth-corner-puller': .8, 'mouth-part-later': .6}), teeth=(226, 216, 190), brows='eyebrow001', browcol=(76, 50, 32), eyes='brownlight',
          outfit='chinos', cloth='male_casualsuit03', shoes='shoes02', shirt=(228, 230, 234), stripes=(96, 132, 186), legs=(58, 84, 128), suit=(58, 84, 128), long_sleeves=True, hands=True, glasses=True),
+    # 15, a senior manager in every way but one: a king cobra's head on a man's shoulders
+    dict(name='snake', top=1.56, years=50, mix=dict(caucasian=1), weight=-.3, muscle=0, height=.1, head=1.08,
+         detail={'torso/torso-scale-horiz-incr': .2, 'neck/neck-scale-horiz-decr': .3},
+         skin='middleage_lightskinned_male_diffuse.png', tint=(.95, .88, .80), bald=True, hair=None, smile=0, stubble=0, cobra=True,
+         brows='eyebrow001', browcol=(60, 50, 40), eyes='brown', suit=(24, 66, 46), tie=((150, 112, 30), (232, 196, 90)), hands=True),
 ]
 WINDOW = [(-.42, .42, -.02, 1.42), (-.42, .42, -.02, 1.42), (-.50, .50, -.02, 1.88), (-.42, .42, -.02, 1.46),
           (-.50, .50, -.02, 1.64), (-.55, .55, -.02, 1.57), (-.52, .52, -.02, 1.72), (-.46, .46, -.02, 1.67),
           (-.55, .55, -.02, 1.72), (-.48, .48, -.02, 1.80), (-.48, .48, -.02, 1.62),
-          (-.48, .48, -.02, 1.70), (-.52, .52, -.02, 1.76), (-.48, .48, -.02, 1.66), (-.52, .52, -.02, 1.96)]
+          (-.48, .48, -.02, 1.70), (-.52, .52, -.02, 1.76), (-.48, .48, -.02, 1.66), (-.52, .52, -.02, 1.96),
+          (-.52, .52, -.02, 1.80)]
 
 # ------------------------------------------------------------------ MakeHuman data
 def npz(path):
@@ -706,6 +712,205 @@ def smooth_shoulders(P, v, suit, pose):
         acc = np.zeros_like(v); np.add.at(acc, e[:, 0], v[e[:, 1]])
         v[sel] -= (acc[sel] / n[sel, None] - v[sel]) * (.57 * w[sel])[:, None]  # keeps the volume
 
+# ------------------------------------------------------------------ the cobra
+def scale_mat(name, back, back2, belly, glow=0.0):
+    """Overlapping scales laid out along the body (attribute `skin`: length, way round, belly)."""
+    m = D.materials.new(name); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; L = nt.links.new
+    def node(kind, **props):
+        n = nt.nodes.new('ShaderNode' + kind)
+        for k, v in props.items(): setattr(n, k, v)
+        return n
+    a = node('Attribute', attribute_name='skin')
+    sep = node('SeparateXYZ'); L(a.outputs['Vector'], sep.inputs[0])
+    def mth(op, x, y=0.0):
+        n = node('Math', operation=op)
+        for i, v in enumerate((x, y)):
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L(v, n.inputs[i])
+        return n.outputs[0]
+    def span(v, lo, hi, c=0.0, d=1.0):
+        n = node('MapRange', interpolation_type='SMOOTHSTEP'); L(v, n.inputs[0])
+        for i, x in zip((1, 2, 3, 4), (lo, hi, c, d)): n.inputs[i].default_value = x
+        return n.outputs[0]
+    def mix(f, x, y):
+        n = node('MixRGB')
+        for i, v in enumerate((f, x, y)):
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            elif isinstance(v, tuple): n.inputs[i].default_value = (*v, 1)
+            else: L(v, n.inputs[i])
+        return n.outputs[0]
+    cc = node('CombineXYZ'); L(mth('MULTIPLY', sep.outputs['X'], 105), cc.inputs[0]); L(mth('MULTIPLY', sep.outputs['Y'], 150), cc.inputs[1])
+    edge = node('TexVoronoi', feature='DISTANCE_TO_EDGE'); L(cc.outputs[0], edge.inputs['Vector']); edge.inputs['Scale'].default_value = 1; edge.inputs['Randomness'].default_value = .45
+    cell = node('TexVoronoi'); L(cc.outputs[0], cell.inputs['Vector']); cell.inputs['Scale'].default_value = 1; cell.inputs['Randomness'].default_value = .45
+    tone = node('SeparateColor'); L(cell.outputs['Color'], tone.inputs[0])
+    big = node('TexNoise'); big.inputs['Scale'].default_value = 16
+    col = mix(span(tone.outputs[0], .2, .8), back, back2)
+    col = mix(span(big.outputs[0], .45, .62, 0, .6), col, tuple(x * .35 for x in back))
+    col = mix(span(edge.outputs['Distance'], 0, .12, 1, 0), col, (.008, .006, .003))
+    plate = mth('PINGPONG', mth('MULTIPLY', sep.outputs['X'], 75), 1.0)
+    front = mix(span(plate, 0, .16, 1, 0), belly, tuple(x * .25 for x in belly))
+    col = mix(sep.outputs['Z'], col, front)
+    L(col, p.inputs['Base Color'])
+    p.inputs['Roughness'].default_value = .3; p.inputs['Coat Weight'].default_value = .2
+    bump = node('Bump'); bump.inputs['Strength'].default_value = .8; bump.inputs['Distance'].default_value = .0022
+    L(mth('MINIMUM', edge.outputs['Distance'], .35), bump.inputs['Height']); L(bump.outputs[0], p.inputs['Normal'])
+    return m
+
+
+def spline(pts, t):
+    """Catmull-Rom through pts, t in 0..1."""
+    n = len(pts) - 1; i = min(n - 1, int(t * n)); u = t * n - i
+    p0, p1, p2, p3 = (pts[max(0, min(n, i + k))] for k in (-1, 0, 1, 2))
+    return .5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u ** 3)
+
+
+def tubeskin(name, centres, sides, fronts, wide, deep, m, parent, arc0=0.0, half=0, mouth=None, belly=True):
+    """Rings of `wide` x `deep` along a line. half: 0 whole, 1 the upper jaw, -1 the lower, its flat side `mouth`."""
+    N, M = len(centres), 56
+    V, A, F, mi = [], [], [], []
+    arc = arc0
+    for i in range(N):
+        if i: arc += np.linalg.norm(centres[i] - centres[i - 1])
+        for j in range(M):
+            th = 2 * math.pi * j / M
+            c, sn = math.cos(th), math.sin(th)
+            d = deep[i] * sn
+            if half and sn * half < 0: d = 0
+            V.append(centres[i] + sides[i] * wide[i] * c + fronts[i] * d)
+            off = math.remainder(th - math.pi / 2, 2 * math.pi)   # from the front
+            b = max(0.0, min(1.0, (1.05 - abs(off)) / .25)) if belly else 0.0
+            A.append((arc, off * (wide[i] + deep[i]) / 2, b))
+    for i in range(N - 1):
+        for j in range(M):
+            jj = (j + 1) % M
+            F.append((i * M + j, i * M + jj, (i + 1) * M + jj, (i + 1) * M + j))
+            mi.append(1 if half and math.sin(2 * math.pi * (j + .5) / M) * half < 0 else 0)
+    F.append(tuple(range(M))[::-1]); mi.append(0); F.append(tuple(range((N - 1) * M, N * M))); mi.append(0)
+    me = D.meshes.new(name); me.from_pydata([tuple(v) for v in V], [], F); me.update()
+    me.materials.append(m)
+    if mouth: me.materials.append(mouth); me.polygons.foreach_set('material_index', mi)
+    me.attributes.new('skin', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.array(A, np.float32).ravel())
+    for f in me.polygons: f.use_smooth = True
+    o = D.objects.new(name, me); bpy.context.collection.objects.link(o); o.parent = parent
+    sm = o.modifiers.new('s', 'SUBSURF'); sm.levels = sm.render_levels = 1
+    return o
+
+
+def curve_(pts, radii, m, parent, res=4):
+    cu = D.curves.new('c', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 1; cu.bevel_resolution = res; cu.use_fill_caps = True
+    sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
+    for i, (q, r) in enumerate(zip(pts, radii)): sp.points[i].co = (*q, 1); sp.points[i].radius = r
+    o = D.objects.new('c', cu); cu.materials.append(m); bpy.context.collection.objects.link(o); o.parent = parent
+    return o
+
+
+class Cobra:
+    def __init__(s, parent):
+        s.parent = parent
+        s.skin = scale_mat('scales', rgb(74, 66, 30), rgb(122, 104, 48), rgb(208, 182, 116))
+        s.mouth = mat('gum', rgb(120, 46, 52), .25, coat=.4)
+        s.black = mat('slit', (.002, .002, .002), .05, coat=.5)
+        s.amber = mat('amber', rgb(236, 150, 12), .06, coat=1)
+        q = s.amber.node_tree.nodes['Principled BSDF']
+        q.inputs['Emission Color'].default_value = (*rgb(200, 110, 0), 1); q.inputs['Emission Strength'].default_value = .5
+        s.tongue = mat('forked', rgb(62, 18, 30), .2, coat=.5)
+        s.fang = mat('fang', rgb(228, 218, 184), .18, coat=.4)
+        s.glint = mat('glint', (1, 1, 1), .2)
+        g = s.glint.node_tree.nodes['Principled BSDF']; g.inputs['Emission Color'].default_value = (1, 1, 1, 1); g.inputs['Emission Strength'].default_value = 1.5
+
+    def neck(s, path, wide, deep, ups, n=60):
+        """A thick neck along `path`; `ups` is the direction its belly faces at each path point."""
+        ts = np.linspace(0, 1, n)
+        cs = [spline(path, t) for t in ts]
+        fr, sd = [], []
+        for i, t in enumerate(ts):
+            d = unit(cs[min(i + 1, n - 1)] - cs[max(i - 1, 0)])
+            u = spline(ups, t); u = unit(u - d * np.dot(u, d))
+            fr.append(u); sd.append(unit(np.cross(d, u)))
+        at = np.linspace(0, 1, len(wide))
+        tubeskin('neck', cs, sd, fr, np.interp(ts, at, wide), np.interp(ts, at, deep), s.skin, s.parent)
+
+    def head(s, o, R, k=1.0, gape=0.0, tongue=0.0):
+        """o: the back of the skull; R's columns are its side, the way it looks reversed, and up."""
+        side, fwd, up = R[:, 0], -R[:, 1], R[:, 2]
+        def at(x, y, z, rot_=None): return o + (side * x + fwd * y + up * z) * k
+        ys = [-.025, 0, .03, .062, .092, .116, .134, .146]
+        wide = [.03, .052, .066, .064, .050, .038, .026, .008]
+        top = [.026, .040, .045, .040, .033, .027, .019, .006]
+        low = [.024, .030, .033, .030, .025, .020, .014, .005]
+        n = 30; yy = np.linspace(ys[0], ys[-1], n)
+        W_ = np.interp(yy, ys, wide) * k
+        tubeskin('upper', [at(0, y, 0) for y in yy], [side] * n, [up] * n, W_, np.interp(yy, ys, top) * k, s.skin, s.parent, .5, 1, s.mouth, False)
+        hy = .012; a = .72 * gape
+        jf = fwd * math.cos(a) - up * math.sin(a); ju = up * math.cos(a) + fwd * math.sin(a)
+        jaw = lambda x, y, z: at(0, hy, -.006) + (side * x + jf * (y - hy) + ju * z) * k
+        yj = np.linspace(-.02, .136, n)
+        tubeskin('lower', [jaw(0, y, 0) for y in yj], [side] * n, [ju] * n, np.interp(yj, ys, wide) * k * .9, np.interp(yj, ys, low) * k, s.skin, s.parent, .5, -1, s.mouth, False)
+        if gape > .15:  # the throat
+            for i in range(2):
+                curve_([at(0, .0, -.004 - .018 * i * gape), at(0, .045, -.008 - .03 * i * gape)], [.026 * k, .012 * k], s.mouth, s.parent)
+            for x in (-.024, .024):
+                curve_([at(x, .122, 0), at(x, .128, -.018), at(x * .9, .122, -.036)], [.0055 * k, .0034 * k, .0004], s.fang, s.parent)
+        for sg in (-1, 1):
+            c = at(sg * .047, .074, .020)
+            look = unit(side * sg + fwd * .75 + up * .12)
+            u = unit(up - look * np.dot(up, look)); v = np.cross(look, u)
+            def disc(centre, rx_, ry_, rz_, m):
+                bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
+                B = np.stack([v * rx_, u * ry_, look * rz_], 1) * k
+                for q in bm.verts: q.co = Vector(centre + B @ np.array(q.co))
+                me = D.meshes.new('e'); bm.to_mesh(me); bm.free(); me.materials.append(m); me.shade_smooth()
+                ob = D.objects.new('e', me); bpy.context.collection.objects.link(ob); ob.parent = s.parent
+            disc(c, .0155, .0145, .0115, s.amber)
+            disc(c + look * .0103 * k, .0028, .0115, .0022, s.black)
+            disc(c + (look * .0122 + u * .005 + v * .004 * sg) * k, .0022, .0022, .001, s.glint)
+            # a heavy scale over the eye: the frown
+            curve_([at(sg * .040, .040, .041), at(sg * .057, .072, .038), at(sg * .043, .102, .026)], [.004 * k, .0085 * k, .004 * k], s.skin, s.parent)
+            disc_c = at(sg * .013, .136, .010)
+            curve_([disc_c, disc_c + fwd * .006 * k], [.0034 * k, .002 * k], s.black, s.parent, 2)
+        if tongue:
+            base_ = at(0, .12, -.010 - .02 * gape)
+            tip = base_ + (fwd * .085 - up * .028) * k * tongue
+            mid = base_ + (fwd * .048 - up * .002) * k * tongue
+            curve_([base_, mid, tip], [.0058 * k, .0048 * k, .004 * k], s.tongue, s.parent)
+            for sg in (-1, 1):
+                curve_([tip, tip + (fwd * .024 + side * sg * .012 - up * .008) * k, tip + (fwd * .046 + side * sg * .028 - up * .006) * k], [.004 * k, .0025 * k, .0004], s.tongue, s.parent)
+
+
+def cobra_on(P, st, pose, parent):
+    """The neck, hood and head on his collar; `st`: hood, gape, tongue (0..1) and the usual head turn and nod."""
+    rig = P.rig; R, _ = pose
+    low = rig.at(pose, 'neck01'); Rb = R[rig.ix['spine01']]; Rh = R[rig.ix['head']]
+    face = st.get('face', {}); hood = st.get('hood', 0); gape = st.get('gape', min(.4, .4 * face.get('jaw', 0))); tongue = st.get('tongue', 0)
+    qb = Matrix(Rb.tolist()).to_quaternion(); qh = Matrix(Rh.tolist()).to_quaternion()
+    mixR = lambda t: np.array(qb.slerp(qh, t).to_matrix())
+    local = [(0, .012, -.075), (0, .014, .0), (0, .012, .075), (0, .004, .14), (0, -.012, .185), (0, -.04, .205)]
+    twist = [0, .1, .35, .65, .9, 1]
+    base_ = low.copy()
+    path = [base_ + mixR(t) @ np.array(q) for q, t in zip(local, twist)]
+    ups = [mixR(t) @ np.array((0, -1.0, .15 * t)) for t in twist]
+    c = Cobra(parent)
+    wide = [.056, .056 + .04 * hood, .088 + .102 * hood, .100 + .098 * hood, .082 + .070 * hood, .056 + .012 * hood, .044, .040]
+    deep = [.052, .052, .050 - .012 * hood, .048 - .016 * hood, .044 - .012 * hood, .040, .038, .034]
+    c.neck(path, wide, deep, ups)
+    head_R = Rh
+    c.head(path[-1] + Rh @ np.array((0, .012, .006)), head_R, 1.12, gape, tongue)
+
+
+def peek(path, ppm=420):
+    """The head on its long neck, come in from the left edge of the screen."""
+    reset(int(os.environ.get('SPP', 48)), int(os.environ.get('THREADS', 1))); studio()
+    parent = empty(0, 0, 0, 1, 0)
+    c = Cobra(parent)
+    pts = [np.array(p, float) for p in ((-.95, 0, 1.0), (-.70, -.03, .93), (-.45, .02, .97), (-.20, -.01, 1.05), (.02, -.05, 1.04), (.14, -.10, 1.02))]
+    ups = [np.array(u, float) for u in ((0, -.45, -1), (0, -.55, -1), (0, -.65, -1), (0, -.75, -1), (.1, -.9, -.8), (.15, -1, -.6))]
+    c.neck(pts, [.068, .068, .064, .058, .048, .042], [.064, .064, .060, .054, .044, .036], ups, 90)
+    # looking right and a little out of the picture
+    fwd = unit(np.array((.82, -.57, -.04))); side = unit(np.cross(fwd, (0, 0, 1))); up = np.cross(side, fwd)
+    c.head(pts[-1] + np.array((.005, -.004, .002)), np.stack([side, -fwd, up], 1), 1.45, .12, 1.0)
+    shoot(path, -.90, .52, .72, 1.22, ppm)
+
+
 def build(P, st, parent):
     b, rig = P.b, P.rig
     face = {**b.get('face', {}), **st.get('face', {})}
@@ -822,6 +1027,7 @@ def build(P, st, parent):
         hand = side_weights(rig, 'wrist', s_)
         drop |= hand > .2
         if outfit in ('suit', 'hoodie'): drop |= side_weights(rig, 'upperarm01', s_) > .6
+    if b.get('cobra'): drop |= rig.W[:, rig.tree('head')].sum(1) + rig.W[:, rig.ix['neck03']] + rig.W[:, rig.ix['neck02']] > .35
     keep = base.body & ~drop[base.fv].all(1)
     for s_ in pocket_sides: keep &= ~(side_weights(rig, 'wrist', s_)[base.fv] > .2).any(1)
     body_v = V['body']
@@ -832,14 +1038,15 @@ def build(P, st, parent):
     sm = skin_o.modifiers.new('s', 'SUBSURF'); sm.levels = sm.render_levels = 2
     mesh('suit', tv, suit.fv, suit.uv, suit.fuv, mats['suit'], 1, parent, kept)
     for k in ('shoes', 'eyes', 'brows', 'lashes', 'teeth', 'tongue', 'hair'):
-        if k not in pr: continue
+        if k not in pr or (b.get('cobra') and k != 'shoes'): continue
         if k == 'hair' and b['name'] == 'tall': continue
         p = pr[k]; only = enamel(p) if k == 'teeth' else None
         mesh(k, V[k], p.fv, p.uv, p.fuv, mats[k], 1 if k in ('shoes', 'teeth', 'tongue') else 0, parent, only)
     if b['name'] == 'tall': curls(P, V['hair'], pr['hair'], rig, pose, parent)
     comb = 'part' if b['name'] == 'short' else b.get('comb')
     if comb: combed(P, V['hair'], pr['hair'], rig, pose, parent, comb)
-    catchlights(P, V['eyes'], parent)
+    if b.get('cobra'): cobra_on(P, st, pose, parent)
+    else: catchlights(P, V['eyes'], parent)
     trim(P, V, tv, suit, jacket, trousers, pockets if outfit != 'hoodie' else {}, parent, pose)
     if 'belt' in extra: belt(P, tv, suit, trousers[suit.fv[:, 0]] if b.get('tucked') else kept, jacket, armw, extra['belt'], pose0, parent)
     extras(P, st, M, V, tv, jacket, trousers, kept, used, pose, parent, extra)
@@ -1962,6 +2169,9 @@ def sheet_frames(n):
         out = [(name, doze(name, st), angle) for name, st, angle in out]
         out.append(('awake', dict(nod=-.27, face=dict(wide, jaw=.75, oh=.5)), quarter))
     if n in (12, 13): out.append(('thumb', dict(thumb=1, face=dict(jaw=.3)), quarter))
+    if n == 15:
+        out += [('hood', dict(hood=1.0), quarter), ('hiss', dict(hood=1.0, gape=1.0, tongue=1.0), quarter),
+                ('tongue', dict(tongue=1.0), quarter), ('back', dict(head=2.3, chest=.3, eyes=.2), math.pi - .7)]
     if n == 14: out.append(('idea', dict(eureka=1.1, nod=-.08, face=dict(brow=1.1, jaw=.6, lid=-.34)), quarter))
     return out
 
@@ -2021,6 +2231,15 @@ def main(argv):
     global DATA, OUT
     DATA, OUT, n, what = argv[0], os.path.abspath(argv[1]), int(argv[2]), argv[3]
     target = OUT
+    if what == 'peek':
+        os.makedirs(OUT, exist_ok=True); tmp = f'{tempfile.mkdtemp()}/peek.png'
+        peek(tmp, 420 * float(os.environ.get('SCALE', 1)))
+        im = Image.open(tmp).convert('RGBA'); a = np.array(im); a[a[..., 3] < 6] = 0; im = Image.fromarray(a, 'RGBA')
+        l, t, r, b = im.getbbox(); im = im.crop((0, t, r, b))
+        for q in range(90, 30, -5):
+            im.save(f'{OUT}/snake-peek.webp', 'WEBP', quality=q, alpha_quality=80, method=6)
+            if os.path.getsize(f'{OUT}/snake-peek.webp') <= 70 * 1024: break
+        print('PEEK', im.size, os.path.getsize(f'{OUT}/snake-peek.webp'), flush=True); return
     if what == 'sheet':  # the working pictures stay out of the target folder
         OUT = os.environ.get('FRAMES') or tempfile.mkdtemp(prefix='people-')
     os.makedirs(f'{OUT}/tex', exist_ok=True)
