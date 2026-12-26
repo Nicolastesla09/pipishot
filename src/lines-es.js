@@ -682,244 +682,240 @@ Pon café. Mejor no.
 export const speech = {
   win: rows(`
 ¡Pura perfección geométrica!
-¡Tira de la cadena! ¡Siguiente!
 ¡Calculado gota a gota!
-¡Puntería de francotirador!
-¡Demasiado fácil! ¡Trae la tormenta!
 ¡Directo al desagüe! ¡Bum!
 ¡Einstein aplaudiría ese arco!
-¡Impecable, ni una gota perdida!
 ¡Isaac Newton soltó su manzana al verlo!
 ¡Nikola Tesla aprobó esa curva!
 ¡Galileo alucinaría con esa parábola!
 ¡Ni Pitágoras calcularía mejor ángulo!
 ¡Arquímedes gritó Eureka desde al lado!
-¡Stephen Hawking sonríe desde el cosmos!
-¡La NASA quiere mi calculadora orbital!
-¡SpaceX me ficha para aterrizajes!
 ¿Proporción áurea? ¡Arco dorado!
-¡Agreguen este deporte a los Olímpicos!
 ¡Premio Nobel de Ciencia de Baño ya!
 ¡Esa parábola va directa al Louvre!
 ¡Mi profe de mates por fin está orgulloso!
-¡Cero suerte, 100% pura balística!
-¡Directo a la tronera de porcelana!
 ¡Llámame Ojo de Halcón del baño!
-¿Primer intento? ¡Ganar es ganar!
-¡Ni el viento pudo frenar esa curva!
-¡Suave como seda, preciso como láser!
-¡Efren Reyes me pide clases ahora!
-¡Brutal, limpio y legendario!
-¡Nadie puede con esta precisión!
-¡Toma ya! ¡Qué crack soy!
-¡Ole mis narices!
-¡Clavada, clavadísima!
-Fácil, sencillo y para toda la familia.
-¡Vamos, que nos vamos!
-¡De lujo, papá!
-¡Qué máquina, qué fiera, qué todo!
-Ni despeinarme.
-¡Chupado! Bueno, meado.
-¡Soy el amo y señor del baño!
-¡A tope, que no decaiga!
-¡Golazo por la escuadra!
 Que me pongan una estatua.
-¡Niquelado!
-¡Así sí, así sí!
-¡La rompí toda!
-¡Qué nivel, Maribel!
-Victoria con olor a limpio.
-¡Dale, que soy imparable!
-¡Flipa en colores!
-¡Esto es cine, señores!
-¡Boom! ¡Adentro!
+¡Ni el viento pudo frenar esa curva!
+Fácil, sencillo y para toda la familia.
+¡Ole mis narices!
+¡Newton tuvo que rendirse ante mi parábola!
+¡Galileo me apunta con su telescopio!
+¡Arquímedes salió de la bañera para verlo!
+¡Da Vinci ya está dibujando mi postura!
+¡Llamó Tesla: quiere mi corriente!
+¡Bernoulli enmarcó mi caudal!
+¡Euclides reescribe el capítulo uno: yo!
+¡César llegó, vio y tomó apuntes!
+¡Napoleón sacó la mano del chaleco y aplaudió!
+¡Mozart oyó el chorro y lo apuntó!
+¿La Quinta de Beethoven? ¡Esta es mi primera!
+¡Miguel Ángel me quiere para el techo!
+¡Darwin me declara el más apto!
+¡Cervantes pide pluma para contarlo!
+¡Velázquez quiere pintar este chorro!
+¡Don Quijote creyó ver un gigante meando!
+¡Sancho dice que ni en la ínsula!
+¡Guillermo Tell, guarda la manzana!
+¡Van Gogh pintaría ese arco de amarillo!
+¡Kepler dice que mi órbita es perfecta!
+¡Pascal ya siente la presión!
+¡Zeus lanza los rayos peor que yo!
+¡Houdini quiere saber cómo lo hice!
+Edison probó 10.000 veces. ¡Y yo, una!
+¡Cleopatra me ha pedido el número!
 `),
   lose: rows(`
 ¡El viento me robó la gloria!
 ¡Nooo! ¡Pobre suelo!
 ¿Quién subió la gravedad?!
-¡Culpa del suelo!
-Se necesita fregona urgente...
-¡Qué cerca! ¡Recalculemos!
-Bueno... qué vergüenza.
 Espera, ¿se movía la taza?!
 ¡Newton saboteó esa parábola!
 ¡Culpa del efecto Coriolis!
-¡Drift en el control! ¡Lo juro!
-¡Lag! ¡Segurísimo que fue lag!
-El conserje me va a odiar...
 ¡Mi gato pisó la barra de potencia!
-¡La resistencia del aire me mintió!
-Era solo un tiro de advertencia...
-¡Olvidé llevarme uno en la suma!
-¡Me dio el sol en los ojos adentro!
-¡La taza tiene campo de fuerza!
-¿Por qué la taza es tan pequeña ahora?
 Me retiro... justo después de otra partida.
-¡La ciencia me traicionó hoy!
 Apunté con el corazón, no con el cerebro.
-Fingimos que nadie vio eso, ¿vale?
-Vaya cuadro, chaval.
-¡La he liado parda!
-Menudo desastre, tío.
 Pues nada, a fregar.
 Me ha salido el tiro por la culata.
-¡Qué ridículo, por favor!
 El suelo gana por goleada.
-Ni una, oye. Ni una.
 Esto no ha pasado. Borrón.
-¡Fatal, fatal, fatal!
-Me retiro al monte.
-Hoy no era mi día. Ni mi baño.
-¡Menuda pifia, colega!
+¡La he liado parda!
+¡Newton movió el suelo! ¡Lo he visto!
+¡Galileo me dio un codazo!
+¡Bernoulli mintió con la presión!
+Ni Arquímedes saca esto a flote.
+Da Vinci dice que es arte abstracto.
+Napoleón tuvo Waterloo. Yo, los pies mojados.
+Edison falló 10.000 veces. ¡Voy adelantado!
+Colón falló por un continente. Yo, por nada.
+La Torre de Pisa también se tuerce.
+Van Gogh vendió un cuadro. Yo mojé un azulejo.
+¡Schubert también dejó lo suyo a medias!
+¡Pitágoras nunca me avisó de esto!
+¡La ley de Murphy la escribieron por mí!
+Shakespeare lo llamaría tragedia en cinco actos.
+Sun Tzu nunca peleó contra un váter.
+¡Euclides, tus ángulos están rotos!
+Descartes: fallé, luego existo.
+Aníbal cruzó los Alpes. Yo no cruzo el borde.
+¡Picasso apuntaba así a propósito!
+Freud dice que no es culpa mía.
+Aparta, Sísifo, que empujo yo.
+¡Houdini hizo desaparecer mi puntería!
+Aquiles tenía el talón. Yo, la muñeca.
+No eran gigantes, Sancho. Era el suelo.
+¡Dalí firmaría este charco!
 `),
   perfect: rows(`
-¡Perfecto! ¡Enmárcalo!
 ¡Ni una gotita fuera!
-A la primera, como los grandes.
 ¡De diez! El jurado llora.
-¡Canela fina!
-Limpio como los chorros del oro.
 ¡Cirujano del váter!
-¡Esto es una obra maestra!
 Sin mirar. Vale, mirando un poco.
-¡Qué barbaridad de precisión!
-¡Impecable, señoría!
-¡Me he salido! Yo, no el chorro.
-¡Puntería de otro planeta!
-¡Bordado, hermano!
-¡Que alguien grabe esto!
-Ni el grifo del bar va tan recto.
-¡Leyenda viva del retrete!
-¡Sublime! Lloro de emoción.
-¡Al centro y sin salpicar!
-He tocado techo. De lo bueno.
-¡Mantequilla pura!
-¡Menudo crack, menudo crack!
 Matrícula de honor en meadas.
-¡Ni Messi la pone así!
-¡Fino, filipino!
 El váter me ha dado las gracias.
-Cero manchas, cero dramas.
-¡Exquisito, chef!
 ¡Esto va directo al currículum!
-¡Pim, pam, perfecto!
 La taza se ha quitado el sombrero.
+¡Que alguien grabe esto!
+He tocado techo. Del bueno.
+¡Newton se jubila: ya está todo hecho!
+¡Da Vinci suelta el pincel!
+Miguel Ángel tardó cuatro años. ¡Yo, nada!
+Euclides llora en ángulos rectos.
+¡La Mona Lisa por fin se ríe a carcajadas!
+¡Reynolds llora: laminar hasta el final!
+¡Arquímedes vuelve a salir en cueros!
+¡Guillermo Tell vende la ballesta!
+¡Mozart no cambiaría ni una nota!
+¡Vermeer quiere esa luz y ese arco!
+¡Kepler tira sus elipses a la basura!
+Ni un Stradivarius suena tan afinado.
+¡Cervantes no lo habría escrito mejor!
+¡Velázquez deja las Meninas para mirarme!
+¡Gauss suma las gotas: ciento de cien!
+¡Sherlock no halla ni una mancha!
+¡Hokusai quiere pintar mi ola!
+¡Ni Aquiles me encuentra un punto débil!
+¡Goya me quiere de pintor de cámara!
+¡Don Quijote me arma caballero!
+¡Pitágoras me compone una canción!
 `),
   barely: rows(`
 ¡Por los pelos!
-¡Uf! Casi me da algo.
 Aprobado raspado, ¡pero aprobado!
-¡Con la última gotita!
-Un cinco pelado y a celebrar.
 Ganar es ganar, calladito.
-¡Ay, madre, qué justito!
 Sudando más que meando.
-¡In extremis, como en el cole!
-Se me ha puesto el corazón a mil.
-Feo, pero cuenta.
-¡Salvado por la campana!
-¿Pasé? ¡Pasé!
-Por un pelín de nada.
 No mires el depósito. No mires.
-¡Qué agonía, qué final!
-Pasado de chiripa.
 Lo tenía controlado. Mentira.
-¡Me tiemblan hasta las rodillas!
 Justito, pero legal.
-Que nadie revise la repetición.
+Darwin dice que vale: ¡he sobrevivido!
+¡Wellington lo tuvo más fácil en Waterloo!
+¡Newton miró a otro lado y aproveché!
+César cruzó un río. Yo, el borde. ¡Justito!
+Napoleón se retira. Yo seguí meando.
+¡Ni Houdini apura tanto!
+Pirro me entiende. Pirro me entiende.
+¡Phileas Fogg llegó con más margen!
+¡El Apolo 13 aterrizó más sobrado!
+¡Colón llegó con menos!
+Ulises tardó diez años. ¡Yo, por los pelos!
+¡Hasta Sísifo llegó arriba esta vez!
+¡Aníbal llegó con menos elefantes!
+¡El Cid ganó más holgado muerto!
+Nelson hizo la vista gorda. ¡Gracias!
+¡Sancho, apunta que hemos ganado!
 `),
   nearMiss: rows(`
 ¡Casi, casi, casiii!
 ¡Por un chorrito de nada!
-¡Qué rabia más grande!
-Me han robado. ¡Robo a mano armada!
-Si bebo un sorbo más, lo saco.
-¡Tan cerca y tan mojado!
-¡Uy, al palo!
+¡Pido el VAR!
 Faltaban cuatro gotas. ¡CUATRO!
 Eso duele más que el meñique en la mesa.
-¡Pido el VAR!
-Lo rocé con la punta de los dedos.
-¡Nooo, que ya estaba!
 Casi leyenda, ahora fregona.
-¡Qué mala pata!
-La próxima cae, fijo.
-¡Se me fue por nada!
-Estaba ahí mismito.
-¡Me quiero morir un poquito!
 Casi no cuenta, dice la taza.
-¡Qué cruel es la vida!
-¡La tenías, campeón, la tenías!
+Zenón tenía razón: ¡siempre a la mitad!
+¡El telescopio de Galileo dice que entró!
+Arquímedes se quedó a un dedo del Eureka.
+Schubert, guárdame sitio. ¡Inacabado!
+¡Newton sopló! ¡Noté la brisa!
+¡Colón habría llamado India a eso!
+¡Ícaro también estuvo así de cerca!
+Aquiles, ¿qué tal el talón? Igual.
+Hamlet: ser o casi ser.
+Tántalo dice: ¿ves lo que se siente?
+¡Sísifo me da la bienvenida al club!
+¡Los dedos de Miguel Ángel tampoco se tocan!
+¡Atalanta perdió por una manzana!
+Don Quijote también casi lo logra.
+¡Gatsby tampoco llegó a la luz verde!
 `),
   streak: rows(`
 ¡Estoy que me salgo!
-¡Racha, rachita, rachón!
 ¡No hay quien me pare!
-¡Otra más pal bote!
-Esto ya es una dinastía.
-¡En modo bestia!
 No lo gafes. ¡NO!
-¡Encadenando como un campeón!
 Los váteres me tienen miedo.
 ¿Otra vez? Qué chulo.
-Imbatido en todo el barrio.
-¡Combo! ¡Pon la musiquita!
-Ya no es suerte, es talento.
-Voy lanzado, chaval.
-¡Sigue, sigue, que hay hambre!
-Una más y pido aumento.
-¡Qué constancia, por Dios!
 Mano caliente, vejiga fría.
-¡Esto no lo para ni Dios... ni el viento!
-Vivo en modo victoria.
-¡Que pase el siguiente!
+¡Primera ley de Newton: no hay quien me frene!
+Alejandro lloró: ¡no quedan váteres!
+Mozart hizo un bis. ¡Yo llevo cinco!
+¡César quiere sus laureles! ¡Ni hablar!
+¡Las pirámides se hicieron por menos!
+¡Kepler pone el reloj en hora conmigo!
+¡Darwin dice que sigo evolucionando!
+Beethoven paró en la novena. ¡Aficionado!
+Hércules hizo doce. ¡Yo voy calentando!
+¡Ni Lope escribía tan seguido como gano!
+¡El cometa Halley quiere mi agenda!
+¡Cervantes ya prepara la segunda parte!
+¡El rey Arturo me quiere en su mesa!
+¡Marco Polo no tuvo tal racha!
+¡El Cid me presta a Babieca!
 `),
   bank: rows(`
-¡A tres bandas! ¡Toma!
-¡Carambola de las buenas!
-¡Menudo trucazo!
 La pared me ha dado la asistencia.
-¡Geometría, te quiero!
 Por el camino largo, pero adentro.
-¡Rebote y pa' dentro!
-¡Billar profesional, oiga!
 Ese ángulo no debería existir.
 ¡Lo había cantado! Mentira.
-De rebote, como los buenos.
-¡Efecto y todo!
-La gravedad ha dicho: venga, va.
-¡Tiro de fantasía!
 ¿Quién tira recto hoy en día?
-¡Boing, boing y chof!
-De carambola, pero cuenta doble en mi corazón.
-¡Para el vídeo de mejores jugadas!
-¡Qué arte, qué salero!
-Rebotito travieso. Me encanta.
-¡Pared, taza, gloria!
+¡Rebote y pa' dentro!
+¡Euclides se puso de pie ante esa pared!
+¡Descartes no tiene ejes para eso!
+¡Magallanes habría tomado esa ruta!
+Arquímedes quiso palanca. ¡Yo, pared!
+Newton: acción y reacción. Yo: ¡gracias!
+¡A Pitágoras se le olvidó este triángulo!
+Colón también fue por otro lado. ¡Genio!
+¡Galileo lo vio rebotar y juró en italiano!
+¡Escher no sabría dibujar ese tiro!
+Robin Hood nunca usó pared. ¡Novato!
+¡Houdini también salió por el camino largo!
+¡Ulises tampoco volvió en línea recta!
+¡Don Quijote cargaría contra esa pared!
+¡La tercera ley de Newton hizo el resto!
+¡Da Vinci ya dibujó ese rebote, creo!
 `),
   bossBeaten: rows(`
 ¡Delante de sus narices!
 Ni se ha enterado, el pobre.
-¡Toma reunión de los lunes!
-Jefe derrotado, dignidad intacta.
 Misión sigilosa cumplida.
 ¡Súbeme el sueldo, cobarde!
-Parpadeó y perdió.
-¡Empleado del mes en secreto!
 Ni un testigo, ni un acta.
-¡Ninja de oficina!
-Me merezco la tarde libre.
 ¡Sigue mirando para otro lado!
-Lo siento, jefe. Mentira.
-¡Jefe final superado!
-Fichaje, pis y a casa.
-Esto no sale en el informe.
-¡Burlada la vigilancia!
-Te duermes, yo meo.
-¡Chúpate esa, director!
-Espionaje industrial, pero húmedo.
-Que te lo apunte Recursos Humanos.
+¡Sun Tzu lo llama lección magistral!
+¡Maquiavelo me pide un autógrafo!
+¡A Houdini lo pillaban más que a mí!
+¡Espartaco, hermano, lo logramos!
+¡César también debió cubrirse la espalda!
+¡Sherlock Holmes no halló pruebas!
+¡Napoleón nunca se coló así!
+¿La sonrisa de la Mona Lisa? ¡Lo vio todo!
+¡El caballo de Troya era más ruidoso!
+Ulises diría que no fue nadie.
+¡El Lazarillo me pide consejo!
+Argos tenía cien ojos. El jefe, ni dos.
+¡La Esfinge no adivina qué ha pasado!
+¡Alí Babá nunca fue tan sigiloso!
+¡Robin Hood ya tiene sucesor en la oficina!
 `),
 }
 

@@ -681,10 +681,7 @@ Pop the kettle on. Actually, don't.
 export const speech = {
   win: rows(`
 Pure geometry perfection!
-Flush it! Next stage, please!
 Calculated. Every single drop!
-Sniper accuracy! What a legend!
-Too easy! Bring on the storm!
 Right down the drain! Boom!
 Einstein would be proud of that arc!
 Nothing but water. Flawless!
@@ -693,233 +690,247 @@ Nikola Tesla called — he approves that curve!
 Galileo dropped jaws watching that parabola!
 Pythagoras himself could not angle it better!
 Archimedes yelled Eureka in the next room!
-Stephen Hawking just smiled from the cosmos!
-NASA wants my trajectory calculator!
-SpaceX should hire me for orbital landings!
 Golden ratio? More like golden arc!
 Olympics, add this sport immediately!
-Efren Reyes just clapped for that shot!
 Give me a Nobel Prize in Bathroom Science!
 Not a single splash out of line. Art!
 That parabola belongs in the Louvre!
 My math teacher finally forgives me!
-Zero luck, 100% ballistic mastery!
-Straight into the porcelain pocket!
 Call me Hawkeye of the restroom!
-First try? Second? Who cares — I won!
 Even the wind gave up trying to stop me!
-Smooth like silk, deadly like a laser!
-Bow down to the apex aimer!
-Get in! Absolute scenes!
-Sorted. Easy as you like.
-Nailed it, no notes!
-That is a W. A big, wet W.
-Clean as a whistle, mate!
-Who's the boss? This guy.
-Bish, bash, bosh. Done!
-Chef's kiss. Mwah!
-I'm him. I'm literally him.
-Ate and left no puddles.
-Too good. Arrest me.
-Ripper! Straight down the middle!
-Call the press, I'm brilliant!
-Lovely jubbly!
-Main character energy!
-That bowl never stood a chance.
-You beauty! Flush the doubters!
-Smashed it. Autographs later.
-Skill issue? Not today!
 Victory lap round the bathroom!
-Proper job, that!
-We cooked. We absolutely cooked.
+Newton had to bow to this parabola!
+Newton dropped his apple to applaud!
+Gravity works for me now. Sorry, Newton.
+Galileo just pointed his telescope at me!
+Archimedes left his bath to watch that!
+Da Vinci is sketching my form right now!
+Tesla called. He wants my current!
+Bernoulli framed my flow rate!
+Pythagoras is jealous of that angle!
+Euclid is rewriting chapter one, about me!
+Caesar came, saw, and took notes!
+Napoleon took his hand out to clap!
+Mozart heard that splash and wrote it down!
+Beethoven's Fifth? This was my first!
+Michelangelo wants me for the ceiling!
+Darwin just called me the fittest!
+Marie Curie says I'm the one glowing!
+Shakespeare has no words. Me neither!
+Sun Tzu is adding a chapter on me!
+Cleopatra asked for my number!
+Thomas Crapper would shed a proud tear!
+Magellan went round. I went straight in!
+Robin Hood split arrows. I split droplets!
+William Tell can keep his apple!
+Van Gogh would paint that arc in gold!
+Kepler says my orbit is perfect!
+Pascal feels the pressure now!
+Even Zeus throws his bolts worse than this!
+Houdini wants to know how I did that!
+Edison needed 10,000 tries. Look at me!
 `),
   lose: rows(`
 Ugh, the wind stole my glory!
 Nooo! My poor floor!
 Who turned up the gravity?!
-I blamed the floor!
 Clean-up on aisle one...
-So close! Let me redo the math!
-Well... that was embarrassing.
 Wait, was the bowl moving?!
 Newton sabotaged that parabola!
 Blame the Coriolis effect!
-Controller drift! I swear!
-Lag! Definitely server lag!
-The janitor is going to hate me...
 My cat walked on the slider!
-Air resistance lied to me!
-That was a warning shot... obviously.
-I forgot to carry the one!
-Sun was in my eyes! Even indoors!
 Porcelain forcefield confirmed!
-Why is the bowl so small all of a sudden?
 Time to retire... right after one more try.
-Science betrayed me today!
 I aimed with my heart, not my brain.
-Okay, pretend nobody saw that.
-Well, that went down the pan. Just not this one.
-Total shambles. Stunning.
-I've had a shocker.
-Big L. Extra damp.
 The floor wins again.
-That's gone proper pear-shaped.
-Nope. Delete that from history.
-I was cooked before I started.
-Absolute pants, that.
 Mop, meet consequences.
 Let's call it a practice round.
-Gutted. Soggy and gutted.
-So that happened.
+Well, that went down the pan. Just not this one.
+Newton moved the floor. I saw him!
+Newton owes me a refund on gravity!
+Galileo jogged my elbow!
+Bernoulli lied about the pressure!
+Even Archimedes couldn't float this one!
+Da Vinci calls it abstract. I'll take it!
+Napoleon had Waterloo. I have wet shoes.
+Edison failed 10,000 times. I'm ahead of schedule!
+Columbus missed by a continent. I'm fine!
+The Tower of Pisa leans too. Nobody sues it!
+Van Gogh sold one painting. I hit one tile.
+Schubert left his unfinished too!
+Pythagoras never warned me about this!
+Murphy wrote that law about me!
+Shakespeare would call this a tragedy. In five acts.
+Beethoven would write that in a minor key...
+Caesar was betrayed too. By a friend, not a bladder.
+Sun Tzu never fought a toilet!
+Schrodinger says I hit it and missed it!
+Euclid, buddy, your angles are broken!
+Descartes: I missed, therefore I am.
+Hannibal crossed the Alps. I can't cross the rim.
+Picasso aimed like that on purpose!
+Freud says it's not my fault!
+Sisyphus, move over. I'll push.
+Houdini made my aim disappear!
+Achilles had a heel. I have a wrist.
 `),
   perfect: rows(`
-Flawless. Frame it!
 Not one drop wasted. Obscene.
-First go, no drama. Unreal!
-That was illegal levels of clean.
-Perfection. I'm a bit scared of me.
 Ten out of ten. Judges are crying.
 Cleaner than my search history.
-Surgical. Simply surgical.
-One and done, baby!
-Somebody clip that!
 I peaked. It's all downhill now.
-Laser beam. Pew!
 Textbook. I wrote the textbook.
-Not a splash. Not a whisper.
-Immaculate vibes, immaculate aim.
 That's going on my CV.
-Speedrun any percent, sorted!
-Silky. Buttery. Delicious.
-Absolute worldie!
 I didn't even look. I did look.
-Museum-grade whizz.
 The bowl just said thank you.
-GOAT behaviour.
-Pure class. Put it on a mug.
-Clinical finish, that!
-Too crisp. Too clean. Too me.
 The toilet is applauding quietly.
-Dead centre, dead serious.
-Mint condition. Zero mess.
-Frame-perfect, pal!
 Even the tiles are impressed.
+Gauss added it up: one hundred percent!
+Sherlock searched the floor. Nothing!
+Hokusai wants to paint my wave!
+Galileo wants a second look. And a third!
+Newton can't find one stray drop!
+Euler calls that beautiful. So do I!
+The Sistine ceiling drips more than I do!
+Marie Curie calls that a pure element!
+Swan Lake had less grace than that!
+Olympic gold. No splash on entry!
+Even Achilles can't find a weak spot!
+Pythagoras would write a song about that!
+Newton retires. His work is done here!
+Da Vinci puts down his brush. No notes!
+Michelangelo took four years. I took one go!
+Euclid cried. In perfect right angles.
+Mona Lisa finally laughed out loud!
+Reynolds wept: laminar to the last drop!
+Archimedes ran out naked again!
+William Tell just sold his crossbow!
+Mozart would not change a single note!
+Vermeer wants that light, that arc!
+Kepler threw away his ellipses!
+Stradivari can't tune anything that fine!
 `),
   barely: rows(`
 Phew! By the skin of my bladder.
-Scraped it. Still counts!
-That was tight. Very tight.
 A win's a win, shush.
-Squeaky bum time, that.
-Last drop energy!
-Did we pass? We passed!
-Bare minimum, maximum drama.
-I aged ten years just then.
-By a whisker! A damp whisker.
 Don't look at the tank. Don't.
 Calculated. Badly. But calculated.
-Ugly win. Still a win.
-Heart rate: unreasonable.
-Running on hopes and fumes.
-Close one, close one, close one!
-Passed like a last-minute essay.
-The judges will allow it.
 Sweating more than peeing.
-Barely legal, fully cleared.
+Running on hopes and fumes.
+The judges will allow it.
 Nobody saw how close that was.
+Columbus landed on less!
+Odysseus took ten years. I just made it!
+Even Sisyphus got there this once!
+Hannibal arrived with fewer elephants!
+Newton rounds that up. Generously!
+Cinderella cut it less fine than that!
+Icarus flew closer. I got away with it!
+Nelson turned a blind eye. Thank you!
+Darwin says it counts: I survived!
+Wellington had it easier at Waterloo!
+Newton looked away. I took my chance!
+Caesar crossed a river. I crossed the rim. Just!
+Napoleon would have retreated. I leaked on!
+Houdini never cut it that close!
+Pyrrhus gets me. Pyrrhus gets me.
+Phileas Fogg had more time to spare!
+Apollo 13 landed with more to spare!
 `),
   nearMiss: rows(`
-SO close! I can taste it. Ew.
-One more squirt would've done it!
-Robbed! Absolutely robbed!
-Agonisingly close. Agony.
-A few drops short. A FEW.
-That's painful. That's personal.
-Nearly doesn't flush, sadly.
-The bar was right THERE.
 I could cry. Out of my eyes, even.
-Off by a whisker. A tiny one.
-Almost legend. Currently mop.
-Unlucky! Proper unlucky.
-Just shy. Story of my bladder.
-So near, yet so splashy.
+Nearly doesn't flush, sadly.
+A few drops short. A FEW.
 Who moved the finish line?
-I want a recount. Count again!
-Next time. It's so next time.
 That hurt more than a stubbed toe.
 Heartbreak in the lavatory.
-You nearly had it, champ!
-Close enough to sting.
+Almost legend. Currently mop.
+Tantalus says: now you know the feeling!
+Newton's apple landed closer than that!
+Sisyphus says: welcome to the club!
+Pyrrhus nearly had a good day too!
+Michelangelo's fingers never touched either!
+Atalanta lost by an apple. Me, by a drop!
+Gatsby reached for the green light too!
+Zeno was right: halfway, always halfway!
+Galileo's telescope says it went in!
+Archimedes was one toe from Eureka too!
+Schubert, save me a seat. Unfinished!
+Newton blew on it. I felt a breeze!
+Columbus would have called that India!
+Icarus was this close as well!
+Achilles, how's the heel? Same.
+Hamlet: to be, or nearly to be!
 `),
   streak: rows(`
-On fire! Well, on water.
 Can't miss, won't miss!
-Streak's alive, baby!
-I'm on a heater!
-Another one. Keep 'em coming.
-Somebody stop me. Please don't.
-Back-to-back bangers!
-Unbeaten and unbothered.
 Winning is my whole personality.
 The toilets fear my name.
-This is a dynasty now.
-Again?! Show-off.
-Hot hand, steady bladder.
-Don't jinx it. DON'T.
-Combo! Cue the combo noise!
-I'm in the zone. The wet zone.
-Consistency, darling.
 It's not luck if it keeps happening.
-Undefeated in this postcode.
-Rack 'em up!
-One more and I ask for a statue.
+Don't jinx it. DON'T.
+Again?! Show-off.
+Hercules did twelve. I'm just warming up!
+Marco Polo never had a run like this!
+Bach wrote fewer fugues than I've won!
+Galileo's pendulum is less steady than me!
+Halley's comet wants my schedule!
+Shakespeare is already writing the sequel!
+Sisyphus asks how I stay up here!
+King Arthur wants me at the Round Table!
+Newton's first law: I can't be stopped!
+Alexander wept. No toilets left to conquer!
+Mozart had an encore. I've got five!
+Caesar wants his laurels back. Nope!
+The pharaohs built pyramids for less!
+Kepler can set his clock by me!
+Darwin says I'm still evolving!
+Beethoven stopped at nine. Amateur!
 `),
   bank: rows(`
-Off the cushion and in. Cheeky!
-Trick shot! Did you see that?!
-Banked it like a pool shark!
-Geometry, you gorgeous thing!
 The wall gave me the assist.
-Round the houses and home!
-Ricochet royalty!
-Indirect. Elegant. Disgusting.
-Took the scenic route, still landed.
-Bounce, bounce, lovely!
-Snooker loopy, me!
-That angle shouldn't exist.
+Trick shot! Did you see that?!
 Called it! I did not call it.
-Three rails? Basically.
-Sent it off the wall like a boss.
-Gravity said fine, go on then.
-Trick shot compilation material.
+That angle shouldn't exist.
 Who aims straight anymore?
-Backboard! Nothing but porcelain!
-Sneaky little bounce. Love it.
 The long way round is the fun way.
+Newton's third law did the last bit!
+Pythagoras calls that the long side!
+Robin Hood never used a wall. Rookie!
+Da Vinci drew that angle first. Probably!
+Houdini took the long way out, too!
+Odysseus also went the long way home!
+Euclid stood up and saluted that wall!
+Descartes has no coordinates for that!
+Magellan would take that route!
+Archimedes needed a lever. I needed a wall!
+Newton says equal and opposite. I say thanks!
+Pythagoras forgot this triangle!
+Columbus went the wrong way too. Genius!
+Galileo saw it bounce and swore in Italian!
+Escher could not draw that shot!
 `),
   bossBeaten: rows(`
-Boss down. Well, boss none the wiser.
 Right under his nose. Literally.
-Stick that in your quarterly review!
-He blinked, he lost.
-Stealth wee: mission complete.
-Promotion me, you coward!
 The boss never saw a thing.
-Ninja levels of sneaky!
-That's for the Monday meetings.
-Manager defeated. Dignity intact.
-Out-sneaked the big cheese!
-Take the rest of the day off, me.
-He's still looking the wrong way!
-Employee of the month, secretly.
-Boss fight cleared! Loot, please.
-Clocked in, weed, clocked out.
-Surveillance: beaten.
-You snooze, I whizz.
+Stealth wee: mission complete.
 I deserve a raise for that.
 No witnesses. No minutes.
-Sorry boss, not sorry.
-Corporate espionage, but damper.
+He's still looking the wrong way!
+Odysseus says: nobody did it. Nice!
+Robin Hood, meet your office heir!
+Ali Baba never whispered this quietly!
+Argus had a hundred eyes. The boss has two!
+Caesar's guards were about as useful!
+The Sphinx can't riddle out what happened!
+Sun Tzu calls that a masterclass!
+Machiavelli wants my autograph!
+Houdini got caught more often than me!
+Spartacus, brother, we did it!
+Caesar should have watched his back too!
+Sherlock Holmes found no evidence!
+Napoleon never sneaked past anyone!
+Mona Lisa's smile? She saw everything!
+The Trojan Horse was less sneaky!
 `),
 }
 

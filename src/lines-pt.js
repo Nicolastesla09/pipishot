@@ -672,221 +672,238 @@ export const speech = {
   win: rows(`
 Mãe, olha isso!
 Geometria pura e perfeita!
-Dá descarga! Próxima fase!
 Calculado. Gota por gota!
-Mamão com açúcar!
 Direto no ralo! Bum!
 Einstein aprovaria essa curva!
-Só água na água. Impecável!
 Newton tirou o chapéu de maçã!
 Nem Pitágoras acharia esse ângulo!
 Arquimedes gritou Eureca aqui do lado!
-A NASA quer minha calculadora!
 Coloca isso nas Olimpíadas já!
 Nobel de Ciência do Banheiro pra mim!
 Essa parábola merece um museu!
 Minha professora de matemática me perdoou!
-Zero sorte, 100% técnica!
-Direto na caçapa de porcelana!
-Primeira? Segunda? Ganhei e pronto!
-Até o vento desistiu de mim!
-Liso que nem seda, certeiro que nem laser!
 É gol! É gooool!
-Resolvido. Tranquilo.
-Mandei bem, sem ressalvas!
-Vitória. Grande e molhada.
-Limpinho, limpinho!
-Quem manda aqui? Este aqui.
-Pá, pum, acabou!
-Beijo do chef. Muá!
-Bom demais. Me prende.
-Chama a imprensa, sou brilhante!
 O vaso não teve chance.
-Arrasei. Autógrafo depois.
 Volta olímpica no banheiro!
-Serviço bem feito!
-Hoje tem churrasco!
+Newton teve que se curvar à minha parábola!
+Galileu apontou o telescópio pra mim!
+Arquimedes largou o banho pra ver!
+Da Vinci tá desenhando minha pose!
+Tesla ligou: quer minha corrente!
+Bernoulli emoldurou minha vazão!
+Euclides vai reescrever o capítulo um: eu!
+César veio, viu e anotou!
+Napoleão tirou a mão do colete e aplaudiu!
+Mozart ouviu o barulhinho e anotou!
+A Quinta do Beethoven? Essa foi minha primeira!
+Michelangelo me quer no teto!
+Darwin disse que sou o mais apto!
+Camões vai botar isso nos Lusíadas!
+Santos Dumont quer voar nesse arco!
+Machado de Assis ficou sem ironia!
+Fernando Pessoa criou um heterônimo pra mim!
+Dom Quixote jurou que era um gigante mijando!
+Van Gogh pintaria esse arco de ouro!
+Guilherme Tell, pode ficar com a maçã!
+Kepler disse que minha órbita é perfeita!
+Pascal tá sentindo a pressão!
+Zeus joga raio pior que isso!
+Houdini quer saber como eu fiz!
+Cleópatra pediu meu número!
 `),
   lose: rows(`
 O vento roubou minha glória!
 Nãooo! Coitado do chão!
 Quem aumentou a gravidade?!
-A culpa é do chão!
-Foi por pouco! Vou refazer a conta!
-Bom... que vergonha.
 Peraí, o vaso se mexeu?!
 Newton sabotou minha parábola!
-Culpa da rotação da Terra!
-O controle puxou sozinho! Juro!
-Foi lag! Com certeza foi lag!
-A faxina vai me odiar...
+Culpa do efeito Coriolis!
 O gato pisou no controle!
-A resistência do ar mentiu!
-Foi tiro de aviso... claro.
-Esqueci do vai um!
-Sol no olho! Mesmo aqui dentro!
-O vaso tem campo de força!
-Por que o vaso encolheu de repente?
-Vou me aposentar... só mais uma.
-A ciência me traiu!
 Mirei com o coração, não com a cabeça.
-Finge que ninguém viu.
 Foi por água abaixo. Fora do vaso.
-Um vexame. De primeira.
-Perdi. E tô úmido.
 O chão venceu de novo.
-Apaga isso da história.
 Rodo, chegou sua hora.
-Digamos que foi treino.
-Tô arrasado. Encharcado e arrasado.
-Então é isso.
+Vou me aposentar... só mais uma.
+Finge que ninguém viu.
+Newton mexeu o chão. Eu vi!
+Galileu cutucou meu cotovelo!
+Bernoulli mentiu sobre a pressão!
+Nem Arquimedes faz isso boiar!
+Da Vinci chama de abstrato. Aceito!
+Napoleão teve Waterloo. Eu, meia molhada.
+Edison falhou 10 mil vezes. Tô adiantado!
+Colombo errou um continente. Tô ótimo!
+A Torre de Pisa também é torta, ué!
+Van Gogh vendeu um quadro. Eu molhei um piso.
+Schubert também deixou pela metade!
+Pitágoras nunca me avisou disso!
+A lei de Murphy foi escrita pra mim!
+Shakespeare chamaria de tragédia em cinco atos.
+Sun Tzu nunca lutou contra uma privada!
+Euclides, seus ângulos estão quebrados!
+Descartes: errei, logo existo.
+Aníbal cruzou os Alpes. Eu não cruzo a borda.
+Picasso mirava assim de propósito!
+Freud disse que a culpa não é minha!
+Sai, Sísifo. Deixa que eu empurro.
+Aquiles tinha o calcanhar. Eu, o pulso.
+Cabral errou o caminho e virou herói!
+Camões perdeu um olho. Eu perdi a mira!
+Santos Dumont voava. Meu jato também!
+Dom Quixote confundiu meu chão com o mar!
+Houdini sumiu com a minha mira!
 `),
   perfect: rows(`
-Impecável. Põe na moldura!
 Nenhuma gota perdida. Que absurdo.
-De primeira, sem drama. Surreal!
-Limpo num nível proibido por lei.
-Perfeito. Tô com medo de mim.
 Nota dez. O júri tá chorando.
 Mais limpo que meu histórico.
-Cirúrgico. Simplesmente cirúrgico.
-De primeira, bebê!
-Alguém filmou isso?!
-Cheguei no auge. Agora é ladeira.
-Raio laser. Piu!
 O livro didático? Eu que escrevi.
-Nem respingo. Nem sussurro.
-Alma limpa, mira limpa.
-Isso vai pro meu currículo.
-Recorde de velocidade, anota aí!
-Sedoso. Amanteigado. Delicioso.
-Golaço!
-Nem olhei. Olhei um pouquinho.
-Xixi com qualidade de museu.
 O vaso acabou de agradecer.
-Lenda viva é isso.
-Classe pura. Estampa na caneca.
-Finalização fria e precisa!
-Nítido. Limpo. Eu.
-O vaso aplaude baixinho.
-Bem no centro, bem sério.
-Novinho em folha. Zero sujeira.
-Quadro a quadro, perfeito!
+Alguém filmou isso?!
+Nem olhei. Olhei um pouquinho.
+Isso vai pro meu currículo.
 Até o azulejo ficou impressionado.
+Cheguei no auge. Agora é ladeira.
+Newton se aposentou. Serviço feito!
+Da Vinci largou o pincel. Sem retoque!
+Michelangelo levou 4 anos. Eu, uma vez!
+Euclides chorou em ângulos retos!
+A Mona Lisa enfim gargalhou!
+Reynolds chora: laminar até a última gota!
+Arquimedes saiu pelado de novo!
+Guilherme Tell vendeu a besta!
+Mozart não mudaria uma nota!
+Vermeer quer essa luz e esse arco!
+Kepler jogou as elipses fora!
+Nem um Stradivarius afina assim!
+Camões escreveria um canto só disso!
+Santos Dumont aprovou esse voo!
+Tarsila quer pintar essa curva!
+Gauss somou tudo: cem por cento!
+Sherlock revistou o chão: nada!
+Hokusai quer pintar minha onda!
+Portinari quer isso num mural!
+Nem Aquiles acha um ponto fraco!
+Villa-Lobos quer compor esse som!
+Pessoa jura: tudo valeu a pena!
 `),
   barely: rows(`
 Ufa! Por um fio de bexiga.
-Raspando! Mas vale!
-Foi apertado. Muito apertado.
 Vitória é vitória, quietinho.
-Meu coração quase parou.
-A última gota salvou!
-Passou? Passou!
-Nota mínima, drama máximo.
-Envelheci dez anos agora.
-Por um triz! Um triz molhado.
 Não olha o tanque. Não olha.
 Calculado. Mal, mas calculado.
-Vitória feia ainda é vitória.
-Batimentos: um absurdo.
-Movido a fé e vapor.
-Quase, quase, quase!
-Passei que nem trabalho de última hora.
-O júri deixou passar.
 Suei mais do que fiz.
+O júri deixou passar.
 Ninguém viu como foi por pouco.
+Darwin disse que vale: sobrevivi!
+Wellington teve mais folga em Waterloo!
+Newton olhou pro lado. Aproveitei!
+César cruzou um rio. Eu, a borda. Raspando!
+Napoleão recuaria. Eu segui mirando!
+Nem Houdini escapa tão no limite!
+Pirro me entende. Pirro me entende.
+Phileas Fogg chegou com mais folga!
+A Apollo 13 pousou com mais sobra!
+Cabral chegou com menos plano!
+Ulisses levou dez anos. Eu quase não!
+Até Sísifo chegou lá dessa vez!
+Aníbal chegou com menos elefantes!
+Ícaro arriscou mais. Eu escapei!
+Nelson fez vista grossa. Valeu!
+Vasco da Gama chegou mais folgado!
 `),
   nearMiss: rows(`
-Tão perto! Senti o gosto. Eca.
-Mais um jatinho e dava!
-Roubado! Fui roubado!
-Perto que chega a doer.
 Faltaram umas gotas. UMAS GOTAS.
-Doeu. Doeu no pessoal.
-Quase não dá descarga.
-A linha tava logo ALI.
 Quero chorar. Pelos olhos, até.
-Por um fio de cabelo. Fininho.
-Quase lenda. Por ora, rodo.
-Azar! Muito azar!
-Faltou pouco. História da minha bexiga.
-Tão perto e tão respingado.
+Quase não dá descarga.
 Quem mudou a chegada de lugar?
-Quero recontagem! Conta de novo!
-Na próxima. Na próxima vai.
 Pior que dedinho na quina.
 Desilusão no lavabo.
-Você quase conseguiu, campeão!
-Perto o bastante pra arder.
+Quase lenda. Por ora, rodo.
+Zenão tinha razão: sempre na metade!
+O telescópio de Galileu diz que entrou!
+Arquimedes ficou a um dedo da Eureca!
+Schubert, guarda meu lugar. Inacabado!
+Newton assoprou! Senti a brisa!
+Colombo chamaria isso de Índia!
+Ícaro também passou assim de perto!
+Aquiles, e o calcanhar? Igual aqui.
+Hamlet: ser ou quase ser.
+Tântalo disse: agora entendeu?
+Sísifo me deu as boas-vindas!
+Os dedos de Michelangelo também não tocam!
+Atalanta perdeu por uma maçã!
+Dom Quixote também quase venceu!
+Santos Dumont quase pousou assim!
 `),
   streak: rows(`
-Tô pegando fogo! Bom, água.
 Não erro nem querendo!
-A sequência tá viva!
-Tô com a mão quente!
-Mais uma. Pode mandar.
 Alguém me para. Mentira, não para.
-Uma atrás da outra!
-Invicto e tranquilo.
-Ganhar é minha personalidade.
 Os vasos temem meu nome.
-Isso já é uma dinastia.
 De novo?! Exibido.
-Mão quente, bexiga firme.
 Não seca. NÃO SECA.
-Combo! Solta o som do combo!
-Tô na zona. Na zona molhada.
-Consistência, meu bem.
 Se acontece sempre, não é sorte.
-Imbatível neste bairro.
-Pode enfileirar!
-Mais uma e eu peço estátua.
+1ª lei de Newton: ninguém me para!
+Alexandre chorou: acabaram os vasos!
+Mozart teve um bis. Eu tive cinco!
+César quer os louros de volta. Nada!
+Fizeram pirâmides por bem menos!
+Kepler acerta o relógio por mim!
+Darwin diz que ainda tô evoluindo!
+Beethoven parou na nona? Amador!
+Hércules fez doze. Tô só aquecendo!
+Marco Polo nunca teve uma fase assim!
+O cometa Halley quer minha agenda!
+Camões já pensa no canto onze!
+O rei Arthur me quer na Távola!
+Machado já escreve a continuação!
+Sísifo pergunta como fico no alto!
 `),
   bank: rows(`
-Na tabela e dentro. Malandro!
-Tiro de efeito! Você viu?!
-Tabelei que nem craque de sinuca!
-Geometria, sua linda!
 Assistência da parede.
-Deu a volta e chegou em casa!
-Rei do ricochete!
-Indireto. Elegante. Indecente.
-Fui pelo caminho turístico.
-Quica, quica, tchibum!
-Sinuca é comigo mesmo!
-Esse ângulo nem existe.
+Tiro de efeito! Você viu?!
 Eu avisei! Não avisei, não.
-Três tabelas? Mais ou menos.
-Joguei na parede com classe.
-A gravidade disse: tá, vai.
-Material pra vídeo de melhores momentos.
+Esse ângulo nem existe.
 Quem ainda atira reto?
-Na tabela! Só porcelana!
-Quiquinho safado. Adorei.
 O caminho longo é mais divertido.
+Euclides ficou de pé pra essa parede!
+Descartes não tem eixo pra isso!
+Magalhães iria por essa rota!
+Arquimedes quis alavanca. Eu, parede!
+Newton: ação e reação. Eu: valeu!
+Pitágoras esqueceu desse triângulo!
+Colombo também foi pelo outro lado. Gênio!
+Galileu viu quicar e xingou em italiano!
+Escher não desenharia essa jogada!
+Robin Hood nunca usou parede. Amador!
+Houdini também saiu pelo caminho longo!
+Cabral também deu a volta e achou!
+Santos Dumont faria essa curva!
+Vasco da Gama contornou. Eu também!
+A 3ª lei de Newton fez o resto!
 `),
   bossBeaten: rows(`
-Venci o chefe. Ele nem sabe.
 Bem debaixo do nariz dele.
-Põe isso na avaliação trimestral!
-Piscou, perdeu.
+O chefe não viu nada.
 Xixi furtivo: missão cumprida.
 Me promove, chefe!
-O chefe não viu nada.
-De fininho, nível ninja!
-Essa foi pelas reuniões de segunda.
-Gerente vencido. Dignidade intacta.
-Enganei o mandachuva!
-Eu me dou o resto do dia de folga.
-Ele ainda olha pro lado errado!
-Funcionário do mês, em segredo.
-Chefão derrotado! Cadê o prêmio?
-Bati o ponto, fiz, bati o ponto.
-Vigilância: superada.
-Cochilou, o jato passou.
-Mereço aumento por essa.
 Sem testemunhas. Sem ata.
-Foi mal, chefe. Foi nada.
+Ele ainda olha pro lado errado!
+Sun Tzu chamou de aula magna!
+Maquiavel quer meu autógrafo!
+Houdini foi pego mais que eu!
+Espártaco, irmão, conseguimos!
+César devia ter olhado pra trás também!
+Sherlock Holmes não achou provas!
+Napoleão nunca passou tão de fininho!
+O sorriso da Mona Lisa? Ela viu tudo!
+O cavalo de Troia era menos discreto!
+Ulisses diria: não foi ninguém!
+Pedro Malasartes me pediu dicas!
+Argos tinha cem olhos. O chefe, nem dois!
+A Esfinge não decifra o que houve!
+Ali Babá nunca foi tão quietinho!
+Robin Hood já tem herdeiro no escritório!
 `),
 }
 

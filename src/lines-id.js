@@ -672,221 +672,240 @@ export const speech = {
   win: rows(`
 Ibu pasti bangga.
 Geometri murni!
-Siram! Babak berikutnya!
 Terhitung. Setiap tetesnya!
-Gampang, kayak makan kerupuk!
 Langsung ke lubang! Bum!
 Einstein pasti mengangguk!
-Cuma air kena air. Tanpa cela!
 Newton angkat topi apelnya!
 Pythagoras pun tak bisa sudut ini!
 Archimedes teriak Eureka di sebelah!
-NASA minta kalkulatorku!
 Masukkan ini ke Olimpiade!
 Nobel Ilmu Toilet untukku!
 Parabola ini layak masuk museum!
 Guru matematikaku akhirnya memaafkan!
-Nol hoki, 100% teknik!
-Langsung ke kantong porselen!
-Pertama? Kedua? Yang penting menang!
-Angin pun menyerah melawanku!
-Halus seperti sutra, tepat seperti laser!
 Gol! Goool!
-Beres. Santai aja.
-Kena! Tanpa catatan!
-Menang. Besar dan basah.
-Bersih tanpa jejak!
-Siapa jagonya? Orang ini.
-Cus, plung, selesai!
-Cium koki. Muah!
-Terlalu jago. Tangkap aku.
-Panggil wartawan, aku brilian!
 Klosetnya tak punya peluang.
-Hancur lebur. Tanda tangan nanti.
-Lari keliling toilet merayakan!
-Kerja rapi!
 Malam ini syukuran!
+Newton sampai sungkem ke parabolaku!
+Galileo mengarahkan teleskop ke aku!
+Archimedes keluar bak demi nonton!
+Da Vinci sedang menyeketsa gayaku!
+Tesla menelepon, minta arusku!
+Bernoulli membingkai debit airku!
+Euclid menulis ulang bab satu: aku!
+Caesar datang, lihat, lalu mencatat!
+Napoleon keluarkan tangan buat tepuk!
+Mozart mencatat bunyi cemplungnya!
+Simfoni kelima? Ini kemenanganku pertama!
+Michelangelo mau aku di langit-langit!
+Darwin bilang aku yang paling unggul!
+Gajah Mada batalkan sumpah demi ini!
+Si Pitung angkat peci buatku!
+Gatotkaca iri sama lintasanku!
+Newton menjatuhkan apelnya demi tepuk tangan!
+Sangkuriang kalah cepat sama aku!
+Kancil minta diajari triknya!
+Raden Saleh minta aku jangan bergerak dulu!
+Van Gogh mau melukis lengkungan itu!
+Robin Hood kalah, ini lebih jitu!
+Kepler bilang orbitku sempurna!
+Zeus lempar petir tak setepat ini!
+Houdini ingin tahu caranya!
 `),
   lose: rows(`
 Angin mencuri kejayaanku!
 Tidaaak! Kasihan lantaiku!
 Siapa naikkan gravitasi?!
-Salah lantainya!
-Dikit lagi! Kuhitung ulang!
-Yah... malu juga.
 Tunggu, klosetnya gerak ya?!
 Newton menyabotase parabolaku!
-Salahkan rotasi Bumi!
-Tuasnya geser sendiri! Sumpah!
-Lag! Pasti lag!
-Petugas kebersihan bakal benci aku...
+Salahkan efek Coriolis!
 Kucingku jalan di atas tuas!
-Hambatan udara membohongiku!
-Itu tembakan peringatan... jelas.
-Lupa simpan satu!
-Silau matahari! Padahal di dalam!
-Klosetnya punya tameng!
-Kenapa klosetnya mendadak kecil?
-Pensiun ah... sekali lagi dulu.
-Sains mengkhianatiku!
 Aku bidik pakai hati, bukan otak.
-Anggap tak ada yang lihat.
-Kandas. Di luar kloset pula.
-Berantakan. Indah sekali.
-Kalah. Kalah lembap.
 Lantai menang lagi.
-Hapus itu dari sejarah.
 Pel, giliranmu.
-Anggap saja pemanasan.
+Anggap tak ada yang lihat.
 Hancur hatiku. Basah kakiku.
-Ya sudah, begitulah.
+Anggap saja pemanasan.
+Newton geser lantainya. Kulihat!
+Galileo menyenggol sikuku!
+Bernoulli bohong soal tekanannya!
+Archimedes pun tak bisa apungkan ini!
+Da Vinci bilang ini abstrak. Oke!
+Napoleon kalah di Waterloo, aku di kaus kaki!
+Edison gagal 10.000 kali. Aku lebih cepat!
+Columbus meleset sebenua. Aku aman!
+Menara Pisa juga miring, santai!
+Van Gogh laku satu. Aku kena satu ubin!
+Schubert juga tak menuntaskan simfoninya!
+Pythagoras tak pernah memperingatkanku!
+Hukum Murphy itu dibuat soal aku!
+Kata Shakespeare: tragedi lima babak.
+Sun Tzu tak pernah perang lawan kloset!
+Descartes: aku meleset, maka aku ada.
+Hannibal lewat Alpen. Aku gagal lewat bibir.
+Picasso sengaja membidik begitu!
+Freud bilang ini bukan salahku!
+Minggir Sisifus, biar aku yang dorong.
+Achilles punya tumit. Aku punya pergelangan.
+Sangkuriang pun tak bisa bendung ini!
+Malin Kundang: aku dikutuk jadi becek!
+Gajah Mada gagal nyatukan tetesanku!
+Si Pitung kebal peluru, aku kebal target!
+Seribu candi bisa, satu lubang gagal!
+Kancil pasti menertawakanku!
+Gatotkaca bisa terbang, airku juga!
 `),
   perfect: rows(`
-Tanpa cela. Bingkai!
 Tak setetes pun terbuang. Gila.
-Sekali jadi, tanpa drama!
-Bersihnya sampai melanggar hukum.
-Sempurna. Aku takut sama diriku.
 Sepuluh dari sepuluh. Jurinya nangis.
 Lebih bersih dari riwayat pencarianku.
-Presisi bedah.
-Sekali tembak, beres!
-Ada yang rekam tidak?!
-Ini puncakku. Sisanya turunan.
-Sinar laser. Piu!
 Buku pelajarannya? Aku yang tulis.
-Tanpa cipratan. Tanpa suara.
-Hati bersih, bidikan bersih.
-Ini masuk CV-ku.
-Rekor tercepat, catat!
-Lembut. Legit. Lezat.
-Gol kelas dunia!
-Tak lihat pun kena. Ngintip dikit.
-Pipis kualitas museum.
 Klosetnya barusan bilang makasih.
-Legenda hidup, ya ini.
-Berkelas. Cetak di mug.
-Penyelesaian dingin!
-Rapi. Bersih. Aku banget.
-Klosetnya tepuk tangan pelan.
-Tepat di tengah, sangat serius.
-Seperti baru. Tanpa noda.
-Pas sampai ke bingkainya!
 Ubinnya pun kagum.
+Ada yang rekam tidak?!
+Ini masuk CV-ku.
+Tak lihat pun kena. Ngintip dikit.
+Ini puncakku. Sisanya turunan.
+Newton pensiun. Tugasnya selesai!
+Da Vinci taruh kuas. Tanpa revisi!
+Michelangelo 4 tahun. Aku sekali jadi!
+Euclid menangis tegak lurus!
+Mona Lisa akhirnya ngakak!
+Reynolds terharu: laminar sampai habis!
+Archimedes lari telanjang lagi!
+William Tell langsung jual busurnya!
+Mozart tak mau ubah satu not pun!
+Vermeer mau cahaya dan lengkung itu!
+Kepler membuang elipsnya!
+Stradivari pun tak bisa sehalus itu!
+Gatotkaca: setepat anak panah!
+Joko Tingkir mau berguru padaku!
+Roro Jonggrang minta seribu yang begini!
+Raden Saleh ingin melukis ini!
+Affandi mau melukisnya pakai tangan!
+Gauss menjumlah: pas seratus persen!
+Sherlock geledah lantai: nihil!
+Hokusai mau melukis ombakku!
+Gajah Mada akhirnya boleh makan palapa!
+Achilles pun tak temukan titik lemah!
+Pythagoras mau bikin lagu soal ini!
 `),
   barely: rows(`
 Fiuh! Selisih seujung kandung kemih.
-Pas-pasan! Tetap dihitung!
-Tipis. Tipis banget.
 Menang ya menang, sst.
-Jantungku hampir copot.
-Tetes terakhir penyelamat!
-Lolos? Lolos!
-Nilai minimum, drama maksimum.
-Barusan aku tua sepuluh tahun.
-Selisih sehelai rambut! Rambut basah.
 Jangan lihat tangkinya. Jangan.
 Terhitung. Asal, tapi terhitung.
-Menang jelek tetap menang.
-Detak jantung: tak masuk akal.
-Jalan pakai harapan dan uap.
-Hampir, hampir, hampir!
-Lolos kayak tugas mepet tenggat.
-Jurinya mengizinkan.
 Keringatnya lebih banyak dari pipisnya.
+Jurinya mengizinkan.
 Tak ada yang lihat setipis apa.
+Darwin bilang sah: aku selamat!
+Wellington di Waterloo lebih santai!
+Newton menoleh, aku curi kesempatan!
+Caesar lewati sungai, aku lewati bibir!
+Napoleon bakal mundur. Aku lanjut!
+Houdini pun tak pernah semepet ini!
+Pyrrhus paham perasaanku.
+Phileas Fogg waktunya lebih longgar!
+Apollo 13 mendarat lebih santai!
+Columbus sampai dengan modal lebih nekat!
+Odiseus 10 tahun. Aku nyaris!
+Sisifus pun kali ini sampai!
+Hannibal tiba dengan gajah lebih sedikit!
+Bandung Bondowoso pun tak semepet ini!
+Nelson pura-pura tak lihat. Makasih!
+Sangkuriang kejar fajar, aku kejar garis!
 `),
   nearMiss: rows(`
-Dekat banget! Sampai terasa. Ih.
-Satu semprotan lagi padahal!
-Dirampok! Aku dirampok!
-Dekatnya bikin sakit.
 Kurang beberapa tetes. BEBERAPA.
-Sakit. Sakit hati ini.
-Hampir itu tak bisa disiram.
-Garisnya di SITU lho.
 Mau nangis. Dari mata, tentunya.
-Selisih sehelai rambut. Yang halus.
-Hampir legenda. Sekarang ngepel.
-Sial! Sial banget!
-Kurang dikit. Kisah kandung kemihku.
-Begitu dekat, begitu menciprat.
+Hampir itu tak bisa disiram.
 Siapa geser garis finisnya?
-Hitung ulang! Aku minta hitung ulang!
-Lain kali. Pasti lain kali.
 Lebih sakit dari kelingking kena meja.
 Patah hati di toilet.
-Hampir kena, Juara!
-Cukup dekat untuk perih.
+Hampir legenda. Sekarang ngepel.
+Zeno benar: selalu setengah jalan!
+Teleskop Galileo bilang masuk!
+Archimedes juga nyaris bilang Eureka!
+Schubert, sisakan kursi. Tak selesai!
+Newton meniupnya! Terasa anginnya!
+Columbus pasti menyebut ini India!
+Icarus juga sedekat ini!
+Achilles, tumitmu gimana? Sama.
+Hamlet: kena atau nyaris kena?
+Bandung Bondowoso kurang satu candi!
+Sangkuriang kurang sedikit sebelum subuh!
+Sisifus: selamat bergabung!
+Tantalus: sekarang tahu rasanya, kan?
+Atalanta kalah gara-gara satu apel!
+Jari di lukisan Michelangelo juga tak kena!
 `),
   streak: rows(`
-Lagi membara! Eh, membasah.
 Tak bisa meleset!
-Beruntunnya masih hidup!
-Tanganku lagi panas!
-Satu lagi. Terus kirim.
 Hentikan aku. Eh, jangan.
-Bagus terus berturut-turut!
-Tak terkalahkan, tak peduli.
-Menang itu kepribadianku.
 Kloset gemetar dengar namaku.
-Ini sudah jadi dinasti.
-Lagi?! Tukang pamer.
-Tangan panas, kandung kemih tenang.
 Jangan sebut-sebut. JANGAN.
-Kombo! Mana suara kombonya!
-Aku di zona. Zona basah.
-Konsisten, Sayang.
 Kalau terus terjadi, bukan hoki.
-Juara satu kelurahan.
-Jejerkan semuanya!
-Sekali lagi, aku minta patung.
+Lagi?! Tukang pamer.
+Hukum I Newton: aku tak bisa berhenti!
+Alexander nangis: klosetnya habis!
+Mozart encore sekali. Aku lima!
+Caesar minta mahkotanya? Ogah!
+Piramida dibangun untuk prestasi lebih kecil!
+Kepler menyetel jam dari aku!
+Darwin bilang aku masih berevolusi!
+Beethoven cuma sampai sembilan? Pemula!
+Hercules dua belas. Aku baru pemanasan!
+Gajah Mada mau catat ini di sumpahnya!
+Sriwijaya pun tak sejaya ini!
+Komet Halley minta jadwalku!
+Bondowoso baru 999, aku lanjut terus!
+Raja Arthur memanggilku ke Meja Bundar!
+Marco Polo tak pernah seberuntung ini!
 `),
   bank: rows(`
-Pantul dulu baru masuk. Nakal!
-Tembakan akrobat! Lihat tidak?!
-Kayak jagoan biliar!
-Geometri, kamu cantik sekali!
 Umpan matang dari tembok.
-Muter dulu, lalu pulang!
-Raja pantulan!
-Tak langsung. Anggun. Keterlaluan.
-Lewat jalur wisata, tetap sampai.
-Tuing, tuing, plung!
-Biliar itu nama tengahku!
-Sudut itu mestinya tak ada.
+Tembakan akrobat! Lihat tidak?!
 Sudah kubilang! Belum sih.
-Tiga pantulan? Kurang lebih.
-Lempar ke tembok ala bos.
-Gravitasi bilang: ya sudah deh.
-Masuk video kompilasi nih.
+Sudut itu mestinya tak ada.
 Siapa masih nembak lurus?
-Papan pantul! Porselen!
-Pantulan licik. Suka.
 Jalan memutar lebih seru.
+Euclid berdiri memberi hormat ke tembok!
+Descartes tak punya koordinat untuk itu!
+Magellan bakal ambil rute itu!
+Archimedes butuh tuas. Aku butuh tembok!
+Newton: aksi-reaksi. Aku: makasih!
+Pythagoras lupa segitiga yang ini!
+Columbus juga salah arah. Jenius!
+Galileo lihat pantulannya, teriak Italia!
+Escher tak sanggup menggambar itu!
+Kancil pun tak selicik pantulan itu!
+Robin Hood tak pernah pakai tembok!
+Houdini juga keluar lewat jalan memutar!
+Ibnu Battuta juga suka jalan memutar!
+Si Pitung kabur juga lewat tembok!
+Hukum III Newton yang menuntaskan!
 `),
   bossBeaten: rows(`
-Bos kalah. Dia belum tahu.
 Tepat di bawah hidungnya.
-Tulis itu di penilaian kuartal!
-Dia berkedip, dia kalah.
+Bos tak lihat apa-apa.
 Pipis senyap: misi selesai.
 Naikkan jabatanku dong!
-Bos tak lihat apa-apa.
-Mengendap tingkat ninja!
-Itu balasan untuk rapat Senin.
-Manajer tumbang. Harga diri utuh.
-Orang penting terkecoh!
-Sisa hari ini aku libur.
-Dia masih lihat ke arah salah!
-Karyawan teladan, diam-diam.
-Raja terakhir kalah! Hadiahnya mana?
-Absen masuk, pipis, absen pulang.
-Pengawasan: ditembus.
-Kamu lengah, aku basah.
-Ini pantas naik gaji.
 Tanpa saksi. Tanpa notulen.
-Maaf Bos, tapi tidak menyesal.
+Dia masih lihat ke arah salah!
+Sun Tzu menyebutnya pelajaran utama!
+Machiavelli minta tanda tanganku!
+Houdini lebih sering ketahuan dariku!
+Spartacus, Saudaraku, kita berhasil!
+Caesar mestinya jaga punggung juga!
+Sherlock Holmes tak temukan bukti!
+Napoleon tak pernah mengendap begini!
+Senyum Mona Lisa? Dia lihat semua!
+Kuda Troya pun kalah senyap!
+Si Pitung angkat jempol!
+Kancil berguru padaku!
+Gajah Mada memuji siasatku!
+Ken Arok pun tak sesenyap ini!
+Argus bermata seratus, bos bermata dua!
+Ali Baba tak pernah sesunyi ini!
 `),
 }
 
