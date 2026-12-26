@@ -804,6 +804,10 @@ async function newRunSafety(browser) {
   assert.notEqual(await seed(), before)
   assert.equal(await tank(), '100')
   assert.equal((await run()).bottles, 3)
+  // The run just started is remembered: its mark, then what its first stage shows.
+  const seen = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')).seen)
+  const mine = seen.slice(seen.lastIndexOf('#' + (await seed())))
+  assert.ok(mine.length > 1 && /^[rw]\d+$/.test(mine[1]), 'seen ' + seen)
 
   // Pause menu: the same.
   await p.keyboard.press('Escape')
