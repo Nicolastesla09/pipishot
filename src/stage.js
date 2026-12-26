@@ -183,7 +183,8 @@ let controls = []
 const controlEls = document.querySelectorAll('#srBadge, #runBadge, .stat.goal, #ranking, #sound, #hold, #pause, #lang, #zoom, #env-hud > *')
 function measureControls() {
   if (studio) return (controls = [])
-  const o = canvas.getBoundingClientRect()
+  // The field, not the canvas: the canvas is slid up while a result sheet is open.
+  const o = canvas.closest('#field').getBoundingClientRect()
   controls = [...controlEls]
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width && r.height)
@@ -691,7 +692,7 @@ function drawSpeech(m, g, p) {
       drawBubble(b, m, g, g.ask, him.x, Math.min(over, head()[1]), '#fff3c4f7', timer)
     if (g.ask.chirp && bubbles[0]) notes(g, bubbles[0])
     said = { who: 'visitor', text: g.ask.text }
-  } else if (g.talking) {
+  } else if (g.talking && !(quiet && g.ended && !studio)) {
     let [x, y] = head()
     if (tagged && m.w < 400) y = Math.min(y, him.top - 22) // no room beside a name tag: over it
     drawBubble(b, m, g, g.speech, x, y, undefined, 0, 0, g.level.mood === 'horror')
@@ -997,6 +998,17 @@ function drawGhostStream(m) {
 let cachedForecastKey = null,
   cachedForecast = null,
   cachedForecastGame = null
+// Where his head and the feet of the pair stand, in the canvas's CSS pixels: what a result sheet
+// must leave in view.
+let figure = null
+export const figureSpan = () => figure
+// Over a result sheet the card quotes him: no bubble says it a second time.
+let quiet = false
+export function setQuiet(on) {
+  if (quiet === on) return
+  quiet = on
+  if (lastGame && !studio) draw(lastGame)
+}
 export function draw(g) {
   if (!baseX) return
   const moved = !!lastGame?.level.urinal !== !!g.level.urinal
@@ -1102,6 +1114,10 @@ export function draw(g) {
   drawBoss(b, m, g)
   drawActor(m, g, t, p, actorTime)
   mopSparkle(b, m, p, t)
+  if (!studio) {
+    const stand = m.Y(standY(level))
+    figure = { top: stand + ((p.head[1] - 36 * p.headScale) * m.u) / 100, bottom: Math.max(stand, m.Y(lift)) }
+  }
   drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
   // Her rush at the screen covers the room and everyone in it; the toilet goes back in front, and the

@@ -54,7 +54,7 @@ import { quakeState } from './hazards.js'
 import { hauntAt } from './haunt.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
-import { draw, setGhost, worldScale, setZoom, getZoom, setQualityCap, resizedAt } from './stage.js'
+import { draw, setGhost, worldScale, setZoom, getZoom, setQualityCap, resizedAt, figureSpan, setQuiet } from './stage.js'
 import { pickChatter } from './character.js'
 import { langMenu } from './langmenu.js'
 import { preload, sceneNames } from './scenes.js'
@@ -1797,7 +1797,6 @@ function show(mode, keep = false) {
   }
   const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
-  if (mode === 'result') ($('panel').querySelector('.result-scroll') || $('panel')).insertAdjacentHTML('beforeend', '<div class="pause-lang result-lang"></div>')
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
   // The hub looks like the pause menu.
   modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room', 'maker', 'hold'].includes(mode) ? 'met' : mode
@@ -1809,7 +1808,7 @@ function show(mode, keep = false) {
   panelLang = slot && langMenu(slot, (code) => {
     action('lang:' + code)
     return $('panel').querySelector('.pause-lang .lang-btn')
-  }, mode === 'result' ? { align: 'center' } : {})
+  })
   panelLang?.sync(lang)
   const again = focused && [...$('panel').querySelectorAll('[data-action]:not(:disabled)')].find((el) => el.dataset.action === focused)
   const newName = $('nameInput')
@@ -2653,7 +2652,41 @@ function syncModalClasses() {
   const onTitle = !!(accountGate?.open && accountMode === 'title')
   document.body.classList.toggle('on-title', onTitle)
   if (!onTitle) closeTitle()
+  liftStage()
 }
+// On an upright phone a result is a sheet along the bottom: the stage slides up until he and the
+// toilet stand just above it, and what would float over them goes. Only a transform: the canvases,
+// the zoom and the pointer are as they were.
+const sheetScreen = matchMedia('(orientation: portrait) and (max-width: 600px)')
+function liftStage() {
+  const sheet = modal.open && modal.dataset.mode === 'result' && sheetScreen.matches
+  document.body.classList.toggle('sheet-open', sheet)
+  setQuiet(sheet)
+  const span = sheet && figureSpan()
+  let up = 0
+  if (span) {
+    const stars = modal.querySelector('.result-stars')
+    // The top of the sheet, from its own height: its place is not settled while it opens.
+    const edge = innerHeight - modal.offsetHeight
+    up = Math.round(Math.max(0, Math.min(span.bottom - edge + (stars ? 12 : 8), span.top - 6)))
+  }
+  $('stage').style.transform = up ? 'translateY(' + -up + 'px)' : ''
+  // Where his head ends up, for the checks to read.
+  $('stage').dataset.head = span ? Math.round(span.top - up) : ''
+  fadeResult()
+}
+// Rows that do not fit fade out above the buttons rather than end in a hard edge.
+function fadeResult() {
+  const rows = modal.querySelector('.result-scroll')
+  const more = (el) => el.scrollHeight - el.scrollTop - el.clientHeight > 2
+  rows?.classList.toggle('more', more(rows))
+  modal.classList.toggle('more', modal.open && ['pause', 'ranking'].includes(modal.dataset.mode) && more(modal))
+}
+new ResizeObserver(liftStage).observe(modal)
+modal.addEventListener('scroll', fadeResult, true)
+modal.addEventListener('toggle', fadeResult, true)
+// After the stage has measured itself again.
+window.addEventListener('resize', () => setTimeout(liftStage, 120))
 // The stage is painted for the title: its ground stands just above the buttons, whatever they take.
 const sheetSize = AUTH_REQUIRED && new ResizeObserver(() => {
   const deck = document.querySelector('.deck')

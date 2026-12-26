@@ -1,4 +1,25 @@
-# STATE: PipiShot · Save clip films the whole stage, and says how long it is
+# STATE: PipiShot · the result card is a bottom sheet
+
+## Goal
+On a small upright phone the result card filled the screen: nothing of the game left, the language pill cut in half, the guest's button stuck to its text.
+
+## Checklist
+- [x] Upright phones: a sheet along the bottom, as tall as its content; the room above stays sharp. `#stage` (a wrapper of the stage canvases) slides up until he and the toilet stand just above it (`liftStage` in `src/main.js`, `figureSpan` in `src/stage.js`). HUD and controls are hidden meanwhile, and his bubble is not drawn (the card quotes him).
+- [x] One frame for every result (`resultCard` in `src/dialogs.js`): stars half out of the top edge (none for a lost turn), one strip of figures with the goal under Hit, rank as a slim line, the badge with its words under its name, gains as chips, the guest's place in one row, four small buttons in one row. No language pill: it is in the menu and on the title.
+- [x] Short landscape: rows on the left, buttons beside them. Desktop and tablet: the centred card.
+- [x] Replay dialog: the picture gives way so every button is in view. Pause menu and ranking fade at the foot when longer than the screen.
+
+Measured at 360x634: lost with guest row 404 px (64%), won with everything 428 px (68%), no scrolling. New check: `tests/browser.cjs resultSheet` (builds the sign-in variant itself).
+
+## Known limits
+- Not tested on real phones, in Samsung Internet's forced dark mode, or in Safari.
+- A won card with everything at once scrolls (with a fade) at 568x320.
+- "More ways to play", the pause menu and the ranking are lists and still scroll.
+- `?mode=3am` can throw in `floorWater` (non-finite gradient) after a long hard shot; it does so without this change too.
+- Replay dialog: while the camera moves in on the moment, the toilet and the goal tag can leave the picture at the right. That is `film()`'s push, unchanged here.
+- Known before: `lang-browser` campaign at 320x568 (logo over run badge), `custom-browser` at 320x568 (pause over the webcam sign).
+
+# Earlier: PipiShot · Save clip films the whole stage, and says how long it is
 
 ## Goal
 A saved clip showed on phones as under 1 s long, and held only the moment. It must be the whole turn, with what the player heard, and its true length.

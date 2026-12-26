@@ -1,5 +1,5 @@
 // Cards of a private room. `room`: a Room (src/online.js); they only read it.
-import { button, clipRow, closeBtn, nightTable, title } from './dialogs.js'
+import { button, clipRow, closeBtn, nightTable, resultCard, title } from './dialogs.js'
 import { icon } from './icons.js'
 import { rt } from './replay-i18n.js'
 import { tt } from './trial-i18n.js'
@@ -56,11 +56,12 @@ export function roomResult(room, game, lang, { day }) {
   const key = r.void ? 'roomVoid' : r.by > 0 ? 'roomWon' : r.by < 0 ? 'roomLost' : 'duelDraw'
   const nights = [[r.mine, rt(lang, 'yours')], [r.theirs, rt(lang, 'theirs')]].filter(([night]) => night)
   const why = r.void ? '' : !r.mine ? duo(lang, 'roomNoMine') : !r.theirs ? duo(lang, 'roomNoTheirs') : r.by ? '' : duo(lang, 'tieWhy')
-  return '<div class="result silent-card trial-card ' + (r.by < 0 || r.void ? 'lost' : 'won') + '"><div class="result-main">' + title('<span>' + duo(lang, key) + '</span>') +
-    '<p class="trial-name">' + trialName(r.mode || s.mode, lang) + '</p>' + (why ? '<p class="need">' + why + '</p>' : '') + tally(room, lang) + '</div><div class="result-side">' +
+  return resultCard('silent-card trial-card ' + (r.by < 0 || r.void ? 'lost' : 'won'),
+    title('<span>' + duo(lang, key) + '</span>') +
+    '<p class="trial-name">' + trialName(r.mode || s.mode, lang) + '</p>' + (why ? '<p class="need">' + why + '</p>' : '') + tally(room, lang),
     (nights.length ? nightTable(nights.map(([night]) => night), nights.map(([, name]) => name), lang) : '') +
-    '<div class="result-actions">' + them(s, lang) + offline(room, lang) + readyButton(s, lang, duo(lang, 'rematch')) +
-    (s.next !== s.mode ? '<p class="rules">' + duo(lang, 'roomNext', { name: trialName(s.next, lang) }) + '</p>' : '') + (s.left ? '' : picker(s, lang, day)) + (game.ended ? clipRow(game, lang) : '') +
+    (s.next !== s.mode ? '<p class="rules">' + duo(lang, 'roomNext', { name: trialName(s.next, lang) }) + '</p>' : '') + (s.left ? '' : picker(s, lang, day)),
+    them(s, lang) + offline(room, lang) + readyButton(s, lang, duo(lang, 'rematch')) + (game.ended ? clipRow(game, lang) : '') +
     '<div class="secondary">' + button('room-leave', icon('flag') + '<span>' + duo(lang, 'roomLeave') + '</span>') +
-    button('modes', icon('menu') + '<span>' + tt(lang, 'allModes') + '</span>') + '</div><p class="share-toast" role="status"></p></div></div></div>'
+    button('modes', icon('menu') + '<span>' + tt(lang, 'allModes') + '</span>') + '</div><p class="share-toast" role="status"></p>')
 }

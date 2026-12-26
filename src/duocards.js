@@ -1,5 +1,5 @@
 // Cards for playing against somebody else. They only show what they are given.
-import { button, clipRow, closeBtn, nightTable, title } from './dialogs.js'
+import { button, clipRow, closeBtn, nightTable, resultCard, title } from './dialogs.js'
 import { icon } from './icons.js'
 import { tt } from './trial-i18n.js'
 import { duo } from './duo-i18n.js'
@@ -40,12 +40,12 @@ export function handCard(p, lang, { rule, ghost }) {
 export function passResult(p, game, lang) {
   if (!bothDone(p)) return ''
   const w = verdictOf(p)
-  return '<div class="result silent-card trial-card won"><div class="result-main">' +
+  return resultCard('silent-card trial-card won',
     title('<span>' + (w < 0 ? duo(lang, 'duelDraw') : duo(lang, 'duelWon', { name: player(lang, w) })) + '</span>') +
-    '<p class="trial-name">' + trialName(p.code, lang) + '</p>' + (w < 0 ? '<p class="need">' + duo(lang, 'tieWhy') + '</p>' : '') + tally(p, lang) +
-    '</div><div class="result-side">' + nightTable(nightsOf(p), [player(lang, 0), player(lang, 1)], lang) +
-    '<div class="result-actions">' + lead('pass-swap', 'again', duo(lang, 'rematch')) +
+    '<p class="trial-name">' + trialName(p.code, lang) + '</p>' + (w < 0 ? '<p class="need">' + duo(lang, 'tieWhy') + '</p>' : '') + tally(p, lang),
+    nightTable(nightsOf(p), [player(lang, 0), player(lang, 1)], lang),
+    lead('pass-swap', 'again', duo(lang, 'rematch')) +
     '<p class="rules">' + duo(lang, 'swapNote', { name: player(lang, 1 - p.first) }) + '</p>' + clipRow(game, lang) +
     '<div class="secondary">' + button('pass', icon('target') + '<span>' + duo(lang, 'pickOther') + '</span>') +
-    button('modes', icon('menu') + '<span>' + tt(lang, 'allModes') + '</span>') + '</div><p class="share-toast" role="status"></p></div></div></div>'
+    button('modes', icon('menu') + '<span>' + tt(lang, 'allModes') + '</span>') + '</div><p class="share-toast" role="status"></p>')
 }

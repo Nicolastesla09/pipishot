@@ -201,8 +201,9 @@ function srResult(sr, lang) {
       '" role="status"><span class="burst" aria-hidden="true">' +
       sparks +
       '</span>' +
-      t(lang, dir === 'promoted' ? 'srPromoted' : 'srDemoted', { label: after.label }) +
-      '</p>'
+      // One word to see, beside the rank it names; the whole sentence to hear.
+      '<span class="said">' + t(lang, dir === 'promoted' ? 'srPromoted' : 'srDemoted', { label: after.label }) + '</span>' +
+      '<span aria-hidden="true">' + t(lang, dir === 'promoted' ? 'srUp' : 'srDown') + '</span></p>'
     : ''
   return (
     '<div class="sr-result ' +
@@ -339,25 +340,21 @@ function silentResult(game, lang, dare) {
   const won = outcome === 'win'
   const key = 'silent' + outcome[0].toUpperCase() + outcome.slice(1)
   const tile = (label, value) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>'
-  return (
-    '<div class="result silent-card ' + (won ? 'won' : 'lost') + '"><div class="result-main">' +
+  return resultCard('silent-card ' + (won ? 'won' : 'lost'),
     title('<span>' + t(lang, key + 'Title') + '</span>') +
-    '<p class="quote">' + t(lang, key + 'Why', { acc: game.accuracy, goal: game.level.goals[0] }) + '</p>' + badgeRow(game, lang) +
-    '</div><div class="result-side">' +
+    '<p class="quote">' + t(lang, key + 'Why', { acc: game.accuracy, goal: game.level.goals[0] }) + '</p>',
     (dare
       ? versus(dare.mine, dare.theirs, lang)
       : '<dl class="result-tiles">' +
         tile(t(lang, 'colHit'), game.accuracy + '%') +
         tile(t(lang, 'silentPeak'), Math.round(peak)) +
         tile(t(lang, 'silentPoints'), formatNumber(Math.round(points), lang)) +
-        '</dl>') +
-    '<div class="result-actions">' +
+        '</dl>') + badgeRow(game, lang),
     button('retry', icon('again') + '<span class="lbl">' + t(lang, 'silentRetry') + '</span>', 'big') +
     clipRow(game, lang) +
     '<div class="secondary">' + button('challenge', icon('ghost') + '<span>' + rt(lang, dare ? 'challengeBack' : 'challenge') + '</span>') +
     button('leave-silent', icon('flag') + '<span>' + t(lang, 'silentLeave') + '</span>') +
-    '</div></div></div></div>'
-  )
+    '</div>')
 }
 
 // The pause button's card: stop for a moment, without the whole menu. `note`: what a live room must know.
@@ -746,31 +743,36 @@ export function ranking(data, canSave, lang = 'en', world, view = {}) {
   )
 }
 
+// Every result card: the stars sit on its top edge (none at all for none), the rows scroll if they must,
+// and the buttons never lie over a row.
+export const resultCard = (kind, main, side, actions, stars = 0) =>
+  '<div class="result ' + kind + '">' +
+  (stars ? '<div class="stars result-stars" role="img" aria-label="' + stars + '">' + starsRow(stars) + '</div>' : '') +
+  '<div class="result-scroll"><div class="result-main">' + main + '</div><div class="result-side">' + side + '</div></div>' +
+  '<div class="result-actions">' + actions + '</div></div>'
+
 // The card of a Starter step: practice points and one button, nothing that belongs to a run.
 function starterResult(game, data, lang) {
   const won = game.rating > 0,
     done = data.starter >= STARTER_STAGES,
     n = game.starter + 1
   const quote = game.endQuote ? '<p class="quote">“' + game.endQuote + '”</p>' : ''
-  const detail = won
-    ? '<p><strong>' + t(lang, 'starterPoints', { n: formatNumber(game.score?.points || 0, lang) }) + '</strong></p>'
-    : '<small class="need">' + (game.timeUp ? t(lang, 'timeUpNote') + ' · ' : '') +
-      t(lang, 'needGoal', { goal: game.level.goals[0] }) + '</small>'
+  const points = won
+    ? '<div class="score-hero"><p><strong>' + t(lang, 'starterPoints', { n: formatNumber(game.score?.points || 0, lang) }) + '</strong></p></div>'
+    : ''
+  const need = won
+    ? ''
+    : '<small class="need">' + (game.timeUp ? '<span>' + t(lang, 'timeUpNote') + '</span>' : '') +
+      '<span>' + t(lang, 'needGoal', { goal: game.level.goals[0] }) + '</span></small>'
   const label = done ? 'starterReal' : won ? 'starterNext' : 'starterAgain'
-  return (
-    '<div class="result starter ' + (won ? 'won' : 'lost') + '"><div class="result-main">' +
-    '<div class="stars" role="img" aria-label="' + game.rating + '">' + starsRow(game.rating) + '</div>' +
-    title('<span>' + (won ? t(lang, 'starterDoneTitle', { n }) : t(lang, 'starterMissed')) + '</span>') +
-    quote +
-    '</div><div class="result-side">' +
-    '<div class="score-hero">' + detail + '</div>' +
-    '<dl class="result-tiles"><div><dt>' + t(lang, 'colHit') + '</dt><dd>' + game.accuracy + '%</dd></div></dl>' +
-    (won ? '' : '<p class="carried">' + t(lang, 'starterSafe') + '</p>') +
-    '<div class="result-actions">' +
+  return resultCard('starter ' + (won ? 'won' : 'lost'),
+    title('<span>' + (won ? t(lang, 'starterDoneTitle', { n }) : t(lang, 'starterMissed')) + '</span>') + quote,
+    '<div class="starter-strip">' + points +
+    '<dl class="result-tiles"><div><dt>' + t(lang, 'colHit') + '</dt><dd>' + game.accuracy + '%' + need + '</dd></div></dl></div>' +
+    (won ? '' : '<p class="carried">' + t(lang, 'starterSafe') + '</p>'),
     button(won || done ? 'next' : 'retry', icon(won || done ? 'play' : 'again') + '<span class="lbl">' + t(lang, label) + '</span>', 'big') +
-    clipRow(game, lang) +
-    '</div></div></div>'
-  )
+    clipRow(game, lang),
+    game.rating)
 }
 export function results(game, data, lang = game.lang || 'en', view = {}) {
   if (game.silent) return silentResult(game, lang, view.dare)
@@ -801,6 +803,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
   const giftBanner =
     won && score?.gift
       ? '<p class="gift-banner">' +
+        icon(giftDrink ? 'bottle' : 'support') +
         (giftDrink
           ? t(lang, 'bonusDrink', { name: giftDrink.name }) + ' · ' + giftDrink.effect
           : t(lang, 'bonusSupport')) +
@@ -819,27 +822,31 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
       '</small><p><strong>' +
       count(data.run?.score || 0) +
       '</strong></p></div>'
+  // What it took, in small under what was hit.
   const need = won
     ? ''
-    : '<p class="need">' + (game.timeUp ? t(lang, 'timeUpNote') + ' · ' : '') + t(lang, 'needGoal', { goal: game.level.goals[0] }) + '</p>'
+    : '<small class="need">' + (game.timeUp ? '<span>' + t(lang, 'timeUpNote') + '</span>' : '') +
+      '<span>' + t(lang, 'needGoal', { goal: game.level.goals[0] }) + '</span></small>'
   const tiles =
     '<dl class="result-tiles">' +
     (won
       ? tile(t(lang, 'totalRunPts'), formatNumber(score.runScore, lang)) + tile(t(lang, 'streak'), '×' + score.streak)
       : tile(t(lang, 'bestScore'), formatNumber(data.bestScore || 0, lang)) + tile(t(lang, 'streak'), '×' + (data.run?.streak || 0))) +
-    tile(t(lang, 'colHit'), game.accuracy + '%') +
+    tile(t(lang, 'colHit'), game.accuracy + '%' + need) +
     '</dl>'
   const real = won && score?.reality
   const realityNote = real
     ? '<p class="reality-note"><b>' + t(lang, game.level.boss ? 'bossProTitle' : 'realityCheck') + ' \u00d7' + real.bonus + '</b> ' +
-      t(lang, real.newTitle ? 'realityTitleNew' : 'realityClears', {
-        n: real.clears,
-        title: real.title ? t(lang, 'realityTitle' + real.title) : '',
-      }) +
-      (real.title && !real.newTitle ? ' \u00b7 ' + t(lang, 'realityTitle' + real.title) : '') +
+      // One thing about it: the title if there is one, else the count.
+      (real.title && !real.newTitle
+        ? '· ' + t(lang, 'realityTitle' + real.title)
+        : t(lang, real.newTitle ? 'realityTitleNew' : 'realityClears', {
+          n: real.clears,
+          title: real.title ? t(lang, 'realityTitle' + real.title) : '',
+        })) +
       '</p>'
     : ''
-  const banners = realityNote + evoBanner + giftBanner + bankStat
+  const chips = realityNote + evoBanner + giftBanner + bankStat
   const carried = won
     ? '<p class="carried">' + t(lang, 'carryItems', { drinks: score.bottles, supports: score.supports }) + '</p>'
     : ''
@@ -849,9 +856,9 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
         rank: formatNumber(view.guestOffer.rank, lang),
         total: formatNumber(view.guestOffer.total, lang),
       }) +
-      '</p>' +
-      button('sign-in-claim', t(lang, 'signInToClaim', { rank: formatNumber(view.guestOffer.rank, lang) }), 'claim-btn') +
-      '</div>'
+      '</p><button class="stepped claim-btn" data-action="sign-in-claim" aria-label="' +
+      t(lang, 'signInToClaim', { rank: formatNumber(view.guestOffer.rank, lang) }) +
+      '">' + t(lang, 'signInShort') + '</button></div>'
     : ''
   const secondary = (...buttons) => '<div class="secondary">' + buttons.join('') + '</div>'
   const rankBtn = button('ranking', icon('trophy') + '<span>' + t(lang, 'ranking') + '</span>')
@@ -864,27 +871,13 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     : canRevive(data, game)
       ? primary('revive', 'again', t(lang, 'reviveBtn') + '<small>' + icon('bottle') + t(lang, 'reviveCost') + '</small>', ' revive') + secondary(rankBtn, newBtn)
       : primary('newrun', 'flag', t(lang, 'newRun')) + secondary(rankBtn)
-  return (
-    '<div class="result ' + (won ? 'won' : 'lost') + '"><div class="result-scroll"><div class="result-main">' +
-    '<div class="stars" role="img" aria-label="' +
-    game.rating +
-    '">' +
-    starsRow(game.rating) +
-    '</div>' +
-    title('<span>' + summary + '</span>') +
-    quote +
-    badgeRow(game, lang) +
-    '</div><div class="result-side">' +
+  return resultCard(won ? 'won' : 'lost',
+    title('<span>' + summary + '</span>') + quote,
     '<div class="result-score">' + heroScore + tiles + '</div>' +
-    need +
     srResult(game.sr, lang) +
-    (banners ? '<div class="result-banners">' + banners + '</div>' : '') +
-    carried +
-    guestBanner +
-    '</div></div>' +
-    '<div class="result-actions">' +
-    actions +
-    clipRow(game, lang) +
-    '</div></div>'
-  )
+    badgeRow(game, lang) +
+    (chips || carried ? '<div class="result-chips">' + chips + carried + '</div>' : '') +
+    guestBanner,
+    actions + clipRow(game, lang),
+    game.rating)
 }

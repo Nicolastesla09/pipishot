@@ -832,8 +832,12 @@ async function newRunSafety(browser) {
   let held = false
   for (const [angle, power, firing] of plan) {
     if ((await mode()) === 'result') break
-    await p.locator('#angle').fill(String(angle))
-    await p.locator('#power').fill(String(power))
+    // Set in the page: the card can open between two of these, and it hides the sliders.
+    await p.evaluate((values) => values.forEach(([id, value]) => {
+      const el = document.getElementById(id)
+      el.value = value
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }), [['angle', angle], ['power', power]])
     if (firing !== held) await p.keyboard[firing ? 'down' : 'up']('Space')
     held = firing
     await p.clock.runFor(100)
@@ -1491,7 +1495,8 @@ async function reviveAndTimer(browser) {
   assert.equal(await clock.innerText(), paused)
   await page.locator('[data-action=resume]').first().tap()
   await page.locator('[data-action=revive]').waitFor({ timeout: 32000 })
-  assert.match(await clock.innerText(), /0\.0s/)
+  // The read-outs are out of sight behind the result sheet.
+  assert.match(await clock.textContent(), /0\.0s/)
   assert.equal(await page.getAttribute('#tank', 'aria-valuenow'), '100')
   await page.close()
   console.log('Touch scrub, reload, held key, pause and boss timeout OK')
@@ -2360,13 +2365,97 @@ async function aimSupport(browser) {
   await p.close()
   console.log('Aim support locks on and the game keeps running OK')
 }
+// A result on an upright phone is a sheet along the bottom: every control whole, the rows without
+// scrolling, the stage above it with his head in view. A guest's place is offered only by the sign-in
+// build, so that one is made here and served in place of the page.
+async function resultSheet(browser) {
+  const dir = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'pipi-auth-'))
+  require('node:child_process').execFileSync(process.execPath, ['build.js'], {
+    env: { ...process.env, AUTH_REQUIRED: 'true', OUT_DIR: dir }, stdio: 'ignore',
+  })
+  const page = fs.readFileSync(dir + '/index.html')
+  const { Game } = await import('../src/game.js')
+  const { results } = await import('../src/dialogs.js')
+  // A won card with everything a turn can bring at once.
+  const won = (lang) => {
+    const g = new Game(3, false, 'smart', { bottles: 3, supports: 3 })
+    Object.assign(g, { ended: true, hits: 150, lang, parcels: 1, moment: { kind: 'clean' }, endQuote: 'I could cry. Out of my eyes, even.',
+      sr: { before: 1190, after: 1215, delta: 25 },
+      score: { points: 1240, time: 8.4, runScore: 12345, streak: 5, bottles: 3, supports: 2, bankBonus: 320, maxBounces: 2,
+        gift: { type: 'drink', bottle: 'xl' }, reality: { bonus: 2, clears: 4, newTitle: false, title: 1 } } })
+    g.feats.slips = 1
+    return results(g, { run: {}, bestScore: 1 }, lang)
+  }
+  const check = (p, label, most) => p.evaluate(([label, most]) => {
+    const sheet = document.querySelector('dialog'), box = sheet.getBoundingClientRect(), rows = sheet.querySelector('.result-scroll')
+    const faults = []
+    const say = (ok, what) => ok || faults.push(label + ': ' + what)
+    say(Math.abs(box.bottom - innerHeight) < 1 && box.left === 0 && box.width === innerWidth, 'not a sheet ' + JSON.stringify(box))
+    say(box.height <= most * innerHeight, 'sheet ' + Math.round(box.height) + ' of ' + innerHeight)
+    say(rows.scrollHeight <= rows.clientHeight + 1, 'rows scroll')
+    for (const el of sheet.querySelectorAll('button')) {
+      const r = el.getBoundingClientRect(), name = el.dataset.action
+      say(r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, name + ' off the screen')
+      say(el.scrollWidth <= el.clientWidth + 1, name + ' label cut')
+      say(r.height >= 40, name + ' is ' + r.height + ' high')
+      for (const [x, y] of [[0.5, 0.5], [0.5, 0.1], [0.5, 0.9], [0.06, 0.5], [0.94, 0.5]])
+        say(el.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)), name + ' covered at ' + [x, y])
+    }
+    const stars = sheet.querySelector('.result-stars')
+    const edge = (stars || sheet).getBoundingClientRect().top
+    const head = Number(document.querySelector('#stage').dataset.head)
+    say(document.elementFromPoint(innerWidth / 2, edge / 2).closest('dialog') === sheet, 'backdrop')
+    say(getComputedStyle(document.querySelector('header')).visibility === 'hidden', 'HUD shows')
+    say(head >= 0 && head < edge - 30, 'head ' + head + ' against the sheet at ' + edge)
+    return faults
+  }, [label, most])
+  for (const [width, height, lang] of [[360, 634, 'en'], [390, 740, 'ja'], [320, 568, 'es']]) {
+    const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'application/javascript',
+      body: 'window.google={accounts:{id:{initialize(){},renderButton(){},disableAutoSelect(){}}}}' }))
+    await p.route(url, (r) => r.fulfill({ contentType: 'text/html', body: page }))
+    await p.route('**/api/**', (r) => r.fulfill({ json: r.request().url().includes('/auth/') ? { account: null }
+      : { rank: 0, total: 4, myScore: 0, projectedRank: r.request().url().includes('candidate=') ? 3 : null, top: [] } }))
+    await p.addInitScript((value) => localStorage.getItem('pipi-duck-1') || localStorage.setItem('pipi-duck-1', value),
+      JSON.stringify({ seed: 145, starter: 3, sound: false, lang, bestScore: 4584, run: { orderVersion: 2, day: DAY, score: 2216, streak: 2, bottles: 0 } }))
+    await p.clock.install()
+    await p.goto(url)
+    await p.locator('[data-auth=play]').click()
+    await p.clock.runFor(600)
+    await p.locator('#power').press('Home')
+    await p.keyboard.down('Space')
+    for (let i = 0; i < 300 && !(await p.locator('dialog[data-mode=result][open]').count()); i++) await p.clock.runFor(100)
+    await p.keyboard.up('Space')
+    await p.locator('.guest-claim-banner').waitFor()
+    const size = width + 'x' + height
+    const settle = async () => {
+      await p.clock.runFor(900)
+      await p.waitForTimeout(400)
+    }
+    await settle()
+    // The narrowest phone has less to spare.
+    assert.deepEqual(await check(p, 'lost ' + size, width < 360 ? 0.72 : 0.645), [])
+    await capture(p, 'sheet_lost_' + size)
+    await p.evaluate((html) => (document.querySelector('#panel').innerHTML = html), won(lang))
+    await settle()
+    assert.deepEqual(await check(p, 'won ' + size, width < 360 ? 0.8 : 0.685), [])
+    await capture(p, 'sheet_won_' + size)
+    await p.evaluate(() => document.querySelector('dialog').close())
+    await p.clock.runFor(100)
+    assert.equal(await p.locator('#stage').evaluate((el) => el.style.transform), '', 'the stage goes back')
+    await p.close()
+  }
+  fs.rmSync(dir, { recursive: true, force: true })
+  console.log('Result sheet: whole controls, height, stage and head above it, at three phone sizes OK')
+}
 
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync),
   })
   try {
-    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter, pauseButton }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter, pauseButton, resultSheet }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

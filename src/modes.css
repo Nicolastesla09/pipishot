@@ -224,35 +224,37 @@ body.open-bar .hints {
   min-height: 44px;
   padding: 0 14px;
 }
-/* One funny title for a turn. */
+/* One funny title for a turn: a slim line. */
 dialog .badge-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 9px;
-  max-width: 100%;
-  margin: 8px auto 0;
-  padding: 4px 14px 4px 7px;
-  border-radius: 99px;
-  border: 1.5px solid #ffd45c;
-  background: #0a1d24;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.25;
   text-align: left;
-  line-height: 1.2;
 }
 .badge-row svg {
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 24px;
+  height: 24px;
+}
+.badge-row span {
+  min-width: 0;
 }
 .badge-row b {
   display: block;
   color: #ffd45c;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 900;
 }
 .badge-row small {
   display: block;
+  /* Two even lines where one will not do: never a word left on its own. */
+  text-wrap: balance;
   color: #cfe3e8;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
 }
 .menu-3am.menu-modes {
@@ -412,10 +414,6 @@ body.trial dialog[data-screen='pause'] .menu-head h2 {
   body.trial dialog[data-screen='pause'] .menu-head h2 {
     font-size: 21px;
   }
-  /* More buttons than a campaign card: they scroll with it instead of covering the numbers. */
-  dialog[data-mode='result'] .trial-card .result-actions {
-    position: static;
-  }
 }
 dialog[data-mode='result'] .trial-card p.trial-name {
   margin: 0;
@@ -428,9 +426,6 @@ dialog[data-mode='result'] .trial-card p.day-row {
   margin: 6px 0 0;
   font-size: 13px;
   font-weight: 700;
-}
-.trial-card .result-actions .secondary {
-  margin-top: 10px;
 }
 .trial-card .share-toast {
   min-height: 18px;

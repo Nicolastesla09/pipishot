@@ -29,7 +29,7 @@ const inPlay = async (p, code) => {
   await p.locator('dialog').waitFor({ state: 'hidden' })
 }
 
-test('the language changes in the middle of a turn and on its result, and the turn goes on', async () => {
+test('the language changes in the middle of a turn and between turns, and the turn goes on', async () => {
   const p = await open('?play=t-bell', { save: career, down: true })
   await aim(p, 92, 40)
   await p.keyboard.down('Space')
@@ -53,15 +53,20 @@ test('the language changes in the middle of a turn and on its result, and the tu
   await p.waitForFunction(() => !document.querySelector('dialog.settling'))
   const said = async () => (await p.locator('#panel').innerText()).replace(/\s+/g, ' ')
   assert.match(await said(), new RegExp(rt('pt', 'b_selfService')))
-  const numbers = async () => (await said()).match(/\d+%/g)
-  const seen = await numbers()
-  for (const code of ['ja', 'pt', 'id', 'en', 'es']) {
-    await choose(p, '.result-lang', code)
+  // The card has no picker of its own: the next turn's language is chosen in the menu.
+  assert.equal(await p.locator('#panel .lang-btn').count(), 0)
+  for (const code of ['ja', 'es']) {
+    await press(p, 'retry')
+    await p.locator('dialog').waitFor({ state: 'hidden' })
+    await inPlay(p, code)
+    await aim(p, 92, 40)
+    await p.keyboard.down('Space')
+    await result(p)
+    await p.keyboard.up('Space')
+    await p.waitForFunction(() => !document.querySelector('dialog.settling'))
     const text = await said()
-    assert.match(text, new RegExp(rt(code, 'b_selfService')))
     assert.ok(text.toLowerCase().includes(tt(code, 'tryAgain').toLowerCase()), code)
     assert.ok(pack.SPEECH[code].lose.concat(pack.SPEECH[code].nearMiss).some((line) => text.includes(line)), code + ': his last words too')
-    assert.deepEqual(await numbers(), seen, code)
     assert.deepEqual(await spill(p), [], code)
     await shot(p, 'result-' + code)
   }

@@ -522,11 +522,6 @@ dialog .lang-list {
   right: 0;
   transform-origin: top right;
 }
-[data-align='center'] .lang-list {
-  left: 50%;
-  translate: -50%;
-  transform-origin: top center;
-}
 [data-side='up'] .lang-list {
   top: auto;
   bottom: calc(100% + 6px);
@@ -1890,9 +1885,6 @@ dialog .big.guest-cta {
   white-space: normal;
   line-height: 1.15;
 }
-dialog[data-mode='result'] .big.revive {
-  font-size: 19px;
-}
 dialog .big svg {
   width: 1.1em;
   height: 1.1em;
@@ -2204,215 +2196,11 @@ dialog .howto p {
   font-size: 13px;
   line-height: 1.5;
 }
-
-/* Results */
-dialog[data-mode='result'] #panel {
-  padding: 14px 16px 0;
-}
-.result-main,
-.result-side {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-.result-side {
-  margin-top: 10px;
-}
-.result .stars {
-  position: relative;
-  isolation: isolate;
-  align-items: flex-end;
-  gap: 4px;
-  height: 78px;
-}
-/* A single burst of light behind earned stars: the one flourish on the card. */
-.result.won .stars::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 50%;
-  width: 250px;
-  height: 250px;
-  margin: -125px;
-  border-radius: 50%;
-  background: repeating-conic-gradient(#ffd45c2e 0 10deg, transparent 10deg 30deg);
-  -webkit-mask: radial-gradient(closest-side, #000 20%, transparent);
-  mask: radial-gradient(closest-side, #000 20%, transparent);
-  pointer-events: none;
-}
-dialog[data-mode='result'] .stars svg {
-  width: 64px;
-  height: 64px;
-  fill: #0a232c;
-  stroke: #5b929b;
-  stroke-width: 1.4;
-  transform: rotate(-12deg);
-}
-dialog[data-mode='result'] .stars svg:nth-child(2) {
-  width: 78px;
-  height: 78px;
-  transform: none;
-}
-dialog[data-mode='result'] .stars svg:nth-child(3) {
-  transform: rotate(12deg);
-}
-dialog[data-mode='result'] .stars svg.lit {
-  fill: #ffc52e;
-  stroke: #fff0ae;
-  filter: drop-shadow(0 4px 0 #9a5a00) drop-shadow(0 0 10px #ffbc2066);
-}
-dialog[data-mode='result'] h2 {
-  margin: 4px 0 0;
-  font-size: 34px;
-  line-height: 1.1;
-}
 dialog[data-mode='result'] .won h2 span {
   color: #ffdf6e;
 }
 dialog[data-mode='result'] .lost h2 span {
   color: #ff8d99;
-}
-dialog[data-mode='result'] p {
-  margin: 0;
-}
-dialog[data-mode='result'] .quote {
-  font-size: 13px;
-  font-style: italic;
-  line-height: 1.4;
-  color: #bfdde1;
-}
-.score-hero {
-  padding: 8px 12px 9px;
-  border-radius: 16px;
-  background: #06161d;
-  box-shadow:
-    inset 0 2px 7px rgba(0, 0, 0, 0.55),
-    0 1px 0 rgba(255, 255, 255, 0.1);
-}
-.score-hero > small {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  color: #8fc3ca;
-}
-.score-hero > small.need {
-  color: #ffc2c8;
-}
-dialog[data-mode='result'] .score-hero p {
-  font-size: 15px;
-  line-height: 1.15;
-}
-dialog[data-mode='result'] .score-hero p strong {
-  font-size: 36px;
-  font-weight: 900;
-  color: #ffd45c;
-  font-variant-numeric: tabular-nums;
-}
-.result-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-.result-tiles > div {
-  padding: 7px 4px;
-  border-radius: 13px;
-  background: linear-gradient(180deg, #1f5460, #15404b);
-  border: 1px solid #ffffff1f;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-.result-tiles dt {
-  font-size: 11px;
-  font-weight: 700;
-  color: #a9d6dc;
-}
-.result-tiles dd {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-.result .sr-result {
-  margin: 0;
-}
-.result-banners {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-dialog[data-mode='result'] .result-banners p {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-dialog[data-mode='result'] .carried {
-  font-size: 12px;
-  color: #9fc3c9;
-}
-.result .guest-claim-banner {
-  margin: 0;
-}
-/* The next step stays reachable even when the card has to scroll. */
-.result-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  margin: 0 -16px;
-  padding: 8px 16px 18px;
-  background: linear-gradient(180deg, transparent, #0a1f28 20px);
-  /* A double tap must not leave a button's label highlighted. */
-  -webkit-user-select: none;
-  user-select: none;
-}
-/* Clear of the big button's 5px shadow, so a tap meant for it does not land below. */
-.result-actions .secondary {
-  margin-top: 20px;
-  gap: 10px;
-}
-.result-actions .secondary button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 46px;
-  padding: 6px 8px;
-  border-radius: 14px;
-  font-size: 13.5px;
-  font-weight: 900;
-  line-height: 1.2;
-}
-.result-actions .secondary svg {
-  width: 18px;
-  height: 18px;
-  color: #a8ecf5;
-}
-@media (prefers-reduced-motion: no-preference) {
-  dialog[data-mode='result'] .stars svg {
-    animation: star-pop 0.45s 0.15s cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
-  }
-  dialog[data-mode='result'] .stars svg:nth-child(2) {
-    animation-delay: 0.38s;
-  }
-  dialog[data-mode='result'] .stars svg:nth-child(3) {
-    animation-delay: 0.61s;
-  }
-  dialog[data-mode='result'] .lost .stars svg {
-    animation: none;
-  }
-}
-/* Buttons of a card that just opened ignore taps (see settleResult in main.js). */
-dialog.settling .result-actions {
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  dialog.settling .result-actions > * {
-    animation: actions-in 0.45s ease-out;
-  }
 }
 @keyframes actions-in {
   from {
@@ -2440,27 +2228,6 @@ dialog.settling .result-actions {
   }
   .menu-head {
     grid-column: 1 / -1;
-  }
-}
-@media (min-width: 560px) and (orientation: landscape) {
-  dialog[data-mode='result'] {
-    width: min(94vw, 720px);
-  }
-  .result {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 18px;
-    align-items: center;
-  }
-  .result-main {
-    padding-bottom: 14px;
-  }
-  .result-side {
-    margin-top: 0;
-  }
-  .result-actions {
-    margin: 0;
-    padding: 4px 0 16px;
   }
 }
 
@@ -2500,48 +2267,9 @@ dialog.settling .result-actions {
     width: 22px;
     height: 22px;
   }
-  dialog[data-mode='result'] #panel {
-    padding: 8px 14px 0;
-  }
-  .result-main,
-  .result-side {
-    gap: 6px;
-  }
-  .result-main {
-    padding-bottom: 8px;
-  }
-  .result .stars {
-    height: 56px;
-  }
-  dialog[data-mode='result'] .stars svg {
-    width: 46px;
-    height: 46px;
-  }
-  dialog[data-mode='result'] .stars svg:nth-child(2) {
-    width: 56px;
-    height: 56px;
-  }
-  dialog[data-mode='result'] h2 {
-    font-size: 25px;
-  }
-  .score-hero {
-    padding-block: 4px;
-  }
-  dialog[data-mode='result'] .score-hero p strong {
-    font-size: 27px;
-  }
-  .result-tiles > div {
-    padding-block: 3px;
-  }
   dialog[data-mode='result'] .big {
     min-height: 46px;
     font-size: 17px;
-  }
-  .result-actions {
-    padding-bottom: 10px;
-  }
-  .result-actions .secondary button {
-    min-height: 38px;
   }
 }
 
@@ -2576,48 +2304,9 @@ dialog.settling .result-actions {
   .opt {
     font-size: 9.5px;
   }
-  dialog[data-mode='result'] #panel {
-    padding-inline: 11px;
-  }
-  .result-actions {
-    margin: 0 -11px;
-    padding-inline: 11px;
-  }
   dialog[data-mode='result'] .big {
     min-height: 52px;
     font-size: 17px;
-  }
-  .result-main,
-  .result-side {
-    gap: 7px;
-  }
-  .result-side {
-    margin-top: 7px;
-  }
-  .result .stars {
-    height: 56px;
-  }
-  dialog[data-mode='result'] .stars svg {
-    width: 44px;
-    height: 44px;
-  }
-  dialog[data-mode='result'] .stars svg:nth-child(2) {
-    width: 56px;
-    height: 56px;
-  }
-  dialog[data-mode='result'] h2 {
-    font-size: 27px;
-  }
-  dialog[data-mode='result'] .score-hero p strong {
-    font-size: 28px;
-  }
-  .score-hero {
-    padding-block: 5px;
-  }
-  .result-actions .secondary button {
-    min-height: 42px;
-    gap: 5px;
-    font-size: 12px;
   }
 }
 
@@ -4504,31 +4193,6 @@ dialog .big.guest-cta {
   min-height: 46px;
   font-size: 15px;
 }
-.guest-claim-banner {
-  margin: 12px 0 0;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #161d26;
-  border: 1px solid rgba(217, 180, 74, 0.44);
-}
-.guest-claim-banner p {
-  margin: 0 0 10px;
-  font-size: 13.5px;
-  line-height: 1.4;
-  color: #ede6cf;
-}
-.claim-btn {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 900;
-  color: #14120c;
-  background: linear-gradient(180deg, #e5c35c, #cca030);
-  border: 1px solid #efd583;
-  box-shadow: 0 2px 0 #8a6918;
-}
 .menu-signin {
   width: 100%;
   min-height: 44px;
@@ -4935,14 +4599,22 @@ body.studio #gloom,
 body.studio #moodshade {
   visibility: hidden;
 }
-.result-actions .clips {
-  margin-top: 10px;
-}
 .replay {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+/* The picture gives way, so that every button is in view without scrolling. */
+dialog[data-mode='replay'] {
+  max-height: calc(100dvh - 16px);
+}
+dialog[data-mode='replay'] #panel {
+  padding: 10px 14px 12px;
+}
+dialog[data-mode='replay'] .big {
+  min-height: 54px;
+  margin-top: 0;
 }
 .replay .menu-head {
   width: 100%;
@@ -4964,8 +4636,8 @@ body.studio #moodshade {
 }
 #clip {
   display: block;
-  height: min(56vh, 620px);
-  height: min(56dvh, 620px);
+  height: min(56vh, calc(100vh - 290px), 620px);
+  height: min(56dvh, calc(100dvh - 290px), 620px);
   aspect-ratio: 9 / 16;
   border-radius: 14px;
   background: #0e1116;
@@ -5163,206 +4835,8 @@ dialog[data-screen='hold'] .menu-head h2 {
   margin: 0;
   font-size: 30px;
 }
-
-/* ---- Results: the card scrolls above its buttons, which never lie over a row ---- */
-.result-actions {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 8px;
-}
-.result-actions > * {
-  flex: 1 0 100%;
-}
-.result-actions .secondary {
-  display: contents;
-}
-dialog[data-mode='result'] .result-actions .secondary button {
-  flex: 1 1 0;
-  min-width: 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-height: 52px;
-  margin-top: 20px;
-  padding: 5px 3px;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-dialog[data-mode='result'] .result-actions .secondary button svg {
-  width: 20px;
-  height: 20px;
-}
-dialog[data-mode='result'][open]:has(.result-scroll) {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-dialog[data-mode='result']:has(.result-scroll) #panel,
-dialog[data-mode='result'] .result:has(> .result-scroll) {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 0;
-}
-.result-scroll {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 12px 16px 10px;
-  scrollbar-width: thin;
-}
-.result-scroll > .result-lang {
-  margin-top: 10px;
-}
-.result:has(> .result-scroll) > .result-actions {
-  position: static;
-  flex: none;
-  margin: 0;
-  padding: 10px 16px 14px;
-  background: none;
-  border-top: 1px solid #ffffff1a;
-}
-.result-score {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 3fr);
-  align-items: stretch;
-  overflow: hidden;
-  border-radius: 16px;
-  background: #06161d;
-  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.55);
-}
-.result-score .score-hero {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 6px 4px;
-  background: none;
-  box-shadow: none;
-}
-dialog[data-mode='result'] .result-score .score-hero p strong {
-  font-size: clamp(12px, 14.5cqw, 30px);
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.result-score .score-hero small {
-  font-size: 10.5px;
-  line-height: 1.2;
-}
-.result-score .result-tiles {
-  gap: 0;
-}
-.result-score .result-tiles > div {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  border: 0;
-  border-left: 1px solid #ffffff17;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  padding: 6px 2px;
-}
-.result-score .result-tiles dt {
-  font-size: 10.5px;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.result-score .result-tiles dd {
-  font-size: 17px;
-}
-dialog[data-mode='result'] .need {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #ffc2c8;
-}
 .sr-result {
   margin: 0;
-}
-.result .sr-line {
-  justify-content: flex-start;
-  text-align: left;
-  padding: 6px 12px;
-}
-.sr-line-col {
-  min-width: 0;
-}
-.sr-line-col .sr-line-text {
-  justify-content: flex-start;
-  font-size: 15px;
-}
-dialog .sr-line .sr-banner,
-dialog .sr-line .sr-banner.promoted,
-dialog .sr-line .sr-banner.demoted {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  overflow: visible;
-  font-size: 11.5px;
-}
-dialog[data-mode='result'] .stars svg:not(.lit) {
-  /* Mid tones: a forced dark mode leaves them, where it would turn a near-black star white. */
-  fill: #33606a;
-  stroke: #7fb0b8;
-}
-@media (min-width: 560px) and (orientation: landscape) {
-  .result:has(> .result-scroll) .result-scroll {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 18px;
-    align-content: start;
-    align-items: center;
-  }
-  .result-scroll > .result-lang {
-    grid-column: 1 / -1;
-  }
-  .result:has(> .result-scroll) .result-main {
-    padding-bottom: 0;
-  }
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  .result-scroll {
-    padding-top: 6px;
-  }
-  .result:has(> .result-scroll) > .result-actions {
-    padding-block: 6px 10px;
-  }
-  dialog[data-mode='result'] .result-actions .secondary button {
-    flex-direction: row;
-    min-height: 44px;
-    gap: 5px;
-  }
-}
-@media (max-width: 359px) {
-  .result-scroll {
-    padding-inline: 11px;
-  }
-  .result:has(> .result-scroll) > .result-actions {
-    margin: 0;
-    padding-inline: 11px;
-  }
-  .result-score {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 3fr);
-  }
-  .result-score .result-tiles dt,
-  .result-score .score-hero small {
-    font-size: 9.5px;
-  }
-  .result-score .result-tiles dd {
-    font-size: 15px;
-  }
-  .result-actions {
-    column-gap: 4px;
-  }
-  dialog[data-mode='result'] .result-actions .secondary button {
-    padding-inline: 1px;
-    font-size: 9.5px;
-    min-height: 48px;
-    letter-spacing: -0.01em;
-  }
 }
 
 /* ---- Pause menu: Resume first, everything else quieter ---- */
@@ -5398,4 +4872,528 @@ dialog[data-mode='pause'] #panel {
   #zoom [data-zoom='fit'] {
     min-width: 44px;
   }
+}
+
+/* ---- Result card: a slim card; on an upright phone, a sheet along the bottom ---- */
+#stage {
+  position: absolute;
+  inset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #stage {
+    transition: transform 0.25s ease-out;
+  }
+}
+dialog[data-mode='result'][open] {
+  display: flex;
+  flex-direction: column;
+  /* The stars stand half out of the top. */
+  overflow: visible;
+}
+dialog[data-mode='result']:has(.result-stars) {
+  max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+dialog[data-mode='result'] #panel,
+.result {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+.result-stars {
+  position: absolute;
+  top: -23px;
+  left: 0;
+  right: 0;
+  align-items: flex-end;
+  gap: 3px;
+  pointer-events: none;
+}
+dialog[data-mode='result'] .stars svg {
+  width: 34px;
+  height: 34px;
+  /* Mid tones: a forced dark mode leaves them, where it would turn a near-black star white. */
+  fill: #33606a;
+  stroke: #7fb0b8;
+  stroke-width: 1.4;
+  transform: rotate(-12deg);
+}
+dialog[data-mode='result'] .stars svg:nth-child(2) {
+  width: 42px;
+  height: 42px;
+  transform: none;
+}
+dialog[data-mode='result'] .stars svg:nth-child(3) {
+  transform: rotate(12deg);
+}
+dialog[data-mode='result'] .stars svg.lit {
+  fill: #ffc52e;
+  stroke: #fff0ae;
+  filter: drop-shadow(0 3px 0 #9a5a00) drop-shadow(0 0 8px #ffbc2066);
+}
+.result-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 8px;
+  scrollbar-width: thin;
+}
+.result-scroll.more {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 30px), transparent);
+}
+.result-stars + .result-scroll {
+  padding-top: 22px;
+}
+.result-main,
+.result-side {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.result-side {
+  margin-top: 7px;
+}
+.result-main {
+  gap: 4px;
+}
+dialog[data-mode='result'] h2,
+dialog[data-mode='result'] .result.silent-card h2 {
+  margin: 0;
+  font-size: clamp(22px, 7.6vw, 28px);
+  line-height: 1.15;
+}
+dialog[data-mode='result'] .won h2 span {
+  color: #ffdf6e;
+}
+dialog[data-mode='result'] .lost h2 span {
+  color: #ff8d99;
+}
+dialog[data-mode='result'] p {
+  margin: 0;
+}
+dialog[data-mode='result'] .quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.4;
+  color: #bfdde1;
+}
+
+/* One strip of figures. */
+.result-score,
+.result-tiles {
+  display: grid;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #06161d;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.result-score {
+  grid-template-columns: minmax(0, 1.7fr) minmax(min-content, 3.3fr);
+}
+.result-tiles {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.result-score .result-tiles {
+  grid-auto-flow: row;
+  /* A long word widens its column: it is not broken in two. */
+  grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 0.8fr) minmax(min-content, 1.2fr);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.result-tiles > div,
+.score-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 5px 2px;
+}
+.result-tiles > div + div,
+.result-score .result-tiles > div {
+  border-left: 1px solid #ffffff17;
+}
+.result-tiles dt {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #a9d6dc;
+  overflow-wrap: break-word;
+}
+.result-tiles dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.result-tiles .need {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffc2c8;
+}
+.result-tiles .need span {
+  display: block;
+}
+.score-hero {
+  container-type: inline-size;
+}
+.score-hero > small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #8fc3ca;
+}
+.score-hero > small.need {
+  color: #ffc2c8;
+}
+dialog[data-mode='result'] .score-hero p {
+  font-size: 15px;
+  line-height: 1.15;
+}
+dialog[data-mode='result'] .score-hero p strong {
+  font-size: clamp(12px, 14.5cqw, 28px);
+  font-weight: 900;
+  color: #ffd45c;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+dialog[data-mode='result'] .need {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffc2c8;
+}
+dialog[data-mode='result'] .result-tiles .need {
+  font-size: 9.5px;
+}
+.starter-strip {
+  border-radius: 14px;
+  background: #06161d;
+}
+.starter-strip .result-tiles {
+  background: none;
+  box-shadow: none;
+}
+.starter-strip .score-hero {
+  padding: 7px 10px 6px;
+  border-bottom: 1px solid #ffffff17;
+}
+
+/* Skill rank: one line, no box. */
+.result .sr-result {
+  margin: 0;
+}
+.result .sr-line {
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.result .sr-line .emblem {
+  width: 24px;
+  height: 24px;
+}
+.result .sr-line {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.sr-line-col {
+  display: contents;
+}
+.result .sr-line-text {
+  font-size: 13.5px;
+  column-gap: 5px;
+}
+dialog .sr-line .sr-banner {
+  order: 1;
+  margin: 0;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+.sr-banner .said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What the turn brought: small chips, one group. */
+.result-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+dialog[data-mode='result'] .result-chips p {
+  max-width: 100%;
+  padding: 3px 7px;
+  border: 1px solid #ffffff24;
+  border-radius: 11px;
+  background: #0b222a;
+  font-size: 11px !important;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.result-chips svg {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 3px;
+  vertical-align: -0.2em;
+}
+dialog[data-mode='result'] .result-chips .carried {
+  color: #b5d5da;
+}
+
+/* A guest's place: one line and a small key. */
+.guest-claim-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0 3px;
+  border-top: 1px solid #d9b44a55;
+  text-align: left;
+}
+dialog[data-mode='result'] .guest-claim-banner p {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: #ede6cf;
+}
+dialog[data-mode='result'] .guest-claim-banner .claim-btn {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+/* The next step stays put under the rows: the big key, then the small ones side by side. */
+.result-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  column-gap: 7px;
+  padding: 8px 14px 12px;
+  border-top: 1px solid #ffffff1a;
+  /* A double tap must not leave a button's label highlighted. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+.result-actions > * {
+  flex: 1 0 100%;
+}
+.result-actions .secondary {
+  display: contents;
+}
+dialog[data-mode='result'] .result-actions .big {
+  min-height: 54px;
+  font-size: 20px;
+}
+dialog[data-mode='result'] .result-actions .big.revive {
+  padding-block: 5px;
+  font-size: 18px;
+}
+dialog[data-mode='result'] .result-actions .secondary button {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 46px;
+  /* Clear of the big button's shadow, so a tap meant for it does not land below. */
+  margin-top: 14px;
+  padding: 4px 2px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+dialog[data-mode='result'] .result-actions .secondary button svg {
+  width: 18px;
+  height: 18px;
+  color: #a8ecf5;
+}
+dialog[data-mode='result'] .result-actions .rules {
+  margin-top: 8px;
+}
+.result-actions .share-toast:empty {
+  height: 0;
+  min-height: 0;
+}
+/* Buttons of a card that just opened ignore taps (see settleResult in main.js). */
+dialog.settling .result-actions {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.settling .result-actions > * {
+    animation: actions-in 0.45s ease-out;
+  }
+  dialog[data-mode='result'] .won .stars svg {
+    animation: star-pop 0.45s 0.15s cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
+  }
+  dialog[data-mode='result'] .won .stars svg:nth-child(2) {
+    animation-delay: 0.38s;
+  }
+  dialog[data-mode='result'] .won .stars svg:nth-child(3) {
+    animation-delay: 0.61s;
+  }
+}
+@media (min-width: 560px) and (orientation: landscape) {
+  dialog[data-mode='result'] {
+    width: min(94vw, 720px);
+  }
+  .result-scroll {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+    align-items: center;
+    align-content: start;
+  }
+  .result-side {
+    margin-top: 0;
+  }
+}
+/* A phone on its side: the rows on the left, the buttons beside them. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .result {
+    flex-direction: row;
+  }
+  .result-scroll {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px 8px;
+  }
+  .result-stars + .result-scroll {
+    padding-top: 20px;
+  }
+  .result-scroll > * {
+    flex: none;
+  }
+  .result-side {
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .result-actions {
+    flex: 0 0 44%;
+    align-content: center;
+    padding: 8px 12px;
+    border-top: 0;
+    border-left: 1px solid #ffffff1a;
+  }
+  dialog[data-mode='result'] .result-actions .big {
+    min-height: 50px;
+    font-size: 17px;
+  }
+  dialog[data-mode='result'] .result-actions .secondary button {
+    flex-basis: 30%;
+    min-height: 46px;
+    font-size: 10.5px;
+  }
+}
+@media (max-width: 359px) {
+  .result-scroll,
+  .result-actions {
+    padding-inline: 10px;
+  }
+  .result-actions {
+    column-gap: 5px;
+  }
+  .result-tiles dd {
+    font-size: 15px;
+  }
+  .result-tiles dt,
+  .score-hero > small {
+    font-size: 9.5px;
+  }
+  dialog[data-mode='result'] .result-actions .secondary button {
+    font-size: 10px;
+    padding-inline: 1px;
+  }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  dialog[data-mode='result'] {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top));
+    margin: auto 0 0;
+    border-width: 3px 0 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow:
+      0 -3px 0 #041015,
+      0 -22px 36px rgba(2, 9, 12, 0.55),
+      inset 0 2px 0 rgba(255, 255, 255, 0.16);
+  }
+  dialog[data-mode='result']:has(.result-stars) {
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top));
+  }
+  /* The room above stays sharp: a light dim only. */
+  dialog[data-mode='result']::backdrop {
+    background: linear-gradient(rgba(2, 9, 12, 0.08), rgba(2, 9, 12, 0.4));
+    backdrop-filter: none;
+  }
+  .result-actions {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  body.sheet-open header,
+  body.sheet-open #env-hud,
+  body.sheet-open .deck,
+  body.sheet-open #realityBanner,
+  body.sheet-open #cam {
+    visibility: hidden;
+  }
+}
+
+/* A list longer than the screen fades at the foot instead of ending in a hard cut. */
+dialog.more #panel::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  grid-column: 1 / -1;
+  flex: none;
+  display: block;
+  height: 0;
+  /* A shade with no height of its own: putting it up never changes what there is to scroll. */
+  box-shadow: 0 0 22px 20px #091b23;
+  pointer-events: none;
+}
+dialog[data-mode='pause'].more #panel::after {
+  margin-top: -10px;
+}
+.stat-strip .kv.wide .emblem {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.stat-strip .kv.wide dd {
+  gap: 4px;
+  font-size: 11.5px;
+  text-wrap: balance;
 }

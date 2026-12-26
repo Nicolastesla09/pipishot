@@ -1,5 +1,5 @@
 // Cards and menus of everything outside the campaign. They only show what they are given.
-import { badgeRow, button, clipRow, closeBtn, title, toggle, versus } from './dialogs.js'
+import { badgeRow, button, clipRow, closeBtn, resultCard, title, toggle, versus } from './dialogs.js'
 import { icon } from './icons.js'
 import { formatNumber, LOCALE, normalizeLang, roomName, t } from './i18n.js'
 import { rt } from './replay-i18n.js'
@@ -86,17 +86,15 @@ export function trialCard(game, lang, { dare, day, run, best, edit } = {}) {
           ? '<p class="day-row">' + duo(lang, r.won ? 'makeProven' : 'makeProve') + '</p>'
           : ''
   const again = day && day.today && day.left <= 0 ? 'practise' : 'tryAgain'
-  return '<div class="result silent-card trial-card ' + (r.won ? 'won' : 'lost') + '"><div class="result-main">' +
+  return resultCard('silent-card trial-card ' + (r.won ? 'won' : 'lost'),
     title('<span>' + tt(lang, r.won ? 'clearedT' : 'failedT') + '</span>') +
     '<p class="trial-name">' + trialName(game.code, lang) + '</p>' + quote +
-    (r.won ? '' : '<p class="need">' + tt(lang, game.timeUp ? 'whyTime' : 'why', need) + '</p>') + badgeRow(game, lang) + status +
-    '</div><div class="result-side">' +
+    (r.won ? '' : '<p class="need">' + tt(lang, game.timeUp ? 'whyTime' : 'why', need) + '</p>') + status,
     (dare
       ? versus(dare.mine, dare.theirs, lang)
       : '<dl class="result-tiles">' + (game.bar
         ? tile(tt(lang, 'inBowl'), r.acc + '%') + tile(tt(lang, 'barTab'), game.level.brew.poured)
-        : tile(tt(lang, 'score'), formatNumber(r.score, lang)) + tile(tt(lang, 'waterLeft'), r.left + '%')) + tile(tt(lang, 'time'), seconds(r.time, lang)) + '</dl>') +
-    '<div class="result-actions">' +
+        : tile(tt(lang, 'score'), formatNumber(r.score, lang)) + tile(tt(lang, 'waterLeft'), r.left + '%')) + tile(tt(lang, 'time'), seconds(r.time, lang)) + '</dl>') + badgeRow(game, lang),
     (run && run.state !== 'again'
       ? button('run', icon('play') + '<span class="lbl">' + tt(lang, run.state === 'next' ? 'runNext' : 'runAgain') + '</span>', 'big')
       : edit && r.won
@@ -109,7 +107,7 @@ export function trialCard(game, lang, { dare, day, run, best, edit } = {}) {
     clipRow(game, lang) +
     '<div class="secondary">' + (isDareable(game.code) && !edit && (!custom || r.won) ? button('challenge', icon('ghost') + '<span>' + rt(lang, dare ? 'challengeBack' : 'challenge') + '</span>') : '') +
     button('modes', icon('menu') + '<span>' + tt(lang, 'allModes') + '</span>') + '</div>' +
-    '<p class="share-toast" role="status"></p></div></div></div>'
+    '<p class="share-toast" role="status"></p>')
 }
 
 // The hub. `day`: { key, left, of, tries, best, streak, past: [{ key, best }] }; `best` by code;

@@ -11,7 +11,7 @@ const GAME_INPUTS = '#fire, #scene'
 let count = 0
 
 // onSelect(code) may return a replacement button when choosing a language re-renders the menu.
-export function langMenu(root, onSelect, { align } = {}) {
+export function langMenu(root, onSelect) {
   const listId = 'langList' + ++count
   root.classList.add('lang-menu')
   root.innerHTML =
@@ -36,7 +36,7 @@ export function langMenu(root, onSelect, { align } = {}) {
     const width = list.offsetWidth
     const height = list.offsetHeight
     const towardsEnd = box.left + box.width / 2 > innerWidth / 2 || box.left + width > innerWidth - EDGE
-    root.dataset.align = align || (towardsEnd && box.right - width >= EDGE ? 'end' : 'start')
+    root.dataset.align = towardsEnd && box.right - width >= EDGE ? 'end' : 'start'
     // Inside a dialog card the card clips the list, so measure the room against it.
     const card = root.closest('dialog')
     const bounds = card?.getBoundingClientRect()
