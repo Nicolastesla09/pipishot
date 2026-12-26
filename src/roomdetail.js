@@ -133,37 +133,64 @@ function rooftop(b, w, S, u, rnd) {
   }
 }
 
-// 12 Subway: route map posters, hanging line signs, bench and bin by the platform edge.
+// 12 Subway: where the tunnel mouth and the two columns stand, and the bare wall left between them.
+export function subwayPlan(w, S, u) {
+  const tx = w * 0.5,
+    tw = Math.max(u * 0.9, 190),
+    top = S * 0.2,
+    colW = Math.max(u * 0.14, 30),
+    cols = [w * 0.1, w * 0.9]
+  const free = []
+  let from = 0
+  for (const [mid, half] of [[cols[0], colW / 2 + 2], [tx, tw / 2 + 5], [cols[1], colW / 2 + 2]]) {
+    if (mid - half > from) free.push([from, mid - half])
+    from = Math.max(from, mid + half)
+  }
+  if (w > from) free.push([from, w])
+  return { tx, tw, top, colW, cols, free }
+}
+
+// Route map posters, benches and a bin by the platform edge, only where the wall has room for them.
 function subway(b, w, S, u, rnd) {
   const { c } = b
-  for (const x of spread(rnd, w, 3, 0.1)) {
-    const pw = u * 0.2,
-      ph = u * 0.14,
+  for (const [x0, x1] of subwayPlan(w, S, u).free) {
+    const room = x1 - x0,
+      x = (x0 + x1) / 2
+    const pw = Math.min(u * 0.2, room - 4),
+      ph = pw * 0.7,
       py = S * 0.42
-    rrect(c, x - pw / 2, py, pw, ph, 3, '#f2f0e6', '#2a3a4a', 1.5)
-    c.lineWidth = 2.4
-    const cols = ['#e03a3a', '#2f8be6', '#2fb36a', '#f0b020']
-    for (let i = 0; i < 3; i++) {
-      c.strokeStyle = cols[(i + Math.floor(rnd() * 4)) % 4]
-      c.beginPath()
-      c.moveTo(x - pw * 0.4, py + ph * (0.25 + i * 0.25))
-      c.lineTo(x - pw * 0.1, py + ph * (0.25 + i * 0.25))
-      c.lineTo(x + pw * 0.12, py + ph * (0.45 + (i % 2) * 0.1))
-      c.lineTo(x + pw * 0.4, py + ph * 0.3)
-      c.stroke()
+    if (pw >= 20) {
+      rrect(c, x - pw / 2, py, pw, ph, 3, '#d8d6cc', '#2a3a4a', 1.5)
+      c.lineWidth = Math.max(1.4, pw * 0.055)
+      const cols = ['#e03a3a', '#2f8be6', '#2fb36a', '#f0b020']
+      for (let i = 0; i < 3; i++) {
+        c.strokeStyle = cols[(i + Math.floor(rnd() * 4)) % 4]
+        c.beginPath()
+        c.moveTo(x - pw * 0.4, py + ph * (0.25 + i * 0.25))
+        c.lineTo(x - pw * 0.1, py + ph * (0.25 + i * 0.25))
+        c.lineTo(x + pw * 0.12, py + ph * (0.45 + (i % 2) * 0.1))
+        c.lineTo(x + pw * 0.4, py + ph * 0.3)
+        c.stroke()
+      }
+    }
+    const bw = Math.min(u * 0.3, room - u * 0.14),
+      bh = bw / 0.3
+    if (bw >= u * 0.2) {
+      const bx = x - u * 0.05
+      shadow(c, bx, S - 1, bw * 0.55)
+      for (const lx of [bx - bw * 0.42, bx + bw * 0.42]) rrect(c, lx - 2, S - bh * 0.1, 4, bh * 0.1, 0, '#2a2f36')
+      rrect(c, bx - bw / 2, S - bh * 0.1, bw, bh * 0.025, 2, '#c9822a', '#4a2a0a')
+      rrect(c, bx - bw / 2, S - bh * 0.19, bw, bh * 0.07, 2, '#d89a3a', '#4a2a0a')
+    }
+    // One bin, past the right of the mouth, at the end of its stretch of wall.
+    const nw = u * 0.07,
+      nx = x1 - nw * 0.7
+    if (x0 > w / 2 && x1 < w && room >= u * 0.4) {
+      rrect(c, nx - nw / 2, S - u * 0.12, nw, u * 0.12, 3, b.linear(nx - nw / 2, 0, nx + nw / 2, 0, '#3a8f5a', '#6fd18f', '#2a6a42'), '#123a24')
+      c.fillStyle = '#123a24'
+      c.fillRect(nx - u * 0.025, S - u * 0.1, u * 0.05, u * 0.012)
     }
   }
-  for (const x of spread(rnd, w, 2, 0.2)) {
-    const bw = u * 0.3
-    shadow(c, x, S - 1, bw * 0.55)
-    rrect(c, x - bw / 2, S - u * 0.1, bw, u * 0.025, 2, '#c9822a', '#4a2a0a')
-    rrect(c, x - bw / 2, S - u * 0.19, bw, u * 0.07, 2, '#d89a3a', '#4a2a0a')
-    for (const lx of [x - bw * 0.42, x + bw * 0.42]) rrect(c, lx - 2, S - u * 0.1, 4, u * 0.1, 0, '#2a2f36')
-  }
-  const x = w * (0.35 + rnd() * 0.3)
-  rrect(c, x - u * 0.035, S - u * 0.12, u * 0.07, u * 0.12, 3, b.linear(x - u * 0.035, 0, x + u * 0.035, 0, '#3a8f5a', '#6fd18f', '#2a6a42'), '#123a24')
-  c.fillStyle = '#123a24'
-  c.fillRect(x - u * 0.025, S - u * 0.1, u * 0.05, u * 0.012)
 }
 
 // 13 Spaceship: console bank with live screens, wall conduits, porthole stars.

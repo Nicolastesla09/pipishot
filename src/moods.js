@@ -230,6 +230,7 @@ export function drawMood(c, m, g) {
     c.lineTo(x + v * 0.09, y + v * 0.02)
     c.fill()
     c.fillRect(x - v * 0.012, y - v * 0.13, v * 0.024, v * 0.07)
+    c.fillRect(x - v * 0.055, y - v * 0.17, v * 0.11, v * 0.045)
     c.globalAlpha = 1
     // A room with real rain or snow has enough falling already.
     if (!moving || ['rain', 'storm', 'snow'].includes(g.level.weather)) return c.restore()

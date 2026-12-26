@@ -8,7 +8,7 @@ import { additionalRooms } from './office-and-rooms.js'
 import { EARLY_ROOMS } from './rooms1.js'
 import { HOME_ROOMS } from './rooms3.js'
 import { occlude, grain, mottle, masonry, block, cylinder, shade, pool } from './materials.js'
-import { ROOM_DETAIL } from './roomdetail.js'
+import { ROOM_DETAIL, subwayPlan } from './roomdetail.js'
 
 const TAU = Math.PI * 2
 const al = (col, a) => col + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')
@@ -405,6 +405,93 @@ function rooftopFloor(b, w, h, S, F, u, rnd, mid) {
 
 // ---------------------------------------------------------------------------------------------
 // 12  Subway Station
+// The train waiting in the tunnel, seen head on: its wheels sit on the rails at `y`, where half their
+// gauge is `g`; `room` is the height free above the rails.
+function subwayFront(b, x, y, g, room, bot, reach) {
+  const { c } = b
+  const hw = Math.min(g * 1.28, room / 2.25),
+    H = hw * 2.1,
+    top = y - H,
+    base = y - H * 0.16
+  const box = (bx, by, bw, bh, r, fill) => {
+    c.fillStyle = fill
+    c.beginPath()
+    c.roundRect(bx, by, bw, bh, r)
+    c.fill()
+  }
+  c.fillStyle = '#000000a0'
+  c.beginPath()
+  c.ellipse(x, y + 1, hw * 1.2, hw * 0.13, 0, 0, TAU)
+  c.fill()
+  // Wheels on the rails, the bogie between them, the dark underframe and the coupler.
+  for (const s of [-1, 1]) {
+    box(x + s * g - hw * 0.09, y - H * 0.14, hw * 0.18, H * 0.14, hw * 0.06, '#4a5462')
+    box(x + s * g - hw * 0.09, y - H * 0.14, hw * 0.06, H * 0.14, 1, '#8a96a6')
+  }
+  box(x - g * 1.04, y - H * 0.1, g * 2.08, H * 0.04, 2, '#2e3743')
+  box(x - hw * 0.84, base - 2, hw * 1.68, H * 0.075, 3, '#232b36')
+  box(x - hw * 0.13, base + H * 0.02, hw * 0.26, H * 0.075, 2, '#5a6573')
+  box(x - hw * 0.06, base + H * 0.04, hw * 0.12, H * 0.035, 1, '#12171e')
+  // Body under a rounded roof.
+  const r = [hw * 0.55, hw * 0.55, hw * 0.12, hw * 0.12]
+  box(x - hw, top, hw * 2, base - top, r, b.linear(x - hw, 0, x + hw, 0, '#4e0a12', '#9c1f2c', '#aa2532', '#8a1824', '#46080f'))
+  c.save()
+  c.clip()
+  c.fillStyle = b.linear(0, top, 0, top + H * 0.1, '#8d98a2', '#4a535d')
+  c.fillRect(x - hw, top, hw * 2, H * 0.085)
+  c.fillStyle = '#c9bfae'
+  c.fillRect(x - hw, top + H * 0.58, hw * 2, H * 0.075)
+  c.fillStyle = '#00000050'
+  c.fillRect(x - hw, base - H * 0.05, hw * 2, H * 0.05)
+  c.restore()
+  // Destination sign: a line number and a row of lamps.
+  box(x - hw * 0.5, top + H * 0.105, hw, H * 0.085, 3, '#0a0d12')
+  const sy = top + H * 0.148
+  c.fillStyle = '#d9a93a'
+  c.beginPath()
+  c.arc(x - hw * 0.34, sy, H * 0.028, 0, TAU)
+  for (let i = 0; i < 5; i++) c.rect(x - hw * 0.14 + i * hw * 0.11, sy - 1.2, 2.4, 2.4)
+  c.fill()
+  // Windscreen with a slanting reflection.
+  const wy = top + H * 0.23,
+    wh = H * 0.31
+  box(x - hw * 0.8, wy, hw * 1.6, wh, hw * 0.14, b.linear(0, wy, 0, wy + wh, '#070d16', '#15263a'))
+  c.save()
+  c.clip()
+  c.fillStyle = '#bcd8ff24'
+  for (const [from, wide] of [[-0.55, 0.22], [-0.24, 0.07], [0.3, 0.16]]) {
+    c.beginPath()
+    c.moveTo(x + hw * from, wy + wh)
+    c.lineTo(x + hw * (from + wide), wy + wh)
+    c.lineTo(x + hw * (from + wide + 0.34), wy)
+    c.lineTo(x + hw * (from + 0.34), wy)
+    c.fill()
+  }
+  c.restore()
+  // The middle door.
+  c.strokeStyle = '#2a0408'
+  c.lineWidth = 1.2
+  c.strokeRect(x - hw * 0.26, wy + wh + 3, hw * 0.52, base - wy - wh - H * 0.05)
+  c.beginPath()
+  c.moveTo(x, wy)
+  c.lineTo(x, base - H * 0.02)
+  c.stroke()
+  // Headlights and their beams along the rails.
+  const ly = top + H * 0.735
+  c.save()
+  c.globalCompositeOperation = 'lighter'
+  for (const s of [-1, 1]) beam(b, x + s * hw * 0.64, ly, x + s * reach, bot, hw * 0.08, hw * 0.3, '#ffe6a8', 0.11)
+  c.restore()
+  for (const s of [-1, 1]) {
+    const lx = x + s * hw * 0.64
+    b.oval(lx, ly, hw * 0.13, hw * 0.13, '#1a1014')
+    b.oval(lx, ly, hw * 0.085, hw * 0.085, '#ecd9a6')
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    glow(b, lx, ly, hw * 0.3, '#ffdc90', 0.24)
+    c.restore()
+  }
+}
 function subwayWall(b, w, S, u, rnd) {
   const { c } = b
   const th = Math.max(11, S * 0.048)
@@ -450,61 +537,73 @@ function subwayWall(b, w, S, u, rnd) {
   c.fillRect(0, dado - th * 1.1, w, 1.6)
   c.fillStyle = '#4c2c00'
   c.fillRect(0, dado - th * 0.35, w, 2)
-  // Tunnel mouth with the approaching train's lights.
-  const tx = w * 0.5,
-    tw = Math.max(u * 0.9, 190),
-    top = S * 0.2,
+  // Tunnel mouth: a track bed with a train standing in it.
+  const { tx, tw, top, cols, colW, free } = subwayPlan(w, S, u),
     bot = S
+  const arch = () => {
+    c.beginPath()
+    c.moveTo(tx - tw / 2, bot)
+    c.lineTo(tx - tw / 2, top + tw / 2)
+    c.arc(tx, top + tw / 2, tw / 2, Math.PI, 0)
+    c.lineTo(tx + tw / 2, bot)
+  }
   c.save()
-  c.beginPath()
-  c.moveTo(tx - tw / 2, bot)
-  c.lineTo(tx - tw / 2, top + tw / 2)
-  c.arc(tx, top + tw / 2, tw / 2, Math.PI, 0)
-  c.lineTo(tx + tw / 2, bot)
+  arch()
   c.closePath()
-  c.fillStyle = b.radial(tx, S * 0.62, 4, tx, S * 0.62, tw * 0.75, '#20344c', '#0a1220', '#03060d')
+  c.fillStyle = b.radial(tx, S * 0.62, 4, tx, S * 0.62, tw * 0.75, '#1a2c42', '#0a1220', '#03060d')
   c.fill()
   c.clip()
-  // Rails and sleepers run to the vanishing point.
-  const vy = S * 0.62
-  c.strokeStyle = '#4f6a8a'
-  c.lineWidth = 1.4
-  c.beginPath()
-  for (const k of [-1, -0.45, 0.45, 1]) {
-    c.moveTo(tx + k * 5, vy)
-    c.lineTo(tx + k * tw * 0.42, bot)
+  // The bed runs to the vanishing point: ballast, sleepers, two rails.
+  const vy = S * 0.62,
+    gauge = (k) => 5 + (tw * 0.42 - 5) * k,
+    at = (k) => vy + (bot - vy) * k
+  const strip = (x0, y0, h0, x1, y1, h1, col) => {
+    c.fillStyle = col
+    c.beginPath()
+    c.moveTo(x0 - h0, y0)
+    c.lineTo(x0 + h0, y0)
+    c.lineTo(x1 + h1, y1)
+    c.lineTo(x1 - h1, y1)
+    c.fill()
   }
-  c.stroke()
-  c.strokeStyle = '#1a2a40'
-  c.beginPath()
-  for (let i = 1; i < 7; i++) {
-    const y = vy + (bot - vy) * Math.pow(i / 7, 1.8)
-    const k = (y - vy) / (bot - vy)
-    c.moveTo(tx - tw * 0.5 * k, y)
-    c.lineTo(tx + tw * 0.5 * k, y)
+  strip(tx, vy, 9, tx, bot, tw * 0.55, b.linear(0, vy, 0, bot, '#0a0f17', '#171c22'))
+  speckle(c, rnd, tx - tw * 0.3, at(0.5), tw * 0.6, (bot - vy) * 0.5, 90, ['#ffffff14', '#00000060'], 1.6)
+  for (let i = 1; i <= 11; i++) {
+    const k = Math.pow(i / 11.4, 1.6),
+      y = at(k),
+      half = gauge(k) * 1.3,
+      thick = 1 + k * (bot - vy) * 0.045
+    c.fillStyle = '#48392c'
+    c.fillRect(tx - half, y, half * 2, thick)
+    c.fillStyle = '#ffffff28'
+    c.fillRect(tx - half, y, half * 2, 1)
   }
-  c.stroke()
-  c.globalCompositeOperation = 'lighter'
-  glow(b, tx, vy, tw * 0.8, '#ffe9a8', 0.22)
-  for (const s of [-1, 1]) glow(b, tx + s * tw * 0.09, vy, tw * 0.14, '#fffbe8', 0.8)
+  for (const s of [-1, 1]) {
+    strip(tx + s * gauge(0), vy, 0.5, tx + s * gauge(1), bot, 3, '#5a6c84')
+    strip(tx + s * gauge(0), vy, 0.2, tx + s * gauge(1) - 1, bot, 0.9, '#a8bcd4')
+  }
+  const stand = 0.56
+  subwayFront(b, tx, at(stand), gauge(stand), at(stand) - top - 8, bot, gauge(0.96))
   c.restore()
   c.strokeStyle = '#2a3a3a'
   c.lineWidth = 7
-  c.beginPath()
-  c.moveTo(tx - tw / 2, bot)
-  c.lineTo(tx - tw / 2, top + tw / 2)
-  c.arc(tx, top + tw / 2, tw / 2, Math.PI, 0)
-  c.lineTo(tx + tw / 2, bot)
+  arch()
   c.stroke()
   c.strokeStyle = '#8fa09c'
   c.lineWidth = 1.5
   c.stroke()
-  // Station signs and amber departure boards.
-  const pitch = Math.max(u * 1.3, 300)
-  for (let x = tx - Math.ceil(tx / pitch) * pitch + pitch * 0.5; x < w; x += pitch) {
-    if (Math.abs(x - tx) < tw * 0.75 || x < u * 0.4 || x > w - u * 0.4) continue
-    const sw = u * 0.32,
+  // The platform edge carries on across the mouth.
+  const lip = Math.max(5, S * 0.018)
+  c.fillStyle = '#00000080'
+  c.fillRect(tx - tw / 2, bot - lip - 3, tw, 3)
+  c.fillStyle = b.linear(0, bot - lip, 0, bot, '#8c9690', '#4c544e')
+  c.fillRect(tx - tw / 2 - 4, bot - lip, tw + 8, lip)
+  // Station signs and amber departure boards, on the bare wall between mouth and columns.
+  for (const [x0, x1] of free) {
+    const sw = Math.min(u * 0.32, x1 - x0 - 10),
+      x = (x0 + x1) / 2,
       sy = S * 0.22
+    if (sw < 44) continue
     c.fillStyle = '#0d2a46'
     c.beginPath()
     c.roundRect(x - sw / 2, sy, sw, S * 0.1, 3)
@@ -514,53 +613,24 @@ function subwayWall(b, w, S, u, rnd) {
     c.fillRect(x - sw * 0.42, sy + S * 0.058, sw * 0.32, 2.2)
     c.fillStyle = '#ffb02e'
     c.beginPath()
-    c.arc(x + sw * 0.3, sy + S * 0.05, S * 0.022, 0, TAU)
+    c.arc(x + sw * 0.3, sy + S * 0.05, Math.min(S * 0.022, sw * 0.14), 0, TAU)
     c.fill()
     c.strokeStyle = '#ffffff55'
     c.lineWidth = 1.2
     c.strokeRect(x - sw / 2 + 0.5, sy + 0.5, sw, S * 0.1)
   }
   // Tiled columns with dark glossy bases.
-  for (const fx of [0.1, 0.9]) {
-    const cw = Math.max(u * 0.14, 30),
-      cx = w * fx - cw / 2
-    c.fillStyle = tube(b, cx, 0, cx + cw, 0, '#0c5c44', '#5cd8a8', '#14805c', '#063428')
-    c.fillRect(cx, 0, cw, S)
+  for (const mid of cols) {
+    const cx = mid - colW / 2
+    c.fillStyle = tube(b, cx, 0, cx + colW, 0, '#0c5c44', '#5cd8a8', '#14805c', '#063428')
+    c.fillRect(cx, 0, colW, S)
     c.fillStyle = '#a86408'
-    c.fillRect(cx - 2, dado, cw + 4, S - dado)
+    c.fillRect(cx - 2, dado, colW + 4, S - dado)
     c.fillStyle = '#00000030'
-    c.fillRect(cx + cw - 3, 0, 3, S)
+    c.fillRect(cx + colW - 3, 0, 3, S)
   }
-  // The red train passing through: lit windows, an ivory band, speed lines trailing behind it.
-  const ry = S * 0.47,
-    rh = Math.min(S * 0.23, u * 0.3),
-    car = rh * 3.1
-  c.strokeStyle = '#ffd0d040'
-  c.lineWidth = 2
-  c.beginPath()
-  for (let i = 0; i < 14; i++) {
-    const y = ry + rh * rnd(),
-      x = w * 0.6 + rnd() * w * 0.4
-    c.moveTo(x, y)
-    c.lineTo(x + w * rr(rnd, 0.06, 0.2), y)
-  }
-  c.stroke()
-  for (let n = 0, x = w * 0.62 - car; x > -car; n++, x -= car + 5) {
-    c.fillStyle = b.linear(0, ry, 0, ry + rh, '#d42c3c', '#a41428', '#5c0818')
-    c.beginPath()
-    c.roundRect(x, ry, car, rh, n ? 6 : [6, rh * 0.5, 6, 6])
-    c.fill()
-    c.fillStyle = '#f0e8dc'
-    c.fillRect(x, ry + rh * 0.66, car - (n ? 0 : 3), rh * 0.13)
-    for (let i = 0; i < 4; i++) {
-      c.fillStyle = b.linear(0, ry + rh * 0.14, 0, ry + rh * 0.54, '#0c2c48', '#2c6c94')
-      c.fillRect(x + car * (0.07 + i * 0.225), ry + rh * 0.16, car * 0.16, rh * 0.38)
-    }
-    c.fillStyle = '#141414'
-    c.fillRect(x + car * 0.04, ry + rh, car * 0.9, rh * 0.09)
-  }
-  glow(b, w * 0.62, ry + rh * 0.7, u * 0.24, '#fff6c0', 0.7)
   // Ceiling fluorescents spilling light down the wall.
+  const pitch = Math.max(u * 1.3, 300)
   c.save()
   c.globalCompositeOperation = 'lighter'
   for (let x = pitch * 0.25; x < w; x += pitch * 0.5) {

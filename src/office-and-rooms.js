@@ -668,6 +668,7 @@ function rainhouseWall(b, w, S, u, rnd) {
   // Rain running down the glass.
   // The grow lamp, hot magenta from the upper left.
   glow(b, w * 0.1, S * 0.24, u * 1.2, '#ff2ca0', 0.42)
+  for (const k of [-0.08, 0.08]) line(c, w * 0.1 + u * k, 0, w * 0.1 + u * k, S * 0.2, '#a0708c', 1.6)
   block(b, w * 0.1 - u * 0.12, S * 0.2, u * 0.24, u * 0.04, '#ff9cd8', { r: 6, shadow: 0 })
   c.lineCap = 'round'
   for (let i = 0; i < w * 0.5; i++) {
