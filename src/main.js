@@ -47,7 +47,7 @@ import {
 import { Game, SLOWMO } from './game.js'
 import { pickRandomToilet, defaultToilet, toiletForRoom, toiletPool } from './toilets.js'
 import { isOldPlace } from './places.js'
-import { levelAt } from './levels.js'
+import { levelAt, ROOM_COUNT } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
 import { gravityMps2, toMps } from './units.js'
 import { bandOf, speedColor } from './bio.js'
@@ -845,10 +845,18 @@ const testFixture = () =>
     ? new URLSearchParams(location.hash.slice(1)).get('fixture')
     : null
 
+// For pictures of the office places: #room=70 puts every arcade stage there, #snake has the snake look in.
+function officeFromHash() {
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return {}
+  const hash = new URLSearchParams(location.hash.slice(1))
+  const room = Number(hash.get('room'))
+  return { ...(room >= 0 && hash.get('room') && room < ROOM_COUNT && { place: room }), ...(hash.has('snake') && { snake: true }) }
+}
+
 // For trying visit stages: #visit or #visit=6 (who drops by), on localhost only.
 function visitFromHash() {
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return undefined
-  const found = location.hash.match(/^#visit(?:=([0-7]|1[1-4]|devs|flatter))?$/)
+  const found = location.hash.match(/^#visit(?:=([0-7]|1[1-5]|devs|flatter))?$/)
   return found ? (found[1] === undefined ? true : /\d/.test(found[1]) ? Number(found[1]) : found[1]) : undefined
 }
 
@@ -917,6 +925,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
     // Stuck twice on a step: the whole aim line comes on by itself, free.
     helped: practice && starterLosses[starter] >= 2,
     visit: practice ? undefined : visitFromHash(),
+    ...(!practice && officeFromHash()),
   })
   game.feedback = (event) => {
     audio.play(event)

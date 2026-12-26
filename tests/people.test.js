@@ -5,7 +5,7 @@ import { PEOPLE, personSize, walkFrame, turnFrame, urinalFrame, mouthFrame } fro
 
 const art = (name) => new URL('../art/scenes/' + name, import.meta.url)
 // The men the stage order deals (0-7), the three for group scenes (8-10) and the four who joined later.
-const RENDERED = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+const RENDERED = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
 test('every rendered man has his picture and atlas, and every picture is wired', () => {
   const absent = RENDERED.filter((n) => !existsSync(art(`man-${n}.webp`)) || !existsSync(art(`man-${n}.json`)))

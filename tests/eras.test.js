@@ -9,7 +9,6 @@ import { ROOM_NAMES, materialName } from '../src/i18n.js'
 import { sceneNames } from '../src/scenes.js'
 import { roomsFor, encode, decode, CLIMATES, DEFAULT } from '../src/custom.js'
 import { trialOf } from '../src/trial.js'
-import { career } from '../src/ranking.js'
 import { solve } from './bot.js'
 import { Game } from '../src/game.js'
 import { CHATTER } from '../src/character.js'
@@ -18,8 +17,7 @@ const SEEDS = Array.from({ length: 300 }, (_, n) => Math.imul(n + 1, 2654435761)
 const LANGS = ['en', 'es', 'zh', 'ja', 'pt', 'id']
 const stagesOf = (seed, to) => Array.from({ length: to }, (_, i) => levelAt(i, seed, 'en', ERAS_ORDER))
 
-test('new runs take version 5, which has the fourteen old places besides the others', () => {
-  assert.equal(career({}).run.orderVersion, ERAS_ORDER)
+test('version 5 has the fourteen old places besides the others', () => {
   assert.deepEqual(OLD_PLACES, Array.from({ length: 14 }, (_, i) => 55 + i))
   assert.equal(PLACES.length, 52)
   assert.equal(ERA_PLACES.length, 66)

@@ -421,6 +421,23 @@ export class Sounds {
     for (const [from, to, delay] of [[2100, 3300, 0], [2500, 3700, 0.11], [2200, 3000, 0.27], [2700, 3900, 0.36]])
       this.tone(from, 0.07, to, 0.035, delay, 'sine')
   }
+  // Heads together: a few low syllables, hardly there.
+  murmur() {
+    for (let i = 0; i < 6; i++)
+      this.tone(150 + 70 * Math.random(), 0.09, 120 + 60 * Math.random(), 0.012, i * 0.11, 'triangle')
+  }
+  // The snake: breath through the teeth, swelling and dying, with a flicker in it.
+  hiss() {
+    const t = this.ctx.currentTime
+    const s = this.filtered(5200, 0.7)
+    s.filter.frequency.exponentialRampToValueAtTime(7200, t + 0.9)
+    s.gain.setValueAtTime(0.0001, t)
+    s.gain.exponentialRampToValueAtTime(0.07, t + 0.12)
+    s.gain.exponentialRampToValueAtTime(0.035, t + 0.55)
+    s.gain.exponentialRampToValueAtTime(0.055, t + 0.7)
+    s.gain.exponentialRampToValueAtTime(0.0001, t + 1.1)
+    s.source.start(t, 0, 1.15)
+  }
   play(event) {
     // Haptics run even when audio is muted so silent mobile users still feel feedback.
     if (event === 'splash') this.vibrate([8], 120)
@@ -453,6 +470,8 @@ export class Sounds {
     }
     if (event === 'door') this.door()
     if (event === 'chirp') this.chirp()
+    if (event === 'murmur') this.murmur()
+    if (event === 'hiss') this.hiss()
     if (event === 'flush') this.flush()
     if (event === 'drink') {
       this.tone(560, 0.16, 1040, 0.075)

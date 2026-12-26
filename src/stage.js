@@ -19,6 +19,7 @@ import { paintRestroom, drawRestroom } from './bossroom.js'
 import { onPicture, sceneNames, picture } from './scenes.js'
 import { scene, urinalOf } from './urinal.js'
 import { drawDog } from './dogart.js'
+import { drawGossipers, drawWhisper, drawPerk, drawSnake, drawSnakeLine } from './officeart.js'
 import { gradeMood, drawMood, shadeAlpha } from './moods.js'
 import { drawPests } from './pests.js'
 import { drawGhostBehind, drawGhostLunge } from './ghost.js'
@@ -566,6 +567,7 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
 }
 // Where the last frame's bubbles were, so the goal tag can step out of their way.
 let bubbles = []
+let goalBox = null
 
 // The line a full, steady stream takes with the current aim, for keeping the goal tag clear of it.
 // Sway and a draining tank shift it only a little, so it is worked out once per setting.
@@ -618,6 +620,7 @@ function clearSpot(m, g, cx, cy, bw, bh, edge) {
 // `data-goal-tag`, so the browser checks can read it.
 function drawGoalTag(m, g, tx) {
   let text = ''
+  goalBox = null
   if (!g.mop && !g.ended) {
     const goal = g.level.goals[0]
     const done = !!g.rating || g.accuracy >= goal
@@ -659,6 +662,7 @@ function drawGoalTag(m, g, tx) {
     c.textBaseline = 'middle'
     c.fillText(text, x + bw / 2, y + (bh - 6) / 2 + 1)
     c.restore()
+    goalBox = [x, y, x + bw, y + bh]
     text = JSON.stringify({ text, x, y, width: bw, height: bh })
   }
   if (canvas.dataset.goalTag !== text) canvas.dataset.goalTag = text
@@ -700,6 +704,14 @@ function drawSpeech(m, g, p) {
   }
   if (said && bubbles[0]) said.box = bubbles[0].map(Math.round)
   const tag = tagged ? drawNameTag(m, g, him, tagged) : null
+  if (g.level.gossip || g.level.snake) {
+    drawPerk(b, m, g, ...head())
+    // Not among `bubbles`: the goal tag stays where it is, and the whisper goes round it.
+    const taken = goalBox ? [...bubbles, goalBox] : bubbles
+    const line = g.level.snake && drawSnakeLine(b, m, g, ceiling, taken)
+    if (line) bubbles.push(line)
+    else drawWhisper(b, m, g, ceiling, taken)
+  }
   const data = him
     ? JSON.stringify({
         said, tag, head: head().map(Math.round), u: Math.round(u), people: g.level.boss.group ? spans : undefined,
@@ -1047,6 +1059,8 @@ export function draw(g) {
       !level.bidet &&
       !level.lid &&
       !level.fright &&
+      !level.gossip &&
+      !level.snake &&
       level.tremble == null &&
       !w.swayAmp &&
       !w.gustAdd &&
@@ -1099,6 +1113,8 @@ export function draw(g) {
   const p = g.mop && returnProgress < 0.5 ? cleaningPose(g, g.time) : pose(g, actorTime)
   // Below the read-outs at the top, so her head is never behind them.
   drawGhostBehind(c, m, g, p, safeTop)
+  // Behind him and every obstacle.
+  if (!g.mop) drawGossipers(b, m, g, p, tx)
   if (level.rope) drawRope(b, m, g, t, p.mop?.y)
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
@@ -1112,6 +1128,7 @@ export function draw(g) {
   if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
   if (!g.mop) drawDog(b, m, g, t)
   drawBoss(b, m, g)
+  if (!g.mop) drawSnake(b, m, g, p)
   drawActor(m, g, t, p, actorTime)
   mopSparkle(b, m, p, t)
   if (!studio) {

@@ -222,6 +222,7 @@ Object.assign(ROOM_THEME, {
   49: 'wood', 50: 'wood', 51: 'wood', 52: 'tile', 53: 'tile', 54: 'tile',
   55: 'old-moss', 56: 'old-hide', 57: 'old-grey', 58: 'old-sand', 59: 'old-brick', 60: 'old-marble', 61: 'old-wood',
   62: 'old-grey', 63: 'old-wood', 64: 'old-bamboo', 65: 'old-wood', 66: 'old-moss', 67: 'old-marble', 68: 'old-iron',
+  69: 'tile', 70: 'metal', 71: 'wood', 72: 'wood', 73: 'metal', 74: 'sandstone', 75: 'metal', 76: 'tile', 77: 'metal', 78: 'wood',
 })
 export const materialOfRoom = (room) => ROOM_THEME[room] || 'tile'
 let TH = THEMES.tile

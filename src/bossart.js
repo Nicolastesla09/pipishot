@@ -11,6 +11,7 @@ import {
   PEOPLE, personSize, drawPerson, walkFrame, turnFrame, urinalFrame, mouthFrame, blinking, PASSING, TURN_TIME,
 } from './people.js'
 import { personSheet } from './scenes.js'
+import { SNAKE } from './office.js'
 
 const SUITS = 3
 const ease = (k) => k * k * (3 - 2 * k)
@@ -290,6 +291,9 @@ function visitorFrame(g, own, s, who, speaking) {
   if (who === IT_MAN && stay && bulb < IT_SILENCE) return { name: g.motion && blinking(g.time, who) ? 'stare-blink' : 'stare' }
   // The ideas man: finger up as it strikes him, then he talks.
   if (who === IDEAS && speaking && g.talk - g.ask.started < IDEA && has('idea')) return { name: 'idea' }
+  // The snake spreads his hood to ask, and shows his tongue on every hiss.
+  if (who === SNAKE && speaking && has('hood'))
+    return { name: g.motion && has('hiss') && Math.sin(g.time * 7) > 0.6 ? 'hiss' : 'hood' }
   if (speaking) return { name: g.motion ? mouthFrame(g.ask.text, g.talk - g.ask.started) : 'talk-small' }
   // His question asked: a smirk (the colleague at the end of his gossip, the tall boss before he turns
   // away), or the caretaker gets on with the floor.

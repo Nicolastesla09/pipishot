@@ -42,7 +42,7 @@ export const IDEAS = 14 // the ideas man
 export const supportive = (person) => person === KIND || person === ELDER
 export const CONFIDENT_SWAY = 0.5 // after the kind manager's words: what is left of the aim's sway
 export const CONFIDENT_WIND = 0.6 // and of the wind
-const OFFICE_ROLES = { [SLEEPER]: 'Sleeper', [KIND]: 'Kind', [ELDER]: 'Elder', [IDEAS]: 'Ideas' }
+const OFFICE_ROLES = { [SLEEPER]: 'Sleeper', [KIND]: 'Kind', [ELDER]: 'Elder', [IDEAS]: 'Ideas', 15: 'Snake' } // 15: office.js SNAKE
 // The IT man's four lines: the first after this long, then one by one.
 export const IT_SILENCE = 1
 export const IT_STEP = 0.9
@@ -61,6 +61,7 @@ const TALK = {
   Elder: { ask: 'elderAsk', bye: 'elderBye', reply: 'elderReply' },
   Ideas: { ask: 'ideasAsk', bye: 'ideasBye', reply: 'ideasReply' },
   Curly: { glance: 'curlyAsk', ask: 'curlyAsk', bye: 'curlyBye' },
+  Snake: { ask: 'snakeAsk', bye: 'snakeBye', reply: 'snakeReply' },
 }
 export const talkOf = (person) => ({ glance: 'bossAsk', ask: 'visitBossAsk', bye: 'visitBye', reply: 'visitReply',
   ...TALK[person === CURLY ? 'Curly' : roleOf(person)] })

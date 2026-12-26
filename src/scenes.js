@@ -5,6 +5,7 @@ import { levelFixture } from './fixtures.js'
 import { hasPicture } from './toilets.js'
 import { PEOPLE, personName } from './people.js'
 import { personOf, castOf, RELATIVES, IDEAD } from './boss.js'
+import { SNAKE } from './office.js'
 
 // A stage needs at most five (a men's room and, for Mr. Idead's family, four men), and the next one is
 // fetched while he plays: ten in use, with room to spare so neither stage's pictures are ever dropped.
@@ -27,8 +28,10 @@ export function sceneNames(level) {
   }
   const fixture = levelFixture(level)
   const toilet = fixture ? null : level.toilet || level.toiletId
+  const office = [...(level.gossip?.who || []), ...(level.snake ? [SNAKE] : [])].map(personName).filter(Boolean)
+  if (level.snake) office.push('snake-peek')
   // Slow pests bring the close-up roach (src/pests.js).
-  return [...(pictureRoom(level.room) ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(hasPicture(toilet) ? ['toilet-' + toilet] : []), ...(level.pest?.slow ? ['roach-close'] : [])]
+  return [...(pictureRoom(level.room) ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(hasPicture(toilet) ? ['toilet-' + toilet] : []), ...(level.pest?.slow ? ['roach-close'] : []), ...office]
 }
 export const onPicture = (listener) => listeners.add(listener)
 

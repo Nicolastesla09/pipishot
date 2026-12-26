@@ -6,6 +6,7 @@ import * as zh from './lines-zh.js'
 import * as ja from './lines-ja.js'
 import * as pt from './lines-pt.js'
 import * as id from './lines-id.js'
+import { OFFICE_LINES } from './officelines.js'
 
 const LINES = { en, es, zh, ja, pt, id }
 const each = (name) => Object.fromEntries(Object.entries(LINES).map(([code, lines]) => [code, lines[name]]))
@@ -43,6 +44,7 @@ export const CHATTER_CATEGORIES = Object.keys(CHATTER.en)
 
 // Lines said in the visit stages: questions, the stickman's answers, goodbyes, Mr. Idead.
 export const VISIT = each('visit')
+for (const [code, lines] of Object.entries(OFFICE_LINES)) Object.assign(VISIT[code], lines)
 
 // Seconds a bubble needs: a moment to notice it, then each word (each character in Chinese and Japanese).
 const PACE = { zh: 0.22, ja: 0.16 }

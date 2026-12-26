@@ -1,3 +1,4 @@
+import { officeSway, snakeNear } from './office.js'
 import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } from './physics.js'
 
 import { mopPose } from './mop.js'
@@ -93,8 +94,10 @@ export function pose(g, t, motion = g.motion, look = true) {
     (spook && motion ? (g.firing ? 1.6 : 0.8) + 2.6 * eye : 0)
   // Knocking knees: they swing against each other over planted feet.
   const knock = motion ? (2.6 * spook + 3 * racing ** 2) * Math.sin(t * 31) : 0
+  // The snake at his ear: he stiffens and leans away (looks only, like her fright).
+  const stiff = look && !g.mop && g.level.snake ? snakeNear(g.level, t) : 0
   const tremor = shake * (0.65 * Math.sin(t * 39) + 0.35 * Math.sin(t * 67))
-  const breath = motion ? Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
+  const breath = motion ? (1 - stiff) * Math.sin(t * (weather === 'heat' ? 3.5 : 2.65)) * (weather === 'heat' ? 2.1 : 1.35) : 0
   const body = bodyOf(g.level)
   // Special stages (looks only: the figure that is hit stands still, see `motion`). He hops, then shakes,
   // when he has to hold it; leans into a lurch before it comes; and his feet go from under him.
@@ -114,7 +117,8 @@ export function pose(g, t, motion = g.motion, look = true) {
       aim * 0.45 +
       recoil * 0.16 +
       (g.power - 65) * 0.0015 +
-      shiver + fear +
+      shiver + fear -
+      0.3 * stiff +
       (g.silent?.lit && motion ? Math.sin(t * 34) * 0.06 : 0) +
       (motion ? eye * 0.05 : 0) +
       (ear ? ear.k * (ear.big ? 0.24 : 0.12) : 0) +
@@ -191,6 +195,7 @@ export function pose(g, t, motion = g.motion, look = true) {
   else if (holding) mood = 'holding'
   else if (g.bossState?.looking || g.pestBlocked || eye > 0.5 || racing > 0.65 || haunt?.phase === 'lunge') mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
+  else if (stiff > 0.5) mood = 'nervous'
   // No joke face while the haunted room has him.
   else if (spook || haunt?.phase === 'near') mood = 'nervous'
   else if (g.time < (g.emoteUntil || 0) && g.emote) mood = g.emote
@@ -207,7 +212,7 @@ export function pose(g, t, motion = g.motion, look = true) {
   else if (weather === 'fog') mood = 'peering'
   else if (weather === 'wind' || weather === 'storm') mood = 'bracing'
   return {
-    shotAngle: g.level.drunk || g.level.brew ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
+    shotAngle: g.level.drunk || g.level.brew || officeSway(g.level, t) ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
     hip,
     shoulders,
     head,

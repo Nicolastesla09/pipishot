@@ -591,7 +591,7 @@ async function scenes(browser) {
   })
   assert.equal(fixtures.length, 24)
   for (const name of fixtures) assert.equal((await p.request.get(url + 'scenes/' + name + '.webp')).status(), 200, name)
-  for (const [name, status] of [['room-43', 200], ['wc-13', 200], ['wc-1', 404], ['room-55', 200], ['room-69', 404], ['toilet-eggshell', 200], ['toilet-classic', 404]])
+  for (const [name, status] of [['room-43', 200], ['wc-13', 200], ['wc-1', 404], ['room-55', 200], ['room-69', 200], ['room-79', 404], ['man-15', 200], ['toilet-eggshell', 200], ['toilet-classic', 404]])
     assert.equal((await p.request.get(url + 'scenes/' + name + '.webp')).status(), status, name)
   // In the game: a picture room and a fetched men's room, on a phone and a desktop.
   const { levelAt } = await import('../src/levels.js')

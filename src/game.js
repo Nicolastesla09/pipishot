@@ -16,6 +16,8 @@ import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime 
 import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
 import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, talkOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP,
   SLEEPER, KIND, ELDER, CONFIDENT_SWAY, CONFIDENT_WIND } from './boss.js'
+import { SNAKE, gossipOf, isOfficePlace, overhear, snakeState, snakeGone } from './office.js'
+import { OFFICE_AIRS } from './places.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
 import { quakeState, lidState, ghostAlpha, isHaunted } from './hazards.js'
@@ -91,6 +93,24 @@ export class Game {
         ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day)
         : starterLevel(opts.starter, this.lang)
     this.level = { ...planned, windShift: 0, xShift: 0 }
+    // opts.place and opts.snake (tests, localhost): an arcade stage in that place, with the snake's visit.
+    if (!this.level.boss && (opts.place !== undefined || opts.snake)) {
+      const room = opts.place ?? (isOfficePlace(this.level.room) ? this.level.room : 69)
+      Object.assign(this.level, { room, name: roomName(room, this.lang) })
+      delete this.level.fixture
+      delete this.level.toiletId
+      if (isOfficePlace(room)) {
+        this.level.gossip ??= gossipOf(this.seed + index + 1)
+        delete this.level.rope
+        if (!OFFICE_AIRS.includes(this.level.weather || 'calm')) {
+          for (const key of ['wind', 'gust', 'gustRate']) delete this.level[key]
+          this.level.weather = 'calm'
+        }
+        // Nor the thin rain of a sad stage, for pictures.
+        if (this.level.mood === 'sad') this.level.mood = 'comic'
+      }
+      if (opts.snake) this.level.snake ??= { seed: this.level.gossip?.seed ?? 1 }
+    }
     const { devices, slick } = this.level
     if (this.bar) this.level.brew = freshBrew(this.luck)
     if (devices || slick) this.level.events = []
@@ -207,12 +227,26 @@ export class Game {
     this.later = null // the stickman's reply, held until the other bubble is gone
     this.lag = 0 // how far real time has run ahead of game time in slow motion
     this.visit = null // the visit under way: { index, family, asked, parted }
+    this.resetGossip()
     this.soClose = null // the marker at the drain hole after a near miss
     this.asking = false
     this.mop = null
     if (opts.helped) this.supportActive = true
     this.sampled = [this.angle, this.power, this.aspect, this.level.scale]
     if (opts.mop) this.startMop(opts.mop.done || 0, opts.mop.puddles, opts.mop.scale)
+  }
+  // Office places: what is whispered behind his back ({ text, by, started, until }) and how he has been doing.
+  resetGossip() {
+    this.whisper = null
+    this.snakeLine = null
+    this.whispers = 0
+    this.nextWhisper = 1.5
+    this.heard = -1
+    this.hearing = false
+    this.snakePhase = ''
+    this.snakeTalk = 0
+    this.gossipMood = 'gossipPlain'
+    this.missRun = 0
   }
   // ---- The tape ------------------------------------------------------------------------------------
   // Inputs are written down against the step they came before. A replayed game writes nothing.
@@ -320,6 +354,11 @@ export class Game {
   say(category, { priority = 2, duration = 2.8, cool = 3.4, reply = false, greet = false } = {}) {
     // Nobody talks at 3 AM.
     if (this.ended || this.cleared || this.endQuote || this.silent) return false
+    // One speaker at a time: while the colleagues or the snake have the floor, his remark waits.
+    if (priority < 4 && this.othersSpeak) {
+      if (priority >= 3) this.later = { category, priority, duration, expires: this.time + 8 }
+      return false
+    }
     if (!reply && priority < 4 && this.talk - this.lastSay < cool) return false
     // In Starter nothing talks over the coach line; only the boss's own question and the clock do.
     if (this.starter !== undefined && priority < 4 && this.time < COACH_SECONDS) return false
@@ -380,6 +419,7 @@ export class Game {
       } else {
         this.asks('ask', this.visit.family ? 'ideadFamily' : talk.ask, 4)
       }
+      if (person === SNAKE) this.feedback('hiss')
       if (person === KIND) this.encourage()
       if (person === ELDER) this.freeSupport()
     }
@@ -396,6 +436,7 @@ export class Game {
     if (!group && this.time >= v.free && !this.visit.parted) {
       this.visit.parted = true
       if (!it) this.asks('bye', talk.bye)
+      if (person === SNAKE) this.feedback('hiss')
       if (!(this.later?.priority >= 4))
         this.later = { category: talk.reply, priority: 3, duration: 0, expires: this.time + 8 }
     }
@@ -446,7 +487,7 @@ export class Game {
       this.asks('glance', first || talkOf(personOf(this.level.boss)).glance, (this.bossState?.until || this.time) + 0.7 - this.time)
     }
     const next = this.later
-    if (!next || this.askUp || this.talking) return
+    if (!next || this.askUp || this.talking || this.othersSpeak) return
     this.later = null
     const stale = this.time > next.expires || (/Block$/.test(next.category) && !this.shotBlock) ||
       (next.category === 'hurry' && this.timeLeft < 1)
@@ -506,6 +547,7 @@ export class Game {
     this.wantAsk = false
     this.asking = false
     this.confident = false
+    this.resetGossip()
     this.say('revive', { priority: 4, duration: 2.6 })
   }
   stepMop() {
@@ -1058,6 +1100,7 @@ export class Game {
       }
     }
     if (!wet) this.cleanHits = 0
+    this.missRun = wet ? 0 : this.missRun + (d.vol ?? 1)
     if (!wet && this.level.urinal && (hit.type === 'rim' || hit.type === 'wall')) this.nearHole(d)
     if (hit.type === 'self') {
       if (this.reaction < 0.35) {
@@ -1276,6 +1319,69 @@ export class Game {
     if (this.soClose && this.time < this.soClose.started + 1.2) return
     this.soClose = { x, y: dims.floor, started: this.time, until: this.time + 0.9 }
   }
+  get othersSpeak() {
+    return [this.whisper, this.snakeLine].some((line) => line && this.talk < line.until)
+  }
+  // Theirs come first: a remark of his that is up is taken down.
+  hush() {
+    if (this.talking && this.speech.priority < 4) this.speech.until = this.talk
+  }
+  // What the colleagues have to say follows how he does.
+  get gossipKind() {
+    if (this.snakeTalk > 0) return 'gossipSnake'
+    if (!this.firing && this.time - Math.max(0, this.lastShot) >= 6) return 'gossipWait'
+    return this.missRun >= 16 ? 'gossipTold' : this.cleanHits >= 24 ? 'gossipFlatter' : 'gossipPlain'
+  }
+  murmur() {
+    this.hush()
+    const text = this.choose(() => pickChatter(this.gossipKind, this.lang, this.lineRand))
+    if (this.snakeTalk > 0) this.snakeTalk--
+    const length = Math.min(4, readTime(text, this.lang))
+    this.whisper = { text, by: this.whispers++ % this.level.gossip.who.length, started: this.talk, until: this.talk + length }
+    this.nextWhisper = this.time + length + 2.5
+    this.feedback('murmur')
+  }
+  stepOffice() {
+    const { level } = this
+    const phase = snakeState(level, this.time)?.phase || ''
+    if (phase !== this.snakePhase) {
+      if (phase === 'tongue' || phase === 'hood') this.feedback('hiss')
+      // His own line, once his head is at the stickman's ear.
+      if (phase === 'look') {
+        this.hush()
+        const text = this.choose(() => pickChatter('snakeAsk', this.lang, this.lineRand))
+        this.snakeLine = { text, until: this.talk + 3.1 }
+      }
+      this.snakePhase = phase
+    }
+    if (!level.gossip) return
+    // While he is in they look busy; the moment he is gone they start about him.
+    if (phase) {
+      this.whisper = null
+      this.nextWhisper = 0
+      return
+    }
+    if (snakeGone(level, this.time) && !this.said.snakeGone) {
+      this.said.snakeGone = true
+      this.snakeTalk = 2
+      this.murmur()
+    }
+    const heard = overhear(level, this.time)
+    // A turn in how he does is remarked on almost at once, not at the next pause.
+    const mood = this.gossipKind
+    const turned = mood !== this.gossipMood && mood !== 'gossipPlain' && !this.snakeTalk && this.whisper &&
+      this.talk - this.whisper.started >= 0.6
+    if (turned || mood === 'gossipPlain') this.gossipMood = mood
+    if (heard && heard.index !== this.heard) {
+      this.heard = heard.index
+      this.murmur()
+    } else if (turned || (!heard && this.time >= this.nextWhisper &&
+      // They let him get his words out before they go on.
+      !(this.talking && (this.speech.priority >= 4 || this.talk - this.speech.started < 1.5)))) this.murmur()
+    // Now and then he answers.
+    if (this.hearing && !heard && this.heard % 2 === 0) this.say('gossipReply', { priority: 3, cool: 1 })
+    this.hearing = heard?.phase === 'hear'
+  }
   // Dog, clock and chatter, once per step while the stage is live.
   stepEvents() {
     if (this.cleared) return
@@ -1288,6 +1394,7 @@ export class Game {
       this.asking = boss.looking
     }
     this.stepTalk()
+    if (this.level.gossip || this.level.snake) this.stepOffice()
     const dog = this.level.dog
     if (dog) {
       const out = dogPosition(dog, this.time) > 0.5

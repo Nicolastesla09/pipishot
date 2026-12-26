@@ -16,11 +16,12 @@ import man11 from '../art/scenes/man-11.json' with { type: 'json' }
 import man12 from '../art/scenes/man-12.json' with { type: 'json' }
 import man13 from '../art/scenes/man-13.json' with { type: 'json' }
 import man14 from '../art/scenes/man-14.json' with { type: 'json' }
+import man15 from '../art/scenes/man-15.json' with { type: 'json' }
 
 const sheetOf = (atlas) => ({ ...atlas, frames: new Map(atlas.frames.map((f) => [f.name, f])) })
 // 0-7 are the men the stage order deals; 8-10 are for group scenes; 11-14 joined later (the sleep leader, the
-// kind manager, the older colleague and the ideas man).
-export const PEOPLE = new Map([man0, man1, man2, man3, man4, man5, man6, man7, man8, man9, man10, man11, man12, man13, man14].map((atlas) => [atlas.person, sheetOf(atlas)]))
+// kind manager, the older colleague and the ideas man); 15 is the snake boss.
+export const PEOPLE = new Map([man0, man1, man2, man3, man4, man5, man6, man7, man8, man9, man10, man11, man12, man13, man14, man15].map((atlas) => [atlas.person, sheetOf(atlas)]))
 export const personName = (person) => (PEOPLE.has(person) ? 'man-' + person : null)
 
 // The top of his head and the end of his nose, in metres above and ahead of the point under him.

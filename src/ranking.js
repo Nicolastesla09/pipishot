@@ -1,7 +1,7 @@
 import { dayKey, isDayKey, REALITY_BONUS } from './reality.js'
 import { realityTitle } from './titles.js'
 import { settledPuddles } from './liquid.js'
-import { ERAS_ORDER, isFullCampaign, TOTAL_LEVELS } from './levels.js'
+import { OFFICE_ORDER, isFullCampaign, TOTAL_LEVELS } from './levels.js'
 import { freshSeed, openRun, readSeen, remember, sight } from './fresh.js'
 import { TANK } from './physics.js'
 import { cleanName, newPid, validPid } from './world.js'
@@ -153,7 +153,7 @@ export function allEvolutions(lang = 'en') {
 function defaultRun() {
   return {
     round: 0,
-    orderVersion: ERAS_ORDER,
+    orderVersion: OFFICE_ORDER,
     score: 0,
     streak: 0,
     bottles: START_ITEMS,
