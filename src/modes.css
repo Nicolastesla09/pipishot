@@ -23,6 +23,17 @@ body.trial #runBadge {
     text-wrap: balance;
     white-space: normal;
     overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+@media (max-width: 359px) {
+  body.trial #tip > i {
+    display: none;
+  }
+  body.trial #runBadge #runScore {
+    font-size: 9.5px;
   }
 }
 #realityBanner.rule {

@@ -4,35 +4,21 @@ File này thay cho `STATE.md` ở chỗ nào hai bên nói khác nhau. Cấu tr�
 
 ## Đang ở đâu
 - `main` = bản đang chạy ở https://pipishot.pages.dev. Cloudflare Pages tự đưa lên sau mỗi lần đẩy vào `main`, khoảng 1 phút, đôi khi trang trả bản cũ thêm 30 giây.
-- Nhánh `claude/jolly-lovelace-nfojld` = `main` **cộng** phần công sở chưa phát hành. Làm tiếp trên nhánh này, xong thì gộp vào `main`.
 
-Đã xong, có trên `main`: 14 map xưa (phòng 55-68) với bồn cầu đúng thời, chống trùng map giữa các lượt (`src/fresh.js`), font Plus Jakarta Sans, khung điểm không đè logo/nút, 13 cảnh ma (`src/haunt.js`, `src/scares.js`).
+Đã xong, có trên `main`: 14 map xưa (phòng 55-68) với bồn cầu đúng thời, chống trùng map giữa các lượt (`src/fresh.js`), font Plus Jakarta Sans, khung điểm không đè logo/nút, 13 cảnh ma (`src/haunt.js`, `src/scares.js`), 10 map công sở (phòng 69-78) với đồng nghiệp nói xấu và sếp rắn (`src/office.js`, `src/officeart.js`, `src/officelines.js`).
 
 ## Luật phải giữ
 1. **Không đưa bất cứ thứ gì về Việt Nam vào game**: địa danh, tên, đồ vật, câu thoại, hình (kể cả nón lá).
 2. Không địa danh, nhãn hiệu, nhân vật có bản quyền. Không máu me, không khiêu dâm.
 3. Vật lý là hàm thuần của (màn, thời gian): chơi thật, `predict()` và replay phải ra y hệt. Không dùng `Math.random` hay giờ máy trong mô phỏng.
-4. Thứ tự màn phiên bản 1-5 đã phát hành: **không sửa các hash trong `tests/places.test.js`**. Muốn đổi cách chia màn thì thêm phiên bản mới. Phiên bản 6 (công sở) chưa phát hành nên còn sửa được, sửa thì tính lại hash của riêng nó.
+4. Thứ tự màn phiên bản 1-6 đã phát hành: **không sửa các hash trong `tests/places.test.js`**. Muốn đổi cách chia màn thì thêm phiên bản 7.
 5. Cảnh ma chỉ là hình và tiếng, không đổi đường nước. Tối đa 3 lần đổi sáng toàn màn hình mỗi giây, tôn trọng chế độ giảm chuyển động.
 6. Chữ trong game có đủ 6 thứ tiếng: en, es, zh, ja, pt, id.
 7. Màn hình chính để kiểm tra: điện thoại dọc 360x634.
 
-## Việc 1: phát hành map công sở, đồng nghiệp nói xấu, sếp rắn
-Code nằm trên nhánh, đã gộp với cảnh ma và font. File: `src/office.js` (luật, thời điểm), `src/officeart.js` (vẽ), `src/officelines.js` (thoại), `tests/officeplaces.test.js`.
-
-Đã có: phiên bản 6 (`OFFICE_ORDER`), mỗi lượt 8 nhà vệ sinh nam + 6 map công sở (trước là 14 nhà vệ sinh nam), đồng nghiệp phản ứng theo cách chơi, rắn xuất hiện 2-3 lần mỗi lượt.
-
-Còn phải làm:
-- [x] Hình: đủ.
-- [x] Màn công sở kinh dị: nhóm nói xấu đã về hết, chỉ còn ma; có rắn thì không có ma (`company()` trong `src/office.js`).
-- [x] Đã xem ảnh 360x634 các phòng 72-78 và chuỗi rắn thò vào: đúng chỗ, không đè nhau.
-- [ ] Chạy trọn bộ kiểm tra (dưới) trên nhánh. Từ lúc gộp với cảnh ma mới chạy một phần.
-- [ ] Gộp vào `main`, rồi mở trang thật kiểm tra.
-
 Địa chỉ thử (chỉ chạy ở localhost): `#room=70` vào thẳng phòng 70, `#snake` gọi rắn, `#scare=doll` gọi cảnh ma (`woman crawler doll tall hands arm rocker dummies door shadow eyes other words smile`; thêm `!` để có cú hù).
 
-## Việc 2: hình
-Đã đủ: phòng 69-78, `man-15` (sếp đầu rắn), `snake-peek`.
+## Việc 1: hình công sở nên làm lại (không gấp)
 
 Phòng công sở: 69 pantry, 70 góc máy in, 71 phòng họp, 72 dãy bàn làm việc, 73 cầu thang thoát hiểm, 74 sảnh thang máy, 75 hầm xe, 76 căng tin, 77 phòng máy chủ, 78 phòng sếp. Phòng 69 là bản đầu, còn phẳng, nên dựng lại. Phòng 71: biểu đồ nằm ngoài khung điện thoại, nên kéo vào giữa.
 
@@ -48,7 +34,7 @@ THREADS=3 python tools/people.py /usr/share/makehuman/data art/scenes 15 peek   
 ```
 Khung 2160x1200, điện thoại dọc chỉ thấy cột 735-1425: vật làm người ta nhận ra căn phòng phải nằm trong đó.
 
-## Việc 3: dựng lại các phòng vẽ cũ cho thật hơn (chưa phòng nào xong)
+## Việc 2: dựng lại các phòng vẽ cũ cho thật hơn (chưa phòng nào xong)
 Phòng 0-42 còn là tranh vẽ, trừ 12 (0-3 nhìn đã khá thật). `tools/redo1.py` có sẵn cảnh cho 5, 6, 8, 14, 16, 19, 37, 40 nhưng chưa có bản chính; phòng 14 dựng rất chậm (quá 30 phút).
 - Nhóm A: 14 hang băng, 6 phòng băng, 19 trạm mặt trăng, 8 sân thượng gió, 16 boong tàu bão, 5 núi sương, 37 nhà kính, 40 nhà sàn trên đầm biển (không nón lá, không ruộng lúa).
 - Nhóm B: 31, 39, 28, 21, 24, 36, 34. Sau đó: 4, 7, 9, 10, 11, 13, 15, 17, 18, 20, 22, 23, 25, 26, 27, 29, 30, 32, 33, 35, 38, 41.
@@ -65,7 +51,7 @@ GAME_URL=http://localhost:3400/ node tests/silent-browser.cjs     # tương tự
 AUTH_REQUIRED=true OUT_DIR=/tmp/authdist node build.js && DIST=/tmp/authdist PORT=3104 node server.js
 node tests/auth-browser.cjs
 ```
-`dist/` nằm trong git: sửa `src/` xong phải build lại rồi commit cả hai. Xung đột ở `dist/index.html` thì build lại, đừng gỡ tay. Máy quá tải làm vài bài trình duyệt hết giờ: chạy lại riêng bài đó.
+`dist/` nằm trong git: sửa `src/` xong phải build lại rồi commit cả hai. Xung đột ở `dist/index.html` thì build lại, đừng gỡ tay. Các bài `*-browser.cjs` có thể thoát mã 0 dù trượt: luôn tìm `not ok` trong log. Máy quá tải làm vài bài trình duyệt hết giờ: chạy lại riêng bài đó.
 
 ## Chưa ai kiểm chứng
 - Âm thanh cảnh ma, tiếng rắn, tiếng xì xào: mới đo độ to, chưa ai nghe.

@@ -3144,8 +3144,23 @@ dialog .revive-note {
     height: 3px;
     margin-top: 2px;
   }
+  .status {
+    max-width: 100%;
+    min-width: 0;
+  }
   #runBadge {
     min-height: 44px;
+    min-width: 0;
+  }
+  /* The name of a challenge, however long, keeps to its line. */
+  #runScore {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .status .stat.goal {
+    flex: none;
   }
   #runStreak {
     display: none;
