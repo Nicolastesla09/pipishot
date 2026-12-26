@@ -35,9 +35,9 @@ THREADS=3 python tools/people.py /usr/share/makehuman/data art/scenes 15 peek   
 Khung 2160x1200, điện thoại dọc chỉ thấy cột 735-1425: vật làm người ta nhận ra căn phòng phải nằm trong đó.
 
 ## Việc 2: dựng lại các phòng vẽ cũ cho thật hơn
-Phòng 0-42 còn là tranh vẽ, trừ 5, 6, 8, 12, 16, 19, 37, 40 (0-3 nhìn đã khá thật). `tools/redo1.py` có sẵn cảnh cho 5, 6, 8, 14, 16, 19, 37, 40 (phòng 37 đã sửa cành cây cắm xuống bồn đất).
-- Nhóm A: đã xong trên `main`: 5 núi sương, 6 phòng băng, 8 sân thượng gió, 16 boong tàu bão, 19 trạm mặt trăng, 37 nhà kính, 40 nhà sàn trên đầm biển (không nón lá, không ruộng lúa). Còn lại: 14 hang băng (đang dựng tách 3 dải).
-- Nhóm B: 31, 39, 28, 21, 24, 36, 34. Sau đó: 4, 7, 9, 10, 11, 13, 15, 17, 18, 20, 22, 23, 25, 26, 27, 29, 30, 32, 33, 35, 38, 41.
+Phòng 0-42 còn là tranh vẽ, trừ 5, 6, 8, 12, 14, 16, 19, 37, 40 (0-3 nhìn đã khá thật). `tools/redo1.py` đã dựng xong đủ 8 phòng nhóm A (phòng 37 đã sửa cành cây cắm xuống bồn đất).
+- Nhóm A (đã xong hết trên `main`): 5 núi sương, 6 phòng băng, 8 sân thượng gió, 14 hang băng (24 samples), 16 boong tàu bão, 19 trạm mặt trăng, 37 nhà kính, 40 nhà sàn trên đầm biển (không nón lá, không ruộng lúa).
+- Nhóm B (tiếp theo): 31, 39, 28, 21, 24, 36, 34. Sau đó: 4, 7, 9, 10, 11, 13, 15, 17, 18, 20, 22, 23, 25, 26, 27, 29, 30, 32, 33, 35, 38, 41.
 - Mỗi phòng xong: thêm số vào `PHOTO_ROOMS` trong `src/scenes.js`, thêm vào biểu thức đường dẫn trong `server.js`, build, chạy `tests/scenes.test.js`.
 
 ## Kiểm tra

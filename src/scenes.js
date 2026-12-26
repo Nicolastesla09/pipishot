@@ -16,7 +16,7 @@ const listeners = new Set()
 export const lookOf = (level) => level.boss.look ?? level.boss.variant % 3
 export const fixtureLayers = (id) => [id + '-back', id + '-front']
 // Places drawn from a picture (scenes/room-N.webp): these, and every arcade place from 43 up.
-export const PHOTO_ROOMS = [5, 6, 8, 12, 16, 19, 37, 40]
+export const PHOTO_ROOMS = [5, 6, 8, 12, 14, 16, 19, 37, 40]
 export const pictureRoom = (room) => room >= 43 || PHOTO_ROOMS.includes(room)
 // The pictures a stage is painted from; none when everything it needs is built in.
 export function sceneNames(level) {
