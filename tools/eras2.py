@@ -2,7 +2,8 @@
 
     REAL_TEX=/path/to/textures python tools/eras2.py ID [--preview OUTDIR] [--samples N] [--size PERCENT] [--threads N] [--png FILE]
 """
-import sys, os, math
+import sys, os, math, tempfile
+from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import realrooms as K
 import numpy as np
@@ -124,7 +125,7 @@ def lumpy(o,strength,size,sub=3,seed=0):
     d=o.modifiers.new('d','DISPLACE'); d.texture=t; d.strength=strength; d.mid_level=.5; d.texture_coords='GLOBAL'
     return o
 
-# ---------------- place 64, Old Vietnamese Village ----------------
+# ---------------- plants and roofs ----------------
 def bamboo_clump(cx,cy,n,h,culmm,nodem,sprigs,spread=.45,lean=.22,r=.035,low=.35,leaves=34):
     for _ in range(n):
         x0=cx+rnd(-spread,spread); y0=cy+rnd(-spread,spread); H=h*rnd(.65,1.1); a=rnd(0,6.28)
@@ -141,46 +142,6 @@ def bamboo_clump(cx,cy,n,h,culmm,nodem,sprigs,spread=.45,lean=.22,r=.035,low=.35
             q=p+Vector((math.cos(a2)*l,math.sin(a2)*l*.7,rnd(-.05,.25)))
             tube([tuple(p),tuple(q)],[.006,.002],culmm,0)
             inst(pick(sprigs),q,(rnd(-.35,.35),rnd(-.35,.35),rnd(0,6.28)),rnd(.75,1.25))
-def areca(x,y,h,trunkm,shaftm,sprigm,leaflet,lean=0.0,seed=0):
-    def at(t): return Vector((x+lean*t*t, y, h*t))
-    pts=[]; rad=[]; z=0
-    while z<h:
-        for dz,k in ((0,1.14),(.02,1.0),(.11,.98)):
-            t=(z+dz)/h; pts.append(tuple(at(t))); rad.append(.075*(1-.28*t)*k)
-        z+=.13
-    tube(pts,rad,trunkm,4)
-    top=at(1)
-    tube([tuple(top+Vector((0,0,d))) for d in (-.02,.15,.45,.7,.85)],[.058,.068,.052,.028,.01],shaftm,4)
-    # a bunch of nuts under the crown
-    for k in range(46):
-        a=rnd(-2.6,-.4); p=top+Vector((math.cos(a)*rnd(.07,.17),math.sin(a)*rnd(.07,.17),rnd(-.32,-.06)))
-        tube([tuple(top+Vector((0,0,.02))),tuple(p)],[.006,.004],trunkm,0); inst(leaflet[1],p,(0,0,0),rnd(.8,1.1))
-    base=top+Vector((0,0,.72)); n=10
-    for k in range(n):
-        a=k*6.283/n+rnd(-.25,.25); up=rnd(.15,1.15) if k%3 else rnd(-.2,.3); L=rnd(1.3,1.75)
-        out=Vector((math.cos(a),math.sin(a),0))
-        def f(t): return base+out*(L*t*.95)+Vector((0,0,L*(up*t-(.55+up*.55)*t*t)))
-        tube([tuple(f(t)) for t in np.linspace(0,1,9)],list(np.linspace(.018,.003,9)),shaftm)
-        side=out.cross(Vector((0,0,1)))
-        for t in np.linspace(.14,.99,30):
-            p=f(t); tg=(f(min(1,t+.03))-f(t-.03)).normalized()
-            for s in (-1,1):
-                d=side*s*rnd(.6,.9)+tg*rnd(.55,.9)+Vector((0,0,rnd(-.45,.05)))
-                inst(leaflet[0],p,along(d,rnd(-.3,.3)),rnd(.75,1.05)*(1-.45*t*t))
-def banana(x,y,h,stemm,m):
-    tube([(x,y,0),(x+.03,y,h*.55),(x+.05,y,h)],[.09,.065,.03],stemm,3)
-    for k in range(7):
-        a=k*2.4+rnd(-.3,.3); out=Vector((math.cos(a),math.sin(a)*.7,0)); base=Vector((x+.04,y,h*rnd(.65,1.0)))
-        L=rnd(.9,1.35); up=rnd(.35,1.0)
-        def f(t): return base+out*(L*t*.8)+Vector((0,0,L*(up*t-.75*t*t)))
-        tube([tuple(f(t)) for t in np.linspace(0,1,8)],list(np.linspace(.02,.004,8)),stemm)
-        side=out.cross(Vector((0,0,1))).normalized()
-        for s in (-1,1):   # the blade torn into strips
-            for i in range(11):
-                t0=.18+i*.075; t1=t0+.075*rnd(.82,.99); w=.25*math.sin(math.pi*min(.95,(t0-.1)*1.05))
-                e=side*s*w+Vector((0,0,-rnd(.02,.14)))+out*.07
-                V=[tuple(f(t0)),tuple(f(t1)),tuple(f(t1)+e*.95),tuple(f(t0)+e)]
-                mesh(V,[(0,1,2,3)],m,True)
 def thatch(eave0,eave1,ridge0,ridge1,under,mats,rows=13,per=34):
     """A slope of thatch: a backing sheet and hanks of straw lapped over one another."""
     e0,e1,r0,r1=(Vector(v) for v in (eave0,eave1,ridge0,ridge1))
@@ -205,185 +166,237 @@ def thatch(eave0,eave1,ridge0,ridge1,under,mats,rows=13,per=34):
         u=rnd(0,1); a=e0.lerp(e1,u); down=(a-r0.lerp(r1,u)).normalized(); d=(down+Vector((0,0,-.7))).normalized()
         inst(pick(hanks),a-down*.22,along(d,rnd(-1,1)),rnd(.6,.95))
 
-def village():
-    sky([(0,'#c9a684'),(.06,'#b9a58e'),(.18,'#8398a4'),(.6,'#4f6c86')],'#d6b9a0',.75)
-    AIR='#8f9186'
-    # ---- earth
-    earth=Surface('earth').scanned('brown_mud_dry',2.2,'#c4a47e',.75,.78,.03,(.7,1))
-    path=earth.span(earth.noise(.55,7,(1,2.2,1)),.42,.62); earth.col=earth.mix(earth.col,earth.rgb('#8a704c'),earth.math('MULTIPLY',path,.3))
-    earth.col=earth.mix(earth.col,earth.rgb('#33301f'),earth.span(earth.noise(.9,8),.45,.66,0,.65))
-    y_=earth.n('SeparateXYZ',{'Vector':earth.pos()},out='Y')
-    wet=earth.math('MULTIPLY',earth.span(y_,9.0,9.9),earth.span(earth.noise(3,6),.3,.7,.4,1))
-    earth.col=earth.mix(earth.col,earth.rgb('#140f09'),wet); earth.rough=earth.math('SUBTRACT',earth.rough,earth.math('MULTIPLY',wet,.55))
-    X_=earth.n('SeparateXYZ',{'Vector':earth.pos()},out='X')
-    # a trodden way winding to the house, damp hollows
-    wind=earth.math('ADD',X_,earth.math('ADD',earth.math('MULTIPLY',y_,.75,False),earth.span(earth.noise(.7,4),.3,.7,-.8,.8),False),False)
-    way=earth.span(earth.math('ABSOLUTE',earth.math('SUBTRACT',wind,3.6,False),0,False),.25,.95,1,0)
-    way=earth.math('MULTIPLY',way,earth.span(earth.noise(4,6),.3,.62,.4,1))
-    earth.col=earth.mix(earth.col,earth.rgb('#9a7e58'),earth.math('MULTIPLY',way,.55))
-    moss=earth.span(earth.noise(1.5,9,shift=(3,1,0)),.55,.66); earth.col=earth.mix(earth.col,earth.rgb('#2e3214'),earth.math('MULTIPLY',moss,earth.math('SUBTRACT',.8,way)))
-    damp=earth.span(earth.noise(1.1,5,(1,1.7,1),(7,2,0)),.57,.63)
-    earth.col=earth.mix(earth.col,earth.rgb('#17100a'),earth.math('MULTIPLY',damp,.6)); earth.rough=earth.math('SUBTRACT',earth.rough,earth.math('MULTIPLY',damp,.6))
-    earth=earth.done()
-    def shore(x): return 10.15+.28*nz(x*.7,3.1)+.1*nz(x*2.9,1.0)
-    def bank(x,y):
-        z=.012*nz(x*1.3,y*1.3)+.006*nz(x*6,y*6)
-        d=y-(shore(x)-.35)
-        if d>0: z-=min(.55,(d/.55)**2*.5)
+# ---------------- place 64, Old Lagoon Village ----------------
+def coco(base,top,bend,trunkm,leafm,ribm,nutm,crown=1.0,fronds=13):
+    """A leaning palm: ringed trunk, long arching fronds, nuts."""
+    a,b=Vector(base),Vector(top); c=a.lerp(b,.5)+Vector(bend)
+    at=lambda t:a*(1-t)**2+c*2*t*(1-t)+b*t*t
+    n=int((b-a).length/.11); pts=[]; rad=[]
+    for i in range(n):
+        for dt,k in ((0,1.12),(.18,1.0),(.9,.97)):
+            t=(i+dt)/n; pts.append(tuple(at(t))); rad.append((.13-.055*t+.07*max(0,.12-t)/.12)*k)
+    tube(pts,rad,trunkm,4)
+    V=[]; F=[]; blade(V,F,(0,0,0),(1,0,0),(0,0,1),.75,.06,.3,.35,8,.55); leaflet=data(V,F,leafm)
+    head=at(1); nut=rock(nutm,.1,.05,3,1.2)
+    for k in range(7):
+        q=rnd(0,6.28); inst(nut,head+Vector((math.cos(q)*.14,math.sin(q)*.14,rnd(-.2,-.05))),(rnd(-.3,.3),0,q),rnd(.75,1.0))
+    for k in range(fronds):
+        q=k*6.283/fronds+rnd(-.2,.2); up=rnd(.1,1.2) if k%3 else rnd(-.45,.15); L=rnd(2.0,2.6)*crown
+        out=Vector((math.cos(q),math.sin(q),0))
+        f=lambda t:head+out*(L*t*.95)+Vector((0,0,L*(up*t-(.5+up*.55)*t*t)))
+        tube([tuple(f(t)) for t in np.linspace(0,1,10)],list(np.linspace(.03,.004,10)),ribm)
+        side=out.cross(Vector((0,0,1)))
+        for t in np.linspace(.12,.99,38):
+            p=f(t); tg=(f(min(1,t+.03))-f(t-.03)).normalized()
+            for s_ in (-1,1):
+                d=side*s_*rnd(.55,.85)+tg*rnd(.55,.9)+Vector((0,0,rnd(-.6,-.1)))
+                inst(leaflet,p,along(d,rnd(-.3,.3)),rnd(.75,1.1)*(1-.5*t*t)*crown)
+def lashing(c,axis,r,m,turns=7):
+    """Turns of cord about a joint; axis 0, 1 or 2."""
+    for k in range(turns):
+        o=(k-turns/2)*.022; pts=[]
+        for q in np.linspace(0,6.29,20):
+            p=[0,0,0]; p[axis]=o; p[(axis+1)%3]=r*math.cos(q); p[(axis+2)%3]=r*math.sin(q); pts.append(tuple(Vector(c)+Vector(p)))
+        rod(pts,.011,m,1)
+
+def lagoon():
+    sky([(0,'#e8c49a'),(.07,'#dcc4ae'),(.2,'#8fb0c4'),(.7,'#3c6c9c')],'#f0d8c0',.8)
+    AIR='#a8b4b8'
+    def shore(x): return 11.7+.5*nz(x*.33,2.0)+.16*nz(x*1.4,5.0)
+    # ---- coral sand, trodden
+    steps=[]
+    for x0,y0,x1,y1,n in ((3.6,5.2,.7,11.0,14),(-4.4,6.6,-2.6,10.4,9)):
+        d=Vector((x1-x0,y1-y0,0)); L=d.length; d.normalize(); side=Vector((-d.y,d.x,0))
+        for i in range(n):
+            p=Vector((x0,y0,0))+d*(L*i/n)+side*(.11 if i%2 else -.11); steps.append((p.x+rnd(-.05,.05),p.y+rnd(-.05,.05),d.x,d.y))
+    def sandz(x,y):
+        z=.014*nz(x*1.1,y*1.1)+.006*nz(x*5,y*5)+.003*nz(x*17,y*17)
+        for px,py,dx,dy in steps:
+            u=(x-px)*dx+(y-py)*dy; v=-(x-px)*dy+(y-py)*dx
+            if abs(u)<.34 and abs(v)<.22:
+                for cu,ru,rv,dp in ((-.09,.085,.066,.06),(.085,.11,.085,.052)):
+                    q=math.hypot((u-cu)/ru,v/rv); z+=-dp*max(0,1-q*q)+.007*math.exp(-((q-1.25)/.25)**2)
+        d=y-(shore(x)-.7)
+        if d>0: z-=.075*(d/.7)**1.5
         return z
-    ground(-8,8,3,11.4,.07,bank,earth)
-    bed=flat('bed','#171a10',.9); block(0,17,-.75,30,15,.1,bed,0)
-    w=Surface('water',.04,col='#0b110b'); w.height.append((w.noise(3.5,3),.006)); w.height.append((w.noise(11,2),.0015)); water=w.done()
-    mesh([(-13,9.6,-.16),(13,9.6,-.16),(13,19.5,-.16),(-13,19.5,-.16)],[(0,1,2,3)],water)
-    # duckweed in drifts
-    weed=[leafmat('duck%d'%i,a,b,.15,.55) for i,(a,b) in enumerate((('#4c6a1e','#90a836'),('#3a581c','#647e30')))]
-    def pads(m,n,spread,r):
+    s=Surface('sand').scanned('coast_sand_01',1.8,'#fdf4e6',.25,1.85,.014,(.8,1))
+    y_=s.n('SeparateXYZ',{'Vector':s.pos()},out='Y')
+    s.col=s.mix(s.col,s.rgb('#b8a48a'),s.span(s.noise(.6,8),.42,.66,0,.35))
+    wet=s.span(s.math('ADD',y_,s.span(s.noise(1.1,5),.3,.7,-.45,.45),False),10.55,11.15)
+    s.col=s.mix(s.col,s.rgb('#4c3c2a'),s.math('MULTIPLY',wet,.8)); s.rough=s.math('SUBTRACT',s.rough,s.math('MULTIPLY',wet,.55))
+    s.height.append((s.noise(55,3),.004))
+    mark=s.n('Attribute',out='Fac',attribute_name='tread'); s.col=s.mix(s.col,s.rgb('#6e5440'),s.math('MULTIPLY',mark,.75))
+    gr=ground(-9,9,3,12.9,.025,sandz,s.done())
+    tr=np.zeros(len(gr.data.vertices),np.float32)
+    for i,v in enumerate(gr.data.vertices):
+        for px,py,dx,dy in steps:
+            u=(v.co.x-px)*dx+(v.co.y-py)*dy; q=-(v.co.x-px)*dy+(v.co.y-py)*dx
+            if abs(u)<.2 and abs(q)<.1: tr[i]=max(tr[i],1-min(1,math.hypot((u+.09)/.085,q/.066)),min(1,2*max(0,1-math.hypot((u-.085)/.11,q/.085))))
+    gr.data.attributes.new('tread','FLOAT','POINT').data.foreach_set('value',tr)
+    # ---- lagoon: clear over sand, deepening, the reef
+    w=Surface('lagoon',.09,col='#12605c',spec=.14); yy=w.n('SeparateXYZ',{'Vector':w.pos()},out='Y')
+    c=w.mix(w.rgb('#8ae8c8'),w.rgb('#20d0c8'),w.span(yy,11.5,16)); c=w.mix(c,w.rgb('#10789a'),w.span(yy,22,46))
+    patch=w.math('MULTIPLY',w.span(w.noise(.16,6,(1,1.6,1)),.52,.62),w.span(yy,14,20)); w.col=w.mix(c,w.rgb('#0c3c40'),w.math('MULTIPLY',patch,.7))
+    w.height.append((w.noise(1.6,4,(1,2,1)),.018)); w.height.append((w.noise(7,2),.003))
+    mesh([(-400,11.2,-.048),(400,11.2,-.048),(400,600,-.048),(-400,600,-.048)],[(0,1,2,3)],w.done())
+    mesh([(-400,48,-.03),(400,48,-.03),(400,600,-.03),(-400,600,-.03)],[(0,1,2,3)],flat('outer','#0a2c48',.2,var=.2,scale=.05))
+    foam=flat('foam','#dcd8cc',.8,var=.25,scale=30)
+    fl=[rock(foam,1,.5,2,.25) for _ in range(5)]
+    for _ in range(2600):
+        x=rnd(-60,60); y=46+1.8*nz(x*.09,4)+rnd(-.5,.5)*(1+1.5*max(0,nz(x*.3,9)))
+        if nz(x*.16,1.0)<-.3: continue
+        inst(pick(fl),(x,y,-.02),(0,0,rnd(-.3,.3)),(rnd(.25,.9),rnd(.15,.45),rnd(.06,.2)))
+    edge=[rock(foam,1,.6,1,.2) for _ in range(5)]
+    x=-8.0
+    while x<8:
+        x+=rnd(.01,.05)
+        if nz(x*1.8,7)>-.15:
+            y=shore(x)-.12+.07*nz(x*5,3)
+            inst(pick(edge),(x+rnd(-.02,.02),y+rnd(-.05,.05),sandz(x,y)+.001),(0,0,rnd(-.5,.5)),(rnd(.015,.06),rnd(.01,.03),.012))
+    # ---- the island, and a low islet on the reef
+    isl=Surface('island',.95,col='#1e3822',spec=.1); isl.col=isl.mix(isl.col,isl.rgb('#48602c'),isl.span(isl.noise(.12,9),.42,.62))
+    isl.col=isl.mix(isl.col,isl.rgb('#4a4038'),isl.span(isl.noise(.045,7,(1,1,.35)),.55,.66)); isl.height.append((isl.noise(.35,6),1.4)); island=fog(isl.done(),50,520,.72,AIR)
+    def peak(x,y):
+        q=max(0,1-math.hypot((x-24)/88,(y-330)/45))
+        h=30*q**1.25+22*max(0,1-math.hypot((x-12)/26,(y-330)/45))**1.7+14*max(0,1-math.hypot((x-44)/20,(y-330)/45))**1.5
+        ridge=abs(nz(x*.075,y*.03))*9+abs(nz(x*.2,y*.09))*3.5
+        return -1+h*(1-.012*ridge*3)-ridge*min(1,h/12)*.5+1.5*nz(x*.35,y*.35)*min(1,h/6)
+    ground(-75,125,285,375,1.1,peak,island)
+    # ---- coconut palms
+    ptr=mat('cocotrunk','palm_tree_bark',.7,'#9a8a74',.45,.8,.02,(.75,1),crease=.8)
+    leafm=leafmat('cocoleaf','#2e441c','#6a7c34',.35,.4); rib=flat('cocorib','#6a6a30',.6,var=.4)
+    nutm=flat('coconut','#5a5420',.5,var=.5,scale=14)
+    coco((3.5,11.0,-.05),(1.55,10.9,3.75),(.55,0,-.15),ptr,leafm,rib,nutm,.92)
+    coco((3.0,13.6,-.1),(4.6,13.4,4.3),(-.5,0,.1),ptr,leafm,rib,nutm,1.0)
+    coco((-5.9,14.8,-.1),(-4.4,15.4,5.0),(-.3,0,0),ptr,leafm,rib,nutm,1.05)
+    for _ in range(60):   # far palms on the islet
+        x=rnd(-34,-14); y=rnd(70,76); h=rnd(2.5,5.0)
+        tube([(x,y,0),(x+rnd(-.7,.7),y,h)],[.14,.08],ptr,1)
         V=[]; F=[]
-        for _ in range(n):
-            x,y=rnd(-spread,spread),rnd(-spread,spread); rr=r*rnd(.6,1.4); k=len(V); z=rnd(0,.004); a0=rnd(0,6)
-            V+=[(x+rr*math.cos(a0+i*1.047),y+rr*math.sin(a0+i*1.047),z) for i in range(6)]; F.append(tuple(range(k,k+6)))
-        return data(V,F,m)
-    drift=[pads(weed[i%2],70,.17,.016) for i in range(6)]; loose=[pads(weed[i%2],14,.2,.017) for i in range(4)]
-    for _ in range(5200):
-        y=9.9+rnd(0,1)**1.25*9; x=rnd(-.6,.6)*y
-        v=nz(x*.42+7,y*.6)+.5*nz(x*1.3,y*1.7)
-        if y<shore(x)-.05: continue
-        if v>.09 and y>shore(x)+.5: inst(pick(drift),(x,y,-.152+rnd(0,.004)),(0,0,rnd(0,6.3)),rnd(.8,1.25))
-        elif v>-.08: inst(pick(loose),(x,y,-.153),(0,0,rnd(0,6.3)))
-    # lily pads with upturned rims
-    lily=leafmat('lily','#22381a','#4a6228',.12,.3)
-    for cx,cy,n in ((.55,11.3,7),(-.9,13.2,9),(2.6,12.2,6)):
-        for _ in range(n):
-            x,y=cx+rnd(-.5,.5),cy+rnd(-.45,.45); r=rnd(.07,.14); a0=rnd(0,6)
-            V=[(x,y,-.145)]+[(x+r*math.cos(a0+t),y+r*math.sin(a0+t),-.14+rnd(-.004,.012)) for t in np.linspace(.25,6.03,16)]
-            mesh(V,[(0,i,i+1) for i in range(1,16)],lily,True)
-    # ---- bank dressing
-    grass=leafmat('grass','#2c3a14','#6a6e2a',.3); dry=leafmat('dry','#4c3a1c','#8a6c34',.2,.7)
-    g=[tufts(grass,44,.17) for _ in range(4)]+[tufts(dry,30,.1) for _ in range(2)]
-    for _ in range(420):
-        x=rnd(-7,7); y=shore(x)-rnd(.2,.62)
-        if abs(x)<1.5 and K.R.random()<.75: continue
-        inst(pick(g),(x,y,bank(x,y)-.01),(0,0,rnd(0,6)),rnd(.6,1.4))
-    for _ in range(260):
-        x=rnd(-6,6); y=rnd(5,9.6)
-        if abs(x)<2.2: continue
-        inst(pick(g),(x,y,-.02),(0,0,rnd(0,6)),rnd(.25,.6))
-    peb=[rock(flat('peb%d'%i,c,.85,var=.4,scale=30),1,.3,1,.6) for i,c in enumerate(('#6a5642','#86705a','#443628'))]
-    for _ in range(900):
-        x=rnd(-6.5,6.5); y=rnd(4.8,9.9); inst(pick(peb),(x,y,bank(x,y)),(0,0,rnd(0,6)),rnd(.005,.018))
-    litter=[straws(dry,5,.11,.022,.05) for _ in range(5)]
-    for _ in range(330):
-        x=rnd(-6.5,6.5); y=rnd(5,10)
-        inst(pick(litter),(x,y,bank(x,y)+.004),(0,0,rnd(0,6)),rnd(.6,1.1)*(.6 if abs(x)<1.5 else 1))
-    leaf=[straws(leafmat('fall%d'%i,a,b,.1,.55),3,.13,.035,.07,.2) for i,(a,b) in enumerate((('#6a5020','#b08a38'),('#4a2e14','#7a5224'),('#48541c','#8a8a30')))]
-    for _ in range(46):
-        cx=rnd(-5.5,5.5); cy=rnd(5.2,9.7)
-        for _ in range(int(rnd(2,9))):
-            x=cx+rnd(-.3,.3); y=cy+rnd(-.25,.25); inst(pick(leaf),(x,y,bank(x,y)+.006),(rnd(-.15,.15),rnd(-.15,.15),rnd(0,6)),rnd(.6,1.0)*(.55 if abs(x)<1.5 else 1))
-    for _ in range(34):
-        cx=rnd(1.6,5.8)*pick((-1,1)); cy=rnd(5.3,9.6)
-        for _ in range(int(rnd(3,8))):
-            x=cx+rnd(-.2,.2); y=cy+rnd(-.15,.15); inst(pick(g),(x,y,bank(x,y)-.012),(0,0,rnd(0,6)),rnd(.35,.85))
-    # ---- bamboo behind the pond
-    culm=flat('culm','#5d6326',.38,var=.55,scale=5); culm2=flat('culm2','#7d7030',.42,var=.5,scale=6)
-    bl=[leafmat('bam%d'%i,a,b,.38) for i,(a,b) in enumerate((('#33481a','#6f8a2c'),('#4a5a1e','#97a23c'),('#28401c','#4e6e2c')))]
-    for m in (culm,culm2,*bl): fog(m,14,34,.55,AIR)
-    spr=[sprig(bl[i%3],15,.21,.034,.11,.3) for i in range(8)]
-    farm=fog(flat('farbank','#2c3018',.95),13,30,.6,AIR)
-    ground(-16,16,18.6,30,.4,lambda x,y:-.2+min(1.0,(y-18.6)/1.6)*.55+.12*nz(x*.5,y*.5),farm)
-    under=[sprig(bl[2],34,.26,.05,.34,.4) for _ in range(4)]
-    for _ in range(1300):
-        x=rnd(-13,13); y=rnd(18.9,23); inst(pick(under),(x,y,rnd(.05,.55)+(y-18.9)*.08),(rnd(-.4,.4),rnd(-.4,.4),rnd(0,6)),rnd(.6,1.3))
-    for x,y,n,h in ((-8.6,21,13,5.6),(-6.0,23.5,11,6.4),(-3.2,20.6,9,4.3),(-.6,24.5,12,5.6),(1.0,21.5,7,3.6),(4.2,20.4,13,5.4),(6.7,22.5,12,6.2),(9.4,20.5,12,5.2),(2.6,27,10,6.0),(-9.5,27,10,7),(10,27,10,7),(-1.9,19.6,12,3.7),(.4,20.2,14,4.6),(2.4,22,12,5.0),(-4.6,19.8,12,3.9),(-7.2,19.5,10,3.8),(7.6,19.4,10,3.6),(.0,28,12,7),(-5,29,12,8),(5.4,28,12,7.5)):
-        bamboo_clump(x,y,n,h,culm if K.R.random()<.6 else culm2,None,spr,.55,.17,.042,.22,36)
-    # ---- a nearer clump on the right
-    nculm=flat('nculm','#6a6a28',.35,var=.5,scale=9)
-    nl=[leafmat('near%d'%i,a,b,.4) for i,(a,b) in enumerate((('#2e4616','#72902a'),('#465a1a','#a4aa3c')))]
-    ns=[sprig(nl[i%2],14,.2,.032,.09,.35) for i in range(6)]
-    bamboo_clump(5.0,11.9,11,4.6,nculm,None,ns,.4,.14,.04,.3,30)
-    # leaves hanging into the top left
-    for _ in range(46):
-        x=rnd(-6.0,-3.7); y=rnd(9.6,10.4); inst(pick(ns),(x,y,rnd(3.75,4.7)-.12*(x+6)),(rnd(-.3,.3),rnd(-.3,.3),rnd(0,6)),rnd(.8,1.2))
-    mnd=flat('islet','#2c2a14',.95,var=.5)
-    inst(rock(mnd,1,.25,3,.42),(5.0,11.9,-.2),(0,0,0),(.95,.7,.75))
-    for _ in range(120):
-        a=rnd(0,6.28); q=rnd(.2,1.0)**.6; x=5.0+math.cos(a)*q*.95; y=11.9+math.sin(a)*q*.68
-        inst(pick(g[:4]),(x,y,-.17+(1-q*q)*.27),(0,0,rnd(0,6)),rnd(.6,1.5))
-    # ---- areca palms
-    ptr=flat('palmtrunk','#7a7462',.8,var=.55,scale=14,bump=.004,crease=.8)
-    shaft=flat('shaft','#56702a',.45,var=.35,scale=6)
-    pm=leafmat('arecaleaf','#34461e','#6e7e3a',.3,.4)
-    V=[]; F=[]; blade(V,F,(0,0,0),(1,0,0),(0,0,1),.62,.058,.28,.35,8,.55); leaflet=data(V,F,pm)
-    nut=rock(flat('nut','#8a7a24',.45),.028,.04,2,1.25)
-    areca(1.5,12.0-0,3.35,ptr,shaft,None,(leaflet,nut),.12)
-    areca(2.55,14.4,3.9,ptr,shaft,None,(leaflet,nut),-.2)
-    mound=flat('mound','#2c2a14',.95,var=.5)
-    for x,y in ((1.5,12.0),(2.55,14.4)):
-        inst(rock(mound,1,.25,3,.42),(x,y,-.2),(0,0,0),(.5,.42,.6))
-        for _ in range(34): inst(pick(g[:4]),(x+rnd(-.45,.45),y+rnd(-.4,.3),rnd(-.08,.04)),(0,0,rnd(0,6)),rnd(.9,1.6))
-    # ---- the house
+        for k in range(9):
+            q=k*.7+rnd(-.2,.2); blade(V,F,(x,y,h),(math.cos(q),math.sin(q)*.5,rnd(.1,.8)),(0,0,1),rnd(1.2,2.0),.55,.7,.3,6,.6)
+        K.link(D.objects.new('fp',data(V,F,leafm)))
+    inst(rock(fog(flat('isletm','#2c3a1c',.9,var=.6,scale=1),30,300,.5,AIR),1,.3,4),(-24,73,-.2),(0,0,0),(13,4,1.3))
+    # ---- the meeting house
+    wood=mat('carved','rough_wood',.7,'#6a4630',.7,.55,.012,(.5,.85),crease=.9,blotch=.6,low=.6)
+    pale=mat('beamwood','rough_wood',1.1,'#8a6848',.6,.6,.01,(.55,.9),crease=.9,blotch=.6)
+    cord=flat('sennit','#a08050',.85,var=.5,scale=60,bump=.004)
+    stonem=mat('coralstone','rock_surface',.8,'#b0a490',.3,.6,.03,(.7,1),blotch=.8,crease=.9,low=.5)
+    X0,X1,Y0,Y1=-6.6,-1.55,11.1,13.9; YM=(Y0+Y1)/2; EV,RG=1.9,4.55
+    lumpy(block((X0+X1)/2,YM,.1,X1-X0+.3,Y1-Y0+.3,.22,flat('floorfill','#5a4a34',.95,var=.5),.03),.02,.3,3)
+    cob=[rock(stonem,1,.3,2,.7) for _ in range(6)]
+    x=X0-.15
+    while x<X1+.2: inst(pick(cob),(x,Y0-.17,.07),(0,0,rnd(-.3,.3)),(rnd(.13,.2),.13,rnd(.12,.16))); x+=rnd(.27,.34)
+    y=Y0
+    while y<Y1: inst(pick(cob),(X1+.17,y,.07),(0,0,1.57),(rnd(.13,.2),.13,rnd(.12,.16))); y+=rnd(.27,.34)
+    block((X0+X1)/2,YM,.222,X1-X0,Y1-Y0,.012,mat('floormat','hessian_380',.6,'#a88c60',.6,.9,.006,(.8,1),blotch=.7),0)
+    def post(x,y,h):
+        prof=[(0,0),(.1,0)]; z=.0; k=0
+        while z<h-.001:
+            z1=min(h,z+.3)
+            if k%2: prof+=[(.105,z),(.085,z+.02),(.105,z+.05),(.082,z+.08),(.082,z1-.08),(.105,z1-.05),(.085,z1-.02)]
+            else: prof+=[(.092,z),(.092,z1)]
+            z=z1; k+=1
+        lathe(prof+[(.09,h),(0,h)],wood,(x,y,.2),12)
+        for j in range(1,int(h/.6)+1):   # bands of notched teeth
+            z=.2+j*.6-.15
+            for i in range(12):
+                q=i*.5236; o=prism([(-.022,-.07),(.022,-.07),(0,.07 if i%2 else .03)],-.012,.012,pale,.004)
+                o.location=(x+.092*math.sin(q),y-.092*math.cos(q),z); o.rotation_euler=(0,0,q)
+    xs=[X1-.12,-3.2,-4.9,X0+.15]
+    for x in xs:
+        for y in (Y0+.12,Y1-.12):
+            post(x,y,EV-.28); lashing((x,y,EV-.05),2,.105,cord)
+    post(X1-.12,YM,RG-.55); post(-4.9,YM,RG-.55)
+    for y in (Y0+.12,Y1-.12): rod([(X0,y,EV),(X1+.1,y,EV)],.065,pale)
+    for x in xs: rod([(x,Y0,EV-.06),(x,Y1,EV-.06)],.05,pale); lashing((x,Y0+.12,EV),1,.08,cord,5)
+    rod([(X0,YM,RG-.07),(X1+.12,YM,RG-.07)],.07,pale)
+    for x in (X1-.12,-4.9):
+        rod([(x,Y0+.1,EV+.02),(x,YM,RG-.1),(x,Y1-.1,EV+.02)],.05,wood); rod([(x,Y0+.8,EV+1.15),(x,Y1-.8,EV+1.15)],.04,wood); lashing((x,YM,RG-.14),0,.1,cord,5)
+    under=mat('thatchunder','thatch_roof_angled',1.3,'#7a6040',.7,.45,.03,(.8,1),crease=.6)
+    st=[leafmat('pan%d'%i,a,b,.1,.7) for i,(a,b) in enumerate((('#5a4628','#a48c58'),('#32281a','#665232'),('#6e5c3a','#b8a270')))]
+    for front,r in ((Y0-.3,20),(Y1+.3,7)):
+        thatch((X0-.4,front,EV-.12),(X1+.22,front,EV-.12),(X0+.1,YM,RG),(X1-.05,YM,RG),under,st,r,34)
+    for k in range(3): tube([(X0,YM,RG+.02+k*.02),(X1,YM+rnd(-.05,.05),RG+.03+rnd(-.02,.04))],[.09,.09],st[k],3)
+    for x in np.arange(X0+.3,X1,.5): rod([(x,YM-.25,RG-.12),(x,YM,RG+.17),(x,YM+.25,RG-.12)],.022,wood)
+    lamp('AREA',(-2.0,10.0,1.3),20,'#ffc894',(1.4,.8),(-3.6,13,1.0))
+    # ---- the canoe on the sand, its float toward us
+    hull=mat('hull','rough_wood',1.3,'#9a6438',.8,.85,.015,(.4,.75),crease=.9,blotch=.8,low=.7)
     before=set(bpy.context.scene.objects)
-    land=flat('houseland','#3c2f1c',.95,var=.45,scale=3,bump=.02)
-    ground(-9,-1.9,10.2,15,.12,lambda x,y:.02-max(0,(x+2.6))*.5-max(0,(10.6-y))*.35+.015*nz(x*3,y*3),land)
-    cob=mat('cob','clay_plaster',1.6,'#c19a6a',.75,.62,.03,(.85,1),blotch=.8,streak=.8,low=1,crease=.8,reach=.2)
-    Y=11.7
-    def wall(x0,x1,z0,z1,y=Y,t=.2,m=cob): return lumpy(block((x0+x1)/2,y+t/2,(z0+z1)/2,x1-x0,t,z1-z0,m,.04),.035,.35,4)
-    wall(-7.6,-4.55,0,2.0); wall(-3.55,-2.35,0,2.0); wall(-4.6,-3.5,1.72,2.0)
-    lumpy(block(-2.45,12.5,1.0,.2,1.5,2.0,cob,.04),.035,.35,4)
-    dark=flat('dark','#070504',.95); block(-4.05,12.3,.9,1.3,.1,1.9,dark,0)
-    wood=mat('oldwood','weathered_planks',1.2,'#6a4a32',.8,.55,.012,(.6,.95),crease=.8,blotch=.6)
-    for x in (-4.57,-3.53): block(x,Y-.015,.88,.09,.09,1.76,wood,.015)
-    block(-4.05,Y-.02,1.76,1.2,.1,.1,wood,.015); block(-4.05,Y,.035,1.12,.18,.09,wood,.02)
-    for k in range(3): block(-4.45+k*.125,11.86+k*.05,.88,.115,.035,1.6,wood,.008,(0,0,.28))
-    # window with wooden bars
-    block(-5.55,Y-.005,1.15,.8,.03,.62,dark,0)
-    for k in range(6): rod([(-5.89+k*.135,Y-.05,.84),(-5.89+k*.135,Y-.05,1.46)],.022,wood)
-    for z in (.83,1.47): block(-5.55,Y-.04,z,.9,.08,.07,wood,.012)
-    under=mat('thatchunder','thatch_roof_angled',1.3,'#8a6c42',.8,.5,.03,(.8,1),crease=.6)
-    st=[]
-    for i,(a,b) in enumerate((('#5a4626','#b09050'),('#2e2412','#6c5428'),('#76623a','#c4a868'))):
-        st.append(leafmat('straw%d'%i,a,b,.12,.65))
-    thatch((-7.9,10.95,1.78),(-1.98,10.95,1.78),(-7.2,12.55,3.35),(-2.75,12.55,3.35),under,st,14,40)
-    thatch((-7.9,14.15,1.78),(-1.98,14.15,1.78),(-7.2,12.55,3.35),(-2.75,12.55,3.35),under,st,6,30)
-    mesh([(-1.98,10.95,1.76),(-2.75,12.55,3.34),(-1.98,14.15,1.76)],[(0,1,2)],under)
-    for k in range(5):
-        tube([(-7.3,12.55,3.36+k%2*.03),(-2.7,12.55+rnd(-.05,.05),3.38+rnd(-.02,.05))],[.07,.07],st[k%3],3)
-    for x in np.arange(-6.9,-2.8,.6): rod([(x,12.3,3.33),(x+.06,12.55,3.5),(x+.1,12.8,3.33)],.018,wood)
-    bpost=flat('dullbam','#8a7038',.5,var=.5,scale=10)
-    for x in (-2.25,-4.95):
-        tube([(x,11.12,0),(x,11.12,1.88)],[.048,.043],bpost,4)
-        for z in (.5,1.05,1.55): tube([(x,11.12,z-.012),(x,11.12,z+.012)],[.055,.055],bpost,4)
-    rod([(-7.8,11.1,1.83),(-2.05,11.1,1.83)],.035,bpost)
-    # drying basket leaning on the wall, a broom
-    wick=flat('wicker','#8a6a34',.65,var=.55,scale=18,bump=.004)
-    C=Vector((-2.95,11.55,.43))
-    for k in range(1,15):
-        r=k*.029; rod([(C.x+r*math.cos(a),C.y-.02*k/14+.1*math.sin(a),C.z+r*math.sin(a)) for a in np.linspace(0,6.29,40)],.012 if k<14 else .024,wick,1)
-    for a in np.linspace(0,3.14,12): rod([(C.x-.41*math.cos(a),C.y+.015-.1*math.sin(a),C.z-.41*math.sin(a)),(C.x+.41*math.cos(a),C.y+.015+.1*math.sin(a),C.z+.41*math.sin(a))],.006,wick,1)
-    banana(-6.6,10.7,1.5,shaft,leafmat('banana','#2c461a','#6c8a2e',.4,.35))
-    banana(-6.3,15.5,2.4,shaft,fog(leafmat('banana2','#2c461a','#6c8a2e',.4,.35),13,30,.6,AIR))
-    for o in set(bpy.context.scene.objects)-before: o.location.x+=.45
-    # ---- the water jar and its ladle
-    gz=Surface('jarglaze',.22,col='#2e180c',coat=.3); gz.col=gz.mix(gz.col,gz.rgb('#6a4420'),gz.span(gz.noise(3,8,(1,1,.3)),.45,.7))
-    gz.rough=gz.span(gz.noise(9,5),.35,.7,.14,.45); gz.height.append((gz.noise(16,4),.004)); gz.dirt('#4a3a24',low=1,dust=.5,crease=.7); jar=gz.done()
-    J=(-1.28,9.55,0)
-    inner=flat('jarin','#0d0907',.6)
-    lathe([(0,0),(.2,0),(.27,.08),(.34,.28),(.36,.45),(.33,.62),(.25,.72),(.22,.76),(.265,.79),(.27,.825),(.235,.835),(.21,.81)],jar,J,56)
-    lathe([(.21,.81),(.19,.74),(.28,.5),(0,.2)],inner,J,56)
-    mesh([(J[0]+.205*math.cos(a),J[1]+.205*math.sin(a),.765) for a in np.linspace(0,6.19,32)],[tuple(range(32))],water)
-    for z,r in ((.3,.343),(.63,.33)): lathe([(r-.004,z-.012),(r+.01,z),(r-.004,z+.012)],jar,J,56)
-    coco=flat('coco','#4a2e18',.6,var=.6,scale=40,bump=.004)
-    cup=lathe([(0,0),(.05,.008),(.085,.035),(.098,.085),(.088,.088),(.075,.045),(0,.016)],coco,(J[0]+.1,J[1]-.14,.835),28,(.12,-.2,0))
-    tube([(J[0]+.16,J[1]-.16,.9),(J[0]+.34,J[1]-.22,.96),(J[0]+.47,J[1]-.27,1.0)],[.012,.011,.01],bpost,3)
-    for _ in range(46):
-        a=rnd(0,6.28); r=rnd(.3,.5); inst(pick(g[:4]),(J[0]+r*math.cos(a),J[1]+r*.6*math.sin(a)+.08,0),(0,0,rnd(0,6)),rnd(.5,.9))
-    # ---- light: a low morning sun from the right, the sky's fill
-    sun(4.6,'#ffc88a',(-.6,.5,-.36),3)
-    lamp('AREA',(.5,2.5,5.5),90,'#9fb8d0',(7,2.5),(0,11,0))
-    lamp('AREA',(3,9,4),45,'#ffd8a8',(2,2),(-4,12,.6))
-    haze(-16,16,16.0,18.8,-.2,.55,.045,'#d8cfc0',.3)
-    lamp('AREA',(-3.6,10.2,1.5),14,'#ffcf98',(1.6,.5),(-4.3,12,.6))
-    return dict(bloom=.35,vignette=.3,warm=.008,limit=188)
+    inside=flat('hullin','#24160c',.85,var=.5,scale=10)
+    n,k=36,16; V=[]
+    for i in range(n+1):
+        t=i/n; s_=2*t-1; f=max(.04,1-abs(s_)**2.6); zz=.52+.42*abs(s_)**3.2
+        for j in range(k+1):
+            q=math.pi*j/k; V.append((.35+3.75*t,10.75-math.cos(q)*.27*f,zz-math.sin(q)*.5*(.35+.65*f)))
+    o=mesh(V,[(i*(k+1)+j,i*(k+1)+j+1,(i+1)*(k+1)+j+1,(i+1)*(k+1)+j) for i in range(n) for j in range(k)],hull,True)
+    so=o.modifiers.new('so','SOLIDIFY'); so.thickness=.03; so.offset=0
+    for j in (0,k): rod([V[i*(k+1)+j] for i in range(n+1)],.028,pale)
+    mesh([V[i*(k+1)+3] for i in range(n+1)]+[V[i*(k+1)+k-3] for i in range(n+1)],[(i,i+1,n+2+i,n+1+i) for i in range(n)],inside)
+    for x,s_ in ((.35,-1),(4.1,1)): tube([(x-s_*.12,10.75,.86),(x+s_*.06,10.75,1.06),(x+s_*.1,10.75,1.24)],[.045,.028,.008],wood,3)
+    tube([(1.0+2.3*t,9.5,.07+.09*abs(2*t-1)**3) for t in np.linspace(0,1,14)],[.03]+[.085]*12+[.03],hull,4)
+    for x in (1.55,2.75):
+        rod([(x,11.0,.57),(x,10.45,.7),(x,9.75,.55),(x,9.5,.42)],.042,pale)
+        rod([(x-.09,9.5,.1),(x+.03,9.5,.46)],.026,pale); rod([(x+.09,9.5,.1),(x-.03,9.5,.46)],.026,pale)
+        lashing((x,9.5,.43),1,.058,cord,4); lashing((x,10.48,.69),1,.062,cord,5)
+    rod([(1.9,10.6,.6),(3.3,10.48,.68)],.022,wood)   # a paddle laid across
+    prism([(3.2,.66),(3.45,.73),(3.75,.71),(3.45,.63)],10.47,10.49,wood,.006)
+    bpy.context.view_layer.update()
+    turn=Matrix.Translation((2.2,10.25,0))@Matrix.Rotation(math.radians(-21),4,'Z')@Matrix.Translation((-2.2,-10.25,0))
+    for o in set(bpy.context.scene.objects)-before: o.matrix_world=turn@o.matrix_world
+    # ---- litter: shells, coral, palm leaf, husks
+    shellm=[flat('shell%d'%i,c,.45,var=.45,scale=60) for i,c in enumerate(('#d8c8b0','#c89880','#8a6a50','#b8b0a4'))]
+    def scallop(m):
+        V=[(0,0,0)]; n=25
+        for r,h in ((.55,.34),(1,.04)):
+            for i in range(n):
+                q=-1.2+2.4*i/(n-1); V.append((r*math.sin(q),r*math.cos(q),h*(1 if i%2 else .62)))
+        return data(V,[(0,1+i,2+i) for i in range(n-1)]+[(1+i,1+n+i,2+n+i,2+i) for i in range(n-1)],m)
+    sc=[scallop(shellm[i]) for i in range(4)]
+    for _ in range(150):
+        x=rnd(-5.5,5.5); y=rnd(5,11.2) if K.R.random()<.45 else shore(x)-rnd(.5,1.0)
+        inst(pick(sc),(x,y,sandz(x,y)+.002),(rnd(-.2,.2),rnd(-.2,.2),rnd(0,6)),rnd(.018,.05)*(.6 if abs(x)<1.4 else 1))
+    bits=[rock(shellm[i%4],1,.6,1,.55) for i in range(7)]
+    for _ in range(2600):
+        x=rnd(-6,6); y=shore(x)-abs(rnd(-.9,.9))-.35 if K.R.random()<.6 else rnd(4.8,11)
+        inst(pick(bits),(x,y,sandz(x,y)),(0,0,rnd(0,6)),rnd(.004,.014))
+    dry=leafmat('drypalm','#4a3418','#8a6a38',.15,.6)
+    for x,y,q,L in ((-4.2,8.4,.3,1.3),(3.6,6.4,2.5,1.1),(2.9,9.3,.2,.9),(-2.9,5.9,-.5,1.0),(4.6,10.0,3.4,1.2)):
+        out=Vector((math.cos(q),math.sin(q),0)); side=out.cross(Vector((0,0,1)))
+        f=lambda t:Vector((x,y,0))+out*(L*t)+side*(.12*L*math.sin(t*3))
+        z=lambda p,h:Vector((p.x,p.y,sandz(p.x,p.y)+h))
+        tube([tuple(z(f(t),.022)) for t in np.linspace(0,1,8)],list(np.linspace(.018,.004,8)),dry)
+        V=[]; F=[]
+        for t in np.linspace(.15,.98,22):
+            for s_ in (-1,1):
+                blade(V,F,z(f(t),.02),side*s_*rnd(.5,.9)+out*rnd(.5,.9),(0,0,1),rnd(.18,.34)*(1-.4*t),.028,.05,.3,4,.6)
+        K.link(D.objects.new('df',data(V,F,dry)))
+    husk=rock(flat('husk','#5a4428',.9,var=.7,scale=30,bump=.015),.11,.12,3,.85)
+    for x,y in ((1.0,8.7),(1.2,8.85),(-3.3,9.6),(4.0,8.8)): inst(husk,(x,y,sandz(x,y)+.06),(rnd(0,6),rnd(0,6),rnd(0,6)),rnd(.8,1.1))
+    gm=leafmat('dune','#3a4a20','#7a7c3c',.3,.6); tf=[tufts(gm,60,.3,.09,.012) for _ in range(3)]
+    for cx,cy in ((3.7,11.0),(4.6,10.6),(-6.2,10.3),(-5.4,9.9),(5.4,11.2)):
+        for _ in range(14):
+            x,y=cx+rnd(-.5,.5),cy+rnd(-.35,.35); inst(pick(tf),(x,y,sandz(x,y)-.01),(0,0,rnd(0,6)),rnd(.5,1.1))
+    # ---- early sun, low from the right
+    sun(3.8,'#ffc084',(-.62,.3,-.34),2.5)
+    lamp('AREA',(.5,2.5,5.5),150,'#a8c0e0',(7,2.5),(0,11,.4))
+    lamp('AREA',(2.6,8.2,1.6),22,'#ffd8b0',(1.6,.8),(2.2,10.5,.4))
+    return dict(bloom=.35,vignette=.3,warm=.006,limit=188)
+
+def beam(top,foot,y,col,strength,alpha):
+    """A shaft of light in dusty air: a soft-edged veil, brightest where it enters."""
+    nu,nv=24,40; V=[]; A=[]
+    for j in range(nv+1):
+        v=j/nv
+        for i in range(nu+1):
+            u=i/nu; a=Vector((*top[0],0)).lerp(Vector((*top[1],0)),u); b=Vector((*foot[0],0)).lerp(Vector((*foot[1],0)),u); p=a.lerp(b,v)
+            V.append((p.x,y,p.y)); A.append(math.sin(math.pi*u)**2*(1-v*.75)*min(1,v*12+.2)*min(1,(1-v)*5))
+    s=Surface('beam',.9,col='#000000',spec=0)
+    s.put(s.p,'Emission Color',lin(col)); s.put(s.p,'Emission Strength',strength)
+    s.put(s.p,'Alpha',s.math('MULTIPLY',s.n('Attribute',out='Fac',attribute_name='a'),s.span(s.noise(3,6,(1,1,.4)),.3,.7,.5*alpha,1.5*alpha),False))
+    o=mesh(V,[(j*(nu+1)+i,j*(nu+1)+i+1,(j+1)*(nu+1)+i+1,(j+1)*(nu+1)+i) for j in range(nv) for i in range(nu)],s.done(),True)
+    o.data.attributes.new('a','FLOAT','POINT').data.foreach_set('value',np.array(A,np.float32)); o.visible_shadow=False; o.visible_diffuse=False
+    return o
 
 # ---------------- place 62, Medieval Castle ----------------
 def wobbly(pts,a=.008): return [(x+rnd(-a,a),z+rnd(-a,a)) for x,z in pts]
@@ -465,11 +478,8 @@ def castle():
     quad([(SX-o1,Yb,C0),(SX+o1,Yb,C0),(SX+o1,Yb,C1),(SX-o1,Yb,C1)],skym.done())
     lumpy(block(SX,9.93,S0-.19,.82,.2,.15,stones[0],.02),.02,.2,3); lumpy(block(SX,9.95,S1+.2,.9,.16,.19,stones[4],.02),.02,.2,3)
     lamp('AREA',(SX,10.3,2.8),14,'#cfe0f4',(.12,1.0),(SX,8,1.0))
-    lamp('SPOT',(SX,10.5,3.35),300,'#dfeaf8',.1,(SX+.75,9.3,0),spot_size=math.radians(20),spot_blend=1)
-    beam=haze(0,1,0,1,0,1,.085,'#c0d0e4',.3); vm=beam.data.materials[0]; D.objects.remove(beam)
-    top=[(SX-.07,9.9,2.3),(SX+.07,9.9,2.3),(SX+.07,9.9,3.35),(SX-.07,9.9,3.35)]
-    bot=[(SX+.25,9.0,0),(SX+1.15,9.0,0),(SX+1.15,9.75,0),(SX+.25,9.75,0)]
-    mesh(top+bot,[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],vm)
+    lamp('SPOT',(SX,9.82,3.05),320,'#dfeaf8',.08,(SX+.72,9.6,0),spot_size=math.radians(19),spot_blend=1)
+    beam(((SX-.07,3.25),(SX+.08,3.0)),((SX+.25,.02),(SX+1.15,.02)),9.62,'#b4c8e4',.3,.4)
     # ---- torch
     TX=.82
     wood=mat('haft','rough_wood',.6,'#5a3a20',.8,.6,.006,(.6,.9))
@@ -539,7 +549,7 @@ def castle():
     lamp('AREA',(-.3,4.5,4.2),120,'#9aaac8',(5,1.5),(0,10,1.4))
     lamp('AREA',(-3.2,7.2,3.3),70,'#ffb070',(.8,.8),(-.8,10,1))
     lamp('AREA',(3.2,7.6,3.0),45,'#ffc088',(.8,.8),(1.4,10,1.2))
-    return dict(bloom=.6,vignette=.35,limit=188)
+    return dict(bloom=.6,vignette=.3,limit=188,gamma=.68)
 
 # ---------------- shared by yards and streets ----------------
 def tile_roof(x0,x1,y0,z0,y1,z1,m,pitch=.2,boards=None):
@@ -682,7 +692,7 @@ def townhouse():
     lamp('AREA',(3.6,7.0,2.6),30,'#ffc890',(.8,.8),(1.2,9.5,.4))
     sun(1.0,'#8fa4e0',(.4,.5,-.55),6)
     lamp('AREA',(-4.2,7.4,2.4),22,'#b0b8e0',(1,1),(-2,10,1))
-    return dict(bloom=.6,vignette=.28,limit=188)
+    return dict(bloom=.6,vignette=.22,limit=188,gamma=.72)
 
 # ---------------- place 65, Old Chinese Courtyard ----------------
 def tree(base,d,L,r,depth,m,tips):
@@ -697,7 +707,7 @@ def tree(base,d,L,r,depth,m,tips):
     else: tips.append(pts[-1])
 def courtyard():
     sky([(0,'#d8b490'),(.2,'#b09ca0'),(.45,'#64749a'),(1,'#2c3c60')],'#e0b8a0',.85)
-    br=[mat('gbrick%d'%i,'concrete_floor_worn_001',.9,c,.15,b,.01,(.7,1),(i*.6,i*.3,i*.8),blotch=.7,streak=.7,low=.9,crease=.8) for i,(c,b) in enumerate((('#8a9096',.6),('#767c82',.58),('#9a9a98',.55),('#687078',.6)))]
+    br=[mat('gbrick%d'%i,'concrete_floor_worn_001',.9,c,.15,b,.01,(.7,1),(i*.6,i*.3,i*.8),blotch=.7,streak=.7,low=.9,crease=.8) for i,(c,b) in enumerate((('#a8aeb4',.95),('#969ca2',.92),('#b8b8b4',.88),('#8a929a',.95)))]
     mortar=mat('lime','dirty_concrete',.9,'#b0aa9c',.2,.62,.012,(.85,1),blotch=.7,streak=.8,low=.8)
     GZ,GR=1.2,1.14
     def cut(x0,x1,z0,z1):
@@ -784,7 +794,7 @@ def courtyard():
         lathe([(0,0),(.13*s_,0),(.2*s_,.22*s_),(.19*s_,.33*s_),(.22*s_,.37*s_),(.18*s_,.37*s_),(.16*s_,.3*s_),(0,.3*s_)],pot,(x,9.6,0),32)
         for _ in range(34): inst(pick(spr),(x+rnd(-.14,.14)*s_,9.6+rnd(-.1,.1),.3*s_+rnd(.05,.5)*s_),(rnd(-.5,.5),rnd(-.5,.5),rnd(0,6)),rnd(.4,.7)*s_)
     # ---- paving
-    pv=[mat('pave%d'%i,'concrete_floor_worn_001',1.7,c,.15,b,.012,(.45,.85),(i,i*1.7,0),blotch=.8,crease=.9,reach=.05) for i,(c,b) in enumerate((('#80858a',.55),('#6c7276',.55),('#8a8884',.52)))]
+    pv=[mat('pave%d'%i,'concrete_floor_worn_001',1.7,c,.15,b,.012,(.45,.85),(i,i*1.7,0),blotch=.8,crease=.9,reach=.05) for i,(c,b) in enumerate((('#9ea3a8',.82),('#8c9296',.82),('#a8a6a0',.8)))]
     block(0,6,-.13,16,10,.1,flat('pjoint','#141410',.95),0)
     y=3.5; j=0
     while y<9.85:
@@ -800,11 +810,358 @@ def courtyard():
     for _ in range(90):
         x=rnd(-5.5,5.5); y=rnd(8.3,9.9) if K.R.random()<.7 else rnd(5,8.3); inst(pick(dryl),(x,y,.008),(0,0,rnd(0,6)),rnd(.6,1.1)*(.6 if abs(x)<1.3 else 1))
     sun(2.0,'#ffc090',(-.55,.3,-.55),4)
-    lamp('AREA',(.8,3.0,4.6),130,'#a8b4d4',(5,2),(0,10,1))
-    lamp('AREA',(.2,13.4,3.0),40,'#ffd0a8',(2,1),(.3,11,1))
-    return dict(bloom=.45,vignette=.3,limit=188)
+    lamp('AREA',(.8,3.0,4.6),200,'#b4c0dc',(6,2.5),(0,10,1.2))
+    lamp('AREA',(.2,13.4,3.0),75,'#ffd0a8',(2,1),(.3,11,1))
+    return dict(bloom=.45,vignette=.25,limit=188,gamma=.84)
 
-PLACES={64:(village,0.5),62:(castle,0.75),63:(townhouse,1.0),65:(courtyard,0.2)}
+# ---------------- place 68, Gaslit Street ----------------
+def street():
+    sky([(0,'#3a3a44'),(.3,'#1c2234'),(1,'#0a0e1c')],'#34303c',1.0)
+    def brickm(name,tex,size,tint,b):
+        s=Surface(name).scanned(tex,size,tint,.6,b,.02,(.25,.75)); s.dirt('#100c0a',blotch=.7,streak=.9,low=.7,crease=.7,reach=.2); return s.done()
+    wall=brickm('wall','brick_wall_02',1.7,'#b89484',1.05)
+    stone_=mat('dressed','rock_surface',1.1,'#98948a',.2,.85,.012,(.35,.75),blotch=.8,streak=.9,crease=.8,low=.6)
+    iron=flat('iron','#14161a',.28,.8,.4,12,.003,crease=.8)
+    green=flat('shopgreen','#1c3a2c',.28,var=.45,scale=5,bump=.002,coat=.2,blotch=.5,low=.6,crease=.9)
+    dark=flat('void','#06060a',.3)
+    holes=[(.42,2.05,0,2.75),(-4.3,-3.2,0,2.45),(-3.0,-2.0,3.0,4.5),(-.75,.25,3.25,4.5),(2.6,3.6,3.0,4.5)]
+    xs=sorted(set([-7,7]+[v for h in holes for v in h[:2]])); zs=sorted(set([0,5.2]+[v for h in holes for v in h[2:]]))
+    for a,b in zip(xs,xs[1:]):
+        for c,d in zip(zs,zs[1:]):
+            if not any(h[0]<=a and b<=h[1] and h[2]<=c and d<=h[3] for h in holes): mesh([(a,10,c),(b,10,c),(b,10,d),(a,10,d)],[(0,1,2,3)],wall)
+    for x0,x1,z0,z1 in holes[2:]:   # sash windows
+        pane=Surface('pane%d'%int(x0*9),.06,col='#0c1018')
+        block((x0+x1)/2,10.14,(z0+z1)/2,x1-x0,.02,z1-z0,pane.done(),0)
+        for x in (x0+.04,(x0+x1)/2,x1-.04): block(x,10.1,(z0+z1)/2,.055,.05,z1-z0,green,.006)
+        for z in (z0+.04,(z0+z1)/2,z1-.04): block((x0+x1)/2,10.09,z,x1-x0,.05,.06,green,.006)
+        block((x0+x1)/2,9.97,z0-.05,x1-x0+.2,.16,.1,stone_,.02)
+        for i in range(7): block(x0-.06+(i+.5)*(x1-x0+.12)/7,9.99,z1+.12,(x1-x0+.12)/7-.01,.06,.24,stone_,.012)
+    # ---- the door
+    for x0,x1,z0,z1 in holes[1:2]: block((x0+x1)/2,10.3,(z0+z1)/2,x1-x0+.3,.1,z1-z0+.3,dark,0)
+    block(-3.75,10.16,1.22,1.1,.05,2.45,green,.008)
+    for z,h in ((.55,.7),(1.55,.95)):
+        for x in (-3.98,-3.52): block(x,10.125,z,.36,.03,h,green,.025)
+    block(-3.75,9.98,2.55,1.4,.14,.2,stone_,.02); block(-3.75,9.8,.07,1.35,.5,.14,stone_,.025)
+    lathe([(0,0),(.035,.01),(.025,.045),(0,.05)],flat('knob','#a8803a',.25,1,.3,9),(-3.4,10.1,1.1),16,(math.pi/2,0,0))
+    # ---- shop window with its blind drawn
+    glass_=Surface('blindlit',.55,col='#8a7a58'); zz=glass_.n('SeparateXYZ',{'Vector':glass_.pos()},out='Z')
+    glass_.put(glass_.p,'Emission Color',glass_.mix(glass_.rgb('#5a3818'),glass_.rgb('#c89048'),glass_.span(zz,.9,2.4)))
+    glass_.put(glass_.p,'Emission Strength',glass_.math('MULTIPLY',glass_.span(zz,.8,2.4,.16,.45),glass_.span(glass_.noise(2.5,4,(1,1,.3)),.3,.7,.7,1.3),False)); glass_.height.append((glass_.noise(5,2,(3,1,.3)),.012)); blind=glass_.done()
+    block(1.235,10.1,1.62,1.5,.02,1.6,dark,0)
+    mesh([(x,10.07,z) for x,z in [(.52,2.4),(.52,1.08)]+[(x,1.08-.05*abs(math.sin((x-.52)*10.9))) for x in np.linspace(.52,1.95,41)]+[(1.95,1.08),(1.95,2.4)]],[tuple(range(45))],blind)
+    rod([(1.235,10.04,1.05),(1.235,10.04,.9)],.004,iron); lathe([(.035,0),(.04,.012),(.035,.024)],iron,(1.235,10.04,.87),14,(math.pi/2,0,0))
+    for x in (.47,1.235,2.0): block(x,9.98,1.62,.09 if x!=1.235 else .045,.1,1.62,green,.012)
+    for z,h in ((.82,.1),(2.43,.1),(2.04,.04)): block(1.235,9.97,z,1.63,.12,h,green,.012)
+    block(1.235,9.99,.4,1.65,.09,.76,green,.015)
+    for x in (.85,1.62): block(x,9.93,.4,.62,.03,.52,green,.03)
+    block(1.235,9.9,.8,1.82,.22,.07,green,.015); block(1.235,9.93,2.66,1.9,.17,.3,green,.02)
+    run([(10,2.82),(9.78,2.9),(9.76,2.95),(10,2.96)],.24,2.23,green,.008)
+    for x in (.36,2.11): block(x,9.93,1.4,.15,.16,2.8,green,.02); lumpy(block(x,9.9,2.66,.19,.22,.4,green,.04),.01,.1,2)
+    lamp('AREA',(1.235,9.75,1.7),14,'#ffb466',(1.3,1.2),(1.235,8,.4))
+    rod([(-1.95,9.93,0),(-1.95,9.93,3.0),(-1.83,9.93,3.2),(-1.83,9.93,5.0)],.055,iron)
+    for z in (.5,1.5,2.5): block(-1.95,9.95,z,.17,.09,.05,iron,.012)
+    # ---- the gas lamp
+    X,Y=-.9,9.25
+    lathe([(0,0),(.17,0),(.18,.05),(.13,.09),(.14,.3),(.1,.36),(.075,.5),(.085,.55),(.062,.62),(.042,2.3),(.06,2.34),(.048,2.4),(.03,2.55),(0,2.55)],iron,(X,Y,0),24)
+    for a in np.linspace(0,6.283,9)[:-1]: rod([(X+.075*math.cos(a),Y+.075*math.sin(a),.62),(X+.046*math.cos(a),Y+.046*math.sin(a),2.28)],.007,iron,1)
+    rod([(X-.27,Y,2.33),(X+.27,Y,2.33)],.015,iron)
+    for s_ in (-1,1): rod([(X+s_*(.04+.11*math.sin(t))*1,Y,2.2+.13*(1-math.cos(t))) for t in np.linspace(0,1.57,10)],.009,iron)
+    pane=Surface('lantern',.1,col='#201408'); pane.put(pane.p,'Transmission Weight',.9); pane.put(pane.p,'Emission Color',lin('#ffb860')); pane.put(pane.p,'Emission Strength',.7); pane=pane.done()
+    lo,hi,z0,z1=.11,.19,2.55,2.95
+    for i in range(4):
+        a,b=i*1.5708+.785,(i+1)*1.5708+.785
+        P=lambda q,r,z:(X+r*1.414*math.cos(q),Y+r*1.414*math.sin(q),z)
+        o=mesh([P(a,lo,z0),P(b,lo,z0),P(b,hi,z1),P(a,hi,z1)],[(0,1,2,3)],pane); o.visible_shadow=False
+        rod([P(a,lo,z0),P(a,hi,z1)],.011,iron); rod([P(a,lo,z0),P(b,lo,z0)],.012,iron); rod([P(a,hi,z1),P(b,hi,z1)],.016,iron)
+    lathe([(.3,2.96),(.27,2.99),(.12,3.1),(.09,3.11),(.09,3.16),(.05,3.2),(.02,3.22),(.03,3.26),(0,3.29)],iron,(X,Y,0),4)
+    flame(X,Y+.02,2.62,.2,.045,0)
+    lamp('POINT',(X,Y-.02,2.73),95,'#ffaa52',.07)
+    # ---- the hand cart
+    wood=mat('cartwood','rough_wood',.9,'#8a6446',.7,.8,.012,(.35,.75),crease=.9,blotch=.7,low=.5)
+    def wheel(x,y,r=.43):
+        for rr,t,m in ((r,.022,iron),(r-.035,.03,wood)): rod([(x+rr*math.cos(a),y,r+rr*math.sin(a)) for a in np.linspace(0,6.29,48)],t,m,2)
+        for a in np.linspace(.2,6.48,13)[:-1]: rod([(x,y,r),(x+(r-.05)*math.cos(a),y,r+(r-.05)*math.sin(a))],.019,wood,1)
+        lathe([(0,0),(.075,0),(.085,.07),(.045,.13),(0,.14)],wood,(x,y+.06,r),18,(math.pi/2,0,0))
+    wheel(-2.35,9.05); wheel(-2.35,9.75)
+    for k in range(5): block(-2.45,9.13+k*.135,.62,1.5,.128,.04,wood,.006)
+    for y in (9.08,9.73):
+        for z in (.73,.86): block(-2.45,y,z,1.5,.03,.09,wood,.006)
+        for x in (-3.17,-2.45,-1.73): block(x,y,.76,.05,.045,.34,wood,.006)
+        rod([(-1.75,y,.63),(-1.3,y,.72),(-1.1,y,.73)],.028,wood)
+        rod([(-3.05,y,.6),(-3.12,y,0)],.03,wood)
+    sack=mat('sack','hessian_230',.5,'#b09870',.6,.8,.006,(.8,1),blotch=.8,crease=.8)
+    for x,y,z,s_ in ((-2.75,9.4,.82,.24),(-2.3,9.45,.8,.2),(-2.55,9.4,1.05,.18)):
+        lumpy(inst(rock(sack,1,.2,3,.7),(x,y,z),(0,0,rnd(0,3)),(s_*1.2,s_,s_)),0,.1,0)
+    def barrel(x,y):
+        lathe([(0,0),(.24,0)]+[(.24+.07*math.sin(math.pi*t),t*.8) for t in np.linspace(0,1,14)]+[(.2,.78),(0,.76)],wood,(x,y,0),32)
+        for z,r in ((.07,.262),(.25,.303),(.55,.303),(.73,.262)): lathe([(r,z-.022),(r+.012,z),(r,z+.022)],iron,(x,y,0),32)
+    barrel(2.75,9.6); barrel(3.35,9.7)
+    # ---- wet cobbles, a kerb and flags by the wall
+    cm=[]
+    for i,c in enumerate(('#8a8884','#76726c','#948a80')):
+        s=Surface('cob%d'%i).scanned('rock_surface',.7,c,.25,.8,.008,(.06,.42),(i,i*2,0)); s.dirt('#0c0a08',crease=.8,blotch=.5,reach=.04); cm.append(s.done())
+    block(0,6,-.09,16,10,.1,Surface('mire',.08,col='#14110e').done(),0)
+    sets=[]
+    for i in range(9):
+        o=block(0,0,-9,.16,.115,.1,cm[i%3],.032); lumpy(o,.018,.09,2,i); sets.append(o)
+    dg=bpy.context.evaluated_depsgraph_get()
+    meshes=[D.meshes.new_from_object(o.evaluated_get(dg)) for o in sets]
+    for o in sets: D.objects.remove(o)
+    y=3.8; j=0
+    while y<9.15:
+        x=-6.4-(j%2)*.08
+        while x<6.4:
+            w=rnd(.85,1.2); inst(pick(meshes),(x+.08*w,y,-.055+rnd(-.006,.008)),(rnd(-.05,.05),rnd(-.05,.05),rnd(-.06,.06)),(w,rnd(.95,1.05),1)); x+=.16*w+.012
+        y+=.126; j+=1
+    x=-6.5
+    while x<6.5: lumpy(block(x+.45,9.24,-.02,.89,.13,.14,stone_,.022),.008,.2,3); x+=.9
+    x=-6.5
+    while x<6.5:
+        w=rnd(.6,1.0); lumpy(block(x+w/2,9.66,-.055,w-.012,.69,.14,stone_,.012),.006,.3,3); x+=w
+    lamp('AREA',(.3,3.0,4.0),300,'#96a6d0',(6,2.5),(0,10,1.0))
+    lamp('AREA',(3.4,8.0,3.6),40,'#a0b0d8',(1,1),(1,9.8,.5)).visible_glossy=False
+    lamp('AREA',(-3.2,6.5,2.6),50,'#90a0c8',(1.5,1.5),(-1,10,.8))
+    haze(-7,7,8.6,9.98,0,4.2,.022,'#a8b0c4',.35)
+    return dict(bloom=.9,vignette=.22,limit=188,gamma=.74)
+
+# ---------------- place 66, Jungle Stone City ----------------
+def jungle():
+    sky([(0,'#5c7858'),(.3,'#7c9478'),(1,'#a0b8b0')],None,.7)
+    def stonem(i,tint,b):
+        s=Surface('j%d'%i).scanned('sandstone_cracks' if i%2 else 'rock_surface',1.2,tint,.45,b,.035,(.7,1),(i*.6,i,i*.3))
+        s.dirt('#1c2410',blotch=.7,streak=.8,crease=.9,low=.5,reach=.12)
+        up=s.n('SeparateXYZ',{'Vector':s.n('NewGeometry',out='Normal')},out='Z')
+        mo=s.math('MAXIMUM',s.math('MULTIPLY',s.span(up,.35,.85),s.span(s.noise(4,9),.35,.6)),s.span(s.noise(1.3,11),.55,.63))
+        s.col=s.mix(s.col,s.mix(s.rgb('#2c4010'),s.rgb('#5a6a1c'),s.span(s.noise(17,4),.35,.65)),mo); s.height.append((s.math('MULTIPLY',mo,s.noise(60,4)),.012)); return s.done()
+    st=[stonem(i,c,b) for i,(c,b) in enumerate((('#c0b498',.95),('#aca28c',.9),('#b4a484',.85),('#a8a490',.95)))]
+    def stonebox(x,y,z,w,d,h): return lumpy(block(x,y,z,w-.015,d,h-.014,pick(st),.03,(rnd(-.008,.008),rnd(-.01,.01),rnd(-.012,.012))),.045,.28,4)
+    def course(z,h,y,carve=False,gap=None):
+        x=-6.8+rnd(-.3,0)
+        while x<6.8:
+            w=h if carve else rnd(.5,1.15)
+            if not (gap and x+w>gap[0] and x<gap[1]): stonebox(x+w/2,y+rnd(-.04,.03),z+h/2,w,.5,h)
+            if carve: emblem(x+w/2,y-.285,z+h/2,h*.36,int(x*7)%3)
+            x+=w
+    def emblem(x,y,z,r,kind):
+        m=st[(kind+1)%4]
+        def ring(pts,t=.022): rod([(x+u*r,y,z+v*r) for u,v in pts],t,m,2)
+        ring([(-1,-1),(1,-1),(1,1),(-1,1),(-1,-1)],.028)
+        if kind==0:
+            ring([(math.cos(t)*(.75-t*.035),math.sin(t)*(.75-t*.035)) for t in np.linspace(0,17,90)])
+        elif kind==1:
+            for q in (.7,.4): ring([(0,-q),(q,0),(0,q),(-q,0),(0,-q)])
+            lathe([(0,0),(r*.16,0),(r*.1,.04),(0,.05)],m,(x,y+.02,z),14,(math.pi/2,0,0))
+        else:
+            for v in (-.55,0,.55): ring([(-.75+i*.25,v+(.18 if i%2 else -.18)) for i in range(7)])
+    z=0
+    for h in (.34,.42,.4): course(z,h,10.25,False,(-.62,.62)); z+=h
+    course(z,.44,10.2,True); z+=.44
+    course(z,.16,10.1); z+=.16
+    for h in (.42,.4): course(z,h,10.95); z+=h
+    course(z,.14,10.85); z+=.14
+    for h in (.38,.36): course(z,h,11.7); z+=h
+    course(z,.13,11.6)
+    stonebox(0,10.42,.6,3.2,.3,1.3); emblem(0,10.25,.68,.4,0)
+    for x in (-.74,.74):
+        for k in range(3): stonebox(x,10.12,.19+k*.385,.3,.55,.385)
+    stonebox(0,10.1,1.34,2.0,.55,.34)
+    for k in range(3): stonebox(0,9.98-k*.17,.14-k*.05,1.5+k*.2,.34,.1)
+    # ---- roots
+    bark=mat('root','bark_brown_02',.45,'#9a8a6c',.6,.85,.02,(.7,1),crease=.8,blotch=.6)
+    def root(pts,r,n=1):
+        P=[Vector(p) for p in pts]
+        out=[]; rad=[]
+        for i in range(len(P)-1):
+            for k in range(8):
+                t=k/8; p=P[i].lerp(P[i+1],t); q=(i+t)/(len(P)-1)
+                out.append(tuple(p+Vector((nz(p.z*3,p.x*2)*.09,nz(p.x*3,p.z*3)*.04,nz(p.x*2,p.z*2+5)*.06)))); rad.append(r*(1-.72*q)*(1+.18*nz(q*23,r*40)))
+        tube(out,rad,bark,4)
+    for base,r in (((-2.35,11.5,3.9),.17),((2.7,10.6,2.9),.15),((-4.3,10.7,2.7),.12),((4.4,11.5,3.9),.14)):
+        x,y,z=base
+        for k in range(4):
+            sx=rnd(-.5,.5)+(k-1.5)*.28
+            pts=[(x,y+.3,z+.3),(x+sx*.4,y-.25,z),(x+sx*.8,9.98 if z<3 else 10.55,z*.66),(x+sx*1.1,9.93,z*.36),(x+sx*1.5,9.86,.12),(x+sx*2,9.55+rnd(-.2,.2),.0)]
+            root(pts,r*rnd(.45,1.0))
+        root([(x-.1,y+.5,z+2.2),(x,y+.35,z+1.0),(x,y+.3,z+.2)],r*1.6)
+    # ---- leaves: vines, ferns, canopy
+    lv=[leafmat('jl%d'%i,a,b,.45,.4) for i,(a,b) in enumerate((('#2a4814','#6c9428'),('#3c5a18','#90ac34'),('#1c3814','#42702a')))]
+    spr=[sprig(lv[i%3],16,.17,.09,.16,.4) for i in range(6)]
+    big=[sprig(lv[i%3],30,.45,.2,.45,.4) for i in range(5)]
+    vine=flat('vine','#4a4420',.8,var=.5)
+    for x,y,z0,z1 in [(rnd(-6,6),pick((9.95,10.7,11.45)),0,0) for _ in range(30)]:
+        if abs(x)<1.0 and y<10.5: continue
+        top={9.95:2.0,10.7:3.0,11.45:3.9}[y]; L=rnd(.5,1.7); pts=[]
+        for i in range(12):
+            t=i/11; pts.append((x+.1*math.sin(t*5+x),y-.07*t,top-L*t))
+        tube(pts,[.012]*12,vine,0)
+        for p in pts:
+            if K.R.random()<.8: inst(pick(spr),p,(rnd(-.4,.4),rnd(-.4,.4),rnd(0,6)),rnd(.45,.8))
+    for _ in range(520):
+        x=rnd(-8,8); y=rnd(12.2,16); z=rnd(2.4,7.0)
+        if abs(x-.8)<1.3 and z>3.6: continue
+        inst(pick(big),(x,y,z),(rnd(-.7,.7),rnd(-.7,.7),rnd(0,6)),rnd(.8,1.5))
+    for _ in range(420):
+        x=rnd(-12,12); inst(pick(big),(x,rnd(16,19),rnd(0,8)),(rnd(-1,1),rnd(-1,1),rnd(0,6)),rnd(1.4,2.4))
+    for x,y in ((-3.6,9.75),(-2.6,9.9),(-1.5,9.95),(1.7,9.9),(2.3,9.7),(3.7,9.85),(5.2,9.5),(-5.2,9.4)):
+        V=[]; F=[]
+        for k in range(13):
+            q=rnd(0,6.28); L=rnd(.5,.9); out=Vector((math.cos(q),math.sin(q),0)); f=lambda t:Vector((0,0,.02))+out*(L*t*.85)+Vector((0,0,L*(1.3*t-1.1*t*t)))
+            for t in np.linspace(.12,.97,15):
+                for s_ in (-1,1): blade(V,F,f(t),out.cross(Vector((0,0,1)))*s_+out*.6,(0,0,1),.14*(1-t*.7),.035,.2,.2,4,.6)
+        K.link(D.objects.new('fern',data(V,F,lv[K.R.randrange(2)]))).location=(x,y,0)
+    fog(lv[2],11,22,.45,'#8aa084')
+    # ---- mossy slabs
+    block(0,6,-.14,18,10,.1,flat('soil','#1c2010',.95,var=.6),0)
+    y=3.6
+    while y<9.7:
+        d=rnd(.6,.95); x=-6.5-rnd(0,.5)
+        while x<6.5:
+            w=rnd(.6,1.3); lumpy(block(x+w/2,y+d/2,-.07+rnd(-.008,.006),w-.03,d-.03,.14,pick(st),.03,(rnd(-.01,.01),rnd(-.01,.01),rnd(-.03,.03))),.025,.25,4); x+=w
+        y+=d
+    gm=leafmat('jg','#2a4212','#5c7a20',.3,.6); tf=[tufts(gm,24,.07,.03,.008) for _ in range(3)]
+    for _ in range(420):
+        x=rnd(-6,6); y=rnd(4.8,9.9)
+        if abs(x)>1.5 or y>9.3: inst(pick(tf),(x,y,-.02),(0,0,rnd(0,6)),rnd(.5,1.3))
+    fall=[straws(leafmat('jf%d'%i,a,b,.1,.5),3,.14,.06,.08,.2) for i,(a,b) in enumerate((('#5a4418','#9a7c30'),('#3c4a14','#6c7c24')))]
+    for _ in range(170):
+        x=rnd(-6,6); inst(pick(fall),(x,rnd(5,9.8),.012),(0,0,rnd(0,6)),rnd(.6,1)*(.55 if abs(x)<1.4 else 1))
+    sun(4.0,'#ffe8b0',(-.45,.25,-.7),1.5)
+    lamp('AREA',(0,4.0,5.0),230,'#b4d0c0',(7,2.5),(0,10.5,.8))
+    lamp('AREA',(0,13.0,6.0),260,'#d8f0b0',(5,2),(0,12,1))
+    for x,w,a in ((-2.9,.5,.11),(1.45,.35,.13),(2.6,.6,.08),(-.6,.25,.07)):
+        beam(((x+.9,4.6),(x+1.25,4.6)),((x-w,0),(x+w,0)),9.4,'#e8f4c0',.5,a)
+    return dict(bloom=.6,vignette=.32,limit=188)
+
+# ---------------- place 67, Baroque Palace ----------------
+def palace():
+    sage=mat('sage','painted_plaster_wall',2.2,'#7e9a80',.15,.95,.004,(.5,.8),blotch=.45,streak=.3,crease=.8)
+    sage2=mat('sage2','painted_plaster_wall',2.0,'#64826a',.15,.9,.004,(.45,.75),blotch=.5,crease=.9)
+    gs=Surface('gilt',.3,1,'#b89040'); gs.col=gs.mix(gs.col,gs.rgb('#5c4018'),gs.span(gs.noise(11,7),.45,.7)); gs.rough=gs.span(gs.noise(19,5),.35,.7,.2,.5); gs.height.append((gs.noise(90,3),.0015)); gs.dirt('#241604',crease=.9,blotch=.3,reach=.03); gilt=gs.done()
+    ivory=flat('ivory','#c8bca0',.4,var=.2,scale=5,crease=.9,blotch=.3)
+    block(0,10.1,2.6,14,.2,5.4,sage,0)
+    def bead(pts,r=.022): rod(pts,r,gilt,3); rod([(x,y+.012,z) for x,y,z in pts],r*.55,gilt,1)
+    def scroll(x,z,sx,sz,r=.13):
+        pts=[(x+sx*(r*(1-t/15)*math.cos(t)-r),9.945,z+sz*r*(1-t/15)*math.sin(t)) for t in np.linspace(0,11,60)]
+        tube(pts,list(np.linspace(.018,.004,60)),gilt,2)
+        for k in range(5):
+            a=k*.4; tube([(x-sx*r,9.95,z),(x-sx*r+sx*math.cos(a)*r*1.5,9.945,z+sz*math.sin(a)*r*1.5)],[.016,.002],gilt,2)
+    def panel(x0,x1,z0,z1,m=sage2,flour=True):
+        block((x0+x1)/2,9.99,(z0+z1)/2,x1-x0,.04,z1-z0,m,.012)
+        for d,r in ((0,.024),(.075,.01)):
+            bead([(x0+d,9.955,z0+d),(x1-d,9.955,z0+d),(x1-d,9.955,z1-d),(x0+d,9.955,z1-d),(x0+d,9.955,z0+d)],r)
+        if flour:
+            for x,sx in ((x0+.12,-1),(x1-.12,1)):
+                for z,sz in ((z0+.12,1),(z1-.12,-1)): scroll(x+sx*.01,z,sx,sz,.09)
+    for x0,x1 in ((-5.9,-4.4),(-4.1,-2.45),(-2.15,-1.02),(1.02,1.75),(3.3,4.7),(5.0,6.4)):
+        panel(x0,x1,1.3,3.55); panel(x0,x1,.24,.86,sage2,False)
+    for z,h in ((1.05,.12),(3.85,.1)):
+        block(0,9.95,z,14,.12,h,ivory,.02)
+        for dz in (-h/2,h/2): rod([(-7,9.89,z+dz),(7,9.89,z+dz)],.012,gilt)
+    block(0,9.95,.09,14,.14,.18,ivory,.025)
+    for k in range(110): x=-6.9+k*.127; lumpy(block(x,9.9,3.98,.07,.08,.09,gilt,.02),.01,.05,2)
+    block(0,9.9,4.12,14,.2,.14,ivory,.04)
+    # ---- the fireplace
+    mar=mat('marble','marble_01',1.3,'#d0c4b8',.55,.8,.002,(.12,.3),crease=.8,low=.3)
+    mar2=mat('marble2','marble_01',.8,'#7a4438',.5,.6,.002,(.12,.3),crease=.8)
+    block(0,9.9,.58,1.12,.14,1.16,flat('sootbrick','#140e0a',.9,var=.6,scale=14,bump=.01),0)
+    for s_ in (-1,1):
+        block(s_*.71,9.72,.56,.28,.34,1.12,mar,.03); block(s_*.71,9.53,.56,.16,.05,.86,mar2,.02)
+        lathe([(0,0),(.075,.02),(.1,.07),(.075,.12),(0,.13)],gilt,(s_*.71,9.55,1.04),20,(math.pi/2,0,0))
+        block(s_*.71,9.7,.07,.32,.4,.14,mar,.02)
+    block(0,9.72,1.01,1.14,.3,.24,mar,.03); block(0,9.55,1.01,.66,.04,.12,mar2,.015)
+    for z,w,d,h in ((1.16,1.86,.48,.07),(1.215,1.96,.54,.05)): block(0,9.68,z,w,d,h,mar,.022)
+    tube([(x,9.56,.89-.06*math.sin(math.pi*(x+.55)/1.1)) for x in np.linspace(-.55,.55,20)],[.02]*20,gilt)
+    block(0,9.45,.02,1.9,.66,.05,mar2,.015)
+    iron=flat('firedog','#121214',.35,.8,.4,12)
+    log=mat('log','bark_brown_02',.3,'#5a4030',.6,.7,.01,(.7,1))
+    for y,a in ((9.66,.06),(9.76,-.08)): tube([(-.33,y,.14+a),(.33,y,.14-a)],[.055,.05],log,5)
+    for x in (-.4,.4):
+        rod([(x,9.5,0),(x,9.55,.14),(x,9.8,.14)],.016,iron); rod([(x,9.55,.14),(x,9.53,.32)],.018,iron); lathe([(0,0),(.035,.03),(0,.07)],gilt,(x,9.53,.31),14)
+    for x in (-.16,.02,.2): flame(x,9.73,.13,rnd(.1,.17),.035,0)
+    lamp('POINT',(0,9.6,.3),7,'#ff7a2a',.15)
+    # ---- the tall mirror above, its frame and crest
+    mir=Surface('mirror',.04,1,'#8a9294'); mir.col=mir.mix(mir.col,mir.rgb('#4a4638'),mir.span(mir.noise(5,9),.55,.72)); mir.height.append((mir.noise(1.1,2),.004))
+    W,z0,zs=.72,1.3,2.95
+    top=[(W*math.cos(a),zs+.55*math.sin(a)) for a in np.linspace(0,math.pi,30)]
+    outline=[(W,z0)]+top+[(-W,z0)]
+    mesh([(x,9.93,z) for x,z in outline],[tuple(range(len(outline)))],mir.done())
+    for d,r,y in ((0,.055,9.9),(.085,.018,9.9),(-.06,.014,9.91)):
+        k=1+d/W; bead([(x*k,y,z0-d+(z-z0)*(1+d/2.0)) for x,z in outline+[outline[0]]],r)
+    for x in np.linspace(-.42,.42,7): scroll(x,3.55+.1*math.cos(x*3.5),1 if x>0 else -1,1,.09)
+    for k in range(9):
+        a=.25+k*.33; tube([(0,9.88,3.55),(.3*math.cos(a),9.88,3.55+.3*math.sin(a))],[.035,.004],gilt)
+    for x,sx in ((-W,1),(W,-1)): scroll(x,z0+.05,-sx,1,.14); scroll(x,zs,-sx,-1,.12)
+    # ---- candles
+    wax=Surface('wax',.5,col='#e0d4b8'); wax.put(wax.p,'Subsurface Weight',.6); wax.put(wax.p,'Subsurface Scale',.03); wax=wax.done()
+    def candle(x,y,z,h):
+        lathe([(0,0),(.022,0),(.02,h),(.008,h+.006),(0,h)],wax,(x,y,z),14)
+        rod([(x,y,z+h),(x,y,z+h+.018)],.0025,iron,0); flame(x,y,z+h+.012,.085,.018,4.5)
+    def sconce(x):
+        lathe([(0,0),(.12,0),(.11,.02),(.06,.04),(0,.045)],gilt,(x,9.95,1.95),24,(math.pi/2,0,0))
+        scroll(x+.1,1.8,1,-1,.1); scroll(x-.1,1.8,-1,-1,.1)
+        for dx,h in ((-.2,.2),(0,.24),(.2,.2)):
+            zc=2.02+(.08 if dx==0 else 0)
+            tube([(x,9.9,1.92),(x+dx*.5,9.76,1.84),(x+dx,9.72,1.9),(x+dx,9.72,zc)],[.017,.014,.012,.012],gilt)
+            lathe([(0,0),(.035,.012),(.048,.03),(.03,.028),(0,.02)],gilt,(x+dx,9.72,zc-.01),16); candle(x+dx,9.72,zc+.012,h)
+    sconce(-1.52); sconce(1.4); sconce(-4.25)
+    for x in (-.62,.62):
+        lathe([(0,0),(.1,0),(.1,.02),(.045,.05),(.02,.1),(.032,.2),(.018,.34),(.045,.37),(.03,.39),(0,.39)],gilt,(x,9.6,1.24),24); candle(x,9.6,1.62,.24)
+    lathe([(0,0),(.09,0),(.07,.04),(.15,.13),(.16,.2),(.09,.3),(.05,.34),(.085,.4),(.06,.4),(0,.36)],flat('vase','#1c3060',.12,var=.4,scale=7,coat=.5),(.26,9.66,1.24),30)
+    lathe([(.09,.29),(.1,.3),(.092,.31)],gilt,(.26,9.66,1.24),30)
+    # ---- the curtain, drawn back
+    vel=mat('velvet','velour_velvet',.5,'#8a2028',.2,1.0,.004,(.75,1),blotch=.3,crease=.8)
+    def curtain(cx,half,y):
+        nu,nv=120,60; V=[]
+        for j in range(nv+1):
+            v=j/nv; z=.02+v*3.9; pinch=math.exp(-((z-1.15)/.55)**2)
+            for i in range(nu+1):
+                u=i/nu*2-1; wd=half*(1-.45*pinch)
+                V.append((cx+u*wd+pinch*.2+.012*nz(u*9,z),y+(.11*math.sin(u*19+.7*math.sin(z*1.4+u*3))+.035*math.sin(u*47+z))*(1-.4*pinch),z+.02*nz(u*6,v*4)))
+        o=mesh(V,[(j*(nu+1)+i,j*(nu+1)+i+1,(j+1)*(nu+1)+i+1,(j+1)*(nu+1)+i) for j in range(nv) for i in range(nu)],vel,True)
+        tube([(cx+x*half*.62+.2,y-.14,1.15+.07*x*x) for x in np.linspace(-1,1,20)],[.028]*20,gilt,3)
+        for k in range(30): rod([(cx-half*.62+.2+rnd(-.04,.04),y-.15+rnd(-.03,.03),1.2),(cx-half*.62+.2+rnd(-.07,.07),y-.15+rnd(-.05,.05),.92)],.006,gilt,0)
+    curtain(2.45,.58,9.62); curtain(-5.4,.55,9.62)
+    rod([(1.7,9.55,3.95),(3.3,9.55,3.95)],.04,gilt)
+    for k in range(9):
+        x=1.78+k*.17; tube([(x+t*.085,9.47,3.88-.22*math.sin(math.pi*(t+1)/2)) for t in np.linspace(-1,1,12)],[.05]*12,vel,3)
+    # ---- herringbone parquet
+    wd=[mat('parq%d'%i,'wood_floor_worn',1.4,c,.6,b,.0015,(.16,.4),(i*.53,i*.21,0),blotch=.5,crease=.6,reach=.01) for i,(c,b) in enumerate((('#b8804c',.85),('#a06c40',.8),('#c89058',.85),('#8c5c38',.8),('#ac784a',.9)))]
+    block(0,6,-.07,18,10,.1,flat('gapw','#1c1008',.9),0)
+    w,n=.11,5; L=w*n
+    bm=[]
+    for m in wd:
+        o=block(0,0,-9,L-.003,w-.003,.04,m,.0025); bm.append(o.data); D.objects.remove(o)
+    rot=Matrix.Rotation(math.radians(45),4,'Z'); g=w
+    for i in range(-90,91):
+        for j in range(-12,13):
+            ox=i*g+j*(L); oy=i*g-j*(L)
+            for cx,cy,a in ((ox+L/2,oy+w/2,0),(ox+L+w/2,oy+w-L/2,math.pi/2)):
+                p=rot@Vector((cx,cy,0))+Vector((0,7,0))
+                if -6.6<p.x<6.6 and 3.4<p.y<9.9:
+                    o=inst(pick(bm),(p.x,p.y,-.02+rnd(-.0006,.0006)),(0,0,a+math.radians(45)))
+    lamp('AREA',(0,3.2,4.6),230,'#e8dcc8',(6,2.5),(0,10,1.2)).visible_glossy=False
+    # the far side of the room, for the mirror to give back
+    block(0,-1.5,3,16,.1,7,sage2,0)
+    for x in np.arange(-4.5,5,1.5):
+        for d in ((-.6,.6),):
+            for u in d: rod([(x+u,-1.42,1.2),(x+u,-1.42,3.6)],.03,gilt)
+        rod([(x-.6,-1.42,3.6),(x+.6,-1.42,3.6)],.03,gilt); rod([(x-.6,-1.42,1.2),(x+.6,-1.42,1.2)],.03,gilt)
+    for x in (-2.2,-.4,.9,2.4): flame(x,-1.3,2.2+.3*math.sin(x*2),.16,.03,4)
+    lamp('AREA',(0,1.0,3.5),35,'#ffd8a0',(3,1),(0,-1.5,2))
+    lamp('AREA',(-3.8,7.0,3.6),45,'#ffd8a8',(1.2,1),(-1,10,1))
+    lamp('AREA',(3.6,6.8,3.4),35,'#c8d4f0',(1.2,1),(1,9,.6))
+    return dict(bloom=.7,vignette=.22,limit=188,gamma=.76)
+
+_grade=K.grade
+def graded(png,out,gamma=1.0,**fx):
+    """The kit's grade, after opening the shadows where the figure has to read."""
+    if gamma!=1.0:
+        lut=[round(255*(i/255)**gamma) for i in range(256)]
+        png2=os.path.join(tempfile.mkdtemp(prefix='era-'),'g.png'); Image.open(png).convert('RGB').point(lut*3).save(png2); png=png2
+    _grade(png,out,**fx)
+K.grade=graded
+
+PLACES={64:(lagoon,0.3),62:(castle,0.75),63:(townhouse,1.25),65:(courtyard,1.1),68:(street,1.25),66:(jungle,0.5),67:(palace,0.75)}
 K.PLACES.update(PLACES)
 
 if __name__=='__main__':

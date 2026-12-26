@@ -320,10 +320,11 @@ def limestone():
 
 # ---------------- 59 Brick town ----------------
 def brick():
-    fired = [scan('f%d' % i, 'clay_floor_001', 1.4 + .2 * i, t, keep=.8, bright=b, bump=.05, blotch=.45, crease=.8, dirt='#33160a')
-             for i, (t, b) in enumerate([('#e89468', 1.4), ('#d07a50', 1.45), ('#f0a876', 1.35), ('#b86846', 1.4)])]
-    mortar = scan('mortar', 'rough_concrete', 1.4, '#cbb89a', bump=.03)
-    tile = scan('tile', 'clay_floor_001', 2.8, '#e8a070', bright=1.25, bump=.035, blotch=.45)
+    # pale buff brick: the walls of its town are red
+    fired = [scan('f%d' % i, 'clay_floor_001', 1.4 + .2 * i, t, keep=.3, bright=b, bump=.05, blotch=.4, crease=.75, dirt='#5a4026')
+             for i, (t, b) in enumerate([('#ecd3a2', 1.4), ('#d8b984', 1.4), ('#f3dfb6', 1.4), ('#c9a26c', 1.35)])]
+    mortar = scan('mortar', 'rough_concrete', 1.4, '#8c7456', bump=.03)
+    tile = scan('tile', 'clay_floor_001', 2.8, '#ecd6aa', keep=.3, bright=1.35, bump=.035, blotch=.45)
     clay = scan('clay', 'clay_plaster', 1.2, '#d88858', keep=.7, bump=.03, blotch=.5)
     seat = slab([(92, 340), (430, 340), (580, 344), (578, 378), (90, 376)], 1.62, tile, bev=.07)
     rough(seat, .014, 3, .03, 1)
@@ -690,8 +691,230 @@ def closestool():
     path([(540, 366, -1.0), (566, 362, -.4), (572, 372, .5)], gold, .09)
     path([(560, 372, -.6), (578, 320, .1), (576, 250, .6)], gold, .1)
 
+# ---------------- older seats ----------------
+def boards(xs, outline, front, mats, back=-1.3):
+    """Upright planks, each cut to the outline."""
+    def clip(poly, lo, hi):
+        for k, lim in ((1, lo), (-1, -hi)):
+            out = []
+            for i in range(len(poly)):
+                a, b = poly[i - 1], poly[i]
+                ia, ib = a[0] * k >= lim, b[0] * k >= lim
+                if ia != ib:
+                    t = (lim * k - a[0]) / (b[0] - a[0]); out.append((lim * k, a[1] + t * (b[1] - a[1])))
+                if ib: out.append(b)
+            poly = out
+        return poly
+    done = []
+    for i, (lo, hi) in enumerate(zip(xs, xs[1:])):
+        q = clip(outline, lo + 1.8, hi - 1.8)
+        if len(q) > 2: done.append(slab(q, front + rnd(-.02, .02), mats[i % len(mats)], back, .022))
+    return done
+def nails(pts, y, m):
+    for px, py in pts: rr.lathe([(0, .035), (.035, .02), (.045, 0)], m, P(px, py, y), rot=(math.pi / 2, 0, 0), n=14)
+
+def stone():
+    rock = [scan('r%d' % i, n_, 2.6, t, keep=.6, bright=b, bump=.09, blotch=.45, crease=.85) for i, (n_, t, b) in enumerate(
+        [('rock_boulder_dry', '#cfc4b4', 1.15), ('sandstone_cracks', '#b8ab98', 1.05), ('rock_surface', '#c4b8a6', 1.2)])]
+    moss = scan('moss', 'forest_ground_04', 1.0, '#94c45a', bright=1.35, bump=.09, rough=(.8, 1))
+    prof = [(0, 484), (80, 476), (132, 444), (160, 408), (174, 368), (170, 344)]
+    bowl = rr.lathe([(r / 100, Z(py)) for r, py in prof] + [(0, Z(344))], rock[0], n=48)
+    rough(bowl, .09, 1.7, .035, 3)
+    cut(bowl, 1.32, .75, black('#141009'))
+    pit(black('#0e0b07'), 1.3, .75, -.2, water=False)
+    ring(rock[2], 1.31, 1.6, .03, .11, wob=.07)
+    for px, py, y, rx, ry, rz, i in [(330, 500, 0, 1.0, .9, .45, 1), (355, 556, -.3, 1.25, .95, .36, 2), (290, 545, -.6, .65, .55, .34, 0),
+                                     (450, 540, -.4, .6, .6, .5, 0), (460, 450, .5, .5, .6, .7, 2), (470, 390, .7, .7, .5, .5, 1), (500, 568, .1, .4, .4, .22, 1)]:
+        lump(px, py, y, rx, ry, rz, rock[i], .1)
+    o = slab([(394, 376), (394, 252), (372, 150), (374, 92), (398, 58), (452, 40), (520, 36), (566, 58), (590, 100), (584, 200), (586, 372), (540, 420), (460, 410)], .22, rock[1], .25, .06)
+    rough(o, .04, 2.0, .03, 2)
+    for v in o.data.vertices: v.co.y += .45
+    ochre = scan('ochre', 'sandstone_cracks', 1.2, '#d07030', keep=.2, bright=1.2, bump=.05, blotch=.6)
+    pts = [(486 + (6 + 62 * t) * math.cos(t * 16), 180 + (6 + 62 * t) * math.sin(t * 16)) for t in np.linspace(0, 1, 90)]
+    path([(a + rnd(-1, 1), b + rnd(-1, 1), .205) for a, b in pts], ochre, [rnd(.022, .042) for _ in pts], 4)
+    for i in range(6):
+        px = 428 + i * 24
+        path([(px, 286, .205), (px + 7, 312 + rnd(-6, 6), .205)], ochre, .028)
+    for px, py, y, rx, rz in [(110, 344, -.5, .26, .09), (420, 338, -.9, .34, .09), (400, 66, .2, .28, .14), (540, 48, .2, .34, .1),
+                              (250, 558, -1.2, .34, .1), (480, 552, -.9, .36, .14), (190, 420, -1.2, .14, .16)]:
+        for _ in range(9):
+            r_ = rnd(.05, .11)
+            lump(px + rnd(-70, 70) * rx, py + rnd(-60, 60) * rz, y + rnd(-.1, .1), r_, r_, r_ * .6, moss, .05, .018)
+
+def roman():
+    def marble(name, base, dark, vein):
+        m = Surface(name, .25, coat=.3)
+        m.col = m.mix(m.rgb(base), m.rgb(dark), m.span(m.noise(1.3, 6), .4, .7))
+        for k, sc, sh in ((1.0, .9, 0), (.6, 2.1, 5)):
+            v = m.math('ABSOLUTE', m.math('SUBTRACT', m.noise(sc, 9, (1, 1, 1.8), (sh, sh, 0)), .5, False), clamp=False)
+            m.col = m.mix(m.col, m.rgb(vein), m.math('MULTIPLY', m.span(v, 0, .03, 1, 0), k))
+        m.rough = m.span(m.noise(7, 5), .3, .7, .16, .4); m.height.append((m.noise(14, 6), .014))
+        m.dirt('#5a4a30', blotch=.25, crease=.75, reach=.22)
+        return m.done()
+    white = marble('mw', '#e6e2da', '#cbc7bf', '#85868c')
+    grey = marble('mg', '#b9b8b3', '#9a9994', '#65666c')
+    seat = slab([(92, 340), (430, 340), (580, 344), (578, 416), (96, 416), (88, 370)], 1.6, white, bev=.09)
+    cut(seat, 1.32, .7, black('#15120d'))
+    slot = slab([(249, 344), (271, 344), (270, 374), (281, 382), (284, 394), (277, 406), (260, 410), (243, 406), (236, 394), (239, 382), (250, 374)], 2.0, black('#0c0a07'), -.9, 0)
+    b = seat.modifiers.new('k', 'BOOLEAN'); b.object = slot; b.operation = 'DIFFERENCE'; b.solver = 'EXACT'; b.material_mode = 'TRANSFER'
+    apply(seat); D.objects.remove(slot)
+    pit(black('#0c0a07'), 1.3, .7, -.25, water=False)
+    ring(grey, 1.31, 1.47, .03, .06)
+    slab([(92, 412), (576, 412), (570, 426), (100, 426)], 1.52, grey, bev=.035)
+    # two carved ends with scrolls
+    for pts, scrolls in [
+            ([(118, 410), (246, 410), (238, 440), (262, 470), (282, 510), (274, 546), (296, floor(1.3)), (214, floor(1.3)), (226, 540), (212, 500), (178, 462), (130, 436)], [(178, 434, 22, 1), (246, 544, 20, -1)]),
+            ([(392, 410), (500, 410), (490, 440), (486, 480), (502, 530), (514, floor(1.3)), (400, floor(1.3)), (414, 530), (420, 490), (404, 450)], [(448, 436, 22, -1), (458, 540, 22, 1)])]:
+        slab(pts, 1.3, white, 1.1, .08)
+        for cx, cy, r, flip in scrolls:
+            q = [(cx + flip * r * (1 - t / 1.25) * math.cos(t * 12), cy + r * (1 - t / 1.25) * math.sin(t * 12)) for t in np.linspace(0, 1, 50)]
+            path([(a, b_, -1.34) for a, b_ in q], grey, [.05 - .03 * i / 50 for i in range(50)], 4)
+        a, c = scrolls
+        path([(a[0], a[1] + a[2], -1.33), ((a[0] + c[0]) / 2 - 6 * a[3], (a[1] + c[1]) / 2, -1.33), (c[0], c[1] - c[2], -1.33)], grey, .03)
+    slab([(280, floor(.2) - 22), (410, floor(.2) - 22), (410, floor(.2)), (280, floor(.2))], .2, grey, 1.0)
+    # back slab with a moulded arch
+    back = slab([(394, 376), (394, 252), (372, 150), (372, 106), (392, 68), (428, 46), (480, 36), (532, 46), (570, 70), (588, 106), (584, 372)], .12, white, .2, .05)
+    back.location.y = .45
+    def mould(pts, r, m): path([(a, b_, .3) for a, b_ in pts], m, r, 8)
+    mould([(410, 334), (410, 200), (394, 140), (398, 106), (420, 78), (452, 62), (480, 56), (510, 62), (546, 80), (566, 106), (566, 334), (410, 334)], .055, grey)
+    for r, t in ((.44, .05), (.36, .03)):
+        rr.lathe([(r, 0), (r - .03, t), (r - .07, 0)], grey, P(486, 156, .33), rot=(math.pi / 2, 0, 0), n=48)
+    for i in range(10):
+        a = i * math.pi / 5
+        path([(486, 156, .28), (486 + 27 * math.cos(a), 156 + 27 * math.sin(a), .29)], grey, [.05, .012], 3)
+
+def medieval():
+    rock = [scan('s%d' % i, n_, 2.2, t, keep=.6, bright=b, bump=.08, blotch=.45, crease=.85) for i, (n_, t, b) in enumerate(
+        [('rock_surface', '#b8b0a2', 1.15), ('sandstone_cracks', '#a8a094', 1.1), ('rock_boulder_dry', '#c0b6a6', 1.0)])]
+    oak = scan('oak', 'weathered_brown_planks', 3.0, '#d8b088', keep=.8, bright=1.5, bump=.05, rough=(.4, .7), blotch=.4, crease=.8)
+    iron = scan('iron', 'rust_coarse_01', .9, '#5c5450', keep=.4, bump=.02)
+    mortar = scan('mortar', 'rough_concrete', 1.4, '#a89c88', bump=.03)
+    seat = slab([(90, 340), (430, 340), (580, 343), (578, 374), (92, 374)], 1.62, oak, bev=.05)
+    cut(seat, 1.32, .5, black('#140c07'))
+    pit(black('#0c0805'), 1.3, .9, -.2, water=False)
+    ring(oak, 1.31, 1.42, .025, .05)
+    for px in (108, 420, 540):
+        slab([(px, 339), (px + 18, 339), (px + 18, 376), (px, 376)], 1.66, iron, -1.5, .012)
+        nails([(px + 9, 350), (px + 9, 366)], -1.68, iron)
+    rows = [(374, 418, 98, 492), (418, 458, 132, 486), (458, 496, 206, 486), (496, 536, 220, 492), (536, floor(1.35), 212, 508)]
+    bricks(rows, rock, 1.35, gap=.05, unit=108, amp=.035)
+    for t, b, l, r in rows: slab([(l + 14, t), (r - 12, t), (r - 12, b), (l + 14, b)], 1.2, mortar, .7, 0)
+    # stone back with an arched niche
+    course = [(324, 374, 396, 582), (274, 324, 394, 582), (222, 274, 382, 584), (168, 222, 374, 584), (116, 168, 372, 586), (70, 116, 386, 578), (40, 70, 420, 548)]
+    wall = []
+    for t, b, l, r in course:
+        if t >= 274 or t < 116: wall.append((t, b, l, r))
+        else: wall += [(t, b, l, 442), (t, b, 530, r)]
+    for row in wall: bricks([row], rock, .1, gap=.045, unit=88 if row[3] - row[2] > 90 else 120, amp=.03, y1=.8)
+    slab([(440, 116), (532, 116), (532, 276), (440, 276)], -.5, black('#1a130d'), .7, 0)
+    for i in range(7):
+        a0, a1 = math.pi * i / 7, math.pi * (i + 1) / 7
+        q = [(486 + rad * math.cos(a), 170 - rad * math.sin(a)) for rad, a in ((44, a0 + .02), (66, a0 + .02), (66, a1 - .02), (44, a1 - .02))]
+        o = slab(q, .14, rock[i % 3], .6, .025)
+    for px in (420, 530):
+        slab([(px, 172), (px + 22, 172), (px + 22, 250), (px, 250)], .13, rock[1], .6, .03)
+    slab([(432, 250), (540, 250), (536, 272), (436, 272)], .3, rock[0], .6, .03)
+    wax = plain('wax', '#d8c690', '#a8905c', 6, .45, .01)
+    rr.lathe([(0, 0), (.11, 0), (.1, .34), (.06, .36), (0, .33)], wax, P(486, 250, -.05), n=20)
+    path([(486, 213, -.05), (488, 204, -.05)], black('#120c08'), .014)
+
+def outhouse():
+    wood = [scan('w%d' % i, n_, 3.0, t, keep=.6, bright=b, bump=.07, rough=(.55, .9), blotch=.55, crease=.85) for i, (n_, t, b) in enumerate(
+        [('weathered_planks', '#e8d0b0', 2.0), ('weathered_brown_planks', '#dcc4a8', 1.9), ('weathered_planks', '#c8b498', 1.8)])]
+    iron = scan('iron', 'rust_coarse_01', .8, '#80685a', keep=.6, bump=.02)
+    seat = slab([(90, 339), (430, 339), (580, 343), (578, 370), (90, 368)], 1.62, wood[0], bev=.04)
+    cut(seat, 1.32, .5, black('#180f08'))
+    pit(black('#0e0905'), 1.3, .9, -.2, water=False)
+    ring(wood[1], 1.31, 1.4, .02, .04)
+    body = slab([(102, 368), (486, 368), (488, 470), (508, floor(1.3)), (228, floor(1.3)), (214, 530), (240, 486), (130, 434)], 1.26, black('#140c06'), bev=0)
+    cut(body, 1.32, .8)
+    outline = [(96, 368), (490, 368), (492, 470), (514, floor(1.4)), (222, floor(1.4)), (212, 530), (240, 490), (176, 464), (122, 436), (98, 398)]
+    boards([96, 160, 214, 278, 330, 392, 446, 516], outline, 1.4, wood)
+    for row, l, r in ((380, 100, 488), (546, 222, 510)):
+        slab([(l, row), (r, row), (r, row + 20), (l, row + 20)], 1.47, wood[2], -1.38, .02)
+        nails([(px, row + 10) for px in range(l + 14, r, 46)], -1.49, iron)
+    xs = [392, 438, 490, 540, 586]
+    planks = []
+    for i, (lo, hi) in enumerate(zip(xs, xs[1:])):
+        top = [62, 44, 50, 70][i]
+        o = slab([(lo + 2, top + rnd(-6, 6)), ((lo + hi) / 2, top - 8), (hi - 2, top + rnd(-6, 8)), (hi - 2, 374), (lo + 2, 374)], .09, wood[i % 3], .09, .022)
+        o.location.y = .35; planks.append(o)
+    # a crescent sawn through
+    moon = [(490 + 40 * math.cos(a), 152 - 40 * math.sin(a)) for a in np.linspace(math.radians(70), math.radians(290), 24)]
+    moon += [(512 + 37.6 * math.cos(a), 152 - 37.6 * math.sin(a)) for a in np.linspace(math.radians(268), math.radians(92), 20)]
+    saw = slab(moon, -.1, black('#100a05'), 1.0, 0)
+    for o in planks:
+        b = o.modifiers.new('m', 'BOOLEAN'); b.object = saw; b.operation = 'DIFFERENCE'; b.solver = 'EXACT'; b.material_mode = 'TRANSFER'
+        bpy.context.view_layer.update(); apply(o)
+    D.objects.remove(saw)
+    pale = scan('cutw', 'rough_wood', 1.0, '#f0d0a0', bright=1.7, bump=.02)
+    path([(a, b_, .23) for a, b_ in moon + moon[:1]], pale, .022, 3)
+    slab([(374, 96), (398, 96), (398, 160), (392, 250), (394, 372), (392, 372), (390, 250), (374, 150)], .2, wood[2], .5, .02)
+    for row in (84, 260):
+        slab([(380, row), (590, row), (590, row + 26), (380, row + 26)], .2, wood[1], .34, .025)
+        nails([(px, row + 13) for px in (416, 466, 516, 566)], .17, iron)
+
+def victorian():
+    china = plain('china', '#f2f0e8', '#d8dcd6', 1.8, .09, .005, coat=.7, crease=.6, dirt='#6a5630')
+    blue = plain('cobalt', '#2b52a0', '#15306a', 6, .12, .006, coat=.6)
+    wood = plain('mahog', '#8a3418', '#47170a', 2.2, .22, .015, coat=.6, crease=.7)
+    brass = plain('brass', '#d4ac5a', '#8a6424', 5, .28, .012, metal=1, crease=.85)
+    iron = scan('iron', 'rust_coarse_01', 1.4, '#6c6a6c', keep=.15, bright=1.2, bump=.025, rough=(.35, .6), blotch=.2, crease=.7)
+    prof = [(0, 482), (70, 476), (122, 450), (152, 420), (171, 384), (173, 356), (166, 340)]
+    bowl = rr.lathe([(r / 100, Z(py)) for r, py in prof] + [(1.33, Z(338)), (1.3, -.4), (1.0, -.85), (0, -1.0)], china, n=96)
+    bowl.data.materials.append(black('#10181a'))
+    for f in bowl.data.polygons:
+        if f.index // 96 >= len(prof): f.material_index = 1
+    ring(wood, 1.31, 1.75, .11, .13)
+    rr.lathe([(.55, Z(470)), (.7, Z(492)), (.66, Z(512)), (.78, Z(540)), (1.04, Z(560)), (1.16, Z(floor(1.16))), (0, Z(floor(1.16)))], china, (X(322), 0, 0), n=72)
+    rr.lathe([(.74, Z(478)), (.8, Z(486)), (.72, Z(494))], china, (X(322), 0, 0), n=72)
+    slab([(420, 356), (460, 354), (476, 372), (470, 396), (392, 420)], .7, china, .7, .2)
+    # an invented flower band
+    def on(a, py, out=.012):
+        rows_ = [356, 384, 420, 450]; rad = np.interp(py, rows_, [173, 171, 152, 122]) / 100 + out
+        return Vector((rad * math.cos(a), rad * math.sin(a), Z(py)))
+    for row in (362, 420):
+        rr.rod([on(a, row) for a in np.linspace(math.pi, 2 * math.pi, 90)], .016, blue)
+    rr.rod([on(a, 391 + 11 * math.sin(a * 13)) for a in np.linspace(math.pi, 2 * math.pi, 160)], .014, blue)
+    for i in range(7):
+        a = math.pi * (1.08 + .14 * i)
+        row = 391 - 9 * math.sin(a * 13)
+        for k in range(5):
+            t = k * 2 * math.pi / 5
+            o = rr.link(D.objects.new('f', _ball(blue, .046))); o.location = on(a + .048 * math.cos(t), row + 9 * math.sin(t), 0)
+        rr.link(D.objects.new('f', _ball(brass, .028))).location = on(a, row, .04)
+        for side in (-1, 1):
+            path_ = [on(a + .1 * side, row + 2), on(a + .15 * side, row - 9), on(a + .18 * side, row - 4)]
+            tube(path_, [.012, .032, .004], blue)
+    # cast iron cistern on two iron stays
+    slab([(390, 92), (576, 92), (576, 292), (390, 292)], .38, iron, .62, .08)
+    slab([(372, 62), (592, 62), (586, 94), (378, 94)], .46, iron, .7, .06)
+    slab([(386, 286), (580, 286), (572, 306), (394, 306)], .44, iron, .66, .04)
+    for a, b_ in ((404, 112), (562, 112), (404, 270), (562, 270)): nails([(a, b_)], -.41, brass)
+    for l, t, r, b_ in [(420, 122, 546, 262)]:
+        for q in ([(l, t), (r, t)], [(r, t), (r, b_)], [(r, b_), (l, b_)], [(l, b_), (l, t)]):
+            path([(q[0][0], q[0][1], -.4), (q[1][0], q[1][1], -.4)], iron, .035)
+    for k in range(8):
+        a = k * math.pi / 4
+        path([(483, 192, -.41), (483 + 30 * math.cos(a), 192 + 30 * math.sin(a), -.4)], brass, [.04, .008], 3)
+    rr.lathe([(.11, 0), (.09, .06), (0, .08)], brass, P(483, 192, -.4), rot=(math.pi / 2, 0, 0), n=32)
+    for a_, b_, y in (((548, 300), (448, 408), .3), ((566, 300), (470, 398), .6)):
+        path([(a_[0], a_[1], y), (a_[0] - 4, 356, y), (b_[0] + 50, b_[1] - 8, y), (b_[0], b_[1], y)], iron, .075, 14)
+    path([(548, 306, .3), (524, 350, .3), (504, 342, .3), (516, 326, .3)], iron, .04)
+    # brass pipe down to the bowl, with collars
+    path([(456, 298, .1), (456, 344, .1), (452, 372, .1), (420, 384, .1), (372, 386, .2)], brass, .11, 16)
+    for px, py, rot in ((456, 310, (0, 0, 0)), (456, 346, (0, 0, 0)), (412, 385, (0, math.pi / 2, 0))):
+        rr.lathe([(.11, -.05), (.16, -.04), (.16, .04), (.11, .05)], brass, P(px, py, .1), rot=rot, n=32)
+    # lever, chain and porcelain pull
+    path([(400, 84, -.3), (376, 76, -.5)], brass, .035)
+    for i in range(19):
+        o = rr.lathe([(.028 + .013 * math.cos(t), .013 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 9)], brass, P(376, 82 + i * 9.4, -.5), rot=(math.pi / 2, 0, 0) if i % 2 else (math.pi / 2, 0, 1.3), n=14)
+    rr.lathe([(0, .02), (.06, 0), (.11, -.14), (.12, -.26), (.08, -.34), (0, -.36)], china, P(376, 260, -.5), n=28)
+    rr.lathe([(.075, -.02), (.085, .02), (.04, .06)], brass, P(376, 259, -.5), n=20)
+
 TOILETS = dict(eggshell=eggshell, bonepit=bonepit, limestone=limestone, brick=brick, kawaya=kawaya,
-               bamboo=bamboo, lacquer=lacquer, glyph=glyph, closestool=closestool)
+               bamboo=bamboo, lacquer=lacquer, glyph=glyph, closestool=closestool,
+               stone=stone, roman=roman, medieval=medieval, outhouse=outhouse, victorian=victorian)
 
 # ---------------- camera, light, output ----------------
 def stage(samples, size, threads):
