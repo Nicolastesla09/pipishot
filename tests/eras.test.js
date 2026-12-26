@@ -4,13 +4,15 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { levelAt, fixtureSuits, ERAS_ORDER, TOTAL_LEVELS, OLD_MIN, OLD_MAX } from '../src/levels.js'
 import { PLACES, PLACES_FOR, OLD_PLACES, ERA_PLACES, ROPE_PLACES, isOldPlace, roomMoods, placesFor } from '../src/places.js'
-import { toiletPool, toiletMaterial, toiletName, TOILETS, ERA_TOILETS, isEraToilet } from '../src/toilets.js'
+import { toiletPool, toiletMaterial, toiletName, TOILETS, ERA_TOILETS, PICTURED, isEraToilet } from '../src/toilets.js'
 import { ROOM_NAMES, materialName } from '../src/i18n.js'
 import { sceneNames } from '../src/scenes.js'
 import { roomsFor, encode, decode, CLIMATES, DEFAULT } from '../src/custom.js'
 import { trialOf } from '../src/trial.js'
 import { career } from '../src/ranking.js'
 import { solve } from './bot.js'
+import { Game } from '../src/game.js'
+import { CHATTER } from '../src/character.js'
 
 const SEEDS = Array.from({ length: 300 }, (_, n) => Math.imul(n + 1, 2654435761) >>> 1)
 const LANGS = ['en', 'es', 'zh', 'ja', 'pt', 'id']
@@ -91,6 +93,9 @@ test('every old place and seat has its picture and its names', () => {
       assert.ok(materialName(id, lang), `${lang} ${id}`)
     }
   }
+  for (const id of PICTURED) assert.ok(existsSync(`art/toilets/${id}.webp`) && TOILETS.some((t) => t.id === id), id)
+  assert.deepEqual(sceneNames({ room: 5, toiletId: 'roman' }), ['toilet-roman'])
+  assert.deepEqual(sceneNames({ room: 5, toiletId: 'classic' }), [])
   assert.deepEqual(sceneNames({ room: 55, toiletId: 'eggshell' }), ['room-55', 'toilet-eggshell'])
   assert.deepEqual(sceneNames({ room: 61, fixture: 'well' }), ['room-61', 'well-back', 'well-front'])
 })
@@ -109,4 +114,20 @@ test('the bot clears every version 5 stage on what it is dealt', () => {
     }
   }
   assert.ok(beyond.length <= 2, 'stages beyond the bot in every order: ' + beyond)
+})
+
+test('in an old place his small talk is of old times, in every language', () => {
+  for (const lang of Object.keys(CHATTER)) {
+    assert.equal(new Set(CHATTER[lang].moodOld).size, CHATTER.en.moodOld.length, lang)
+    const [seed, i] = SEEDS.flatMap((s) => [...Array(TOTAL_LEVELS).keys()].map((k) => [s, k])).find(([s, k]) => {
+      const l = levelAt(k, s, 'en', ERAS_ORDER)
+      return isOldPlace(l.room) && l.mood === 'comic' && !l.boss && !l.drunk
+    })
+    const g = new Game(i, false, null, { seed, orderVersion: ERAS_ORDER, lang })
+    assert.ok(isOldPlace(g.level.room))
+    const lines = new Set()
+    g.say = (category) => (lines.add(category), true)
+    for (let k = 0; k < 900; k++) g.step()
+    assert.ok(lines.has('moodOld') && !lines.has('moodComic'), lang + ': ' + [...lines])
+  }
 })

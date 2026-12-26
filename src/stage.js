@@ -12,7 +12,7 @@ import { drawRope } from './circus.js'
 import { floorWater, aim, stream, films } from './water.js'
 import { levelFixture } from './fixtures.js'
 import { fixtureSprite } from './fixtureart.js'
-import { toiletSprite, isEraToilet } from './toilets.js'
+import { toiletSprite, hasPicture } from './toilets.js'
 import { drawBoss, figureBox, bulbRadius, bulbBeside, spans, sparkle } from './bossart.js'
 import { personOf, roleOf, IDEAD, VISIT_BLOCK, IT_SILENCE, IT_STEP } from './boss.js'
 import { paintRestroom, drawRestroom } from './bossroom.js'
@@ -856,7 +856,7 @@ function drawCachedFloorLight(sprite, x, y, width, height, foot, light, shade) {
 function drawBowl(m, g, t, tx, lift) {
   const level = g.level,
     toiletId = g.toilet
-  const sprite = toiletSprite(toiletId, bowl, !!level.lid, isEraToilet(toiletId) ? picture('toilet-' + toiletId) : null)
+  const sprite = toiletSprite(toiletId, bowl, !!level.lid, hasPicture(toiletId) ? picture('toilet-' + toiletId) : null)
   if (!sprite || !(sprite.naturalWidth || sprite.width)) return
   const { X, Y, u, sx } = m
   const dims = dimsOf(level)

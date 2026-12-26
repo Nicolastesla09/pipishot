@@ -33,6 +33,9 @@ export const ERA_TOILETS = [
 ]
 const ERA_STAND = Object.fromEntries(ERA_TOILETS.map((t) => [t.id, t.stand]))
 export const isEraToilet = (id) => Object.hasOwn(ERA_STAND, id)
+// The older seats of TOILETS that have a picture too; without it they are painted as ever.
+export const PICTURED = ['stone', 'roman', 'medieval', 'outhouse', 'victorian']
+export const hasPicture = (id) => isEraToilet(id) || PICTURED.includes(id)
 
 // Used only by the Haunted Restroom; kept out of TOILETS so it never turns up anywhere else.
 export const HAUNTED_TOILET = 'haunted'
@@ -1313,12 +1316,10 @@ function renderSkin(id, fn = RENDERERS[id]) {
   return canvas
 }
 
-// `picture` is an old place's seat once it has been fetched; without it the stand-in is painted.
+// `picture` is the rendered seat once it has been fetched; without it one is painted.
 export function toiletSprite(id, classicImg, noLid = false, picture = null) {
-  if (isEraToilet(id)) {
-    if (picture) return picture
-    id = ERA_STAND[id]
-  }
+  if (picture) return picture
+  if (isEraToilet(id)) id = ERA_STAND[id]
   const classic = !id || id === 'classic'
   if (classic && (!noLid || !(classicImg?.naturalWidth || classicImg?.width))) return classicImg
   const key = (classic ? 'classic' : id) + (noLid ? ':open' : '')

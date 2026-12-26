@@ -86,6 +86,32 @@ Escribiré un poema. Malísimo.
 Baldosa fría. Sueldo más frío.
 Tira de la cadena y de mi ilusión.
 `),
+  moodOld: rows(`
+Aquí no hay cisterna. Solo fe.
+Que alguien invente el papel. Ya.
+Mis ancestros apuntaban peor. Creo.
+La historia recordará este charco.
+Mil años sin wifi. Qué paz.
+Un pequeño pis para el hombre.
+¿Cuál era la hoja suave?
+Nací muy pronto para el bidé.
+La fontanería aún es una idea.
+Los viejos tiempos huelen a viejo.
+Tanta obra y ninguna puerta.
+Seré un fósil antes de acabar.
+Asiento artesanal. Fallo artesanal.
+Arqueólogos, miren a otro lado.
+Misma vejiga, suelo más viejo.
+En esta época sería leyenda.
+Siglo equivocado, taza correcta.
+Querido diario: hallé un hoyo.
+Sin botón ni palanca. Sin problema.
+Así mean las leyendas.
+Luna, grillos y chorrito.
+Excaven aquí algún día. O no.
+Oficio antiguo. Soy el aprendiz.
+La rueda espera. Esto no.
+`),
   moodHorror: rows(`
 ¿La sombra me ha saludado?
 Susurro porque nos oye.

@@ -86,6 +86,32 @@ I'll write a poem about this. Badly.
 Cold tiles. Colder salary.
 Flush me along with my hopes.
 `),
+  moodOld: rows(`
+No flush here. Just gravity and hope.
+Somebody invent paper. Quickly.
+My ancestors aimed worse. Probably.
+History will remember this puddle.
+No wifi for a thousand years. Bliss.
+One small wee for man.
+Which leaf was the soft one again?
+Born too early for a bidet.
+Plumbing: still just an idea.
+The good old days smell old.
+They built all this and no door.
+I'll be a fossil before this ends.
+Handmade seat. Handmade miss.
+Archaeologists, please look away.
+Same bladder, older floor.
+In this age I'd be a legend.
+Wrong century. Right bowl.
+Dear diary: found a hole.
+No handle, no button, no problem.
+This is how legends go.
+Moonlight, crickets, tinkle.
+Dig here one day. Or don't.
+Ancient craft. I'm the apprentice.
+The wheel can wait. This can't.
+`),
   moodHorror: rows(`
 Did the shadow just wave?
 I'm whispering. It can hear.

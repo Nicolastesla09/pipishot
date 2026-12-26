@@ -29,7 +29,7 @@ createServer(async (req, res) => {
     })
   }
   // Only the exact names of the on-demand pictures.
-  const scene = path.match(/^\/scenes\/((?:room-(?:12|4[3-9]|5[0-9]|6[0-8])|toilet-(?:eggshell|bonepit|limestone|brick|kawaya|bamboo|lacquer|glyph|closestool)|wc-(?:[3-9]|1[0-3])|man-(?:[0-9]|1[0-4])|roach-close|ghost-(?:far|near|lunge[23]?)|(?:cornucopia|nautilus|trough|waterfall|gramophone|ice|tyre|haybale|gargoyle|well|treetrunk|cauldron)-(?:back|front))\.webp)$/)
+  const scene = path.match(/^\/scenes\/((?:room-(?:12|4[3-9]|5[0-9]|6[0-8])|toilet-(?:eggshell|bonepit|limestone|brick|kawaya|bamboo|lacquer|glyph|closestool|stone|roman|medieval|outhouse|victorian)|wc-(?:[3-9]|1[0-3])|man-(?:[0-9]|1[0-4])|roach-close|ghost-(?:far|near|lunge[23]?)|(?:cornucopia|nautilus|trough|waterfall|gramophone|ice|tyre|haybale|gargoyle|well|treetrunk|cauldron)-(?:back|front))\.webp)$/)
   if (scene) {
     readFile(new URL('scenes/' + scene[1], dist), (e, webp) => {
       if (e) return res.writeHead(404).end()

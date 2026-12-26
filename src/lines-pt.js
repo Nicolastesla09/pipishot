@@ -84,6 +84,32 @@ Vou fazer um poema disso. Ruim.
 Azulejo frio. Salário mais frio.
 Dá descarga nas minhas esperanças.
 `),
+  moodOld: rows(`
+Sem descarga. Só gravidade e fé.
+Alguém inventa o papel. Rápido.
+Meus ancestrais miravam pior. Acho.
+A história vai lembrar desta poça.
+Mil anos sem wifi. Que paz.
+Um pequeno xixi para o homem.
+Qual era mesmo a folha macia?
+Nasci cedo demais para o bidê.
+Encanamento ainda é só uma ideia.
+Bons tempos. Cheiro de velho.
+Tanta obra e nenhuma porta.
+Viro fóssil antes de acabar.
+Assento artesanal. Erro também.
+Arqueólogos, olhem pro outro lado.
+Mesma bexiga, chão mais antigo.
+Nesta época eu seria lenda.
+Século errado, buraco certo.
+Querido diário: achei um buraco.
+Sem botão, sem alavanca, sem drama.
+É assim que nascem as lendas.
+Luar, grilos e tchuá.
+Um dia cavem aqui. Ou não.
+Ofício antigo. Eu sou aprendiz.
+A roda pode esperar. Isto não.
+`),
   moodHorror: rows(`
 A sombra acabou de acenar?
 Tô sussurrando. A coisa escuta.

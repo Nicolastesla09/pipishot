@@ -1363,7 +1363,8 @@ export class Game {
     // In the haunted restroom nothing is funny or wistful: his small talk is all nerves.
     const mood = isHaunted(lvl) && lvl.mood ? 'horror' : lvl.mood
     if (MOOD_LINES[mood] && this.time >= (this.said.mood ?? MOOD_FIRST) && !this.talking) {
-      if (this.say(MOOD_LINES[mood], { priority: 1, duration: 3.4 })) this.said.mood = this.time + MOOD_EVERY
+      // Tiles, pay and paper rolls are for later ages.
+      if (this.say(mood !== 'horror' && isOldPlace(lvl.room) ? 'moodOld' : MOOD_LINES[mood], { priority: 1, duration: 3.4 })) this.said.mood = this.time + MOOD_EVERY
     }
     if (!this.said.low && this.spent >= 150 && this.accuracy < lvl.goals[0] * 0.7) {
       this.said.low = true

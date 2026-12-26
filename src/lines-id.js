@@ -84,6 +84,32 @@ Nanti kubuat puisi. Yang jelek.
 Ubin dingin. Gaji lebih dingin.
 Siram sekalian harapanku.
 `),
+  moodOld: rows(`
+Tanpa siram. Modal gravitasi dan doa.
+Tolong, cepat ciptakan tisu.
+Leluhurku lebih meleset. Mungkin.
+Sejarah akan ingat genangan ini.
+Seribu tahun tanpa wifi. Damai.
+Satu pipis kecil bagi manusia.
+Daun yang lembut yang mana, ya?
+Lahir kecepatan buat bidet.
+Pipa air? Baru sebatas ide.
+Zaman dulu. Baunya juga dulu.
+Bangunan semegah ini, tak ada pintu.
+Keburu jadi fosil sebelum selesai.
+Dudukan buatan tangan. Melesetnya juga.
+Arkeolog, tolong jangan lihat.
+Kandung kemih sama, lantai lebih tua.
+Di zaman ini aku legenda.
+Salah abad. Lubangnya benar.
+Catatan hari ini: nemu lubang.
+Tanpa tombol, tanpa tuas, tanpa masalah.
+Begini cara legenda pipis.
+Cahaya bulan, jangkrik, cur.
+Kelak jangan digali di sini, ya.
+Ilmu kuno. Aku masih murid.
+Roda bisa nanti. Ini tidak bisa.
+`),
   moodHorror: rows(`
 Bayangan itu barusan melambai?
 Aku berbisik. Dia bisa dengar.
