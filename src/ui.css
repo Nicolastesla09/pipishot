@@ -7,7 +7,7 @@
 :root {
   color-scheme: dark;
   font:
-    700 16px/1.35 'Be Vietnam Pro',
+    700 16px/1.35 'Plus Jakarta Sans',
     'PingFang SC',
     'Hiragino Sans GB',
     'Microsoft YaHei',
@@ -3129,6 +3129,13 @@ dialog .revive-note {
   .status .stat.goal {
     position: relative;
   }
+  .status.tight {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  .status.tight i {
+    display: none;
+  }
   .status .bar {
     bottom: auto;
     top: 100%;
@@ -3690,7 +3697,7 @@ dialog[data-mode='publish'] button.share-tile {
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 4px 0 #0a242c;
   color: #f4fbfa;
-  font: 800 10.5px/1.2 'Be Vietnam Pro', sans-serif;
+  font: 800 10.5px/1.2 'Plus Jakarta Sans', sans-serif;
   text-decoration: none;
 }
 .share-tile:active {
@@ -4319,7 +4326,7 @@ dialog .big.guest-cta {
 }
 /* Japanese has its own shapes for characters it shares with Chinese. */
 :lang(ja) {
-  font-family: 'Be Vietnam Pro', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
 }
 .idle-line {
   margin: 0;

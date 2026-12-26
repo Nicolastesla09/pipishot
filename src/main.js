@@ -280,6 +280,23 @@ function applyLangUI() {
   }
 }
 
+// On a phone held upright the top line may not run under the logo or the buttons: its icons go first,
+// then its letters shrink.
+const statusLine = document.querySelector('.status')
+const upright = matchMedia('(max-width: 740px) and (orientation: portrait)')
+function fitStatus() {
+  statusLine.classList.remove('tight')
+  statusLine.style.fontSize = ''
+  if (!upright.matches) return
+  const room = document.querySelector('.tools').getBoundingClientRect().left - Math.max(0, $('logo').getBoundingClientRect().right) - 8
+  const over = () => statusLine.offsetWidth > room
+  if (over()) statusLine.classList.add('tight')
+  for (let size = parseFloat(getComputedStyle(statusLine).fontSize); size > 8.5 && over(); size -= 0.5)
+    statusLine.style.fontSize = size - 0.5 + 'px'
+}
+const statusWidth = new ResizeObserver(fitStatus)
+for (const el of [statusLine, $('logo'), document.querySelector('header')]) statusWidth.observe(el)
+
 let lastScore
 function popScore() {
   if (!game?.motion) return

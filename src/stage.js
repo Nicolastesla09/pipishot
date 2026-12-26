@@ -28,6 +28,7 @@ import { hauntAt, actNear, shadowGone } from './haunt.js'
 import { shakeOffset, drawLid, drawGhost, drawQuakeProps, paintGloom } from './hazardart.js'
 import { drawCabin, drawSpecialsBack, drawSpecialsFront } from './trialart.js'
 import { drawSilentRoom, drawSilentFront, drawSilentBowl, drawGuide, silentSpan, SILENT_HEIGHT } from './silentart.js'
+import { FONT } from './fonts.js'
 
 const canvas = document.querySelector('#scene')
 const atlas = document.querySelector('#rooms')
@@ -426,7 +427,7 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   let fontSize = (phone ? 12 : Math.round(clamp(u * 0.105, 13, 14))) + (speech === g.ask ? 1 : 0)
   c.save()
   c.globalAlpha = alpha
-  c.font = `${whisper ? 'italic ' : ''}700 ${fontSize}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+  c.font = `${whisper ? 'italic ' : ''}700 ${fontSize}px ${FONT}`
   // The narrowest screens, and a column of four (the IT man), are set tighter to fit over a head.
   const tight = w < 360 || text.split('\n').length > 2
   const padX = 9,
@@ -632,7 +633,7 @@ function drawGoalTag(m, g, tx) {
     const tight = g.level.urinal && m.w < 700 // phones: the stickman stands right beside the urinal
     const size = tight ? 11 : Math.round(clamp(m.u * (fresh ? 0.16 : 0.13), fresh ? 12 : 11, fresh ? 17 : 14))
     c.save()
-    c.font = `900 ${size}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+    c.font = `900 ${size}px ${FONT}`
     const bw = Math.max(tight ? 56 : 64, Math.ceil(c.measureText(text).width) + (tight ? 12 : 18)),
       bh = size + 15
     // Above the highest porcelain of the urinal or fixture, or above the tank of the toilet.
@@ -720,7 +721,7 @@ function notes(g, [left, top, right]) {
   c.fillStyle = '#ffe36a'
   c.strokeStyle = '#3b2a05'
   c.lineWidth = 3
-  c.font = '900 17px "Be Vietnam Pro", "Noto Sans Symbols 2", sans-serif'
+  c.font = '900 17px "Plus Jakarta Sans", "Noto Sans Symbols 2", sans-serif'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   for (const [i, x] of [left + 4, right - 4, right - 26].entries()) {
@@ -744,7 +745,7 @@ function drawNameTag(m, g, him, alpha) {
   const { group } = g.level.boss
   const text = t(g.lang, group ? (group === 'devs' ? 'roleDevs' : 'roleFlat') : 'role' + roleOf(personOf(g.level.boss)))
   c.save()
-  c.font = '900 13px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
+  c.font = '900 13px ' + FONT
   let rows = [text],
     bw = c.measureText(text).width + 14,
     bh = 20
@@ -801,7 +802,7 @@ function drawSoClose(m, g) {
   c.globalAlpha = life < 0.7 ? 1 : (1 - life) / 0.3
   const k = g.motion ? 1 + 2.2 * Math.max(0, 1 - life * 3) : 1.3
   b.oval(hx, hy, r * k + 3, (r * k + 3) * 0.45, null, 0, '#ffd23f', 2.5)
-  c.font = `900 ${Math.round(clamp(m.u * 0.13, 13, 18))}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+  c.font = `900 ${Math.round(clamp(m.u * 0.13, 13, 18))}px ${FONT}`
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.lineWidth = 4
@@ -1190,7 +1191,7 @@ export function draw(g) {
     const ty = m.Y(tp.y) - life * 32
     c.save()
     c.globalAlpha = life < 0.2 ? life / 0.2 : 1 - (life - 0.2) / 0.8
-    c.font = `900 ${Math.round(clamp(m.u * 0.16, 13, 18))}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+    c.font = `900 ${Math.round(clamp(m.u * 0.16, 13, 18))}px ${FONT}`
     c.textAlign = 'center'
     c.strokeStyle = '#0e1116dd'
     c.lineWidth = 4
