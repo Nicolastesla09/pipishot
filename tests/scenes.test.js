@@ -5,10 +5,11 @@ import { KEEP, PHOTO_ROOMS, sceneNames, fixtureLayers, preload, picture, onPictu
 import { FIXTURES } from '../src/fixtures.js'
 
 test('a stage names its place and both layers of its fixture', () => {
-  assert.deepEqual(sceneNames({ room: 5 }), [])
+  assert.deepEqual(sceneNames({ room: 4 }), [])
+  assert.deepEqual(sceneNames({ room: 5 }), ['room-5'])
   assert.deepEqual(sceneNames({ room: 12 }), ['room-12'])
   assert.deepEqual(sceneNames({ room: 45 }), ['room-45'])
-  assert.deepEqual(sceneNames({ room: 5, fixture: 'trough' }), ['trough-back', 'trough-front'])
+  assert.deepEqual(sceneNames({ room: 4, fixture: 'trough' }), ['trough-back', 'trough-front'])
   assert.deepEqual(sceneNames({ room: 45, fixture: 'ice' }), ['room-45', 'ice-back', 'ice-front'])
   // Life-size stages keep their own targets; a men's room is one picture.
   assert.deepEqual(sceneNames({ room: 45, fixture: 'ice', reality: true }), ['room-45'])

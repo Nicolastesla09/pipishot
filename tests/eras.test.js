@@ -92,8 +92,8 @@ test('every old place and seat has its picture and its names', () => {
     }
   }
   for (const id of PICTURED) assert.ok(existsSync(`art/toilets/${id}.webp`) && TOILETS.some((t) => t.id === id), id)
-  assert.deepEqual(sceneNames({ room: 5, toiletId: 'roman' }), ['toilet-roman'])
-  assert.deepEqual(sceneNames({ room: 5, toiletId: 'classic' }), [])
+  assert.deepEqual(sceneNames({ room: 4, toiletId: 'roman' }), ['toilet-roman'])
+  assert.deepEqual(sceneNames({ room: 4, toiletId: 'classic' }), [])
   assert.deepEqual(sceneNames({ room: 55, toiletId: 'eggshell' }), ['room-55', 'toilet-eggshell'])
   assert.deepEqual(sceneNames({ room: 61, fixture: 'well' }), ['room-61', 'well-back', 'well-front'])
 })
