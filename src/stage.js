@@ -22,7 +22,9 @@ import { drawDog } from './dogart.js'
 import { gradeMood, drawMood, shadeAlpha } from './moods.js'
 import { drawPests } from './pests.js'
 import { drawGhostBehind, drawGhostLunge } from './ghost.js'
+import { drawScareBehind, drawScareFront, drawScareColour, drawSmile } from './scares.js'
 import { quakeState, lidState, gloomAlpha } from './hazards.js'
+import { hauntAt, actNear, shadowGone } from './haunt.js'
 import { shakeOffset, drawLid, drawGhost, drawQuakeProps, paintGloom } from './hazardart.js'
 import { drawCabin, drawSpecialsBack, drawSpecialsFront } from './trialart.js'
 import { drawSilentRoom, drawSilentFront, drawSilentBowl, drawGuide, silentSpan, SILENT_HEIGHT } from './silentart.js'
@@ -377,7 +379,7 @@ function floorLight(img, light, shade) {
   c.drawImage(s.canvas, 0, y - foot, width, height)
   c.restore()
 }
-function drawActor(m, g, t, p, actorTime) {
+function drawActor(m, g, t, p, actorTime, bare = 0) {
   const { X, Y, u } = m
   const layer = p.mop ? mopBody : body
   const top = layer.canvas.height / 2.5
@@ -392,12 +394,15 @@ function drawActor(m, g, t, p, actorTime) {
   const img = [layer.canvas, x - factor * 200, foot - factor * top, factor * width, factor * top, foot]
   if (stand) {
     // Far above the floor: no mirror image, only a faint soft shadow down on the tiles.
-    contact(b, x - u * 0.1, Y(0), u * 0.8, u * 0.07, 0.2)
+    contact(b, x - u * 0.1, Y(0), u * 0.8, u * 0.07, 0.2 * (1 - bare))
   } else {
-    floorLight(img, 0.25, 0.27)
-    contact(b, x - u * 0.1, foot, u * 0.69, u * 0.085, 0.43)
-    for (const [fx, fy] of [p.backFoot, p.frontFoot])
-      contact(b, x + (fx + 6) * factor, foot, factor * 23, factor * 4, Math.min(0.85, 8.5 / -fy))
+    // Nothing at all under him once his shadow has walked off.
+    if (bare < 1) {
+      floorLight(img, 0.25 * (1 - bare), 0.27 * (1 - bare))
+      contact(b, x - u * 0.1, foot, u * 0.69, u * 0.085, 0.43 * (1 - bare))
+      for (const [fx, fy] of [p.backFoot, p.frontFoot])
+        contact(b, x + (fx + 6) * factor, foot, factor * 23, factor * 4, Math.min(0.85, 8.5 / -fy) * (1 - bare))
+    }
   }
   c.drawImage(...img.slice(0, 5))
   return p
@@ -810,6 +815,7 @@ function drawSoClose(m, g) {
   c.restore()
 }
 const bowlLightCache = new WeakMap()
+let stopped // the picture held while he smiles
 function drawCachedFloorLight(sprite, x, y, width, height, foot, light, shade) {
   let cached = bowlLightCache.get(sprite)
   if (!cached) {
@@ -898,6 +904,16 @@ function drawBowl(m, g, t, tx, lift) {
     const rx = dims.drain * sx * level.scale
     b.oval(waterX, rimY, rx, Math.max(1.5, rx * 0.2), '#7fe0ff55', 0, '#1f8fd0', 1.6)
   }
+}
+// Where the rim of the bowl is on screen, and how wide.
+function bowlMouth(m, level, fixture, tx) {
+  const lift = level.lift || 0
+  if (fixture) {
+    const [[x0, y0], [x1, y1]] = fixture.mouth
+    return { x: m.X(tx + ((x0 + x1) / 2) * level.scale), y: m.Y(lift + (y0 + y1) / 2), wide: (x1 - x0) * m.sx * level.scale }
+  }
+  const dims = dimsOf(level)
+  return { x: m.X(tx), y: m.Y(lift + dims.rim), wide: m.sx * dims.kx * level.scale }
 }
 // A fixture is drawn in two layers, so the stream goes into it: this is where either one lands.
 function fixtureBox(m, level, f, tx) {
@@ -1073,21 +1089,37 @@ export function draw(g) {
       cachedForecastGame = key ? g : null
     }
   }
-  const t = g.motion ? g.time : 0
+  const act = g.cast ? hauntAt(level, g.time, g.motion, g.cast) : null
+  // On the other side everything in the room is a touch slower.
+  const t = !g.motion ? 0 : act?.act === 'other' && act.phase === 'turn' ? act.start + act.t * 0.6 : g.time
+  const hush = actNear(level, g.time, g.motion, g.cast)
+  const smiling = act?.act === 'smile' && !g.ended
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.clearRect(0, 0, canvas.width, canvas.height)
+  // While he smiles the picture stands still; only his head and the aim are live.
   // A quake shakes the whole scene, backdrop included (slightly enlarged so no edge shows).
-  const [qx, qy] = level.quake ? shakeOffset(level, g.time, g.motion) : [0, 0]
+  const [qx, qy] = level.quake && !smiling ? shakeOffset(level, g.time, g.motion) : [0, 0]
   const shake = qx || qy ? `translate(${qx}px, ${qy}px) scale(1.025)` : ''
   if (level.urinal) restroom(m, g)
   else if (backdrop.style.transform !== shake) backdrop.style.transform = gloom.style.transform = shake
-  if (level.ghost) gloom.style.opacity = gloomAlpha(g.time, !g.motion).toFixed(2)
+  if (level.ghost && !smiling) gloom.style.opacity = gloomAlpha(g.time, !g.motion).toFixed(2)
+  if (smiling && stopped?.game === g && stopped.from === act.from && stopped.el.width === canvas.width && stopped.el.height === canvas.height) {
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.drawImage(stopped.el, 0, 0)
+    c.setTransform(dpr, 0, 0, dpr, 0, 0)
+    drawSmile(c, m, g, stopped.p, act)
+    if (showAim) aim(b, m, g, forecast, t, stopped.p.shotAngle)
+    return m
+  }
+  if (!smiling) stopped = null
   c.setTransform(dpr, 0, 0, dpr, qx * dpr, qy * dpr)
   c.lineJoin = 'round'
   c.lineCap = 'round'
   // No sinking light in the men's room: its sheet would dim the urinals too.
-  if (moodShade && level.mood === 'horror') moodShade.style.opacity = level.urinal ? '0' : shadeAlpha(level.mood, g.time, g.motion).toFixed(2)
-  drawMood(c, m, g)
+  // It holds still while an act plays: the act has its own light.
+  const held = level.urinal || (g.cast && hauntAt(level, g.time, g.motion, g.cast))
+  if (moodShade && level.mood === 'horror') moodShade.style.opacity = held ? '0' : shadeAlpha(level.mood, g.time, g.motion).toFixed(2)
+  drawMood(c, m, g, hush)
   if (!g.silent) sunlight(b, m, t, level.room, level)
   if (level.cabin) drawCabin(b, m)
   floorWater(b, m, g)
@@ -1098,12 +1130,14 @@ export function draw(g) {
   const actorTime = returnProgress >= 0.5 ? 0 : g.time
   const p = g.mop && returnProgress < 0.5 ? cleaningPose(g, g.time) : pose(g, actorTime)
   // Below the read-outs at the top, so her head is never behind them.
+  const fixture = levelFixture(level)
+  const mouth = g.cast && bowlMouth(m, level, fixture, tx)
+  drawScareBehind(c, m, g, p, safeTop, backdrop, mouth)
   drawGhostBehind(c, m, g, p, safeTop)
   if (level.rope) drawRope(b, m, g, t, p.mop?.y)
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
   if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false, level.room)
-  const fixture = levelFixture(level)
   if (level.urinal) drawRestroom(b, m, g, t)
   else if (fixture) drawFixtureBack(m, g, fixture, tx, t)
   else drawBowl(m, g, t, tx, lift)
@@ -1112,7 +1146,8 @@ export function draw(g) {
   if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
   if (!g.mop) drawDog(b, m, g, t)
   drawBoss(b, m, g)
-  drawActor(m, g, t, p, actorTime)
+  drawScareColour(c, m, g)
+  drawActor(m, g, t, p, actorTime, shadowGone(level, g.time, g.motion, g.cast))
   mopSparkle(b, m, p, t)
   if (!studio) {
     const stand = m.Y(standY(level))
@@ -1122,7 +1157,8 @@ export function draw(g) {
   foregroundWeather(b, m, t, level)
   // Her rush at the screen covers the room and everyone in it; the toilet goes back in front, and the
   // tag, the aim and the stream are drawn after, so the shot is still seen.
-  if (drawGhostLunge(c, m, g, safeTop)) {
+  const jumped = drawScareFront(c, m, g, p, safeTop, mouth)
+  if (drawGhostLunge(c, m, g, safeTop) || jumped) {
     if (fixture) drawFixtureBack(m, g, fixture, tx, t)
     else drawBowl(m, g, t, tx, lift)
   }
@@ -1131,7 +1167,8 @@ export function draw(g) {
   // Under the aim arc and the stream, so it never hides them.
   // 3 AM has its clock there, and the goal in the pill above.
   if (!g.silent && !g.demo) drawGoalTag(m, g, tx)
-  if (showAim) aim(b, m, g, forecast, t, p.shotAngle)
+  // The first still picture is taken without the aim.
+  if (showAim && !smiling) aim(b, m, g, forecast, t, p.shotAngle)
   // After the alarm, the last drops no longer count. Fade both streams before the faces appear.
   const alarm = g.silent?.outcome === 'alarm'
   const opacity = alarm ? (g.motion ? Math.max(0, 1 - g.silent.over / 0.18) : 0) : 1
@@ -1146,7 +1183,7 @@ export function draw(g) {
   }
   if (!fixture && g.films.length) films(b, m, g)
   if (g.trial?.rule) drawSpecialsFront(b, m, g, t)
-  if (g.trickPop && g.time < g.trickPop.until && g.motion) {
+  if (!hush && g.trickPop && g.time < g.trickPop.until && g.motion) {
     const tp = g.trickPop
     const life = clamp((g.time - tp.started) / (tp.until - tp.started), 0, 1)
     const tx = m.X(tp.x)
@@ -1162,14 +1199,24 @@ export function draw(g) {
     c.fillText(tp.text, tx, ty)
     c.restore()
   }
-  if (g.soClose && g.time < g.soClose.until) drawSoClose(m, g)
+  if (!hush && g.soClose && g.time < g.soClose.until) drawSoClose(m, g)
   drawBlocked(m, g)
   const guide = g.silent && !studio ? drawGuide(b, m, g, safeTop) : ''
   if (canvas.dataset.guide !== guide) canvas.dataset.guide = guide
-  if (!g.mop && !g.demo) drawSpeech(m, g, p)
+  // Near an act not even the word at the end is put over his head.
+  if (!g.mop && !g.demo && !(hush && g.endQuote)) drawSpeech(m, g, p)
   if (returning) {
     c.fillStyle = 'rgba(5,15,20,' + Math.sin(Math.PI * returnProgress).toFixed(3) + ')'
     c.fillRect(0, 0, w, h)
+  }
+  if (smiling) {
+    const el = stopped?.el || document.createElement('canvas')
+    el.width = canvas.width
+    el.height = canvas.height
+    el.getContext('2d').drawImage(canvas, 0, 0)
+    stopped = { game: g, from: act.from, el, p }
+    drawSmile(c, m, g, p, act)
+    if (showAim) aim(b, m, g, forecast, t, p.shotAngle)
   }
   return m
 }

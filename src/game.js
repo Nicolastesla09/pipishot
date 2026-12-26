@@ -1,4 +1,5 @@
 import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX, bladderPressure, dimsOf, REAL_G, REAL_M, fixtureSplash } from './physics.js'
+import { haunts, actNear } from './haunt.js'
 import { MATERIALS, fixtureOf, levelFixture, impact, addFilm, stepFilms, arcNear } from './fixtures.js'
 import { flowMlPerS, physiqueFactor, CAPACITY_ML } from './bio.js'
 import { MOP_PASSES, MOP_PASS_TIME, MOP_RETURN_TIME, mopEntranceTime, mopPlan, mopStroke, mopSweep, mopWipe } from './mop.js'
@@ -44,6 +45,7 @@ const MAX_FX = 160
 export { MOP_PASSES, MOP_PASS_TIME, MOP_PASS_MAX } from './mop.js'
 export { MAX_ITEMS }
 
+const SAID_FOR = 5 // s a remark can stay up
 export class Game {
   constructor(index, motion = true, toilet = null, opts = {}) {
     this.index = index
@@ -91,6 +93,10 @@ export class Game {
         ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day)
         : starterLevel(opts.starter, this.lang)
     this.level = { ...planned, windShift: 0, xShift: 0 }
+    // The acts a horror stage was dealt (haunt.js); none on old tapes.
+    this.cast = opts.cast?.slice()
+    if (this.cast?.[0] === '@') this.level.mood = 'horror'
+    this.resetWatch()
     const { devices, slick } = this.level
     if (this.bar) this.level.brew = freshBrew(this.luck)
     if (devices || slick) this.level.events = []
@@ -214,6 +220,30 @@ export class Game {
     this.sampled = [this.angle, this.power, this.aspect, this.level.scale]
     if (opts.mop) this.startMop(opts.mop.done || 0, opts.mop.puddles, opts.mop.scale)
   }
+  // What an act of a horror stage answers to: when the stream last started and stopped, and when water
+  // last went in. Looks only.
+  resetWatch() {
+    this.watch = { on: false, since: 0, stops: [], hits: 0, hit: -9, good: -9 }
+  }
+  stepWatch() {
+    const w = this.watch
+    if (this.firing !== w.on) {
+      w.on = this.firing
+      w.since = this.time
+      if (!w.on) w.stops = [...w.stops, this.time].slice(-8)
+    }
+    if (this.hits > w.hits) {
+      if (this.time - w.hit > 0.7) w.good = this.time
+      w.hit = this.time
+      w.hits = this.hits
+    }
+  }
+  // An act whose pictures have not come gives way to another; written down, so a replay does the same.
+  recast(slot, entry) {
+    if (!this.cast) return
+    this.note('c', slot, entry)
+    this.cast = this.cast.map((old, i) => (i === slot + (this.cast[0] === '@') ? entry : old))
+  }
   // ---- The tape ------------------------------------------------------------------------------------
   // Inputs are written down against the step they came before. A replayed game writes nothing.
   note(code, ...args) {
@@ -320,6 +350,9 @@ export class Game {
   say(category, { priority = 2, duration = 2.8, cool = 3.4, reply = false, greet = false } = {}) {
     // Nobody talks at 3 AM.
     if (this.ended || this.cleared || this.endQuote || this.silent) return false
+    // Where acts are dealt he only has his nerves, and no word that would still be up near one.
+    if (this.cast && haunts(this.level) && category !== 'hurry' &&
+      (category !== 'moodHorror' || actNear(this.level, this.time, this.motion, this.cast, 2 + SAID_FOR))) return false
     if (!reply && priority < 4 && this.talk - this.lastSay < cool) return false
     // In Starter nothing talks over the coach line; only the boss's own question and the clock do.
     if (this.starter !== undefined && priority < 4 && this.time < COACH_SECONDS) return false
@@ -492,6 +525,7 @@ export class Game {
     if (!this.mop?.complete) return
     this.note('e')
     this.ticks = 0
+    this.resetWatch()
     this.mop = null
     this.wetSpots = []
     this.selfStains = []
@@ -1422,6 +1456,7 @@ export class Game {
       return d.life > 0 && d.y > (d.surface || 0)
     })
     this.time = ++this.ticks * STEP
+    this.stepWatch()
     if (this.slowmo && this.motion) this.lag += STEP / SLOWMO - STEP
     if (this.silent) this.stepSilent()
     else if (this.cleared) {

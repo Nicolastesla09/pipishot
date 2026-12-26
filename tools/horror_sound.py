@@ -3,8 +3,8 @@
     python tools/horror_sound.py [--preview DIR] [--times NEAR LUNGE ...]
 
 Needs numpy and ffmpeg (with libmp3lame); --preview also needs matplotlib. Writes
-art/sound/horror-bed.mp3, ghost-near.mp3 and ghost-lunge.mp3. Everything is seeded: the same files
-come out every time.
+art/sound/horror-bed.mp3, ghost-near.mp3, ghost-lunge.mp3 and the acts' scare-*.mp3. Everything is
+seeded: the same files come out every time.
 
 The bed is built to be periodic: events wrap round the end of the loop and filters and reverb are
 circular (done by FFT). The file holds half a second of the loop's end before it and half a second
@@ -551,6 +551,143 @@ def ghost_lunge():
     return out * env(n, 0.002, 0.5)
 
 
+# ---- The acts' own (src/audio.js, SCARE_FILES): mono, short, each made after the three above so that
+# those stay as they are --------------------------------------------------------------------------
+def scare_scratch():
+    bus = np.zeros(int(2.8 * SR))
+    at = 0.05
+    while at < 2.4:
+        d = rng.uniform(0.07, 0.24)
+        t = secs(d)
+        x = shape(noise(d), peaks((rng.uniform(900, 1700), 500, 1), (rng.uniform(2800, 4600), 900, 0.8)), 0.05)
+        grain = (0.5 + 0.5 * np.sin(2 * np.pi * rng.uniform(45, 90) * t + 3 * smooth_noise(len(t), 30))) ** 4
+        x = norm(x) * (0.25 + grain) * env(len(t), d * 0.3, d * 0.3)
+        # Something wet let go of.
+        k = secs(0.06)
+        x[:len(k)] += np.sin(2 * np.pi * (rng.uniform(250, 500) * k + 4000 * k ** 2)) * np.exp(-k * 90) * 0.7
+        i = int(at * SR)
+        bus[i:i + len(x)] += x[:len(bus) - i] * rng.uniform(0.5, 1.0)
+        at += d + rng.uniform(0.02, 0.28)
+    return bus
+
+
+def scare_crack():
+    bus = np.zeros(int(1.3 * SR))
+    for at, loud in ((0.02, 1.0), (0.07, 0.5), (0.36, 0.8), (0.39, 0.6), (0.43, 0.4), (0.8, 0.9), (0.98, 0.55)):
+        k = secs(0.09)
+        x = shape(noise(0.09), peaks((rng.uniform(700, 1300), 220, 1), (rng.uniform(2200, 3400), 500, 0.8)), 0.05) * np.exp(-k * 95)
+        x[:50] += rng.uniform(-1, 1, 50) * 0.7
+        x += np.sin(2 * np.pi * 110 * k) * np.exp(-k * 60) * 0.2
+        i = int(at * SR)
+        bus[i:i + len(k)] += norm(x) * loud
+    return bus
+
+
+def scare_box():
+    """A few notes of a box with bent teeth, slowing until it sticks."""
+    d = 3.9
+    out = np.zeros(int(d * SR))
+    at, beat = 0.04, 0.3
+    for note in (81, 76, 77, 81, 80, 76, 71, 72, 70):
+        f = 440 * 2 ** ((note - 69 + rng.uniform(-0.55, 0.55)) / 12)
+        k = secs(1.3)
+        x = (np.sin(2 * np.pi * f * k) * np.exp(-k * 3) + 0.5 * np.sin(2 * np.pi * f * 1.011 * k) * np.exp(-k * 2.4)
+             + 0.35 * np.sin(2 * np.pi * f * 2.76 * k) * np.exp(-k * 9)) * env(len(k), 0.003, 0.2)
+        j = int(at * SR)
+        m = min(len(x), len(out) - j)
+        out[j:j + m] += x[:m]
+        at += beat
+        beat *= 1.09
+        if at > 3.3:
+            break
+    t = secs(d)
+    speed = 1 + 0.02 * np.sin(2 * np.pi * 0.8 * t) - 0.09 * np.clip((t - 1.8) / 1.8, 0, 1) ** 2
+    out = np.interp(np.cumsum(speed) / SR, t, out)
+    return shape(out, both(highpass(350), lowpass(3800, 3)), 0.5) * env(len(out), 0.002, 0.3)
+
+
+def scare_laugh():
+    """A small high laugh, not quite a child's, from behind."""
+    d = 2.2
+    n = int(d * SR)
+    out = np.zeros(n)
+    at = 0.08
+    for i in range(7):
+        length = 0.11 + 0.012 * i
+        k = secs(length)
+        f0 = (720 - 38 * i) * (1 + 0.09 * np.exp(-k * 25)) * (1 + 0.02 * np.sin(2 * np.pi * 11 * k))
+        ph = 2 * np.pi * np.cumsum(f0) / SR
+        x = sum(np.sin(h * ph) * peaks((900, 200, 1), (1500, 300, 0.7), (2900, 600, 0.3))(h * f0) for h in range(1, 8))
+        x = x + shape(noise(length), highpass(1500), 0.02)[:len(k)] * 0.08
+        j = int(at * SR)
+        out[j:j + len(k)] += x * env(len(k), 0.015, length * 0.6) * (1 - i * 0.07)
+        at += length + 0.05 + 0.014 * i
+    out = shape(out, both(highpass(300), lowpass(3000, 2)), 0.2)[:n]
+    tail = convolve(out[None].repeat(2, 0), impulse(0.9, 1.0, 0.5, 17, 0.025), circular=False)[0, :n]
+    return (norm(out) * 0.8 + norm(tail) * 0.45) * env(n, 0.002, 0.25)
+
+
+def scare_breath():
+    return breath(1.15, 1.7, 23)[0]
+
+
+def scare_creak():
+    """Forward and back, once: it ends in quiet so that it can go round."""
+    out = np.zeros(int(2.1 * SR))
+    for at, d, gain in ((0.1, 0.75, 1.0), (1.15, 0.65, 0.7)):
+        x = creak(d)
+        i = int(at * SR)
+        out[i:i + len(x)] += x * gain
+    return out
+
+
+def scare_knock():
+    out = np.zeros(int(2.7 * SR))
+    for i, at in enumerate((0.02, 0.92, 1.86)):
+        x = knock(500 + i)
+        j = int(at * SR)
+        out[j:j + len(x)] += x
+    tail = convolve(out[None].repeat(2, 0), impulse(0.8, 0.9, 0.4, 11, 0.012), circular=False)[0, :len(out)]
+    return out + tail * 0.2
+
+
+def scare_heart():
+    return np.pad(heartbeat([(0.0, 0.7), (0.92, 0.85), (1.76, 1.0), (2.54, 1.0)]), (200, 200))
+
+
+def scare_whisper():
+    """Said backwards."""
+    x = whisper(2.5, 53)[::-1]
+    tail = convolve(x[None].repeat(2, 0), impulse(0.7, 0.8, 0.5, 29, 0.01), circular=False)[0, :len(x)]
+    return (x + norm(tail) * 0.25) * env(len(x), 0.05, 0.05)
+
+
+def scare_scream():
+    """Not hers: lower, torn, falling instead of rising."""
+    d = 1.15
+    t = secs(d)
+    base = points(t, (0, 980), (0.04, 640), (0.2, 720), (0.45, 520), (0.8, 430), (d, 230))
+    shout = points(t, (0, 0), (0.008, 1), (0.6, 0.95), (0.95, 0.6), (d, 0))
+    x = sum(voice(base * m, seed) * g for seed, m, g in ((404, 1.0, 1.0), (505, 1.414, 0.6), (606, 0.497, 0.8)))
+    gargle = 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * np.cumsum(23 + 9 * smooth_noise(len(t), 7)) / SR))
+    x = np.tanh(norm(x * shout * gargle) * 2.2) + norm(shape(noise(d), both(highpass(1500), lowpass(5200, 3)), 0.1)) * shout * 0.25
+    return x * env(len(t), 0.002, 0.2)
+
+
+# name: (sound, LUFS of its loudest moment)
+SCARES = {'scratch': (scare_scratch, -16), 'crack': (scare_crack, -15), 'box': (scare_box, -17), 'laugh': (scare_laugh, -16),
+          'breath': (scare_breath, -16), 'creak': (scare_creak, -18), 'knock': (scare_knock, -15), 'heart': (scare_heart, -17),
+          'whisper': (scare_whisper, -17), 'scream': (scare_scream, -10)}
+
+
+def scares(tmp):
+    for name, (make, target) in SCARES.items():
+        x, _ = master(make()[None], 1, target, -4.0, tmp)
+        path = encode(x, 'scare-' + name, 56, tmp)
+        i, m, s, peak = measure(path)
+        print('%-14s %5.2f s %6d bytes  M max %.1f LUFS  peak %.2f dBFS' % ('scare-' + name, x.shape[1] / SR, os.path.getsize(path), m, peak))
+
+
 # ---- Loudness and files --------------------------------------------------------------------------
 def write_wav(path, x):
     pcm = (np.clip(x, -1, 1).T * 32767).astype('<i2')
@@ -625,6 +762,7 @@ def main():
             i, m, s, peak = measure(path)
             print('%-12s %6.2f s %7d bytes  I %.1f  M max %.1f  S max %.1f LUFS  peak %.2f dBFS  DC %.5f'
                   % (name, x.shape[1] / SR, os.path.getsize(path), i, m, s, peak, np.abs(decode(path).mean(axis=1)).max()))
+        scares(tmp)
         if a.preview:
             preview(a.preview, bed, {k: v * gain for k, v in layers.items()}, a.times)
 

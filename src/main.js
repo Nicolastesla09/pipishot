@@ -52,13 +52,13 @@ import { TANK, clamp, STEP, windAt } from './physics.js'
 import { gravityMps2, toMps } from './units.js'
 import { bandOf, speedColor } from './bio.js'
 import { quakeState } from './hazards.js'
-import { hauntAt } from './haunt.js'
+import { hauntAt, haunts, schedule, dealCast, countStage, meet, standIn, picturesOf, forcedCast } from './haunt.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, setGhost, worldScale, setZoom, getZoom, setQualityCap, resizedAt, figureSpan, setQuiet } from './stage.js'
 import { pickChatter } from './character.js'
 import { langMenu } from './langmenu.js'
-import { preload, sceneNames } from './scenes.js'
+import { preload, sceneNames, picture } from './scenes.js'
 import { starterLevel, finishStarter, STARTER_STAGES, STARTER_DONE, COACH_SECONDS } from './starter.js'
 import { detectLang, normalizeLang, t, weatherMeta, formatNumber, oneDecimal, fixtureName, HTML_LANG } from './i18n.js'
 import { part } from './lang/index.js'
@@ -810,15 +810,45 @@ function updateSign() {
   }
   el.querySelector('em').style.transform = 'scaleX(' + Math.round(s.fill * 20) / 20 + ')'
 }
-// A shudder in the hand when she comes at the screen, once for each time.
-let lastLunge = ''
+// A shudder in the hand when something comes at the screen, once for each time. An act is met once it
+// has begun; one whose pictures have not come by then gives way to another.
+let lastLunge = '',
+  lastAct = null
 function updateHaunt() {
-  const h = hauntAt(game.level, game.time, game.motion)
-  if (h?.phase !== 'lunge' || paused || game.ended) return
+  if (paused || game.ended) return
+  if (game.cast && haunts(game.level)) updateCast()
+  const h = hauntAt(game.level, game.time, game.motion, game.cast)
+  if (h?.phase !== 'lunge') return
   const key = game.index + ':' + h.round
   if (key === lastLunge) return
   lastLunge = key
   audio.vibrate([60, 40, 140], 0)
+}
+function updateCast() {
+  for (const act of schedule(game.level, game.cast, game.motion).acts) {
+    const entry = game.cast[act.slot + (game.cast[0] === '@')]
+    if (act.from > game.time + 0.3) break
+    if (act.from > game.time) {
+      if (picturesOf(entry).some((name) => !picture(name))) game.recast(act.slot, standIn(data.scares, game.cast))
+    } else if (game.time < act.end && !(lastAct?.game === game && lastAct.from === act.from)) {
+      lastAct = { game, from: act.from }
+      if (game.cast[0] === '@') continue
+      data.scares = meet(data.scares, entry)
+      save()
+    }
+  }
+}
+// #scare=ID on localhost: that act, 3 s into any stage.
+const scareFromHash = () =>
+  ['localhost', '127.0.0.1'].includes(location.hostname) ? forcedCast(new URLSearchParams(location.hash.slice(1)).get('scare') || '') : undefined
+// The acts for a horror stage about to be made.
+function castFor(planned) {
+  const forced = scareFromHash()
+  if (forced) return forced
+  if (!haunts(planned)) return undefined
+  const cast = dealCast(data.scares)
+  data.scares = countStage(data.scares)
+  return cast
 }
 let lastQuake = null
 function updateQuakeHUD() {
@@ -900,6 +930,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
       ? lastToilet
       : toiletForRoom(planned.room, lastToilet))
   lastToilet = toilet
+  const cast = practice ? undefined : castFor(planned)
   game = new Game(index, !matchMedia('(prefers-reduced-motion: reduce)').matches, toilet, {
     seed: data.seed,
     orderVersion: data.run.orderVersion,
@@ -917,7 +948,9 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
     // Stuck twice on a step: the whole aim line comes on by itself, free.
     helped: practice && starterLosses[starter] >= 2,
     visit: practice ? undefined : visitFromHash(),
+    cast,
   })
+  for (const name of (cast || []).flatMap(picturesOf)) preload(name)
   game.feedback = (event) => {
     audio.play(event)
   }

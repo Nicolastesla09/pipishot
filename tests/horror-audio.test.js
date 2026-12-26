@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
-import { Sounds, HORROR_FILES, BED_LOOP } from '../src/audio.js'
+import { Sounds, HORROR_FILES, SCARE_FILES, BED_LOOP } from '../src/audio.js'
 
 // A context that only notes what was asked of it. `log` holds every source started and stopped.
 function fake() {
@@ -127,4 +127,27 @@ test('files are fetched only for a horror stage, once; a failure keeps the drone
 test('the files fit', () => {
   const size = Object.values(HORROR_FILES).reduce((sum, path) => sum + statSync(new URL('../art/' + path, import.meta.url)).size, 0)
   assert.ok(size < 700 * 1024, String(size))
+})
+
+test('an act\'s sounds are fetched for its cast, once, and the chair creaks only with the stream', async (t) => {
+  const asked = []
+  t.mock.method(globalThis, 'fetch', async (url) => (asked.push(url), { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }))
+  const { audio, ctx, log } = fake()
+  ctx.decodeAudioData = (data, done) => done({ name: 'x', duration: 2, sampleRate: 1000, getChannelData: () => new Float32Array(1) })
+  const game = { level: { mood: 'horror', x: 6.4, room: 7 }, cast: ['@', 'rocker'], time: 4, motion: true, ended: false, watch: { on: false } }
+  audio.stage(game)
+  audio.stage(game)
+  await settle()
+  assert.deepEqual(asked, [...Object.values(HORROR_FILES), SCARE_FILES.creak])
+  audio.stage(game)
+  const loops = () => log.filter((e) => e.offset === 0.06)
+  assert.equal(loops().length, 0)
+  game.watch.on = true
+  audio.stage(game)
+  audio.stage(game)
+  assert.equal(loops().length, 1)
+  assert.equal(loops()[0].s.loop, true)
+  game.watch.on = false
+  audio.stage(game)
+  assert.ok('stopped' in loops()[0].s)
 })

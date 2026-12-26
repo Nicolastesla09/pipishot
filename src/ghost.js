@@ -78,13 +78,14 @@ function warm(c, imgs, motion) {
 }
 
 // How tall he stands on screen, head and all.
-const heightOf = (p, u) => ((18 * p.headScale - p.head[1]) * u) / 100
+export const heightOf = (p, u) => ((18 * p.headScale - p.head[1]) * u) / 100
 
 // Far off and nearer: drawn before anything that stands in the room, so all of it is in front of her.
 export function drawGhostBehind(c, m, g, p, top) {
-  if (!haunts(g.level)) return
+  if (!haunts(g.level) || (g.cast && !g.cast.some((act) => act.startsWith('woman')))) return
   const imgs = GHOST_PICTURES.map(picture)
-  const h = hauntAt(g.level, g.time, g.motion)
+  let h = hauntAt(g.level, g.time, g.motion, g.cast)
+  if (h?.act && h.act !== 'woman') h = null // another act: only get her pictures ready
   if (h?.phase === 'lunge') return
   warm(c, imgs, g.motion)
   if (!h) return
@@ -122,8 +123,8 @@ export function drawGhostBehind(c, m, g, p, top) {
 // She comes at the screen. Returns true if something was laid over the room, so that the caller puts
 // the toilet back in front of it. haunt.js never gives a lunge with reduced motion.
 export function drawGhostLunge(c, m, g, top) {
-  const h = hauntAt(g.level, g.time, g.motion)
-  if (h?.phase !== 'lunge') return false
+  const h = hauntAt(g.level, g.time, g.motion, g.cast)
+  if (h?.phase !== 'lunge' || (h.act && h.act !== 'woman')) return false
   const faces = [2, 3, 4].map((i) => picture(GHOST_PICTURES[i])).map((img, i) => img && { img, i }).filter(Boolean)
   if (!faces.length) return false
   const { w, ground } = m

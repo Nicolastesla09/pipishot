@@ -1,11 +1,29 @@
 // Short filtered noise bursts supply the splash, ambient weather, billiards bounce,
 // flush chime, separate from the score chimes, plus mobile haptic vibration feedback.
 import { MOTIFS } from './moods.js'
-import { hauntAt } from './haunt.js'
+import { hauntAt, actOf } from './haunt.js'
 import { isHaunted } from './hazards.js'
 
 // The horror stages' recorded sound (tools/horror_sound.py), fetched only when one begins.
 export const HORROR_FILES = { bed: 'sound/horror-bed.mp3', near: 'sound/ghost-near.mp3', lunge: 'sound/ghost-lunge.mp3' }
+// The acts' own, one file each, fetched when a stage is dealt one that needs it.
+export const SCARE_FILES = Object.fromEntries(
+  ['scratch', 'crack', 'box', 'laugh', 'breath', 'creak', 'knock', 'heart', 'whisper', 'scream'].map((name) => [name, 'sound/scare-' + name + '.mp3']),
+)
+export const ACT_SOUNDS = {
+  crawler: ['scratch', 'crack', 'scream'], doll: ['box', 'laugh', 'scream'], tall: ['breath', 'whisper'], hands: ['crack', 'breath'],
+  rocker: ['creak'], dummies: ['crack', 'whisper', 'scream'], door: ['knock', 'creak'], shadow: ['whisper'], eyes: ['whisper', 'heart'],
+  other: ['heart'], words: ['whisper'],
+}
+// Which part of which act starts what.
+export const CUES = {
+  'crawler.swing': 'scratch', 'crawler.ceil': 'crack', 'doll.sit': 'box', 'doll.gone': 'laugh', 'tall.near': 'breath', 'tall.over': 'whisper',
+  'hands.hands': 'crack', 'hands.arm': 'breath', 'dummies.one': 'crack', 'dummies.two': 'crack', 'dummies.three': 'crack',
+  'dummies.four': 'crack', 'dummies.five': 'whisper', 'door.knock': 'knock', 'door.open': 'creak', 'shadow.turn': 'whisper',
+  'eyes.one': 'whisper', 'eyes.many': 'heart', 'other.turn': 'heart', 'words.say': 'whisper',
+}
+// Parts heard in silence: the bed stops for them.
+const SILENT_PARTS = ['hush', 'face', 'smile']
 // The part of the bed's buffer that loops, s: one whole period, clear of the decoder's edges.
 export const BED_LOOP = [0.5, 56.5]
 const BED_IN = 2 // s of fade when the bed starts
@@ -35,7 +53,7 @@ export class Sounds {
     const clip = (this.clips[name] = { buffer: null, failed: false })
     const ctx = this.ctx
     Promise.resolve()
-      .then(() => fetch(HORROR_FILES[name]))
+      .then(() => fetch(HORROR_FILES[name] || SCARE_FILES[name]))
       .then((res) => {
         if (!res.ok) throw new Error(String(res.status))
         return res.arrayBuffer()
@@ -107,14 +125,49 @@ export class Sounds {
   stage(game) {
     const live = game && !game.ended
     this.mood(live ? (isHaunted(game.level) ? 'horror' : game.level.mood) : '')
-    const haunted = (ahead) => (live ? hauntAt(game.level, game.time + ahead, game.motion) : null)
-    this.haunt(haunted(0), haunted(0.09))
+    const haunted = (ahead) => (live ? hauntAt(game.level, game.time + ahead, game.motion, game.cast) : null)
+    // Once for each cast: a failure waits for the next one.
+    if (live && this.moodName === 'horror' && game.cast && game.cast !== this.loaded) {
+      this.loaded = game.cast
+      for (const entry of game.cast) for (const name of ACT_SOUNDS[actOf(entry)] || []) this.load(name)
+    }
+    const h = haunted(0)
+    this.haunt(h, haunted(0.09))
+    this.still(h?.act === 'smile')
+    this.creak(h?.act === 'rocker' && !!game.watch?.on)
+  }
+  // Her chair, for as long as his stream runs.
+  // Not one sound, while his smile is up.
+  still(on) {
+    if (!!on === !!this.stilled || !this.output) return
+    this.stilled = !!on
+    this.output.gain.setTargetAtTime(on || !this.on ? 0 : 0.76, this.ctx.currentTime, 0.004)
+  }
+  creak(on) {
+    const buffer = this.clips.creak?.buffer
+    if (!on || !buffer || !this.on || !this.output || this.ctx?.state !== 'running') {
+      if (!this.chair) return
+      try {
+        this.chair.stop()
+      } catch {}
+      this.chair = null
+      return
+    }
+    if (this.chair) return
+    const source = (this.chair = this.ctx.createBufferSource())
+    source.buffer = buffer
+    source.loop = true
+    // Clear of the silence the decoder leaves at the ends.
+    source.loopStart = 0.06
+    source.loopEnd = buffer.duration - 0.06
+    source.connect(this.output)
+    source.start(this.ctx.currentTime, 0.06)
   }
   // What she is doing (hauntAt in haunt.js), called every frame, and what she will be doing a moment
   // from now: the bed falls silent just before she lunges. Each sound starts once, however the frames
   // fall and even if the game is paused in the middle of it.
   haunt(h, soon) {
-    const key = h ? h.phase + ':' + h.start : ''
+    const key = h ? (h.act || '') + h.phase + ':' + h.start : ''
     const lunge = h?.phase === 'lunge'
     const entered = key !== this.hauntKey
     this.hauntKey = key
@@ -128,10 +181,14 @@ export class Sounds {
         bed.duck.setTargetAtTime(1, t + DUCKED, 0.5)
         bed.held = false
       }
-      this.shot('lunge')
-    } else if (entered && h?.phase === 'near') this.shot('near')
+      this.shot(h.act && h.act !== 'woman' ? 'scream' : 'lunge')
+    } else if (entered && h) {
+      if (h.phase === 'hush') this.hush()
+      if (h.phase === 'near' && (!h.act || h.act === 'woman')) this.shot('near')
+      else if (CUES[h.act + '.' + h.phase]) this.shot(CUES[h.act + '.' + h.phase])
+    }
     if (!bed || lunge) return
-    const hold = soon?.phase === 'lunge'
+    const hold = soon?.phase === 'lunge' || SILENT_PARTS.includes(h?.phase)
     if (hold === bed.held) return
     bed.held = hold
     bed.duck.setTargetAtTime(hold ? 0 : 1, this.ctx.currentTime, hold ? 0.008 : 0.2)
@@ -165,7 +222,7 @@ export class Sounds {
       this.moodName = wanted
       this.stopDrone()
       this.stopBed()
-      if (!wanted) return this.hush()
+      if (!wanted) return this.still(false), this.creak(false), this.hush()
       this.motifAt = this.ctx.currentTime + MOTIFS[wanted].first
       if (wanted === 'horror') for (const file in HORROR_FILES) this.load(file)
     }
@@ -244,7 +301,7 @@ export class Sounds {
     this.on = !this.on
     this.unlock()
     if (!this.output) return
-    this.output.gain.setTargetAtTime(this.on ? 0.76 : 0, this.ctx.currentTime, 0.01)
+    this.output.gain.setTargetAtTime(this.on && !this.stilled ? 0.76 : 0, this.ctx.currentTime, 0.01)
     if (!this.on) {
       this.flow(0)
       this.ambientWeather('calm', 0)
