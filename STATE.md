@@ -1,4 +1,20 @@
-# STATE: PipiShot · the result card is a bottom sheet
+# STATE: PipiShot · fourteen old places (order version 5)
+
+## Goal
+Places of earlier times in many lands, without real landmarks, where nothing modern is seen: no porcelain toilet in a dinosaur swamp.
+
+## Checklist
+- [x] Order version 5 (`ERAS_ORDER`) for new runs: version 4 plus rooms 55-68; 5 to 9 a campaign, one in stages 2-6, never two running, in endless too. Versions 1-4 are unchanged (hashes in `tests/places.test.js`). If stages 2-6 all have weak gravity, one of them is calm instead.
+- [x] Each old place has its own toilets (`ERA_TOILETS` in `src/toilets.js`, not in the random pool) and fixtures (`OLD_FIXTURES` in `src/levels.js`); no borrowing from other times.
+- [x] Obstacles, boards, walls, ropes, quake props, gags and the sad-mood lamp are of wood, stone, hide, bamboo, iron or clay. Looks only; collision shapes are the same.
+- [x] Names in six languages; custom challenge maker offers the places; toilet pictures load with the stage, with a painted stand-in until then.
+- [ ] Final renders: `art/scenes/room-55..68.webp` (only 58 is real) and `art/toilets/*.webp` (eggshell, bamboo, closestool are drafts; the other six are the painted stand-ins). Same names, then `npm run build`.
+
+## Known limits
+- The stickman's lines are shared by all rooms, so he can still speak of a duck or a lamp in an old place.
+- In weak-gravity rooms there is no old place.
+
+# Earlier: PipiShot · the result card is a bottom sheet
 
 ## Goal
 On a small upright phone the result card filled the screen: nothing of the game left, the language pill cut in half, the guest's button stuck to its text.

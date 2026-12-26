@@ -27,6 +27,7 @@ export const MATERIALS = {
 // Which of those the existing toilets are made of (only the look of their splash uses it).
 const TOILET_SURFACES = {
   stone: 'stone', roman: 'stone', medieval: 'stone', outhouse: 'bark', gold: 'brass', hover: 'steel', portal: 'steel',
+  eggshell: 'stone', bonepit: 'bark', limestone: 'stone', brick: 'stone', kawaya: 'bark', bamboo: 'bark', lacquer: 'bark', glyph: 'stone',
 }
 export const toiletSurface = (id) => MATERIALS[TOILET_SURFACES[id] || 'porcelain']
 

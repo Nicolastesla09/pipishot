@@ -62,6 +62,12 @@ for (const dir of ['art/scenes', 'art/fixtures'])
       copyFileSync(dir + '/' + name, out + '/scenes/' + name)
       files.scenes[name] = short(readFileSync(dir + '/' + name))
     }
+// The old places' toilets (tools/eratoilets.py).
+for (const name of existsSync('art/toilets') ? readdirSync('art/toilets') : [])
+  if (name.endsWith('.webp')) {
+    copyFileSync('art/toilets/' + name, out + '/scenes/toilet-' + name)
+    files.scenes['toilet-' + name] = short(readFileSync('art/toilets/' + name))
+  }
 // The horror stages' sound (tools/horror_sound.py), fetched when one first begins (src/audio.js).
 mkdirSync(out + '/sound', { recursive: true })
 for (const name of readdirSync('art/sound')) {

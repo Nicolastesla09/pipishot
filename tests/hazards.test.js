@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES, HAUNTED_ROOM, campaignSlot, calmGoalBonus, FULL_CAMPAIGN_ORDER, GROUPS_ORDER } from '../src/levels.js'
+import { levelAt, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES, HAUNTED_ROOM, campaignSlot, calmGoalBonus, FULL_CAMPAIGN_ORDER, ERAS_ORDER } from '../src/levels.js'
 import { quakeState, quakeAccel, lidState, lidSchedule, ghostAlpha, gloomAlpha, GLOOM, QUAKE_WARN, LID_MAX_SHARE, frightOf, FRIGHT, isHaunted } from '../src/hazards.js'
 import { predict, launch, effectiveShot, fly, targetX, acceleration, STEP, TANK, RIM } from '../src/physics.js'
 import { Game } from '../src/game.js'
@@ -208,7 +208,7 @@ test('no haunted stage asks for the calm bonus, with or without a lid', () => {
   let open = 0
   for (let seed = 0; seed < 30; seed++)
     for (let i = 0; i < TOTAL_LEVELS + 40; i++) {
-      const l = levelAt(i, seed, 'en', GROUPS_ORDER)
+      const l = levelAt(i, seed, 'en', ERAS_ORDER)
       if (!l.ghost) continue
       if (!l.lid) open++
       assert.equal(calmGoalBonus(l), 0)
@@ -221,14 +221,14 @@ test('the haunted room frightens him on a Reality Check too, and he can still cl
   let seen = 0
   for (let seed = 0; seed < 200 && seen < 2; seed++)
     for (let i = 0; i < TOTAL_LEVELS; i++) {
-      const l = levelAt(i, seed, 'en', GROUPS_ORDER, day)
+      const l = levelAt(i, seed, 'en', ERAS_ORDER, day)
       assert.equal(isHaunted(l), l.room === HAUNTED_ROOM && !l.boss)
       if (!l.haunted || seen === 2) continue
       seen++
       const f = frightOf(l, 1.3)
       assert.ok(f.angle && f.speed)
-      const g = solve(i, seed, GROUPS_ORDER, day, 84)
-      assert.equal(pose(new Game(i, false, null, { seed, orderVersion: GROUPS_ORDER, day }), 1).mood, 'nervous')
+      const g = solve(i, seed, ERAS_ORDER, day, 84)
+      assert.equal(pose(new Game(i, false, null, { seed, orderVersion: ERAS_ORDER, day }), 1).mood, 'nervous')
       assert.ok(g.rating >= 1, `seed ${seed} stage ${i + 1}: ${g.accuracy}% vs ${g.level.goals[0]}%`)
     }
   assert.equal(seen, 2)
@@ -237,12 +237,12 @@ test('the haunted room frightens him on a Reality Check too, and he can still cl
 // The current order: the first career with a plain haunted toilet.
 const [HAUNT_SEED, HAUNT_STAGE] = (() => {
   for (let seed = 0; ; seed++) {
-    const index = stageWith((l) => l.ghost && !l.fixture && !l.pest, seed, GROUPS_ORDER)
+    const index = stageWith((l) => l.ghost && !l.fixture && !l.pest, seed, ERAS_ORDER)
     if (index >= 0) return [seed, index]
   }
 })()
-const hauntedLevel = () => levelAt(HAUNT_STAGE, HAUNT_SEED, 'en', GROUPS_ORDER)
-const hauntedGame = (opts) => new Game(HAUNT_STAGE, false, 'haunted', { seed: HAUNT_SEED, orderVersion: GROUPS_ORDER, ...opts })
+const hauntedLevel = () => levelAt(HAUNT_STAGE, HAUNT_SEED, 'en', ERAS_ORDER)
+const hauntedGame = (opts) => new Game(HAUNT_STAGE, false, 'haunted', { seed: HAUNT_SEED, orderVersion: ERAS_ORDER, ...opts })
 const TIMES = Array.from({ length: 3600 }, (_, i) => i / 50)
 
 test('the fright is deterministic, bounded, worse while she shows and exactly what the shot feels', () => {
@@ -312,10 +312,10 @@ test('with the fright, predict() still matches the live stream and the solver st
     }
   let left = 4
   for (let seed = 0; left; seed++) {
-    const index = stageWith((l) => l.ghost && !l.fixture, seed, GROUPS_ORDER)
+    const index = stageWith((l) => l.ghost && !l.fixture, seed, ERAS_ORDER)
     if (index < 0) continue
     left--
-    const g = solve(index, seed, GROUPS_ORDER)
+    const g = solve(index, seed, ERAS_ORDER)
     assert.ok(g.rating >= 1, `seed ${seed} stage ${index + 1}: ${g.accuracy}% vs ${g.level.goals[0]}%`)
   }
 })

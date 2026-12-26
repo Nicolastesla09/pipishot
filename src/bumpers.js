@@ -3,6 +3,7 @@
 // it is painted once into an offscreen canvas (see stamp) and only the wet hit flash is per frame.
 import { contact, prng, stamp } from './paint.js'
 import { OBSTACLE_KINDS, drawObstacle } from './obstacles.js'
+import { pictureRoom } from './scenes.js'
 
 const BASE_TILE = {
   wall: { hi: '#d3f0ec', mid: '#97d2cb', lo: '#62aaa6', grout: '#3e6e70' },
@@ -177,6 +178,36 @@ const THEMES = {
     { every: 2, ceil: { plaster: ['#b83038', '#d6474e', '#ef6a6e'], panel: ['#f2e4c6', '#d8c49c', '#b09c74', '#7a6a48'], led: ['#ffe27a', '#fff6c8'] }, skirt: ['#c4323a', '#9a2028', '#6c141a'], skirt2: ['#aa282f', '#7c1a20'], skirtLine: '#3a080c', cap: ['#a8841e', '#ffe48a', '#e0b42e', '#fff0b0', '#a8841e'], capLine: '#5a4208' },
   ),
 }
+// The old places (rooms 55-68): no steel, no glass, no lamp strip. Beams and hung boards of wood, hide or
+// bamboo, and walls of the stone or brick of the place.
+const stone = (hi, mid, lo, grout) => ({ hi, mid, lo, grout })
+function masonry(id, wall, side, edge, cap, more = {}) {
+  const pals = { wall, side, edge, band: side, bandSide: side, cream: edge, creamSide: wall }
+  return theme(id, 'stone', pals, {
+    old: true, board: ['#dcab6e', '#b47d46', '#82552d', '#4e3018'],
+    ceil: { plaster: [side.lo, side.mid, wall.mid], panel: ['#b98a52', '#97683a', '#704a26', '#4c3016'], led: CEIL_WOOD.led },
+    skirt: [wall.mid, side.mid, side.lo], skirt2: [side.mid, side.lo], skirtLine: wall.grout,
+    cap: [side.mid, edge.hi, wall.mid, edge.mid, side.mid], capLine: wall.grout, ...more,
+  })
+}
+const timber = (id, base, board, poles = true) => ({ ...base, id, old: true, poles, board })
+Object.assign(THEMES, {
+  'old-wood': timber('old-wood', THEMES.wood, ['#c99358', '#8a5b2e', '#63401f', '#2c1a0a']),
+  'old-moss': masonry('old-moss', stone('#8f9a72', '#6e7a55', '#4c573a', '#22281a'), stone('#69744f', '#515b3c', '#383f28', '#181c10'),
+    stone('#b2bc92', '#89936a', '#5f6846', '#2e3420'), { board: ['#b98a52', '#86602f', '#5c3f1e', '#2a1c0c'] }),
+  'old-sand': timber('old-sand', THEMES.sandstone, ['#dcab6e', '#b47d46', '#82552d', '#4e3018'], false),
+  'old-grey': masonry('old-grey', stone('#aaa59a', '#817c72', '#5a564e', '#2c2a25'), stone('#77726a', '#5c5850', '#403d37', '#1e1c18'),
+    stone('#c8c3b6', '#9c968a', '#6e695f', '#38352e')),
+  'old-brick': masonry('old-brick', stone('#c7714c', '#a4523a', '#7a3826', '#d8c3a0'), stone('#98503a', '#7a3a28', '#56261a', '#a89274'),
+    stone('#dc8e66', '#b86a48', '#8c4630', '#e4d2b0')),
+  'old-marble': masonry('old-marble', stone('#f4efe2', '#d8d0bd', '#b0a58c', '#80745c'), stone('#c6bda8', '#a89e88', '#837963', '#5c5340'),
+    stone('#fffdf5', '#ece5d3', '#c8bfa8', '#948a72')),
+  'old-hide': masonry('old-hide', stone('#b98a62', '#8e6240', '#664228', '#2e1c0e'), stone('#8a6444', '#6b472c', '#4a2f1b', '#1e1208'),
+    stone('#e8dcc0', '#c4b291', '#978462', '#4a3c24'), { board: ['#c59a72', '#9a6e4a', '#6e492e', '#3a2414'] }),
+  'old-bamboo': timber('old-bamboo', masonry('old-bamboo', stone('#d9c57a', '#b29a4e', '#82702f', '#3c3210'), stone('#a89446', '#877430', '#5e501e', '#2a2208'),
+    stone('#eede9c', '#cdb664', '#9c8840', '#4a3c14')), ['#e2cc7c', '#b8a04e', '#877432', '#463a12']),
+})
+THEMES['old-iron'] = { ...THEMES['old-brick'], id: 'old-iron', board: ['#6e6a70', '#46434a', '#2e2c33', '#141218'] }
 // Which surface each room uses: metal on the spaceship, ice in the cold, planks on ships...
 const ROOM_THEME = {
   0: 'wood', 1: 'neon', 2: 'wood', 3: 'tile', 4: 'sandstone', 5: 'ice', 6: 'ice', 7: 'basalt', 8: 'metal', 9: 'tile',
@@ -189,6 +220,8 @@ Object.assign(ROOM_THEME, {
   35: 'ice', 36: 'metal', 37: 'moss', 38: 'metal', 39: 'ice', 40: 'wood', 41: 'wood', 42: 'moss',
   43: 'metal', 44: 'metal', 45: 'wood', 46: 'sandstone', 47: 'wood', 48: 'tile',
   49: 'wood', 50: 'wood', 51: 'wood', 52: 'tile', 53: 'tile', 54: 'tile',
+  55: 'old-moss', 56: 'old-hide', 57: 'old-grey', 58: 'old-sand', 59: 'old-brick', 60: 'old-marble', 61: 'old-wood',
+  62: 'old-grey', 63: 'old-wood', 64: 'old-bamboo', 65: 'old-wood', 66: 'old-moss', 67: 'old-marble', 68: 'old-iron',
 })
 export const materialOfRoom = (room) => ROOM_THEME[room] || 'tile'
 let TH = THEMES.tile
@@ -278,8 +311,86 @@ function surface(b, pl, x, y, w, h, r, v, rnd) {
   }
 }
 
+// An old place's wall: matt, uneven blocks in broken courses, no two the same size.
+function courses(b, x, y, w, h, rows, pal, rnd) {
+  const { c, linear } = b
+  c.save()
+  c.beginPath()
+  c.rect(x, y, w, h)
+  c.clip()
+  c.fillStyle = pal.grout
+  c.fillRect(x, y, w, h)
+  const ch = h / rows
+  for (let j = 0; j < rows; j++) {
+    let left = x - ch * (j % 2 ? 0.9 : 0.1) * (0.7 + 0.6 * rnd())
+    while (left < x + w) {
+      const bw = ch * (1.25 + 1.1 * rnd()),
+        g = ch * 0.07
+      const at = [[left + g, y + j * ch + g], [left + bw - g, y + j * ch + g], [left + bw - g, y + (j + 1) * ch - g], [left + g, y + (j + 1) * ch - g]]
+        .map(([px, py]) => [px + (rnd() - 0.5) * ch * 0.13, py + (rnd() - 0.5) * ch * 0.13])
+      const path = () => {
+        c.beginPath()
+        at.forEach(([px, py], k) => {
+          const [nx, ny] = at[(k + 1) % 4]
+          if (k) c.quadraticCurveTo(px, py, px + (nx - px) * 0.14, py + (ny - py) * 0.14)
+          else c.moveTo(px + (nx - px) * 0.14, py + (ny - py) * 0.14)
+          c.lineTo(px + (nx - px) * 0.86, py + (ny - py) * 0.86)
+        })
+        c.closePath()
+      }
+      path()
+      c.fillStyle = linear(left, y + j * ch, left, y + (j + 1) * ch, pal.hi, pal.mid, pal.mid, pal.lo)
+      c.fill()
+      const v = rnd()
+      c.fillStyle = v < 0.5 ? `rgba(0,0,0,${v * 0.5})` : `rgba(255,240,215,${(v - 0.5) * 0.26})`
+      c.fill()
+      // Pits and grains.
+      for (let k = 0; k < 9; k++) {
+        c.fillStyle = rnd() < 0.62 ? 'rgba(20,12,4,0.22)' : 'rgba(255,240,215,0.2)'
+        const s = ch * (0.03 + 0.07 * rnd())
+        c.fillRect(left + g + (bw - 2 * g - s) * rnd(), y + (j + 0.12 + 0.72 * rnd()) * ch, s * 1.5, s)
+      }
+      left += bw
+    }
+  }
+  c.restore()
+}
+// The same of timber or bamboo: upright poles, lashed together.
+function poles(b, x, y, w, h, pal, rnd, step) {
+  const { c, linear } = b
+  c.save()
+  c.beginPath()
+  c.rect(x, y, w, h)
+  c.clip()
+  c.fillStyle = '#1c1208'
+  c.fillRect(x, y, w, h)
+  const n = Math.max(1, Math.round(w / step)),
+    pw = w / n
+  for (let i = 0; i < n; i++) {
+    const px = x + i * pw
+    c.fillStyle = linear(px, 0, px + pw, 0, pal.lo, pal.hi, pal.mid, pal.lo, pal.grout)
+    c.fillRect(px + 0.4, y, pw - 0.8, h)
+    c.fillStyle = `rgba(20,10,0,${rnd() * 0.22})`
+    c.fillRect(px + 0.4, y, pw - 0.8, h)
+    for (let at = y + step * rnd() * 2; at < y + h; at += step * (1.6 + 1.6 * rnd())) {
+      c.fillStyle = 'rgba(30,16,4,0.45)'
+      c.fillRect(px + 0.4, at, pw - 0.8, Math.max(1, step * 0.07))
+      c.fillStyle = 'rgba(255,240,205,0.25)'
+      c.fillRect(px + 0.4, at + Math.max(1, step * 0.07), pw - 0.8, 1)
+    }
+  }
+  if (h > step * 3)
+    for (const f of [0.16, 0.84])
+      for (let k = 0; k < 3; k++) {
+        c.fillStyle = linear(0, y + h * f + k * step * 0.17, 0, y + h * f + (k + 1) * step * 0.17, '#d6b67c', '#8a6636', '#3a2610')
+        c.fillRect(x, y + h * f + k * step * 0.17, w, step * 0.16)
+      }
+  c.restore()
+}
+
 // Grid of glazed ceramic tiles with grout, a bevelled edge and a faint per-tile tint.
 function tiles(b, x, y, w, h, cols, rows, pal, rnd, band, bandPal) {
+  if (TH.old) return TH.poles ? poles(b, x, y, w, h, pal, rnd, h / rows) : courses(b, x, y, w, h, rows, pal, rnd)
   band = band ? Math.min(band, TH.every) : band
   const { c, linear, box } = b
   const cw = w / cols,
@@ -359,30 +470,47 @@ function ceilingArt(bm, sx, sy, reach, seed, ctx) {
       const rnd = prng(seed)
       contact(b, len * 0.5, u * 0.1, len * 0.5 + u * 0.16, u * 0.34, 0.38)
       // Warm light spilling from the LED strip onto the wall below.
-      c.save()
-      c.translate(len * 0.5, 0)
-      c.scale(len * 0.44, u * 0.55)
-      oval(0, 0, 1, 1, radial(0, 0, 0, 0, 0, 1, 'rgba(255,233,178,0.34)', 'rgba(255,233,178,0.12)', 'rgba(255,233,178,0)'))
-      c.restore()
-      // Painted plaster above.
-      c.fillStyle = linear(0, -reach, 0, -lower, ...TH.ceil.plaster)
-      c.fillRect(0, -reach, L, reach - lower)
-      const n = Math.min(520, Math.round((L * reach) / 320))
-      for (let i = 0; i < n; i++) {
-        c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.38)' : 'rgba(86,70,50,0.2)'
-        c.fillRect(rnd() * L, -reach + rnd() * (reach - lower), 1, 1)
+      if (!TH.old) {
+        c.save()
+        c.translate(len * 0.5, 0)
+        c.scale(len * 0.44, u * 0.55)
+        oval(0, 0, 1, 1, radial(0, 0, 0, 0, 0, 1, 'rgba(255,233,178,0.34)', 'rgba(255,233,178,0.12)', 'rgba(255,233,178,0)'))
+        c.restore()
       }
-      // Uneven wear, then shade toward the ceiling so the slab sits in the room's light.
-      for (let i = Math.min(60, Math.round((L * reach) / 2600)); i > 0; i--) {
-        const x = rnd() * L,
-          y = -reach + rnd() * (reach - lower),
-          r = u * (0.12 + rnd() * 0.35)
-        const tone = rnd() < 0.5 ? '70,52,34' : '255,246,228'
-        c.fillStyle = radial(x, y, 0, x, y, r, `rgba(${tone},0.1)`, `rgba(${tone},0)`)
-        c.fillRect(x - r, Math.max(-reach, y - r), r * 2, Math.min(r * 2, -lower - y + r))
+      if (ctx.hung) {
+        // Over a picture nothing is walled up: the beam hangs, and the place is seen behind it.
+        const rw = Math.max(2.4, u * (TH.old ? 0.04 : 0.028))
+        for (const f of [0.07, 0.36, 0.64, 0.93]) {
+          const x = L * f
+          c.fillStyle = TH.old ? '#4a3418' : linear(x - rw / 2, 0, x + rw / 2, 0, '#8f979e', '#4a5158', '#1e2226')
+          c.fillRect(x - rw / 2, -reach, rw, reach - lower)
+          if (TH.old) {
+            c.fillStyle = '#b8965a'
+            for (let y = -reach; y < -lower; y += rw * 1.6) c.fillRect(x - rw / 2, y, rw, rw * 0.7)
+          }
+          box(x - rw * 1.5, -lower - rw * 0.8, rw * 3, rw * 1.1, rw * 0.3, TH.old ? '#8a6636' : '#3a4046', '#14100a', 0.8)
+        }
+      } else {
+        // Painted plaster above.
+        c.fillStyle = linear(0, -reach, 0, -lower, ...TH.ceil.plaster)
+        c.fillRect(0, -reach, L, reach - lower)
+        const n = Math.min(520, Math.round((L * reach) / 320))
+        for (let i = 0; i < n; i++) {
+          c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.38)' : 'rgba(86,70,50,0.2)'
+          c.fillRect(rnd() * L, -reach + rnd() * (reach - lower), 1, 1)
+        }
+        // Uneven wear, then shade toward the ceiling so the slab sits in the room's light.
+        for (let i = Math.min(60, Math.round((L * reach) / 2600)); i > 0; i--) {
+          const x = rnd() * L,
+            y = -reach + rnd() * (reach - lower),
+            r = u * (0.12 + rnd() * 0.35)
+          const tone = rnd() < 0.5 ? '70,52,34' : '255,246,228'
+          c.fillStyle = radial(x, y, 0, x, y, r, `rgba(${tone},0.1)`, `rgba(${tone},0)`)
+          c.fillRect(x - r, Math.max(-reach, y - r), r * 2, Math.min(r * 2, -lower - y + r))
+        }
+        c.fillStyle = linear(0, -reach, 0, -lower, 'rgba(9,10,14,0.78)', 'rgba(9,10,14,0.5)', 'rgba(9,10,14,0.2)')
+        c.fillRect(0, -reach, L, reach - lower)
       }
-      c.fillStyle = linear(0, -reach, 0, -lower, 'rgba(9,10,14,0.78)', 'rgba(9,10,14,0.5)', 'rgba(9,10,14,0.2)')
-      c.fillRect(0, -reach, L, reach - lower)
       c.fillStyle = 'rgba(40,28,14,0.55)'
       c.fillRect(0, -lower - 1.6, L, 1.6)
       c.fillStyle = 'rgba(255,255,255,0.45)'
@@ -412,12 +540,16 @@ function ceilingArt(bm, sx, sy, reach, seed, ctx) {
         c.fillRect(x + 1.2, -lower, 1, lower)
       }
       c.restore()
-      // Recessed LED strip.
+      // Recessed LED strip; on an old beam, wooden pegs.
       const sy0 = -lower * 0.5 - u * 0.018
       const x0 = len * 0.05,
         sw = len * 0.9
-      box(x0, sy0, sw, u * 0.042, u * 0.02, '#241509', '#120a04', 0.8)
-      box(x0 + 2, sy0 + u * 0.013, sw - 4, u * 0.016, u * 0.008, linear(x0, 0, x0 + sw, 0, TH.ceil.led[0], TH.ceil.led[1], TH.ceil.led[0]))
+      if (TH.old) {
+        for (let x = x0; x <= x0 + sw; x += u * 0.55) oval(x, -lower * 0.5, u * 0.022, u * 0.022, '#2a1a0c', 0, '#d8b078', 0.8)
+      } else {
+        box(x0, sy0, sw, u * 0.042, u * 0.02, '#241509', '#120a04', 0.8)
+        box(x0 + 2, sy0 + u * 0.013, sw - 4, u * 0.016, u * 0.008, linear(x0, 0, x0 + sw, 0, TH.ceil.led[0], TH.ceil.led[1], TH.ceil.led[0]))
+      }
       // Lit lower edge exactly on the collider.
       c.fillStyle = 'rgba(25,14,6,0.65)'
       c.fillRect(0, -1.6, L, 1.6)
@@ -427,13 +559,13 @@ function ceilingArt(bm, sx, sy, reach, seed, ctx) {
       c.lineWidth = 1
       c.beginPath()
       c.moveTo(0.5, 0)
-      c.lineTo(0.5, -reach)
+      c.lineTo(0.5, ctx.hung ? -lower : -reach)
       if (!ctx.join) {
         c.moveTo(L - 0.5, 0)
-        c.lineTo(L - 0.5, -reach)
+        c.lineTo(L - 0.5, ctx.hung ? -lower : -reach)
       }
       c.stroke()
-      if (!ctx.join) {
+      if (!ctx.join && !ctx.hung) {
         c.fillStyle = linear(L - u * 0.08, 0, L, 0, 'rgba(0,0,0,0)', 'rgba(0,0,0,0.28)')
         c.fillRect(L - u * 0.08, -reach, u * 0.08, reach)
       }
@@ -441,8 +573,58 @@ function ceilingArt(bm, sx, sy, reach, seed, ctx) {
   }
 }
 
+// An old place's deflector: a board (or stretched hide) hung on two ropes, in the same space.
+function boardArt(bm, sx, sy, reach, seed, ctx) {
+  const u = sy
+  const dx = (bm.x2 - bm.x1) * sx,
+    dy = -(bm.y2 - bm.y1) * sy
+  const len = Math.hypot(dx, dy) || 1
+  const T = u * 0.14
+  const pad = u * 0.4
+  const top = Math.min(0, dy) - reach
+  const ropeTop = ctx?.hangTo ?? top
+  return {
+    x: Math.min(0, dx) - pad,
+    y: top,
+    w: Math.abs(dx) + pad * 2,
+    h: Math.max(0, dy) + pad + T * 0.5 - top,
+    draw(b) {
+      const { c, linear, box, oval } = b
+      const rnd = prng(seed)
+      const rw = Math.max(2.6, u * 0.036)
+      const holds = [0.16, 0.84]
+      for (const f of holds) {
+        c.fillStyle = '#4a3418'
+        c.fillRect(dx * f - rw * 0.5, ropeTop - 2, rw, dy * f - ropeTop + 2)
+        c.fillStyle = '#c9a868'
+        for (let y = ropeTop; y < dy * f; y += rw * 1.6) c.fillRect(dx * f - rw * 0.5, y, rw, rw * 0.7)
+      }
+      c.save()
+      c.rotate(Math.atan2(dy, dx))
+      contact(b, len * 0.5, T * 0.5 + u * 0.07, len * 0.5 + u * 0.06, u * 0.14, 0.2)
+      box(0, -T * 0.5, len, T, T * 0.14, linear(0, -T * 0.5, 0, T * 0.5, ...TH.board), '#1c1006', 1.2)
+      c.strokeStyle = 'rgba(40,20,6,0.35)'
+      c.lineWidth = 1
+      for (let k = 0; k < 4; k++) {
+        const y = -T * 0.3 + T * 0.2 * k
+        c.beginPath()
+        c.moveTo(2, y)
+        c.quadraticCurveTo(len * rnd(), y + (rnd() - 0.5) * T * 0.3, len - 2, y)
+        c.stroke()
+      }
+      c.fillStyle = 'rgba(255,230,190,0.45)'
+      c.fillRect(1, -T * 0.5 + 1, len - 2, 1.2)
+      c.restore()
+      // Lashings where the ropes go round it.
+      for (const f of holds) for (const k of [-0.035, 0.035])
+        oval(dx * f + k * u, dy * f + k * u * (dy / len), u * 0.022, T * 0.56, '#b8965a', Math.atan2(dy, dx), '#3a2810', 0.8)
+    },
+  }
+}
+
 // Tempered-glass splash deflector hung from two rods.
-function cushionArt(bm, sx, sy, reach, _seed, ctx) {
+function cushionArt(bm, sx, sy, reach, seed, ctx) {
+  if (TH.old) return boardArt(bm, sx, sy, reach, seed, ctx)
   const u = sy
   const dx = (bm.x2 - bm.x1) * sx,
     dy = -(bm.y2 - bm.y1) * sy
@@ -622,6 +804,7 @@ function flashOverlay(c, m, bm, hit, flash, age, start, x1, y1, a, len, y0, th) 
 export function drawBumpers(b, m, level, g) {
   if (!level.bumpers?.length) return
   useTheme(level.room)
+  const hung = pictureRoom(level.room)
   const { X, Y, sx, sy } = m
   const { c } = b
   const dpr = c.getTransform().a
@@ -655,9 +838,9 @@ export function drawBumpers(b, m, level, g) {
       const o = list.find((q) => q.kind === 'ceiling' && q.x1 <= lo + 0.3 && q.x2 >= hi - 0.3 && q.y1 >= Math.max(bm.y1, bm.y2) - 0.01)
       if (o) hangTo = Y(o.y1) - y1
     }
-    const ctx = { right, join, capped, hangTo }
+    const ctx = { right, join, capped, hangTo, hung }
     const seed = Math.round(bm.x1 * 97 + bm.y1 * 31 + bm.x2 * 13 + bm.y2 * 7 + i * 101)
-    stamp(c, bm, `${TH.id}|${bm.kind}|${right}|${join}|${capped}|${hangTo === null ? '' : Math.round(hangTo / 4)}`, rev, x1, y1, dpr, sx, sy, (ssx, ssy) =>
+    stamp(c, bm, `${TH.id}|${hung}|${bm.kind}|${right}|${join}|${capped}|${hangTo === null ? '' : Math.round(hangTo / 4)}`, rev, x1, y1, dpr, sx, sy, (ssx, ssy) =>
       art(bm, ssx, ssy, rev * 48, seed, ctx),
     )
     const age = g.time - (g.bumperFlash[i] ?? -9)
@@ -693,10 +876,12 @@ function pillarArt(w, d, sx, u) {
       tiles(b, 0, tileTop, w - side, tileH, 2, rows, TH.wall, rnd, 5, TH.band)
       tiles(b, w - side, tileTop, side, tileH, 1, rows, TH.side, rnd, 5, TH.bandSide)
       // Strong cylindrical-style shading: lit left, deep shade on the side face.
-      c.fillStyle = linear(0, 0, w, 0, 'rgba(255,255,255,0.3)', 'rgba(255,255,255,0)', 'rgba(8,28,34,0.28)', 'rgba(4,16,22,0.5)')
+      c.fillStyle = linear(0, 0, w, 0, TH.old ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.3)', 'rgba(255,255,255,0)', 'rgba(8,28,34,0.28)', 'rgba(4,16,22,0.5)')
       c.fillRect(0, tileTop, w, tileH)
-      c.fillStyle = 'rgba(255,255,255,0.3)'
-      c.fillRect(w * 0.12, tileTop, Math.max(1.5, w * 0.05), tileH)
+      if (!TH.old) {
+        c.fillStyle = 'rgba(255,255,255,0.3)'
+        c.fillRect(w * 0.12, tileTop, Math.max(1.5, w * 0.05), tileH)
+      }
       c.fillStyle = 'rgba(8,24,28,0.6)'
       c.fillRect(w - side - 0.5, tileTop, 1.3, tileH)
       c.strokeStyle = 'rgba(14,34,38,0.8)'

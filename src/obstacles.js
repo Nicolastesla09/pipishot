@@ -138,7 +138,52 @@ const PALS = {
     rail: ['#fff6e6', '#d1313a', '#741018'],
   },
 }
+// The old places (rooms 55-68) have no lamps, electric fans, glass or springs: the same shapes are made of
+// wood, bamboo, hide or iron, hung on rope.
+const rustic = (body, edge, rope = ['#4a3418', '#c9a868']) => ({
+  ...PAL_STEEL, old: true, rope, edge,
+  rod: ['#4a2f16', '#c99358', '#8a5b2e', '#3a2210'],
+  steel: [body[2], body[0], body[1], body[0], body[2]],
+  shade: body, blade: body, panel: body,
+  motor: [body[0], body[2], body[3]],
+  cap: [body[0], body[1], body[3]],
+  rail: [body[0], body[1], body[3]],
+  panelLine: edge,
+  disc: 'rgba(190,150,100,0.1)',
+})
+const WOODEN = rustic(['#d6a468', '#ab7a42', '#7c5128', '#4a2c12'], '#241506')
+const OLD_PALS = {
+  'old-bamboo': rustic(['#e6d283', '#bda452', '#8a7632', '#4e4114'], '#2e2608'),
+  'old-hide': rustic(['#c59a72', '#9a6e4a', '#6e492e', '#3f2816'], '#1e1006', ['#5a4a32', '#e0d2ae']),
+  'old-iron': rustic(['#8d8a90', '#5e5b62', '#3e3c43', '#1e1c22'], '#0a090c'),
+}
 let P = PAL_STEEL
+
+// A twisted rope from y0 to y1, `rw` thick.
+function cord(c, y0, y1, rw) {
+  c.fillStyle = P.rope[0]
+  c.fillRect(-rw / 2, y0, rw, y1 - y0)
+  c.fillStyle = P.rope[1]
+  for (let y = y0; y < y1; y += rw * 1.6) c.fillRect(-rw / 2, y, rw, Math.min(rw * 0.7, y1 - y))
+}
+// Grain lines along a part, and the dark lines that show it is several boards.
+function grain(c, x, y, w, h, n, upright = false) {
+  c.strokeStyle = P.edge
+  c.lineWidth = 1
+  c.globalAlpha = 0.45
+  for (let i = 1; i < n; i++) {
+    c.beginPath()
+    if (upright) {
+      c.moveTo(x + (w * i) / n, y)
+      c.lineTo(x + (w * i) / n, y + h)
+    } else {
+      c.moveTo(x, y + (h * i) / n)
+      c.lineTo(x + w, y + (h * i) / n)
+    }
+    c.stroke()
+  }
+  c.globalAlpha = 1
+}
 
 const parts = new WeakMap()
 function partsOf(bm) {
@@ -169,6 +214,11 @@ function mountArt(reach, ru) {
     h: reach + ru * 0.08,
     draw(b) {
       const { c, linear, box, oval, radial } = b
+      if (P.old) {
+        cord(c, -reach, 0, rw)
+        box(-ru * 0.13, -ru * 0.07, ru * 0.26, ru * 0.08, 3, linear(0, -ru * 0.07, 0, ru * 0.01, ...P.shade), P.edge, 1)
+        return
+      }
       c.fillStyle = linear(-rw, 0, rw, 0, ...P.rod)
       c.fillRect(-rw / 2, -reach, rw, reach)
       box(-ru * 0.13, -ru * 0.07, ru * 0.26, ru * 0.05, 2, linear(-ru * 0.13, 0, ru * 0.13, 0, ...P.steel), '#2b3638', 1)
@@ -193,7 +243,8 @@ function lampArt(bm, ru) {
       const step = ru * 0.082
       const chainEnd = L - H - ru * 0.025
       let i = 0
-      for (let y = ru * 0.035; y + step * 0.6 < chainEnd; y += step * 0.74, i++) {
+      if (P.old) cord(c, ru * 0.01, chainEnd, cw * 1.3)
+      else for (let y = ru * 0.035; y + step * 0.6 < chainEnd; y += step * 0.74, i++) {
         const h = Math.min(step * 1.3, chainEnd - y)
         if (i % 2) {
           box(-cw * 0.42, y, cw * 0.84, h, 1.4, linear(-cw * 0.42, 0, cw * 0.42, 0, '#39454a', '#e6eeee', '#4a575c'), '#1a2224', 0.8)
@@ -218,6 +269,16 @@ function lampArt(bm, ru) {
       c.strokeStyle = '#0a1012'
       c.lineWidth = 1.5
       c.stroke(shade)
+      if (P.old) {
+        // A hood of boards, bound at the rim.
+        c.save()
+        c.clip(shade)
+        grain(c, -W / 2, top, W, H, 6, true)
+        c.restore()
+        box(-W / 2 - 2, L - ru * 0.03, W + 4, ru * 0.06, ru * 0.02, linear(0, L - ru * 0.03, 0, L + ru * 0.03, ...P.shade), P.edge, 1)
+        for (const f of [-0.3, 0, 0.3]) oval(W * f, L, ru * 0.014, ru * 0.014, P.edge)
+        return
+      }
       // Specular strip and ribs.
       c.strokeStyle = 'rgba(255,255,255,0.55)'
       c.lineWidth = Math.max(1.4, ru * 0.014)
@@ -271,6 +332,8 @@ function fanBackArt(bm, ru, reach) {
       // Down-rod from the ceiling.
       c.fillStyle = linear(-rw, 0, rw, 0, ...P.rod)
       c.fillRect(-rw / 2, -reach, rw, reach)
+      // An old wheel turns on a plain post.
+      if (P.old) return void oval(0, 0, R, R, radial(-R * 0.3, -R * 0.3, 0, 0, 0, R, ...P.motor), 0, P.edge, 1.4)
       box(-ru * 0.06, -ru * 0.3, ru * 0.12, ru * 0.045, 2, linear(-ru * 0.06, 0, ru * 0.06, 0, ...P.steel), '#2b3638', 1)
       // Motor housing.
       oval(0, 0, R, R, radial(-R * 0.3, -R * 0.3, 0, 0, 0, R, ...P.motor), 0, '#0c1214', 1.4)
@@ -287,7 +350,8 @@ function fanCapArt(ru) {
     h: R * 2 + 4,
     draw(b) {
       const { c, oval, radial } = b
-      oval(0, 0, R, R, radial(-R * 0.35, -R * 0.4, 0, 0, 0, R, ...P.cap), 0, '#1a2123', 1.2)
+      oval(0, 0, R, R, radial(-R * 0.35, -R * 0.4, 0, 0, 0, R, ...P.cap), 0, P.old ? P.edge : '#1a2123', 1.2)
+      if (P.old) return void oval(0, 0, R * 0.34, R * 0.34, P.edge)
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2 + Math.PI / 4
         oval(Math.cos(a) * R * 0.58, Math.sin(a) * R * 0.58, R * 0.1, R * 0.1, '#3b4649')
@@ -330,6 +394,13 @@ function bladeArt(bm, ru) {
       c.stroke(path)
       c.save()
       c.clip(path)
+      if (P.old) {
+        // A wooden paddle: grain, and two pegs at the root.
+        grain(c, r0, -w0, r - r0, w0 * 2, 4)
+        c.restore()
+        for (const f of [0.12, 0.22]) oval(r0 + (r - r0) * f, 0, hw * 0.18, hw * 0.18, P.edge)
+        return
+      }
       // Pitch: leading half catches the light, trailing half falls into shade, with a crease.
       c.fillStyle = 'rgba(255,255,255,0.4)'
       c.fillRect(r0, -w0, r, w0 * 0.85)
@@ -409,6 +480,13 @@ function panelArt(bm, ru, Lw) {
       const { c, linear, box, oval } = b
       const rnd = prng(Math.round(L * 7))
       box(0, -T / 2, L, T, T * 0.1, linear(0, -T / 2, 0, T / 2, ...P.panel), P.panelLine, 1.2)
+      if (P.old) {
+        // Planks held by two bands, and a knotted rope to pull it by.
+        grain(c, 0, -T / 2, L, T, 4)
+        for (const x of [L * 0.14, L * 0.82]) box(x, -T * 0.56, L * 0.05, T * 1.12, 2, linear(x, 0, x + L * 0.05, 0, ...P.cap), P.edge, 1)
+        oval(L * 0.45, 0, T * 0.16, T * 0.16, null, 0, P.rope[1], Math.max(2, ru * 0.02))
+        return
+      }
       c.save()
       c.beginPath()
       c.rect(0, -T / 2, L, T)
@@ -455,7 +533,11 @@ function railArt(Lw, ru) {
     h: T * 2.2,
     draw(b) {
       const { c, linear, box } = b
-      box(0, -T / 2, L, T, T * 0.3, linear(0, -T / 2, 0, T / 2, ...P.rail), '#1a2326', 1)
+      box(0, -T / 2, L, T, T * 0.3, linear(0, -T / 2, 0, T / 2, ...P.rail), P.old ? P.edge : '#1a2326', 1)
+      if (P.old) {
+        for (const x of [0, L]) box(x - 3.5, -T * 0.95, 7, T * 1.9, 2, P.rope[0], P.edge, 1)
+        return
+      }
       c.fillStyle = 'rgba(8,16,18,0.7)'
       c.fillRect(3, -T * 0.13, L - 6, T * 0.26)
       c.fillStyle = 'rgba(255,255,255,0.6)'
@@ -473,6 +555,7 @@ function hangerArt(reach, ru) {
     h: reach,
     draw(b) {
       const { c, linear } = b
+      if (P.old) return cord(c, -reach, 0, rw)
       c.fillStyle = linear(-rw, 0, rw, 0, ...P.rod)
       c.fillRect(-rw / 2, -reach, rw, reach)
     },
@@ -525,8 +608,8 @@ function padLegs(w, h, sy) {
       const extra = Math.floor(w / (sy * 0.95))
       for (let i = 1; i <= extra; i++) posts.push((w * i) / (extra + 1))
       for (const x of posts) {
-        box(x - post / 2, -h, post, h, 1.5, linear(x - post / 2, 0, x + post / 2, 0, '#3a4549', '#d6dfe0', '#6c7a7d'), '#192123', 0.9)
-        box(x - post * 1.1, -sy * 0.022, post * 2.2, sy * 0.026, 2, '#20282a', '#0b1012', 0.8)
+        box(x - post / 2, -h, post, h, 1.5, linear(x - post / 2, 0, x + post / 2, 0, ...(P.old ? ['#4a2c12', '#c99358', '#6c4824'] : ['#3a4549', '#d6dfe0', '#6c7a7d'])), '#192123', 0.9)
+        box(x - post * 1.1, -sy * 0.022, post * 2.2, sy * 0.026, 2, P.old ? '#6e6a62' : '#20282a', '#0b1012', 0.8)
       }
       contact(b, w * 0.5, sy * 0.005, w * 0.55 + sy * 0.1, sy * 0.06, 0.4)
     },
@@ -543,6 +626,18 @@ function padSprings(w, h, sy) {
       const pitch = Math.max(6, sy * 0.1)
       const n = Math.max(2, Math.floor(w / pitch))
       const coil = Math.max(1.6, sy * 0.02)
+      if (P.old) {
+        // Rope laced from a pole under it to the mat.
+        c.strokeStyle = P.rope[1]
+        c.lineWidth = coil
+        c.beginPath()
+        c.moveTo(0, 0)
+        for (let i = 0; i <= n * 2; i++) c.lineTo((w * i) / (n * 2), i % 2 ? h : 0)
+        c.stroke()
+        c.fillStyle = P.rope[0]
+        c.fillRect(0, h - coil * 1.5, w, coil * 1.5)
+        return
+      }
       for (let i = 0; i < n; i++) {
         const x = (w * (i + 0.5)) / n
         const half = Math.min(pitch * 0.34, sy * 0.032)
@@ -583,6 +678,16 @@ function padTop(w, sy) {
       body.ellipse(cx, band, cx, R, 0, Math.PI, 0, true)
       body.lineTo(w, 0)
       body.closePath()
+      if (P.old) {
+        c.fillStyle = linear(0, 0, 0, band + R, ...P.shade)
+        c.fill(body)
+        c.strokeStyle = P.edge
+        c.lineWidth = 1.2
+        c.stroke(body)
+        oval(cx, 0, cx, R, linear(0, -R, 0, R, P.shade[0], P.shade[1], P.shade[2]), 0, P.rope[1], Math.max(1.4, sy * 0.016))
+        for (let i = 1; i < 8; i++) oval((w * i) / 8, band + R * Math.sin((Math.PI * i) / 8), sy * 0.008, sy * 0.008, P.rope[1])
+        return
+      }
       c.fillStyle = linear(0, 0, 0, band + R, '#5b95e6', '#2a5fb0', '#143a74', '#0b2150')
       c.fill(body)
       c.strokeStyle = '#091a3a'
@@ -643,7 +748,7 @@ function hitRing(c, m, g, i) {
 export const OBSTACLE_KINDS = { pendulum: 1, fan: 1, slider: 1, pad: 1 }
 
 export function drawObstacle(b, m, bm, i, g, material = 'tile') {
-  P = PALS[material] || PAL_STEEL
+  P = material.startsWith('old-') ? OLD_PALS[material] || WOODEN : PALS[material] || PAL_STEEL
   const { c } = b
   const dpr = c.getTransform().a
   const ru = m.sy

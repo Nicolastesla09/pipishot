@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
-import { levelAt, GROUPS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
+import { levelAt, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
 import {
   visitSchedule, visitClock, bossSchedule, bossTremble, bossState, eavesdrop, roleOf, supportive,
   SLEEPER, KIND, ELDER, IDEAS, CURLY, CONFIDENT_SWAY, CONFIDENT_WIND, VISIT_BLOCK,
@@ -137,7 +137,7 @@ test('the senior colleague gives a free aim support that serves one full burst',
 
 test('a turn with either of them plays back the same', () => {
   for (const who of [KIND, ELDER]) {
-    const g = new Game(BOSS_STAGES[0], true, null, { seed: 7, orderVersion: GROUPS_ORDER, visit: who })
+    const g = new Game(BOSS_STAGES[0], true, null, { seed: 7, orderVersion: ERAS_ORDER, visit: who })
     for (let i = 0; i < 3000 && !g.ended; i++) {
       if (i % 200 === 30) g.tap(true)
       if (i % 200 === 130) g.tap(false)
@@ -181,14 +181,14 @@ test('dealing: each of the cast has a place in every campaign, and endless meets
   const met = new Set()
   for (let n = 0; n < 150; n++) {
     const seed = Math.imul(n + 1, 2654435761) >>> 1
-    const men = MENS.map((i) => levelAt(i, seed, 'en', GROUPS_ORDER).boss)
+    const men = MENS.map((i) => levelAt(i, seed, 'en', ERAS_ORDER).boss)
     const at = (who) => men.flatMap((s, k) => (s.who === who ? [k] : []))
     for (const who of [SLEEPER, KIND, ELDER, IDEAS]) assert.equal(at(who).length, 1, `seed ${seed}: ${who}`)
     assert.ok(!men[at(SLEEPER)[0]].kind && at(SLEEPER)[0] >= 1, 'seed ' + seed)
     for (const who of [KIND, ELDER, IDEAS]) assert.equal(men[at(who)[0]].kind, 'visit', `seed ${seed}: ${who}`)
     assert.ok(men.some((s) => !s.kind && s.who === CURLY), 'curly at the urinal, seed ' + seed)
     for (let i = TOTAL_LEVELS; i < TOTAL_LEVELS + 90; i++) {
-      const boss = levelAt(i, seed, 'en', GROUPS_ORDER).boss
+      const boss = levelAt(i, seed, 'en', ERAS_ORDER).boss
       if (boss) met.add((boss.kind ? 'visit ' : 'glance ') + boss.who)
     }
   }

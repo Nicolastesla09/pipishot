@@ -45,7 +45,8 @@ import {
   setBottles,
 } from './ranking.js'
 import { Game, SLOWMO } from './game.js'
-import { pickRandomToilet, defaultToilet, toiletForRoom } from './toilets.js'
+import { pickRandomToilet, defaultToilet, toiletForRoom, toiletPool } from './toilets.js'
+import { isOldPlace } from './places.js'
 import { levelAt } from './levels.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
 import { gravityMps2, toMps } from './units.js'
@@ -895,7 +896,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
   const practice = starter !== undefined
   const planned = practice ? starterLevel(starter, lang) : levelAt(index, data.seed, lang, data.run.orderVersion, data.run.day)
   const toilet =
-    mop?.toilet || planned.toiletId || (keepToilet && lastToilet
+    mop?.toilet || planned.toiletId || (keepToilet && lastToilet && (!isOldPlace(planned.room) || toiletPool(planned.room).includes(lastToilet))
       ? lastToilet
       : toiletForRoom(planned.room, lastToilet))
   lastToilet = toilet

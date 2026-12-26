@@ -3,6 +3,7 @@
 // anything detailed is painted once into a small cached canvas.
 import { brushes, prng, contact } from './paint.js'
 import { quakeState, lidState, ghostAlpha, hashUnit } from './hazards.js'
+import { isOldPlace } from './places.js'
 
 const TAU = Math.PI * 2
 
@@ -30,6 +31,15 @@ const LID_TONES = {
   roman: ['#fbf3e0', '#c2b396', '#5c4a2e'],
   medieval: ['#8a6038', '#4a2d18', '#1d1008'],
   haunted: ['#d3ccb0', '#8a8263', '#2b261c'],
+  eggshell: ['#eee4c8', '#b9a67c', '#4a3c24'],
+  bonepit: ['#a9805a', '#6b4a2e', '#2a1a0e'],
+  limestone: ['#e6dcc2', '#b3a17f', '#574730'],
+  brick: ['#c47450', '#83412a', '#32170e'],
+  kawaya: ['#8a6038', '#4a2d18', '#1d1008'],
+  bamboo: ['#d2b86c', '#8c7434', '#342a0e'],
+  lacquer: ['#c23c28', '#7a1a12', '#2a0806'],
+  glyph: ['#8f9880', '#565f4a', '#22281a'],
+  closestool: ['#8e2c44', '#571526', '#e0b85a'],
 }
 
 // The seat lid, hinged at the back of the rim. `c` is already in the 640 px toilet sprite space.
@@ -194,7 +204,22 @@ export function drawQuakeProps(b, m, level, time, motion) {
     c.restore()
   }
   const s = u * 0.17
-  // Paper roll, a bottle and a tin cup.
+  // Paper roll, a bottle and a tin cup; in an old place a clay pot, a jug and a wooden cup.
+  if (isOldPlace(level.room)) {
+    const clay = (rx) => b.linear(-rx, 0, rx, 0, '#c98a5e', '#8a4e30', '#5a2e1a')
+    prop(0, 4.3, s * 0.6, () => {
+      b.oval(0, -s * 0.55, s * 0.6, s * 0.55, clay(s * 0.6), 0, '#3a1e10', 1)
+      b.box(-s * 0.3, -s * 1.22, s * 0.6, s * 0.2, s * 0.06, clay(s * 0.3), '#3a1e10', 1)
+    })
+    prop(1, 5.6, s * 0.4, () => {
+      b.oval(0, -s * 0.5, s * 0.4, s * 0.5, clay(s * 0.4), 0, '#3a1e10', 1)
+      b.box(-s * 0.13, -s * 1.5, s * 0.26, s * 0.6, s * 0.05, clay(s * 0.13), '#3a1e10', 1)
+    })
+    prop(2, 7.5, s * 0.45, () => {
+      b.box(-s * 0.42, -s * 0.8, s * 0.84, s * 0.8, s * 0.1, b.linear(-s * 0.42, 0, s * 0.42, 0, '#b47d46', '#63401f'), '#2c1a0a', 1)
+      for (const y of [-s * 0.62, -s * 0.2]) b.box(-s * 0.44, y, s * 0.88, s * 0.08, 1, '#3a2210')
+    })
+  } else {
   prop(0, 4.3, s * 0.6, () => {
     b.box(-s * 0.55, -s * 1.05, s * 1.1, s * 1.05, s * 0.2, b.linear(-s, 0, s, 0, '#f6f3ea', '#cfc9bb'), '#6b665a', 1)
     b.oval(0, -s * 1.02, s * 0.55, s * 0.2, '#e6e1d4', 0, '#6b665a', 1)
@@ -208,6 +233,7 @@ export function drawQuakeProps(b, m, level, time, motion) {
     b.box(-s * 0.42, -s * 0.8, s * 0.84, s * 0.8, s * 0.1, b.linear(-s * 0.42, 0, s * 0.42, 0, '#b9c2c6', '#66737a'), '#2c353a', 1)
     b.oval(s * 0.5, -s * 0.45, s * 0.2, s * 0.24, null, 0, '#66737a', 2)
   })
+  }
   // Dust and grit shaken from the ceiling.
   if (!motion || phase === 'calm') return
   c.fillStyle = 'rgba(196,180,150,0.75)'

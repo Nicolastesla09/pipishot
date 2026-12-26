@@ -7,7 +7,8 @@ export const DOG_TIME_LIMIT = 25
 // Station, 17 Neon Arcade, 23 Steam Bath). Never in space or anywhere else.
 export const DOG_ROOMS = new Set([0, 1, 2, 9, 12, 17, 23, 40, 41])
 // Order version 3 also has the Barn, the Night Laundromat and the Barber Shop.
-export const PLACE_DOG_ROOMS = new Set([...DOG_ROOMS, 49, 52, 53])
+// Version 5 adds the old places where one kept a dog: the river house, the village, the castle, the old houses.
+export const PLACE_DOG_ROOMS = new Set([...DOG_ROOMS, 49, 52, 53, 58, 61, 62, 63, 64, 65])
 export const DOG_FROM_INDEX = 14 // stage 15 (0-based 14) onwards
 export const DOG_SHARE = 0.18
 const RUN = 0.35 // seconds the dog takes to run between the door and the bowl

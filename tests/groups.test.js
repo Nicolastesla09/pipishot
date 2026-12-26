@@ -1,7 +1,7 @@
 // The two group scenes: how order version 4 deals them, what they say and when.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, PLACES_ORDER, GROUPS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
+import { levelAt, PLACES_ORDER, GROUPS_ORDER, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
 import { career } from '../src/ranking.js'
 import { Game } from '../src/game.js'
 import { VISIT, readTime } from '../src/character.js'
@@ -16,14 +16,14 @@ const SEEDS = Array.from({ length: 150 }, (_, n) => Math.imul(n + 1, 2654435761)
 const MENS = [...BOSS_STAGES, ...RESTROOM_STAGES].sort((a, b) => a - b)
 const ENDLESS = TOTAL_LEVELS + 120
 
-test('new runs are dealt order version 4; runs saved under 1-3 keep theirs', () => {
-  assert.equal(career({}).run.orderVersion, GROUPS_ORDER)
+test('new runs are dealt order version 5; runs saved under 1-3 keep theirs', () => {
+  assert.equal(career({}).run.orderVersion, ERAS_ORDER)
   for (const orderVersion of [1, 2, 3, 4]) assert.equal(career({ run: { orderVersion } }).run.orderVersion, orderVersion)
 })
 
 test('ice caves use freezing physics in the campaign and endless, including at launch', () => {
   for (const index of [3, 51]) {
-    const { level } = new Game(index, true, null, { seed: 0, orderVersion: GROUPS_ORDER })
+    const { level } = new Game(index, true, null, { seed: 0, orderVersion: ERAS_ORDER })
     assert.equal(level.room, 14)
     assert.equal(level.weather, 'cold')
     assert.ok(weatherOf(level).speedScale < 1 && weatherOf(level).swayAmp > 0)
@@ -37,7 +37,7 @@ test('frozen rooms stay wintry and low gravity is confined to space', () => {
   const seen = new Set()
   for (const seed of SEEDS.slice(0, 20)) {
     for (let i = 0; i < ENDLESS; i++) {
-      const l = levelAt(i, seed, 'en', GROUPS_ORDER)
+      const l = levelAt(i, seed, 'en', ERAS_ORDER)
       if (l.boss) continue
       assert.equal(l.weather === 'lowgrav', SPACE_ROOMS.has(l.room), l.name)
       if (frozen.has(l.room)) {

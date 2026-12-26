@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { stream } from '../src/water.js'
 import { DuelView } from '../src/duelart.js'
 import { Game } from '../src/game.js'
-import { GROUPS_ORDER } from '../src/levels.js'
+import { ERAS_ORDER } from '../src/levels.js'
 
 // A lone drop uses ellipses. A ribbon adds straight segments along the sampled curve.
 function segments(draw) {
@@ -62,7 +62,7 @@ test('duel does not bridge two bursts even with consecutive drop numbers', () =>
 })
 
 test('restarting and snapping aim in the ice cave keeps the jet local to its drops', () => {
-  const g = new Game(3, true, null, { seed: 11, orderVersion: GROUPS_ORDER })
+  const g = new Game(3, true, null, { seed: 11, orderVersion: ERAS_ORDER })
   let drawn = 0
   for (let frame = 0; frame < 440; frame++) {
     if (frame % 145 === 0) g.tap(true)

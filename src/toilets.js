@@ -18,6 +18,22 @@ export const TOILETS = [
   { id: 'portal', name: 'Quantum Wormhole 3000' },
 ]
 
+// Seats of the old places (rooms 55-68), kept out of TOILETS in the same way. Pictures of them are
+// fetched with the stage (scenes.js); `stand` paints in until one is there.
+export const ERA_TOILETS = [
+  { id: 'eggshell', name: 'Giant Eggshell', stand: 'stone' },
+  { id: 'bonepit', name: 'Bone-Rimmed Pit', stand: 'stone' },
+  { id: 'limestone', name: 'Limestone Seat', stand: 'stone' },
+  { id: 'brick', name: 'Fired-Brick Privy', stand: 'stone' },
+  { id: 'kawaya', name: 'Cedar Kawaya', stand: 'outhouse' },
+  { id: 'bamboo', name: 'Bamboo Perch', stand: 'outhouse' },
+  { id: 'lacquer', name: 'Lacquer Bucket', stand: 'outhouse' },
+  { id: 'glyph', name: 'Carved Stone Seat', stand: 'stone' },
+  { id: 'closestool', name: 'Velvet Close Stool', stand: 'victorian' },
+]
+const ERA_STAND = Object.fromEntries(ERA_TOILETS.map((t) => [t.id, t.stand]))
+export const isEraToilet = (id) => Object.hasOwn(ERA_STAND, id)
+
 // Used only by the Haunted Restroom; kept out of TOILETS so it never turns up anywhere else.
 export const HAUNTED_TOILET = 'haunted'
 
@@ -131,6 +147,87 @@ export const TOILET_MATERIALS = {
     bounceCount: 5,
     fxColors: ['#b56bff', '#38f2ff', '#ff59e6'],
   },
+  eggshell: {
+    id: 'eggshell',
+    restitution: 0.5,
+    scatter: 0.5,
+    absorb: 0.2,
+    fxCount: 11,
+    bounceCount: 2,
+    fxColors: ['#f3ead2', '#cbb994', '#7f9a54'],
+  },
+  bonepit: {
+    id: 'bonepit',
+    restitution: 0.28,
+    scatter: 0.6,
+    absorb: 0.4,
+    fxCount: 9,
+    bounceCount: 2,
+    fxColors: ['#e8dcc0', '#8a6b48', '#5a4632'],
+  },
+  limestone: {
+    id: 'limestone',
+    restitution: 0.42,
+    scatter: 0.52,
+    absorb: 0.3,
+    fxCount: 10,
+    bounceCount: 2,
+    fxColors: ['#efe6d0', '#c4b291', '#fff0b8'],
+  },
+  brick: {
+    id: 'brick',
+    restitution: 0.36,
+    scatter: 0.55,
+    absorb: 0.34,
+    fxCount: 10,
+    bounceCount: 2,
+    fxColors: ['#d0815a', '#8c4a30', '#ffd9a0'],
+  },
+  kawaya: {
+    id: 'kawaya',
+    restitution: 0.34,
+    scatter: 0.5,
+    absorb: 0.32,
+    fxCount: 10,
+    bounceCount: 2,
+    fxColors: ['#b98a5a', '#6b4526', '#ffe699'],
+  },
+  bamboo: {
+    id: 'bamboo',
+    restitution: 0.38,
+    scatter: 0.56,
+    absorb: 0.26,
+    fxCount: 11,
+    bounceCount: 2,
+    fxColors: ['#d9c27a', '#8c7a3a', '#fff0b8'],
+  },
+  lacquer: {
+    id: 'lacquer',
+    restitution: 0.5,
+    scatter: 0.46,
+    absorb: 0.14,
+    fxCount: 12,
+    bounceCount: 3,
+    fxColors: ['#e0533a', '#f2c46a', '#fff4dc'],
+  },
+  glyph: {
+    id: 'glyph',
+    restitution: 0.26,
+    scatter: 0.6,
+    absorb: 0.42,
+    fxCount: 9,
+    bounceCount: 2,
+    fxColors: ['#9aa58c', '#5f8f45', '#ffe8a3'],
+  },
+  closestool: {
+    id: 'closestool',
+    restitution: 0.58,
+    scatter: 0.46,
+    absorb: 0.12,
+    fxCount: 12,
+    bounceCount: 3,
+    fxColors: ['#ffffff', '#f2d478', '#d8647a'],
+  },
 }
 
 export function toiletMaterial(id) {
@@ -203,6 +300,20 @@ const ROOM_TOILET_POOLS = {
   52: ['classic', 'squat', 'smart'],
   53: ['victorian', 'classic', 'gold'],
   54: ['smart', 'classic', 'roman'],
+  55: ['eggshell'],
+  56: ['bonepit', 'stone'],
+  57: ['stone', 'bonepit'],
+  58: ['limestone'],
+  59: ['brick', 'limestone'],
+  60: ['roman'],
+  61: ['outhouse'],
+  62: ['medieval'],
+  63: ['kawaya'],
+  64: ['bamboo'],
+  65: ['lacquer'],
+  66: ['glyph'],
+  67: ['closestool'],
+  68: ['victorian'],
 }
 export const toiletPool = (room) => ROOM_TOILET_POOLS[room] || TOILETS.map((t) => t.id)
 
@@ -1202,7 +1313,12 @@ function renderSkin(id, fn = RENDERERS[id]) {
   return canvas
 }
 
-export function toiletSprite(id, classicImg, noLid = false) {
+// `picture` is an old place's seat once it has been fetched; without it the stand-in is painted.
+export function toiletSprite(id, classicImg, noLid = false, picture = null) {
+  if (isEraToilet(id)) {
+    if (picture) return picture
+    id = ERA_STAND[id]
+  }
   const classic = !id || id === 'classic'
   if (classic && (!noLid || !(classicImg?.naturalWidth || classicImg?.width))) return classicImg
   const key = (classic ? 'classic' : id) + (noLid ? ':open' : '')

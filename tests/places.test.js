@@ -27,14 +27,15 @@ const run = (seed) => {
 const campaign = (seed) => run(seed).slice(0, TOTAL_LEVELS)
 const target = (l) => l.urinal || l.fixture || l.toiletId
 
-test('versions 1, 2 and 3 serve byte-identical levels: saved runs continue on them', () => {
-  // 1 and 2 taken from the code before version 3, 3 from the code before version 4.
+test('versions 1 to 4 serve byte-identical levels: saved runs continue on them', () => {
+  // 1 and 2 taken from the code before version 3, 3 from the code before version 4, 4 from the code before 5.
   const before = {
     1: '9367b4a583ac15d476198a419032c056546ff8af302acdb28d4be367c6088039',
     2: 'a91bf283abc87c4ff26581e32e18fcbbcca1e203e9befab41ab5cbe72dfea059',
     3: 'eb1350f70d3712c6a3c3397eac565a9bbe2f69f2f4bdf83c4fdcf52eee121221',
+    4: 'da7bdff07ff1d2dd92121f1f863548ed85f3c7777ef0151526100ff69c41fc28',
   }
-  for (const version of [1, 2, 3]) {
+  for (const version of [1, 2, 3, 4]) {
     const hash = createHash('sha256')
     for (const seed of [0, 1, 7, 23, 145, 424242, 2147483646])
       for (let i = 0; i < 160; i++)
@@ -62,7 +63,7 @@ test('a campaign never shows a place twice, and every room and men\'s room turns
   }
   assert.deepEqual([...rooms].sort((a, b) => a - b), PLACES)
   assert.equal(PLACES.length, 52)
-  assert.equal(ROOM_NAMES.zh.length, 55)
+  assert.equal(ROOM_NAMES.zh.length, 69)
   assert.equal(looks.size, LOOK_COUNT)
 })
 

@@ -4,12 +4,14 @@
 // changes the physics. Stages without a mood (order versions 1 and 2) look as before.
 
 // The stickman's own remarks in each mood (lines-<lang>.js).
+import { isOldPlace } from './places.js'
+
 export const MOOD_LINES = { comic: 'moodComic', calm: 'moodCalm', sad: 'moodSad', horror: 'moodHorror' }
 export const MOOD_FIRST = 4.5 // s into a stage before the first of them
 export const MOOD_EVERY = 19
 
 // Rooms with blossom or leaves about: petals fall there, elsewhere it is thin indoor rain.
-const PETAL_ROOMS = new Set([0, 2, 15, 22, 37, 40, 41, 49])
+const PETAL_ROOMS = new Set([0, 2, 15, 22, 37, 40, 41, 49, 64, 65])
 export const sadFall = (room) => (PETAL_ROOMS.has(room) ? 'petals' : 'rain')
 export const horrorAccent = (room) => (room % 2 ? '#ff3a30' : '#3affa0')
 
@@ -151,6 +153,36 @@ function roll(c, s, turn) {
   c.lineTo(s * 0.5, 0)
   c.stroke()
 }
+function dragonfly(c, s, t) {
+  c.translate(0, -s * (0.9 + 0.3 * Math.sin(t * 5)))
+  c.fillStyle = '#cfe8e0a0'
+  for (const k of [-0.5, 0.5]) {
+    c.beginPath()
+    c.ellipse(k * s * 0.7, -s * 0.25 - Math.abs(Math.sin(t * 34)) * s * 0.18, s * 0.46, s * 0.13, k * 0.9, 0, Math.PI * 2)
+    c.fill()
+  }
+  c.fillStyle = '#3c7c5c'
+  c.fillRect(-s * 0.8, -s * 0.06, s * 1.4, s * 0.12)
+  c.beginPath()
+  c.arc(s * 0.62, 0, s * 0.16, 0, Math.PI * 2)
+  c.fill()
+}
+// An old place's lamp: a clay dish of oil on a wooden bracket, its flame at (x, y).
+function oilLamp(c, x, y, v) {
+  c.fillStyle = '#ffd070'
+  c.beginPath()
+  c.moveTo(x, y - v * 0.11)
+  c.quadraticCurveTo(x + v * 0.05, y - v * 0.02, x, y + v * 0.02)
+  c.quadraticCurveTo(x - v * 0.05, y - v * 0.02, x, y - v * 0.11)
+  c.fill()
+  c.globalAlpha = 1
+  c.fillStyle = '#8a4e30'
+  c.beginPath()
+  c.ellipse(x, y + v * 0.02, v * 0.09, v * 0.055, 0, 0, Math.PI)
+  c.fill()
+  c.fillStyle = '#4a2f16'
+  c.fillRect(x - v * 0.12, y + v * 0.075, v * 0.18, v * 0.025)
+}
 function pigeon(c, s, blink) {
   c.fillStyle = '#8c94a4'
   c.beginPath()
@@ -186,12 +218,17 @@ export function drawMood(c, m, g) {
     v = Math.max(u, 85) // small things stay readable on a phone
   c.save()
   if (mood === 'comic') {
-    const gag = moving && gagAt(g.index, t)
+    const drawn = moving && gagAt(g.index, t)
+    // No rubber duck or paper roll in an old place: a bird, or over the swamp a dragonfly.
+    const gag = drawn && isOldPlace(g.level.room) ? { ...drawn, kind: g.level.room === 55 ? 'dragonfly' : 'pigeon' } : drawn
     if (gag) {
       // Small and far off, along the foot of the wall or up on a ledge: plainly not in the way.
       const s = v * 0.2
       c.globalAlpha = Math.min(1, gag.k * 8, (1 - gag.k) * 8) * 0.92
-      if (gag.kind === 'pigeon') {
+      if (gag.kind === 'dragonfly') {
+        c.translate(w * (0.04 + 0.25 * gag.k), ground - u * 1.6)
+        dragonfly(c, s, t)
+      } else if (gag.kind === 'pigeon') {
         c.translate(Math.max(s * 2, w * 0.09), ground - u * 1.9)
         pigeon(c, s, frac(t / 2.3) > 0.93)
       } else {
@@ -218,6 +255,8 @@ export function drawMood(c, m, g) {
       y = ground - v * 1.75
     c.globalAlpha = lampAlpha(t, moving)
     c.drawImage(lampGlow(), x - v * 0.55, y - v * 0.45, v * 1.1, v * 1.1)
+    if (isOldPlace(g.level.room)) oilLamp(c, x, y, v)
+    else {
     c.fillStyle = '#ffc060'
     c.beginPath()
     c.arc(x, y + v * 0.02, Math.max(4, v * 0.065), 0, Math.PI)
@@ -231,6 +270,7 @@ export function drawMood(c, m, g) {
     c.fill()
     c.fillRect(x - v * 0.012, y - v * 0.13, v * 0.024, v * 0.07)
     c.fillRect(x - v * 0.055, y - v * 0.17, v * 0.11, v * 0.045)
+    }
     c.globalAlpha = 1
     // A room with real rain or snow has enough falling already.
     if (!moving || ['rain', 'storm', 'snow'].includes(g.level.weather)) return c.restore()

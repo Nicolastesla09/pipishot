@@ -19,7 +19,8 @@ import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleO
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
 import { quakeState, lidState, ghostAlpha, isHaunted } from './hazards.js'
-import { defaultToilet, toiletMaterial } from './toilets.js'
+import { defaultToilet, toiletMaterial, toiletPool } from './toilets.js'
+import { isOldPlace } from './places.js'
 import { normalizeLang, roomName, t } from './i18n.js'
 import { BREWS, brewFactors, freshBrew, markDrop, pour, stepBrew } from './bar.js'
 import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
@@ -97,7 +98,8 @@ export class Game {
     // Special rules: until when he is soaked, until when he has lost control, and what happened.
     this.soaked = this.accident = 0
     this.feats = { slips: 0, soaks: 0, dodges: 0, parries: 0, accidents: 0, chains: 0, caught: 0 }
-    this.toilet = toilet || this.level.toiletId || defaultToilet(index)
+    this.toilet = toilet || this.level.toiletId ||
+      (isOldPlace(this.level.room) ? toiletPool(this.level.room)[0] : defaultToilet(index))
     this.level.toilet = this.toilet
     // opts.visit (tests, localhost): a men's-room stage played as a visit; a number also picks who.
     // 'devs' and 'flatter' bring the whole group. The sleep leader does not visit: he takes the urinal.

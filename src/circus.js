@@ -3,6 +3,7 @@
 // painted once per scale into offscreen canvases (see stamp); only the wire is stroked live.
 import { originOf, standY } from './physics.js'
 import { contact, prng, stamp } from './paint.js'
+import { isOldPlace } from './places.js'
 
 export const POLE_L = 0.62
 export const POLE_R = 11.72
@@ -11,7 +12,8 @@ const POLE_ABOVE = 0.95
 
 const owners = { left: {}, right: {}, deck: {} }
 
-function poleArt(h, u, withGuy, guyDx, sx, wood = false) {
+// `old`: an old place's post: rope for cable, stones for concrete and sandbags.
+function poleArt(h, u, withGuy, guyDx, sx, wood = false, old = false) {
   const pw = Math.max(8, u * 0.155)
   const H = h * u
   const base = u * 0.1
@@ -28,13 +30,13 @@ function poleArt(h, u, withGuy, guyDx, sx, wood = false) {
       if (withGuy) {
         // Steel stay cable from near the top to a ground stake.
         const topY = -H + u * 0.12
-        c.strokeStyle = '#1c2124'
+        c.strokeStyle = old ? '#3a2810' : '#1c2124'
         c.lineWidth = 2.4
         c.beginPath()
         c.moveTo(0, topY)
         c.lineTo(-guy, 0)
         c.stroke()
-        c.strokeStyle = '#b8c4c8'
+        c.strokeStyle = old ? '#c9a868' : '#b8c4c8'
         c.lineWidth = 1
         c.beginPath()
         c.moveTo(0, topY)
@@ -44,8 +46,11 @@ function poleArt(h, u, withGuy, guyDx, sx, wood = false) {
         box(-guy - pw * 0.15, -u * 0.07, pw * 0.3, u * 0.08, 1.5, linear(-guy - pw * 0.15, 0, -guy + pw * 0.15, 0, '#7a6a50', '#4d4130'), '#2a2216', 0.8)
       }
       // Concrete footing with a sandbag on each side.
-      box(-pw * 1.25, -base, pw * 2.5, base, 3, linear(0, -base, 0, 0, '#b9b6ad', '#8d8a82', '#6c6a64'), '#3a3935', 1)
-      for (const side of [-1, 1]) {
+      if (old) {
+        for (const [dx, rx] of [[-1.1, 0.75], [1.1, 0.7], [0, 0.95]])
+          oval(pw * dx, -base * 0.45, pw * rx, base * 0.55, linear(0, -base, 0, 0, '#a8a294', '#6c675c'), 0, '#2c2a25', 1)
+      } else box(-pw * 1.25, -base, pw * 2.5, base, 3, linear(0, -base, 0, 0, '#b9b6ad', '#8d8a82', '#6c6a64'), '#3a3935', 1)
+      for (const side of old ? [] : [-1, 1]) {
         const bx = side * pw * 1.25
         oval(bx, -base * 0.4, pw * 0.55, base * 0.42, linear(bx, -base * 0.8, bx, 0, '#d7c79b', '#a8966a', '#6e6040'), 0, '#3d3420', 1)
         c.strokeStyle = 'rgba(70,56,28,0.5)'
@@ -67,7 +72,7 @@ function poleArt(h, u, withGuy, guyDx, sx, wood = false) {
         // Timber post: vertical grain and dark iron bands instead of circus stripes.
         c.fillStyle = 'rgba(50,26,8,0.28)'
         for (let i = 0; i < 9; i++) c.fillRect(-pw / 2 + rnd() * pw, -H, 1, H)
-        c.fillStyle = '#2d2f33'
+        c.fillStyle = old ? '#4a3418' : '#2d2f33'
         for (let y = -H + period * 0.6; y < -base; y += period * 1.5) c.fillRect(-pw / 2, y, pw, Math.max(2, u * 0.025))
       }
       c.fillStyle = '#d02a2e'
@@ -105,7 +110,7 @@ function poleArt(h, u, withGuy, guyDx, sx, wood = false) {
 }
 
 // Wooden launch platform beside the left pole, braced back to the pole with steel struts.
-function deckArt(len, u, sx) {
+function deckArt(len, u, sx, old = false) {
   const T = u * 0.085
   const L = len * sx
   const brace = u * 0.5
@@ -118,13 +123,13 @@ function deckArt(len, u, sx) {
       const { c, linear, box } = b
       const rnd = prng(41)
       // Diagonal strut from the pole to the underside of the deck.
-      c.strokeStyle = '#2a2f33'
-      c.lineWidth = Math.max(3, u * 0.03)
+      c.strokeStyle = old ? '#3a2210' : '#2a2f33'
+      c.lineWidth = Math.max(3, u * (old ? 0.05 : 0.03))
       c.beginPath()
       c.moveTo(0, T + brace)
       c.lineTo(Math.min(L * 0.7, brace * 1.2), T)
       c.stroke()
-      c.strokeStyle = '#99a5aa'
+      c.strokeStyle = old ? '#a8733c' : '#99a5aa'
       c.lineWidth = Math.max(1.2, u * 0.012)
       c.beginPath()
       c.moveTo(0, T + brace - 1)
@@ -152,7 +157,7 @@ function deckArt(len, u, sx) {
       c.fillRect(0, T - 2, L, 2)
       // Bolt heads.
       for (const bx of [u * 0.08, L - u * 0.08]) {
-        c.fillStyle = '#c9d2d4'
+        c.fillStyle = old ? '#3a2210' : '#c9d2d4'
         c.fillRect(bx, T * 0.4, 2.4, 2.4)
       }
     },
@@ -168,10 +173,11 @@ export function drawRope(b, m, g, t, actorY = standY(g.level)) {
   const stand = standY(level)
   const top = stand + POLE_ABOVE
   const wood = level.room !== 10
-  const key = `${stand.toFixed(2)}${wood ? 'w' : 'c'}`
-  stamp(c, owners.left, key + 'L', 0, X(POLE_L), Y(0), dpr, sx, sy, (ssx, ssy) => poleArt(top, ssy, true, 1.15, ssx, wood))
-  stamp(c, owners.right, key + 'R', 0, X(POLE_R), Y(0), dpr, sx, sy, (ssx, ssy) => poleArt(top, ssy, false, 0, ssx, wood))
-  stamp(c, owners.deck, key + 'D', 0, X(POLE_L), Y(stand) - sy * 0.0, dpr, sx, sy, (ssx, ssy) => deckArt(PLATFORM_END - POLE_L, ssy, ssx))
+  const old = isOldPlace(level.room)
+  const key = `${stand.toFixed(2)}${old ? 'o' : wood ? 'w' : 'c'}`
+  stamp(c, owners.left, key + 'L', 0, X(POLE_L), Y(0), dpr, sx, sy, (ssx, ssy) => poleArt(top, ssy, true, 1.15, ssx, wood, old))
+  stamp(c, owners.right, key + 'R', 0, X(POLE_R), Y(0), dpr, sx, sy, (ssx, ssy) => poleArt(top, ssy, false, 0, ssx, wood, old))
+  stamp(c, owners.deck, key + 'D', 0, X(POLE_L), Y(stand) - sy * 0.0, dpr, sx, sy, (ssx, ssy) => deckArt(PLATFORM_END - POLE_L, ssy, ssx, old))
   // Live wire. The wire is lowest exactly under the stickman and anchored a few cm higher on the poles.
   const o = originOf(level, g.time)
   const xf = X(o.x - 0.12)
@@ -191,15 +197,20 @@ export function drawRope(b, m, g, t, actorY = standY(g.level)) {
   c.strokeStyle = 'rgba(8,10,12,0.9)'
   c.lineWidth = Math.max(3, sy * 0.034)
   c.stroke(wire)
-  c.strokeStyle = '#8e9a9e'
+  c.strokeStyle = old ? '#b8965a' : '#8e9a9e'
   c.lineWidth = Math.max(1.8, sy * 0.02)
   c.stroke(wire)
-  c.strokeStyle = 'rgba(255,255,255,0.7)'
+  c.strokeStyle = old ? 'rgba(255,232,180,0.5)' : 'rgba(255,255,255,0.7)'
   c.lineWidth = Math.max(0.8, sy * 0.007)
   c.translate(0, -sy * 0.006)
   c.stroke(wire)
   c.restore()
-  // Turnbuckles where the wire meets the poles.
+  // Turnbuckles where the wire meets the poles; a hemp rope is simply wound round them.
+  if (old) {
+    for (const [x, y] of [[xa, ya], [xb, yb]])
+      for (const k of [-0.03, 0, 0.03]) b.oval(x + sy * k, y, sy * 0.014, sy * 0.04, '#b8965a', 0, '#3a2810', 0.8)
+    return
+  }
   for (const [x, y, d] of [[xa, ya, 1], [xb, yb, -1]]) {
     b.box(x - (d > 0 ? sy * 0.01 : sy * 0.12), y - sy * 0.025, sy * 0.13, sy * 0.05, 2, b.linear(x, y - sy * 0.025, x, y + sy * 0.025, '#e9eef0', '#8a969a', '#4d575b'), '#262c2e', 1)
   }

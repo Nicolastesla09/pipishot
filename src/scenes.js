@@ -1,7 +1,8 @@
 // Pictures fetched only when a stage needs them: the rooms of pictureRoom, the men's rooms 3-13, the two layers
-// of each arcade fixture and the rendered people, as scenes/*.webp beside the page. Only a few stay decoded. Without the file
+// of each arcade fixture, the old places' toilets and the rendered people, as scenes/*.webp beside the page. Only a few stay decoded. Without the file
 // (offline, or the page saved on its own) the callers paint a stand-in.
 import { levelFixture } from './fixtures.js'
+import { isEraToilet } from './toilets.js'
 import { PEOPLE, personName } from './people.js'
 import { personOf, castOf, RELATIVES, IDEAD } from './boss.js'
 
@@ -25,8 +26,9 @@ export function sceneNames(level) {
     return [...(lookOf(level) >= 3 ? ['wc-' + lookOf(level)] : []), ...men.map(personName).filter(Boolean)]
   }
   const fixture = levelFixture(level)
+  const toilet = fixture ? null : level.toilet || level.toiletId
   // Slow pests bring the close-up roach (src/pests.js).
-  return [...(pictureRoom(level.room) ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(level.pest?.slow ? ['roach-close'] : [])]
+  return [...(pictureRoom(level.room) ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(isEraToilet(toilet) ? ['toilet-' + toilet] : []), ...(level.pest?.slow ? ['roach-close'] : [])]
 }
 export const onPicture = (listener) => listeners.add(listener)
 

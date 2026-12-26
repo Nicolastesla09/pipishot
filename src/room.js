@@ -10,7 +10,8 @@ import { glow, shade, block } from './materials.js'
 // Some rooms are pictures (2160 x 1200: the back wall above row 900, the floor below), loaded on
 // demand (pictureRoom in src/scenes.js). Until one arrives, or without the files, a painted room stands
 // in: for 43 and up one of the same mood, for the others their own.
-const STAND_INS = { 43: 11, 44: 21, 45: 33, 46: 22, 47: 27, 48: 35, 49: 40, 50: 32, 51: 17, 52: 12, 53: 25, 54: 23 }
+const STAND_INS = { 43: 11, 44: 21, 45: 33, 46: 22, 47: 27, 48: 35, 49: 40, 50: 32, 51: 17, 52: 12, 53: 25, 54: 23,
+  55: 15, 56: 14, 57: 32, 58: 22, 59: 4, 60: 23, 61: 40, 62: 22, 63: 41, 64: 40, 65: 41, 66: 15, 67: 4, 68: 23 }
 function paintPicture(c, img, w, h, seam) {
   // The wall keeps its proportions and covers the screen above the seam; the floor fills the rest.
   const k = Math.max(w / 2160, seam / 900)
@@ -327,8 +328,8 @@ export function sunlight(b, m, t, room, level) {
     }
 
     // Layer 3: Tumbling windborne particles (leaves in outdoor rooms, sand in desert, lint indoors)
-    const outdoorFoliage = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32, 40, 49]).has(room)
-    const desert = room === 4 || room === 46 || weather === 'sandstorm'
+    const outdoorFoliage = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32, 40, 49, 55, 61, 63, 64, 65, 66]).has(room)
+    const desert = room === 4 || room === 46 || room === 58 || room === 59 || weather === 'sandstorm'
     const debrisCount = Math.min(10, Math.max(5, Math.round(4 + absWind * 1.1)))
     for (let i = 0; i < debrisCount; i++) {
       const sp = 0.18 + absWind * 0.075

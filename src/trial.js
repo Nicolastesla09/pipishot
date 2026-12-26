@@ -2,7 +2,8 @@
 // obstacles, goal, pockets and luck, the same for everybody on every screen. Pure, so a link needs only
 // the code and the inputs. Bump `version` whenever anything here changes what an input script does.
 import { hashUnit } from './hazards.js'
-import { placesFor } from './places.js'
+import { isOldPlace, placesFor } from './places.js'
+import { toiletPool } from './toilets.js'
 import { isDayKey } from './reality.js'
 import { ORIGIN, REAL_M } from './physics.js'
 import { CLIMATES, recipe } from './custom.js'
@@ -151,7 +152,9 @@ function customSpec(code, version) {
   const made = recipe(code)
   if (!made) return null
   const { view = 3.3, ...parts } = made.parts
-  return { seed: made.seed, toilet: 'classic', bottles: ['classic'], supports: 1, level: roomOf(made.x, { ...parts, view: [1.1, made.x + 1.5, view] }, version) }
+  // An old place brings its own seat.
+  const toilet = isOldPlace(parts.room) ? toiletPool(parts.room)[0] : 'classic'
+  return { seed: made.seed, toilet, bottles: ['classic'], supports: 1, level: roomOf(made.x, { ...parts, view: [1.1, made.x + 1.5, view] }, version) }
 }
 
 // ---- Codes -----------------------------------------------------------------------------------------
