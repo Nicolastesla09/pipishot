@@ -4,6 +4,7 @@
 import { Replay } from './replay.js'
 import { MOMENTS } from './moments.js'
 import { draw, film, openStudio, closeStudio } from './stage.js'
+import { originOf, targetX } from './physics.js'
 import { rt } from './replay-i18n.js'
 import { FONT } from './fonts.js'
 import { badgeOf, paintFace } from './badges.js'
@@ -193,7 +194,8 @@ export class Theatre {
     const m = draw(g)
     if (!m) return
     const { zoom } = MOMENTS[replay.moment.kind]
-    film(this.out, m, { x: replay.moment.x, y: replay.moment.y, zoom, push: replay.push })
+    const pair = [originOf(g.level, g.time).x - 0.75, targetX(g.level, g.time) + 1.15 * (g.level.scale || 1)]
+    film(this.out, m, { x: replay.moment.x, y: replay.moment.y, zoom, push: replay.push, pair })
     paintWords(this.out, replay, factsOf(this.game, this.lang()), this.lang(), always || replay.held > 0, badgeOf(this.game))
   }
   // The next frame, or sooner if a recording is ended: a hidden page gets no frames.

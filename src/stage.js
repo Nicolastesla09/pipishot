@@ -1194,13 +1194,16 @@ export function closeStudio(g) {
 }
 // Copy what was just drawn into `out`, framed by a camera that moves in on (x, y), in the room's own
 // units, as `push` goes from 0 to 1. It never looks past the edge of the set.
-export function film(out, m, { x, y, zoom = 1, push = 0 }) {
-  const k = 1 + (zoom - 1) * push
+// `pair`: [left, right] of what must stay in the shot, him and the toilet, in metres.
+export function film(out, m, { x, y, zoom = 1, push = 0, pair }) {
+  const [near, far] = pair ? pair.map((at) => clamp(m.X(at), 0, w)) : [0, 0]
+  const k = Math.min(1 + (zoom - 1) * push, pair ? Math.max(1, w / (far - near)) : Infinity)
   const vw = w / k,
     vh = h / k
   const aimX = x === undefined ? w / 2 : m.X(x),
     aimY = y === undefined ? ground - h * 0.2 : m.Y(y)
-  const left = clamp(w / 2 + (aimX - w / 2) * push - vw / 2, 0, w - vw),
+  const aim = w / 2 + (aimX - w / 2) * push - vw / 2
+  const left = clamp(pair ? clamp(aim, far - vw, near) : aim, 0, w - vw),
     top = clamp(h / 2 + (aimY - h / 2) * push - vh / 2, 0, h - vh)
   const s = out.canvas.width / vw
   const camera = () => out.setTransform(s, 0, 0, s, -left * s, -top * s)
