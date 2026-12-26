@@ -276,3 +276,15 @@ test('the campaign does not take any of the 3 AM rules', () => {
   g.tap(true)
   assert.equal(g.burstLock, 9)
 })
+
+test('a shot that leaves the room leaves nothing behind', () => {
+  const g = aim(night(), 48, 100)
+  g.firing = true
+  let out = 0
+  for (let i = 0; i < 4 / STEP; i++) {
+    g.step()
+    out += g.drops.some((d) => d.x > g.level.x + 2)
+    for (const w of [...g.beads, ...g.wetSpots]) assert.ok(Number.isFinite(w.x + w.volume), 'step ' + i)
+  }
+  assert.ok(out > 0, 'it does fly past the bowl')
+})

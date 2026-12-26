@@ -926,7 +926,7 @@ export class Game {
     }
     this.lastLanding = { x: d.x, y: d.y }
     if (zone === 'water') this.crown(d)
-    else if (zone !== 'porcelain') spill(this, d, hit)
+    else if (zone !== 'porcelain' && hit.type !== 'out') spill(this, d, hit)
     if (this.time - (this.lastSplash || 0) > 0.09) {
       this.feedback(zone === 'porcelain' ? 'hush' : zone === 'water' ? 'splash' : 'miss')
       this.lastSplash = this.time
