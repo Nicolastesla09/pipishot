@@ -163,7 +163,7 @@ node --test tests/daily-browser.cjs      # also: specials, bar, lang, duel, pass
 - The rendered people (`art/scenes/man-*.webp`, made by `tools/people.py`) are characters built from MakeHuman's CC0 assets; its `LICENSE.md` (sections C and D) claims nothing over renderings.
 
 
-- `art/scenes/room-43.webp` to `room-54.webp` (2160 x 1200: wall above row 900, floor below) and `wc-3.webp` to `wc-13.webp` (laid out like `wc-room0.webp`) are copied to `dist/scenes/` by `npm run build`.
+- `art/scenes/room-43.webp` to `room-54.webp` (2160 x 1200: wall above row 900, floor below) and `room-12.webp` (Subway Station, rendered by `tools/realrooms.py`), `wc-3.webp` to `wc-13.webp` (laid out like `wc-room0.webp`) are copied to `dist/scenes/` by `npm run build`.
 - `art/fixtures/<id>-back.webp` and `<id>-front.webp` (rendered by `tools/fixtures.py`, each covering the fixture's `sprite` box of `src/fixtures.js`) are copied to `dist/scenes/` too; until both are loaded the fixture is drawn in code.
 
 ## World leaderboard (Cloudflare Pages + D1)

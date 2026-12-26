@@ -4,11 +4,12 @@ import { windAt } from './physics.js'
 import { prng } from './paint.js'
 import { drawNewRoom } from './rooms2.js'
 import { filmGrain } from './materials.js'
-import { picture } from './scenes.js'
+import { picture, pictureRoom } from './scenes.js'
 import { glow, shade, block } from './materials.js'
 
-// Rooms 43 and up are pictures (2160 x 1200: the back wall above row 900, the floor below), loaded on
-// demand. Until one arrives, or without the files, a painted room of the same mood stands in.
+// Some rooms are pictures (2160 x 1200: the back wall above row 900, the floor below), loaded on
+// demand (pictureRoom in src/scenes.js). Until one arrives, or without the files, a painted room stands
+// in: for 43 and up one of the same mood, for the others their own.
 const STAND_INS = { 43: 11, 44: 21, 45: 33, 46: 22, 47: 27, 48: 35, 49: 40, 50: 32, 51: 17, 52: 12, 53: 25, 54: 23 }
 function paintPicture(c, img, w, h, seam) {
   // The wall keeps its proportions and covers the screen above the seam; the floor fills the rest.
@@ -61,7 +62,7 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
   b.c.fillStyle = '#245f5c'
   b.c.fillRect(0, 0, w, h)
   const seam = Math.round(floor - scale * 0.6)
-  const scene = room in STAND_INS ? picture('room-' + room) : null
+  const scene = pictureRoom(room) ? picture('room-' + room) : null
   if (scene) paintPicture(c, scene, w, h, seam)
   else if (room >= 4) drawNewRoom(c, w, h, seam, floor, STAND_INS[room] ?? room)
   else {

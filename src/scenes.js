@@ -1,4 +1,4 @@
-// Pictures fetched only when a stage needs them: rooms 43-54, the men's rooms 3-13, the two layers
+// Pictures fetched only when a stage needs them: the rooms of pictureRoom, the men's rooms 3-13, the two layers
 // of each arcade fixture and the rendered people, as scenes/*.webp beside the page. Only a few stay decoded. Without the file
 // (offline, or the page saved on its own) the callers paint a stand-in.
 import { levelFixture } from './fixtures.js'
@@ -13,6 +13,9 @@ const listeners = new Set()
 
 export const lookOf = (level) => level.boss.look ?? level.boss.variant % 3
 export const fixtureLayers = (id) => [id + '-back', id + '-front']
+// Places drawn from a picture (scenes/room-N.webp): these, and every arcade place from 43 up.
+export const PHOTO_ROOMS = [12]
+export const pictureRoom = (room) => room >= 43 || PHOTO_ROOMS.includes(room)
 // The pictures a stage is painted from; none when everything it needs is built in.
 export function sceneNames(level) {
   if (level.boss && level.urinal) {
@@ -23,7 +26,7 @@ export function sceneNames(level) {
   }
   const fixture = levelFixture(level)
   // Slow pests bring the close-up roach (src/pests.js).
-  return [...(level.room >= 43 ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(level.pest?.slow ? ['roach-close'] : [])]
+  return [...(pictureRoom(level.room) ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(level.pest?.slow ? ['roach-close'] : [])]
 }
 export const onPicture = (listener) => listeners.add(listener)
 
