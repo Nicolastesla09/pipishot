@@ -11,6 +11,7 @@ import {
   PEOPLE, personSize, drawPerson, walkFrame, turnFrame, urinalFrame, mouthFrame, blinking, PASSING, TURN_TIME,
 } from './people.js'
 import { personSheet } from './scenes.js'
+import { FONT } from './fonts.js'
 
 const SUITS = 3
 const ease = (k) => k * k * (3 - 2 * k)
@@ -391,7 +392,7 @@ function drawGrave(b, m, x, ground, k) {
   const bh = Math.max(32, 0.35 * m.u),
     size = Math.round(bh * 0.29)
   c.save()
-  c.font = `900 ${size}px "Be Vietnam Pro", sans-serif`
+  c.font = `900 ${size}px "Plus Jakarta Sans", sans-serif`
   const bw = Math.max(bh * 0.95, c.measureText('idead').width + 8)
   c.translate(x, ground)
   c.scale(1, Math.max(0.02, k))
@@ -458,7 +459,7 @@ function drawVisitor(b, m, g) {
   c.restore()
   if (denied) {
     c.save()
-    c.font = `900 ${m.w < 700 || m.h < 500 ? 10 : 13}px "Be Vietnam Pro", sans-serif`
+    c.font = `900 ${m.w < 700 || m.h < 500 ? 10 : 13}px "Plus Jakarta Sans", sans-serif`
     const bw = c.measureText('ACCESS DENIED').width + 10
     const y = s.y - (low(m) ? 0.3 : 0.62) * k
     box(s.x - bw / 2, y, bw, 17, 3, '#b3202c', '#fff', 1)
@@ -516,7 +517,7 @@ function snore(b, m, g, x, top) {
     const zx = Math.max(size, x - m.u * (0.16 + 0.26 * phase)),
       zy = top + m.u * (0.08 - 0.5 * phase)
     c.globalAlpha = g.motion ? Math.min(1, 4 * phase, 2.5 * (1 - phase)) : 0.9
-    c.font = `900 ${size}px "Be Vietnam Pro", sans-serif`
+    c.font = `900 ${size}px "Plus Jakarta Sans", sans-serif`
     const z = i === 2 ? 'Z' : 'z'
     c.strokeText(z, zx, zy)
     c.fillText(z, zx, zy)
@@ -560,7 +561,7 @@ function warning(b, m, g, x, y) {
   c.translate(x, y)
   c.scale(size, size)
   oval(0, 0, 14, 14, '#ffcb34', 0, '#1f1210', 2)
-  c.font = '900 19px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
+  c.font = '900 19px ' + FONT
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillStyle = '#241604'

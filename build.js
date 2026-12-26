@@ -6,12 +6,17 @@ import { CARD_PATH } from './src/scorelink.js'
 const out = process.env.OUT_DIR || 'dist'
 const read = (path) => readFileSync(path, 'utf8')
 const url = (path, mime) => 'data:' + mime + ';base64,' + readFileSync(path).toString('base64')
-const base = 'node_modules/@fontsource/be-vietnam-pro'
-const licenses = 'Be Vietnam Pro\n' + read(base + '/LICENSE')
+const base = 'node_modules/@fontsource/plus-jakarta-sans'
+const licenses = 'Plus Jakarta Sans\n' + read(base + '/LICENSE')
 let fonts = ''
-for (const weight of [500, 700, 900]) {
-  const src = url(base + '/files/be-vietnam-pro-latin-' + weight + '-normal.woff2', 'font/woff2')
-  fonts += '@font-face{font-family:"Be Vietnam Pro";font-weight:' + weight + ';src:url(' + src + ') format("woff2")}'
+// The heaviest face is 800 and answers for 900 too, so that nothing is emboldened by the browser.
+for (const [weight, range] of [[500, '500'], [700, '700'], [800, '800 900']]) {
+  const src = url(base + '/files/plus-jakarta-sans-latin-' + weight + '-normal.woff2', 'font/woff2')
+  const face = (rest) => '@font-face{font-family:"Plus Jakarta Sans";font-weight:' + range + ';' + rest + ';src:url(' + src + ') format("woff2")}'
+  // The word space is narrow and closes up in outlined labels, so it is widened to 0.27 em; the two
+  // overrides are divided by the same 1.5 and keep the line height.
+  fonts += face('ascent-override:100%;descent-override:27%') +
+    face('unicode-range:U+20,U+A0;size-adjust:150%;ascent-override:66.67%;descent-override:18%')
 }
 if (process.env.AUTH_REQUIRED === 'true' && process.env.PIPI_API) {
   throw new Error('Account sign-in requires the same-origin Pages API')

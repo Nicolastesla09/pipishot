@@ -5,6 +5,7 @@ import { t as tr } from './i18n.js'
 import { dogPosition, dogBarking } from './dog.js'
 import { contact } from './paint.js'
 import { sheet, ready, place } from './restroomart.js'
+import { FONT } from './fonts.js'
 
 // Eight frames of the gallop, then standing, and barking with his mouth half and wide open.
 const STAND = 8
@@ -34,7 +35,7 @@ export function drawDog(b, m, g, t) {
     c.translate(-18, -30)
     c.scale(pulse, pulse)
     oval(0, 0, 9, 9, '#ffcf34', 0, '#5a3204', 1.8)
-    c.font = '900 13px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
+    c.font = '900 13px ' + FONT
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = '#241504'
@@ -104,7 +105,7 @@ export function drawDog(b, m, g, t) {
     c.save()
     c.translate(x + face * -6 * s, y - 94 * s)
     c.scale(k, k)
-    c.font = `900 ${Math.round(Math.max(13, u * 0.2))}px "Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif`
+    c.font = `900 ${Math.round(Math.max(13, u * 0.2))}px ${FONT}`
     c.textAlign = 'center'
     c.lineWidth = 4.5
     c.strokeStyle = '#241308'
