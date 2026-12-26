@@ -137,14 +137,7 @@ function bambooWall(b, w, S, u, rnd) {
   for (const k of [-0.6, -0.2, 0.25, 0.65]) b.oval(lx, ly + r * k, r * Math.sqrt(1 - k * k * 0.6), r * 0.07, '#7a3c1255')
   block(b, lx - r * 0.5, ly - r * 1.45, r, r * 0.25, '#2c1a0c', { shadow: 0 })
   block(b, lx - r * 0.5, ly + r * 1.18, r, r * 0.22, '#2c1a0c', { shadow: 0 })
-  // Conical hat on a peg.
-  const hx = w * 0.17,
-    hy = S * 0.42
-  shade(b, hx + 6, hy + u * 0.03, u * 0.17, u * 0.07, 0.45)
-  path(c, [[hx, hy - u * 0.09], [hx + u * 0.16, hy + u * 0.04], [hx - u * 0.16, hy + u * 0.04]], b.linear(hx - u * 0.16, 0, hx + u * 0.16, 0, '#e8cc88', '#c09c58', '#7c5e2e'), '#4a3618', 1.2)
-  for (let k = -5; k <= 5; k++) line(c, hx, hy - u * 0.09, hx + (k / 5) * u * 0.155, hy + u * 0.038, '#6e522855', 1)
-  b.oval(hx, hy + u * 0.042, u * 0.16, u * 0.018, '#7c5e2e')
-  // Clay water jar with a coconut ladle, and a stack of woven baskets.
+  // Clay pot and a stack of woven baskets.
   const jx = w * 0.64,
     js = u * 0.11
   shade(b, jx, S, js * 1.6, js * 0.3, 0.6)
@@ -157,7 +150,6 @@ function bambooWall(b, w, S, u, rnd) {
   c.fillStyle = b.radial(jx - js * 0.5, S - js * 1.5, 0, jx, S - js, js * 2, '#c9855a', '#8a4e30', '#3c1f12')
   c.fill()
   b.oval(jx, S - js * 2.1, js * 0.55, js * 0.14, '#2a160c', 0, '#b87850', 2)
-  line(c, jx + js * 0.1, S - js * 2.1, jx + js * 1.2, S - js * 2.7, '#5a3c1c', 3)
   for (let k = 0; k < 3; k++) {
     const bw = u * (0.24 - k * 0.04),
       by = S - k * u * 0.07,
