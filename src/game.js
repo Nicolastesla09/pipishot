@@ -17,7 +17,7 @@ import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime 
 import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
 import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, talkOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP,
   SLEEPER, KIND, ELDER, CONFIDENT_SWAY, CONFIDENT_WIND } from './boss.js'
-import { SNAKE, gossipOf, isOfficePlace, overhear, snakeState, snakeGone } from './office.js'
+import { SNAKE, company, gossipOf, isOfficePlace, overhear, snakeState, snakeGone } from './office.js'
 import { OFFICE_AIRS } from './places.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
@@ -1388,7 +1388,7 @@ export class Game {
       }
       this.snakePhase = phase
     }
-    if (!level.gossip) return
+    if (!company(level)) return
     // While he is in they look busy; the moment he is gone they start about him.
     if (phase) {
       this.whisper = null

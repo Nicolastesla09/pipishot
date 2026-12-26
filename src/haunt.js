@@ -14,7 +14,7 @@ const unit = (n) => {
 }
 const seedOf = (level) => Math.floor((level.x || 0) * 1000) + (level.room || 0) * 17
 // Not in the men's room, whose picture has people of its own, nor in trials.
-export const haunts = (level) => !!level && !level.urinal && !level.fixed && !level.silent && (level.mood === 'horror' || isHaunted(level))
+export const haunts = (level) => !!level && !level.urinal && !level.fixed && !level.silent && !level.snake && (level.mood === 'horror' || isHaunted(level))
 
 // ---- The stock -----------------------------------------------------------------------------------
 const LUNGE = ['lunge', 0.95]

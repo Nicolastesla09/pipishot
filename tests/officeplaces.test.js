@@ -3,7 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { levelAt, openingDeal, OFFICE_ORDER, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
 import { OFFICE_PLACES, SNAKE, GOSSIPS, SNAKE_PHASES, HEAR_WARN, HEAR_TIME, snakeState, snakeAt, hearMoments,
-  overhear, officeSway } from '../src/office.js'
+  overhear, officeSway, company } from '../src/office.js'
+import { haunts } from '../src/haunt.js'
 import { OFFICE_AIRS, roomMoods } from '../src/places.js'
 import { predict, launch, fly, effectiveShot, STEP } from '../src/physics.js'
 import { IDEAD } from '../src/boss.js'
@@ -114,7 +115,7 @@ test('what they whisper follows how he does, and they fall silent while the snak
   until(turn, 3.3)
   assert.ok(OFFICE_LINES.en.gossipFlatter.includes(turn.whisper.text), turn.whisper.text)
 
-  const s = office(firstOffice(2, true), 2)
+  const s = office(firstOffice(3, true), 3)
   const from = snakeAt(s.level.snake)
   const to = from + SNAKE_PHASES.reduce((a, [, t]) => a + t, 0)
   until(s, from - 0.1)
@@ -138,7 +139,7 @@ test('one speaks at a time: his remark waits for theirs, and the snake has his o
   g.step()
   assert.ok(OFFICE_LINES.en.gossipReply.includes(g.speech.text), g.speech.text)
 
-  const s = office(firstOffice(2, true), 2)
+  const s = office(firstOffice(3, true), 3)
   const look = snakeAt(s.level.snake) + SNAKE_PHASES[0][1] + SNAKE_PHASES[1][1]
   until(s, look + 0.1)
   assert.ok(OFFICE_LINES.en.snakeAsk.includes(s.snakeLine.text))
@@ -235,4 +236,15 @@ test('the bot clears every office stage and snake visit on what it is dealt', ()
       const g = solve(i, seed, OFFICE_ORDER)
       assert.ok(g.ended && g.rating >= 1, `seed ${seed} stage ${i + 1}: ${g.accuracy}% vs ${g.level.goals[0]}%`)
     }
+})
+
+test('in a horror stage the colleagues have gone home, and the snake keeps the ghosts away', () => {
+  const at = firstOffice(2)
+  const g = office(at, 2, { lang: 'en' })
+  g.level.mood = 'horror'
+  until(g, 10)
+  assert.equal(g.whisper ?? null, null)
+  assert.equal(company(g.level), undefined)
+  assert.ok(company({ ...g.level, mood: 'comic' }))
+  assert.ok(haunts(g.level) && !haunts({ ...g.level, snake: { seed: 1 } }))
 })

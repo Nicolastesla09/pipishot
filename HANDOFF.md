@@ -23,19 +23,16 @@ Code nằm trên nhánh, đã gộp với cảnh ma và font. File: `src/office.
 Đã có: phiên bản 6 (`OFFICE_ORDER`), mỗi lượt 8 nhà vệ sinh nam + 6 map công sở (trước là 14 nhà vệ sinh nam), đồng nghiệp phản ứng theo cách chơi, rắn xuất hiện 2-3 lần mỗi lượt.
 
 Còn phải làm:
-- [ ] Hình còn thiếu, xem mục "Hình" bên dưới. Có hình thì chép vào `art/scenes/` rồi `npm run build`.
-- [ ] Màn công sở có tâm trạng kinh dị (phòng 72, 73, 75, 77): xem cảnh ma và nhóm nói xấu có hiện cùng lúc không. Nếu có, cho nhóm đó biến mất, vì họ phá không khí sợ.
-- [ ] Xem lại bằng mắt ở 360x634: nhóm nói xấu đứng giữa người que và bồn, không bị che; bong bóng của họ không đè bong bóng của anh ta; rắn uốn xuống sát tai rồi bành mang. Phần này vừa sửa, chưa ai duyệt ảnh.
+- [x] Hình: đủ.
+- [x] Màn công sở kinh dị: nhóm nói xấu đã về hết, chỉ còn ma; có rắn thì không có ma (`company()` trong `src/office.js`).
+- [x] Đã xem ảnh 360x634 các phòng 72-78 và chuỗi rắn thò vào: đúng chỗ, không đè nhau.
 - [ ] Chạy trọn bộ kiểm tra (dưới) trên nhánh. Từ lúc gộp với cảnh ma mới chạy một phần.
 - [ ] Gộp vào `main`, rồi mở trang thật kiểm tra.
 
 Địa chỉ thử (chỉ chạy ở localhost): `#room=70` vào thẳng phòng 70, `#snake` gọi rắn, `#scare=doll` gọi cảnh ma (`woman crawler doll tall hands arm rocker dummies door shadow eyes other words smile`; thêm `!` để có cú hù).
 
 ## Việc 2: hình
-Trên nhánh đã có phòng 69-76 và 78. Còn thiếu:
-- [ ] `room-77.webp` (phòng máy chủ, cảnh đã viết trong `tools/office.py`), đang dùng tạm hình phòng 12.
-- [ ] `man-15.webp` + `man-15.json` (sếp đầu rắn hổ mang, mẫu đã duyệt đạt, chỉ còn dựng cả bộ tư thế), đang dùng tạm hình sếp số 0 nên trong nhà vệ sinh nam rắn chưa có đầu rắn.
-- [ ] `snake-peek.webp` (đầu và cổ rắn thò vào ở map công sở), đang dùng cổ rắn vẽ bằng code.
+Đã đủ: phòng 69-78, `man-15` (sếp đầu rắn), `snake-peek`.
 
 Phòng công sở: 69 pantry, 70 góc máy in, 71 phòng họp, 72 dãy bàn làm việc, 73 cầu thang thoát hiểm, 74 sảnh thang máy, 75 hầm xe, 76 căng tin, 77 phòng máy chủ, 78 phòng sếp. Phòng 69 là bản đầu, còn phẳng, nên dựng lại. Phòng 71: biểu đồ nằm ngoài khung điện thoại, nên kéo vào giữa.
 

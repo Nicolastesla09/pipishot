@@ -4,7 +4,8 @@ import { originOf, standY, clamp, dimsOf, bumperSegments } from './physics.js'
 import { levelFixture } from './fixtures.js'
 import { drawPerson, personSize, mouthFrame, blinking } from './people.js'
 import { personSheet, picture } from './scenes.js'
-import { snakeState, overhear } from './office.js'
+import { snakeState, overhear, company } from './office.js'
+import { FONT } from './fonts.js'
 import { wrapSpeech } from './wrap.js'
 
 const SIZE = 0.7 // of his height: they stand further back
@@ -130,7 +131,7 @@ function arm(c, [skin, sleeve, long], h, shoulder, elbow, hand) {
 
 export function drawGossipers(b, m, g, p, tx) {
   heads = []
-  const gossip = g.level.gossip
+  const gossip = company(g.level)
   if (!gossip) return
   const { c, oval, radial, box } = b
   const { x, tall } = him(m, g, p)
@@ -190,7 +191,6 @@ export function drawGossipers(b, m, g, p, tx) {
   }
 }
 
-const FONT = '"Be Vietnam Pro", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif'
 const meets = (x, y, w, h, boxes) => boxes.find(([l, t, r, bottom]) => x < r && x + w > l && y < bottom && y + h > t)
 // A bubble with its tail down to (ax, ay), clear of every box in `taken`; where nothing is free above, below
 // `under`. Returns its box, or null when there is no room at all.

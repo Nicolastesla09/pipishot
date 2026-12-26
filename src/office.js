@@ -8,6 +8,8 @@ import { hashUnit } from './hazards.js'
 export const OFFICE_PLACES = [69, 70, 71, 72, 73, 74, 75, 76, 77, 78]
 export const isOfficePlace = (room) => OFFICE_PLACES.includes(room)
 export const SNAKE = 15
+// Who stands there. In a horror stage everybody has gone home; he still flinches (the sway is the level's).
+export const company = (level) => (level?.mood === 'horror' ? undefined : level?.gossip)
 export const GOSSIPS = [4, 8, 9, 10, 2, 13] // sheets of the cast who talk
 
 export function gossipOf(seed) {
