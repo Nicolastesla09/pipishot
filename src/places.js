@@ -34,7 +34,7 @@ export const PLACES = [...new Set(Object.values(PLACES_FOR).flat())].sort((a, b)
 // ---- Old times ------------------------------------------------------------------------------------
 // Rooms 55-68, dealt from order version 5 only: nothing modern is ever seen or used in one of them.
 // Dinosaur Swamp, Mammoth Camp, Painted Cave, River House, Brick Town, Ancient Baths, Viking Village,
-// Castle, Edo Townhouse, Vietnamese Village, Chinese Courtyard, Jungle City, Baroque Palace, Gaslit Street.
+// Castle, Edo Townhouse, Lagoon Village, Chinese Courtyard, Jungle City, Baroque Palace, Gaslit Street.
 export const OLD_PLACES_FOR = {
   calm: [55, 57, 58, 59, 60, 62, 63, 64, 65, 66, 67, 68],
   wind: [58, 59, 61, 65, 68],

@@ -17,7 +17,7 @@ export default {
     'Aldeia viking',
     'Castelo medieval',
     'Casa do período Edo',
-    'Antiga aldeia vietnamita',
+    'Antiga aldeia da lagoa',
     'Antigo pátio chinês',
     'Cidade de pedra na selva',
     'Palácio barroco',

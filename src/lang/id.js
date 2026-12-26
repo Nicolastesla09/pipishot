@@ -17,7 +17,7 @@ export default {
     'Desa Viking',
     'Kastel Abad Pertengahan',
     'Rumah Kota Zaman Edo',
-    'Desa Vietnam Tempo Dulu',
+    'Desa Laguna Tempo Dulu',
     'Halaman Tionghoa Kuno',
     'Kota Batu di Rimba',
     'Istana Barok',

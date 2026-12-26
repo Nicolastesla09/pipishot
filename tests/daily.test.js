@@ -21,11 +21,11 @@ test(`${count} daily puzzles from ${from} can all be cleared`, () => {
 })
 
 test('the day turns over at 00:00 UTC, whatever the clock on the wall says', () => {
-  // The same moment, written in Hanoi and in New York.
-  const hanoi = new Date('2026-12-25T06:59:00+07:00'),
+  // The same moment, written in Bangkok and in New York.
+  const bangkok = new Date('2026-12-25T06:59:00+07:00'),
     york = new Date('2026-12-24T18:59:00-05:00')
-  assert.equal(dayKey(hanoi), '2026-12-24')
-  assert.equal(dayKey(york), dayKey(hanoi))
+  assert.equal(dayKey(bangkok), '2026-12-24')
+  assert.equal(dayKey(york), dayKey(bangkok))
   assert.equal(dayKey(new Date('2026-12-25T07:00:00+07:00')), '2026-12-25')
 })
 
