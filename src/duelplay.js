@@ -23,7 +23,8 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
   const el = document.createElement('dialog')
   el.id = 'duel'
   el.setAttribute('aria-label', duo(lang, 'crossing'))
-  const side = (i) => '<div class="duel-side s' + i + '"><b>' + swatch(i) + '<span>' + duo(lang, 'p' + (i + 1)) + '</span></b><strong>0%</strong>' +
+  const side = (i) => '<div class="duel-side s' + i + '"><b>' + swatch(i) + '<span>' + duo(lang, 'p' + (i + 1)) + '</span></b>' +
+    '<div class="duel-stat"><strong>0%</strong><small class="duel-aim"></small></div>' +
     '<span class="duel-tank" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="' + t(lang, 'waterLeft') + '"><i></i></span></div>'
   const keys = (i) => '<div class="duel-keys s' + i + '"><span>' + (i ? kbd('↑', '↓') : kbd('W', 'S')) + duo(lang, 'kAim') + '</span><span>' +
     (i ? kbd('←', '→') : kbd('A', 'D')) + duo(lang, 'kPower') + '</span><span>' + kbd(i ? 'Enter' : 'F') + duo(lang, 'kFire') + '</span></div>'
@@ -88,7 +89,7 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
   function newRound() {
     duel = new Duel(rounds.length)
     mood = null
-    view.sparks = []
+    view.reset()
     letGo()
     showCard('')
     phase = 'count'
@@ -181,6 +182,7 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     touches.clear()
     duel.press(0, 0)
     duel.press(1, 0)
+    duel.halt()
   }
   // On the document: the button that had the focus is gone once a round is on.
   function keydown(e) {
@@ -269,18 +271,26 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     if (lid !== shut) sounds.play('lid')
     shut = lid
     if (now < dripAt || !duel.events.length) return
-    const type = ['clash', 'in', 'lid', 'rim', 'floor', 'wet'].find((name) => duel.events.some((e) => e.type === name))
+    const type = ['clash', 'self', 'wet', 'in', 'lid', 'rim', 'floor'].find((name) => duel.events.some((e) => e.type === name))
     if (!type) return
-    sounds.play(type === 'clash' ? 'bounce' : type === 'in' ? 'splash' : 'miss')
+    if (type === 'self' || type === 'wet') {
+      const hit = duel.events.find((e) => e.type === type)
+      sounds.play(hit?.zone || 'body')
+    } else {
+      sounds.play(type === 'clash' ? 'bounce' : type === 'in' ? 'splash' : 'miss')
+    }
     dripAt = now + 130
   }
   function hud() {
     duel.sides.forEach((s, i) => {
       const box = $('.duel-side.s' + i),
         n = share(s) + '%',
-        left = Math.ceil((100 * s.left) / DROPS)
+        left = Math.ceil((100 * s.left) / DROPS),
+        aimText = Math.round(s.angle) + '° · ' + Math.round(s.power) + '%'
       const big = box.querySelector('strong')
       if (big.textContent !== n) big.textContent = n
+      const aim = box.querySelector('.duel-aim')
+      if (aim && aim.textContent !== aimText) aim.textContent = aimText
       const tank = box.querySelector('.duel-tank')
       if (tank.getAttribute('aria-valuenow') !== String(left)) {
         tank.setAttribute('aria-valuenow', left)

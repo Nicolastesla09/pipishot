@@ -91,6 +91,7 @@ files.static['/manifest.webmanifest'] = short(readFileSync('src/manifest.json'))
 const worker = read('src/sw.js').replace('const FILES = { scenes: {}, static: {} }', () => 'const FILES = ' + JSON.stringify(files))
 writeFileSync(out + '/sw.js', worker)
 copyFileSync('src/_headers', out + '/_headers')
-// The link preview picture for score links (/s, functions/s.js): a public PNG social sites can fetch.
-writeFileSync(out + CARD_PATH, await shareCardPng())
+// The link preview picture for score links (/s, functions/s.js) and challenges (/?play=, /?c=).
+if (existsSync('art/share-card.png')) copyFileSync('art/share-card.png', out + CARD_PATH)
+else writeFileSync(out + CARD_PATH, await shareCardPng())
 console.log('PipiShot    ' + out + '/index.html   ' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB')

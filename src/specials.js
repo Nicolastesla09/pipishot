@@ -10,6 +10,7 @@
 //   a bumper { kind: 'bag', x, y, w, h, period, phase }  luggage that falls out of its locker
 import { hashUnit } from './hazards.js'
 import { brewAngle, brewSign } from './bar.js'
+import { targetX } from './physics.js'
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x))
 // A window that opens and closes over `ramp` seconds, from exactly zero.
@@ -96,7 +97,7 @@ export function strike(level, time, x, y, dx, dy, add) {
     if (!it.beam) disc(x, y, dx, dy, it.x, it.y, it.r, (hit) => add({ ...hit, type: 'wall', device: i }))
   }
   if (level.bidet && bidetState(level, time).solid)
-    disc(x, y, dx, dy, level.x + NOZZLE.dx, NOZZLE.y, NOZZLE.r, (hit) => add({ ...hit, type: 'wall', nozzle: true }))
+    disc(x, y, dx, dy, targetX(level, time) + NOZZLE.dx, NOZZLE.y, NOZZLE.r, (hit) => add({ ...hit, type: 'wall', nozzle: true }))
 }
 function disc(x, y, dx, dy, cx, cy, r, add) {
   const fx = x - cx,
@@ -170,9 +171,9 @@ export function bagState(bag, time = 0) {
 
 // ---- Weightless ------------------------------------------------------------------------------------
 // The toilet is a vacuum: it takes what comes near its mouth. The rest slows down and drifts back.
-export function floatPull(level, d) {
+export function floatPull(level, d, time = 0) {
   const f = level.float
-  const dx = level.x - d.x,
+  const dx = targetX(level, time) - d.x,
     dy = 0.72 - d.y,
     r = Math.hypot(dx, dy) || 1
   const pull = r < f.reach ? f.pull * (1 - r / f.reach) : 0

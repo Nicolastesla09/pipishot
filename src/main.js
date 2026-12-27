@@ -1128,7 +1128,7 @@ async function dareAction(name) {
     text = inviteText()
   if (name === 'dare-share') {
     if (!(await nativeShare({ title: 'PipiShot', text, url }))) shareToast(rt(lang, 'failed'))
-  } else shareToast((await copyText(text + ' ' + url)) ? rt(lang, 'copied') : rt(lang, 'copyFailed', { url }))
+  } else shareToast((await copyText(text + '\n' + url)) ? rt(lang, 'copied') : rt(lang, 'copyFailed', { url }))
 }
 // For development: #log on localhost prints what a counter would count. Nothing is ever sent.
 const logging = ['localhost', '127.0.0.1'].includes(location.hostname) && location.hash === '#log'

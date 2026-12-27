@@ -34,7 +34,7 @@ export function stepPose(g, dt) {
 const CARTOON = { hip: -81, torso: 55, neck: 35, thigh: 40, shin: 39, odd: 1, head: 1, arm: [34, 33], far: [31, 32], thick: 1 }
 const ADULT = { ...CARTOON, hip: -96, torso: 47, neck: 31, thigh: 49, shin: 48, odd: 0, head: 0.87 }
 const ROOM = { hip: -92.5, torso: 40.5, neck: 25, thigh: 46.5, shin: 46, odd: 0, head: 0.7, arm: [29, 28], far: [27, 27], thick: 0.85 }
-export const inMensRoom = (level) => !!level?.urinal && !level.fixed
+export const inMensRoom = (level) => !!level?.urinal && !(level.fixed && level.trialVersion < 3)
 const bodyOf = (level) => (inMensRoom(level) ? ROOM : level?.reality ? ADULT : CARTOON)
 
 const farShoulderOf = (shoulders) => [shoulders[0] + 2, shoulders[1] + 0.5]

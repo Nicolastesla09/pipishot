@@ -30,8 +30,9 @@ test('at most two lunges a stage, and none with reduced motion', () => {
   assert.ok(still.every((h) => h.phase !== 'lunge'))
 })
 
-test('never in the men\'s room, in trials, at 3 AM or in another mood', () => {
-  for (const level of [{ ...horror, urinal: true }, { ...horror, fixed: true }, { ...horror, silent: true }, { ...horror, mood: 'sad' }, null]) {
+test('never in the men\'s room, at 3 AM, with the snake or in another mood', () => {
+  assert.equal(haunts({ ...horror, fixed: true }), true)
+  for (const level of [{ ...horror, urinal: true }, { ...horror, silent: true }, { ...horror, snake: true }, { ...horror, mood: 'sad' }, null]) {
     assert.equal(haunts(level), false)
     assert.equal(shows(level).length, 0)
   }

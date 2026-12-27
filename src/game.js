@@ -1,4 +1,4 @@
-import { G, TANK, RIM, launch, fly, STEP, stars, weatherOf, clamp, targetX, bladderPressure, dimsOf, REAL_G, REAL_M, fixtureSplash } from './physics.js'
+import { G, TANK, RIM, MIN_BURST, MAX_LEAKS, launch, fly, STEP, stars, weatherOf, clamp, targetX, bladderPressure, dimsOf, REAL_G, REAL_M, fixtureSplash } from './physics.js'
 import { haunts, actNear } from './haunt.js'
 import { MATERIALS, fixtureOf, levelFixture, impact, addFilm, stepFilms, arcNear } from './fixtures.js'
 import { flowMlPerS, physiqueFactor, CAPACITY_ML } from './bio.js'
@@ -40,13 +40,11 @@ export const DRINK_DURATION = 0.9
 export const BUFF_DURATION = 5.5
 export const BOTTLES = START_ITEMS
 export const SUPPORTS = START_ITEMS
-export const MIN_BURST = 10
 export const MAX_SHIFTS = 2 // the bowl/wind may jump at most twice per stage (3rd and 6th burst)
-export const MAX_LEAKS = 16 // rim splash-back can add at most 8% of the tank
 export const MAX_SPRAY = 96 // splashed drops in the air at once on a fixture stage
 const MAX_FX = 160
 export { MOP_PASSES, MOP_PASS_TIME, MOP_PASS_MAX } from './mop.js'
-export { MAX_ITEMS }
+export { MAX_ITEMS, MIN_BURST, MAX_LEAKS }
 
 const SAID_FOR = 5 // s a remark can stay up
 export class Game {
@@ -762,7 +760,8 @@ export class Game {
     // jump only on the 3rd and 6th burst (at most MAX_SHIFTS per stage), and by a smaller amount.
     // A trial keeps still: every drop already costs score there. Where the nerves come in waves,
     // stopping and starting is how it is played.
-    if (this.trial || this.level.nerves || this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
+    const legacyTrial = this.trial && this.level.trialVersion < 3
+    if (legacyTrial || this.level.nerves || this.shifts >= MAX_SHIFTS || (this.bursts !== 3 && this.bursts !== 6)) return
     this.shifts++
     this.probed = true
     const roll = this.fate
@@ -880,7 +879,7 @@ export class Game {
   // Splash-back: drops landing on either inner lip (front or back) of the rim realistically split:
   // some deflect inward into the bowl, others mist outward. Total inward leaks stay capped at 8%.
   rimLeak(d, hit) {
-    if (this.level.urinal || this.level.fixture || this.leaks >= MAX_LEAKS || hit.type !== 'rim' || this.bar) return false
+    if (this.level.urinal || this.level.fixture || this.leaks >= MAX_LEAKS || hit.type !== 'rim' || (this.bar && this.level.trialVersion < 3)) return false
     const dims = dimsOf(this.level) // rel is in arcade bowl units, like the porcelain profile
     const rel = (d.x - targetX(this.level, this.time + (hit.t || 0) * STEP)) / (this.level.scale || 1) / dims.kx
     if (d.y < dims.rim + (this.level.lift || 0) - 0.03 * dims.ky || d.vy >= 0 || hit.ny < 0.35) return false

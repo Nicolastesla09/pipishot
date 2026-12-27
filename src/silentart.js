@@ -10,6 +10,7 @@ const INK = '#10242c'
 export const DOOR = { x: 3.78, w: 1.15, h: 2.3 }
 
 function words(c, text, x, y, size, color, max) {
+  c.save()
   c.font = `900 ${size}px ${FONT}`
   c.textAlign = 'center'
   c.textBaseline = 'middle'
@@ -18,6 +19,7 @@ function words(c, text, x, y, size, color, max) {
   c.strokeText(text, x, y, max)
   c.fillStyle = color
   c.fillText(text, x, y, max)
+  c.restore()
 }
 
 // Behind him: the night, the door and what comes through it.
@@ -83,11 +85,13 @@ export function drawSilentRoom(b, m, g, family) {
     cy = Y(2.42),
     cw = u * 0.86
   box(cx - cw / 2, cy - u * 0.19, cw, u * 0.38, u * 0.07, '#05100c', '#8a9aa0', 2)
+  c.save()
   c.font = `900 ${Math.round(u * 0.26)}px ui-monospace, Consolas, monospace`
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillStyle = '#6dffb0'
   c.fillText('03:17', cx, cy + 1, cw - 6)
+  c.restore()
 }
 
 // In front of him: the snoring that stops, and what the family has to say.
@@ -99,6 +103,7 @@ export function drawSilentFront(b, m, g) {
   if (s.outcome === 'alarm') {
     if (g.motion && s.over < 0.3) return
     const text = t(g.lang, 'silentWho')
+    c.save()
     c.font = `900 ${size}px ${FONT}`
     const bw = c.measureText(text).width + 20,
       x = clamp(X(DOOR.x) - bw / 2, 6, m.w - bw - 6),
@@ -108,6 +113,7 @@ export function drawSilentFront(b, m, g) {
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillText(text, x + bw / 2, y + (size + 16) / 2 + 1)
+    c.restore()
   } else if (s.lit) {
     // Snoring stopped. Someone is listening.
     words(c, '?!', X(DOOR.x + 0.3), Y(DOOR.h + 0.22), size + 6, '#ffd23f')

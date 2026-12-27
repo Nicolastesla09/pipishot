@@ -262,7 +262,7 @@ async function interruptions(browser) {
   await p.touchscreen.tap(x, y)
   await p.waitForFunction(() => Number(document.querySelector('#tank').getAttribute('aria-valuenow')) < 100)
   await p.waitForTimeout(400)
-  assert.ok((await tank(p)) >= 97, 'a tap costs at most 2%: ' + (await tank(p)))
+  assert.ok((await tank(p)) >= 94, 'a tap costs at most 5%: ' + (await tank(p)))
   await fresh()
 
   await touch(p, 'touchStart', [x, y])

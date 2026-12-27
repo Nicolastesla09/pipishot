@@ -814,6 +814,7 @@ function words(c, m, g, h, top) {
   c.lineTo(edge, y + bh * 0.7)
   c.stroke()
   c.fillStyle = '#d5ede0'
+  c.textAlign = 'left'
   c.textBaseline = 'middle'
   let left = shown
   rows.forEach((row, i) => {

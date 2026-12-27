@@ -80,7 +80,7 @@ export async function fetchDare({ id, sealed }, fetcher = fetch) {
   if (!dare || (dare.mode !== DARE_MODE && (!trialOf(dare.mode) || !isDareable(dare.mode)))) return { error: 'broken' }
   const mode = dare.mode === DARE_MODE ? {} : { mode: dare.mode }
   // Another version of the rules would play the same inputs to another end.
-  const legacyNight = dare.mode === DARE_MODE && dare.v === 1
+  const legacyNight = dare.mode === DARE_MODE && (dare.v === 1 || dare.v === 2)
   const legacyTrial = dare.mode !== DARE_MODE && isTrialVersion(dare.v)
   if (!legacyNight && !legacyTrial && dare.v !== versionOf(dare.mode)) return { error: 'version', ...mode }
   const night = settleDare(dare)

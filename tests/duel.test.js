@@ -125,3 +125,74 @@ test('a match is three rounds or two won', () => {
   assert.deepEqual(matchOf([0, 1, -1]), { wins: [1, 1], done: true, winner: -1 })
   assert.deepEqual(matchOf([-1, -1, 0]), { wins: [1, 0], done: true, winner: 0 })
 })
+
+test('duel enforces main-game burst lock, bladder curve, drag, anti-probe shifts, rim leak, and self-hits', async () => {
+  const { MIN_BURST, MAX_LEAKS, bladderPressure } = await import('../src/physics.js')
+  const { staminaOf, speedOf, MAX_SHIFTS } = await import('../src/duel.js')
+  // MIN_BURST = 10 burst lock commits 10 drops from a single-tick tap
+  const tap = new Duel(0)
+  tap.press(0, fire)
+  tap.step()
+  tap.press(0, 0)
+  for (let i = 0; i < 40; i++) tap.step()
+  assert.equal(tap.sides[0].fired, MIN_BURST)
+  assert.equal(tap.sides[0].bursts, 1)
+  // Bladder pressure matches main game and slows down near empty
+  assert.equal(staminaOf(DROPS), bladderPressure(0, DROPS))
+  assert.equal(staminaOf(Math.floor(DROPS * 0.1)), bladderPressure(DROPS - Math.floor(DROPS * 0.1), DROPS))
+  assert.ok(speedOf(44, 50) < speedOf(44, DROPS) * 0.75)
+  // Terminal sputter increases cooldown when tank is low
+  const low = new Duel(0)
+  low.sides[0].left = Math.floor(DROPS * 0.05)
+  low.press(0, fire)
+  low.step()
+  assert.ok(low.sides[0].cooldown >= 4, 'cooldown ' + low.sides[0].cooldown)
+  // Anti-probe wind shift fires symmetrically on bursts 3 and 6 only (capped at MAX_SHIFTS = 2)
+  const probe = new Duel(0)
+  for (let b = 0; b < 7; b++) {
+    probe.press(0, fire), probe.press(1, fire)
+    probe.step()
+    probe.press(0, 0), probe.press(1, 0)
+    for (let i = 0; i < 25; i++) probe.step()
+    if (b === 1) assert.equal(probe.sides[0].shifts, 0)
+    if (b === 2) assert.equal(probe.sides[0].shifts, 1)
+  }
+  assert.equal(probe.sides[0].shifts, MAX_SHIFTS)
+  assert.equal(probe.sides[1].shifts, MAX_SHIFTS)
+  assert.equal(probe.sides[0].probed, true)
+  assert.equal(probe.sides[0].windShift, probe.sides[1].windShift)
+  // Air drag via integrate slows horizontal speed over flight
+  const air = new Duel(0)
+  air.press(0, fire)
+  air.step()
+  const vx0 = air.drops[0][0].vx
+  for (let i = 0; i < 30; i++) air.step()
+  assert.ok(air.drops[0][0].vx < vx0, 'horizontal drag slowed drop')
+  // Rim leaks stay capped at MAX_LEAKS
+  const rim = new Duel(0)
+  let leaks = 0
+  for (let n = 0; n < 400; n++) {
+    if (rim.rimLeak({ n, burst: 1, vy: -4, vx: 1 }, rim.sides[0], -0.45)) {
+      leaks++
+      rim.sides[0].leaks++
+    }
+  }
+  assert.ok(leaks > 0 && leaks <= MAX_LEAKS, 'leaks ' + leaks)
+  // Aiming high/backwards triggers self-hit, flail reaction, and wet stain
+  const self = new Duel(0)
+  self.sides[0].angle = 115
+  self.sides[0].power = 18
+  self.press(0, fire)
+  for (let i = 0; i < 240; i++) self.step()
+  assert.ok(self.sides[0].selfHits > 0, 'selfHits ' + self.sides[0].selfHits)
+  assert.ok(self.sides[0].reaction > 0)
+  assert.ok(self.sides[0].stains.length > 0)
+  // halt() stops an active burst lock immediately
+  const h = new Duel(0)
+  h.press(0, fire)
+  h.step()
+  h.press(0, 0)
+  h.halt()
+  for (let i = 0; i < 30; i++) h.step()
+  assert.equal(h.sides[0].fired, 1)
+})

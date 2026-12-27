@@ -235,6 +235,7 @@ function bubble(b, m, text, ax, ay, under, ceiling, taken, { size, fill, ink, al
     c.stroke()
   }
   c.fillStyle = '#1c2a32'
+  c.textAlign = 'left'
   c.textBaseline = 'middle'
   rows.forEach((row, i) => c.fillText(row, x + 6, y + 4.5 + size / 2 + i * (size + 2)))
   c.restore()

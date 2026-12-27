@@ -292,7 +292,8 @@ test('campaign and endless stage challenge codes round-trip, reproduce stage typ
     assert.equal(spec.level.fixed, true, kind + ' fixed')
     assert.equal(spec.level.scale, bowlScale(1, spec.level), kind + ' scale')
     assert.ok(spec.level.timeLimit > 0, kind + ' timeLimit')
-    assert.equal(spec.level.goals.length, 1, kind + ' single goal')
+    assert.deepEqual(spec.level.goals, l.goals, kind + ' full goals')
+    assert.equal(spec.level.minBurst, 10, kind + ' minBurst')
     if (kind === 'club') assert.ok(spec.level.club, 'club kept')
     if (kind === 'office') assert.ok(spec.level.gossip, 'gossip kept')
     if (kind === 'boss') assert.ok(spec.level.boss && spec.level.urinal, 'boss kept')
@@ -303,6 +304,31 @@ test('campaign and endless stage challenge codes round-trip, reproduce stage typ
     assert.equal(g.code, code)
     assert.equal(g.level.room, l.room)
   }
+  const { inMensRoom } = await import('../src/rig.js')
+  const { haunts } = await import('../src/haunt.js')
+  const { encode, DEFAULT } = await import('../src/custom.js')
+  // v3 trials enforce main-game MIN_BURST = 10, anti-probe shifts, men's-room build, horror haunts, and club/office traits
+  assert.equal(inMensRoom(trialOf('t-boss').level), true)
+  assert.equal(inMensRoom(trialOf('t-boss', 2).level), false)
+  assert.equal(haunts(trialOf(stageCode({ orderVersion: CLUB_ORDER, index: found.horror.i, seed: 145 })).level), true)
+  const customClub = trialOf(encode({ ...DEFAULT, room: 79, obstacle: 0, twist: 0 })).level
+  assert.ok(customClub.club && customClub.drunk > 0 && customClub.fixture === 'hoodurinal')
+  const customOffice = trialOf(encode({ ...DEFAULT, room: 69, obstacle: 0, twist: 0 })).level
+  assert.ok(customOffice.gossip)
+  const probe = (trialVersion) => {
+    const g = new Game(0, false, null, { trial: 't-bell', trialVersion, lang: 'en' })
+    for (let b = 0; b < 6; b++) {
+      g.tap(true); g.step(); g.tap(false)
+      for (let k = 0; k < 25; k++) g.step()
+    }
+    return { minBurst: g.level.minBurst, shifts: g.shifts }
+  }
+  assert.deepEqual(probe(2), { minBurst: 4, shifts: 0 })
+  assert.deepEqual(probe(TRIAL.version), { minBurst: 10, shifts: 2 })
+  assert.equal(new Game(0, false, null, { silent: true, silentVersion: 2 }).level.minBurst, 4)
+  assert.equal(new Game(0, false, null, { silent: true }).level.minBurst, 10)
+  // Legacy v2 3 AM dare stays replayable
+  assert.ok((await fetchDare({ sealed: await sealDare({ mode: '3am', v: 2, log: '0a45,29;10t1' }) })).dare)
 
   // Full ghost dare round-trip on an s-... stage (worker SQL DB + sealed offline link + aspect independence)
   const sampleCode = stageCode({ orderVersion: CLUB_ORDER, index: found.arcade.i, seed: 145 })

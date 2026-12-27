@@ -15,6 +15,8 @@ export const ORIGIN = { x: 2.56, y: 0.78 }
 export const WIDTH = 12
 export const RIM = 0.81
 export const HALF = 0.43
+export const MIN_BURST = 10
+export const MAX_LEAKS = 16 // rim splash-back can add at most 8% of the tank
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi))
 
 // Reality Check stages (level.reality) are life size in the same world units: the stickman's 2 units
@@ -34,7 +36,7 @@ export function dimsOf(level) {
     const f = levelFixture(level)
     return f ? fixtureDims(f) : ARCADE_DIMS
   }
-  if (level.urinal) return urinalDims(level.urinal, level.drain, level.fixed)
+  if (level.urinal) return urinalDims(level.urinal, level.drain, !!level.fixed && level.trialVersion < 3)
   const opening = level.opening || 0.36,
     drain = level.drain || opening
   const key = opening + '|' + drain
@@ -302,7 +304,7 @@ export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale =
     drag = dragOverride ?? REAL_DRAG
     thermal = 0
     down = REAL_G
-  } else if (windOrLevel.float) return floatPull(windOrLevel, d)
+  } else if (windOrLevel.float) return floatPull(windOrLevel, d, time)
   else {
     const w = weatherOf(windOrLevel)
     wind = windAt(windOrLevel, time, windScale)

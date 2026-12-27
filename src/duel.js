@@ -1,26 +1,40 @@
-// Crossing Streams: two people on either side of one bowl, on one keyboard. A small engine of its own:
-// the campaign's knows one stream only. The bowl stands at x = 0 and the two sides mirror each other
-// exactly, so the same keys give the same score on either side (tests/duel.test.js swaps them).
-// Nothing here is random, and nothing depends on which side is looked at first.
-import { clamp, STEP } from './physics.js'
+// Crossing Streams: two people on either side of one bowl, on one keyboard. Built on the main game's
+// physics constants, bladder curve, weather, midpoint integrator, burst lock, anti-probe shifts, rim
+// splash-back and self-hits. The bowl stands at x = 0 and both sides mirror each other exactly, so the
+// same keys give the same score on either side (tests/duel.test.js swaps them). Nothing here is random,
+// and nothing depends on which side is looked at first.
+import { G, HALF, LID_Y, MAX_LEAKS, MIN_BURST, ORIGIN, RIM, STEP, WEATHER, bladderPressure, clamp, integrate, weatherOf } from './physics.js'
+import { hashUnit } from './hazards.js'
 
-export const DUEL = { version: 1 }
+export const DUEL = { version: 2 }
 export const KEYS = { up: 1, down: 2, more: 4, less: 8, fire: 16 }
-// Where the water leaves him, the bowl, and how close two drops have to come to hit each other.
-export const FIELD = { x: 4.1, y: 0.86, rim: 0.8, half: 0.5, lip: 0.12, body: 3.92, tall: 1.75, end: 6.2 }
+// Where the water leaves him, the bowl, the shut lid and how close two drops come to clash.
+export const FIELD = {
+  x: 4.1,
+  y: ORIGIN.y,
+  rim: RIM,
+  half: HALF,
+  lip: 0.135,
+  lidY: LID_Y,
+  lidHalf: 0.57,
+  body: 3.92,
+  tall: 1.75,
+  end: 6.2,
+}
 export const REACH = 0.15
 export const ROUND_TIME = 25
-export const DROPS = 720 // in a full tank: 12 s of holding
+export const DROPS = 720 // in a full tank: 12 s of holding (60 parcels/s at 120 Hz)
+export const MAX_SHIFTS = 2
 export const ROUNDS = [
-  { id: 'open', g: 9.81 },
-  { id: 'lid', g: 9.81, lid: { every: 5, open: 3.3, warn: 0.7 } },
-  { id: 'low', g: 4.9, power: 28 },
+  { id: 'open', weather: 'calm', g: G, power: 44 },
+  { id: 'lid', weather: 'calm', g: G, power: 44, lid: { every: 5, open: 3.3, warn: 0.7 } },
+  { id: 'low', weather: 'lowgrav', g: G * WEATHER.lowgrav.gravity, power: 21 },
 ]
 const BOUNCE = 0.35
 const AIM_RATE = 42, // degrees and percent a second
   POWER_RATE = 48
-export const AIM = { min: 15, max: 85, start: 55 }
-export const POWER = { min: 0, max: 100, start: 68 }
+export const AIM = { min: -30, max: 145, start: 52 }
+export const POWER = { min: 10, max: 100, start: 44 }
 
 // The lid at a time: shut or not, and how close it is to closing (0..1).
 export function lidAt(rule, time) {
@@ -29,13 +43,53 @@ export function lidAt(rule, time) {
   const at = time % every
   return { shut: at >= open, warn: at >= open ? 0 : clamp((at - (open - warn)) / warn, 0, 1) }
 }
-export const speedOf = (power, left) => (3.4 + 0.048 * power) * (0.86 + (0.14 * left) / DROPS)
-// He is never quite steady, and both sway alike.
-export const swayOf = (time) => 1.7 * Math.sin(time * 2.3) + 0.8 * Math.sin(time * 3.7)
+// Human bladder curve matching the main game (physics.js bladderPressure).
+export const staminaOf = (left) => bladderPressure(DROPS - left, DROPS)
+// Main-game launch speed formula using bladder pressure, weather scale and per-drop spread.
+export function speedOf(power, left, weather = 'calm', spread = 0) {
+  const stamina = staminaOf(left)
+  const pFactor = stamina >= 20 ? 0.61 + 0.0039 * stamina : 0.34 + 0.0174 * stamina
+  const w = weatherOf({ weather })
+  return (3.34 + power * 0.079) * (pFactor + 0.006 * spread * (w.spread || 1)) * w.speedScale
+}
+// Main-game weather sway (zero in calm/lowgrav; identical for both players).
+export function swayOf(time, weather = 'calm') {
+  const w = weatherOf({ weather })
+  return w.swayAmp
+    ? Math.sin(time * w.swayFreq) * w.swayAmp + Math.cos(time * w.swayFreq * 0.63) * w.swayAmp * 0.35
+    : 0
+}
+// Tapered concave porcelain toilet silhouette matching the sculpted bowl in duelart.js.
+const BOWL_PROFILE = [
+  [0, 0.36],
+  [0.07, 0.36],
+  [0.14, 0.255],
+  [0.29, 0.265],
+  [0.42, 0.335],
+  [0.54, 0.465],
+  [0.67, 0.545],
+  [FIELD.rim, FIELD.half + FIELD.lip],
+]
+export function bowlHalfAt(y) {
+  const cy = clamp(y, 0, FIELD.rim)
+  for (let i = 1; i < BOWL_PROFILE.length; i++) {
+    const [y0, w0] = BOWL_PROFILE[i - 1],
+      [y1, w1] = BOWL_PROFILE[i]
+    if (cy <= y1) return w0 + ((w1 - w0) * (cy - y0)) / (y1 - y0)
+  }
+  return FIELD.half + FIELD.lip
+}
+const zoneAt = (y) => (y > 1.28 ? 'head' : y > 0.72 ? 'body' : 'leg')
+function stain(side, zone) {
+  if (side.stains.filter((z) => z === zone).length < 4) side.stains.push(zone)
+}
 
 // A round starts from an aim that is about right, until the pressure drops.
 const player = (sign, power = POWER.start) => ({
-  sign, keys: 0, angle: AIM.start, power, left: DROPS, fired: 0, scored: 0, clashed: 0, hits: 0, firing: false, wetUntil: -1,
+  sign, keys: 0, angle: AIM.start, power, left: DROPS, fired: 0, scored: 0, clashed: 0, hits: 0,
+  firing: false, releasing: false, burstLock: 0, burst: 0, bursts: 0, cooldown: 0,
+  shifts: 0, probed: false, windShift: 0, leaks: 0, selfHits: 0,
+  wetUntil: -1, reaction: 0, zone: '', stains: [],
 })
 
 export class Duel {
@@ -55,12 +109,21 @@ export class Duel {
   press(side, keys) {
     this.sides[side].keys = keys
   }
+  // Cancel any active burst lock (pause, window blur, round end), matching Game.halt().
+  halt() {
+    for (const s of this.sides) {
+      s.firing = false
+      s.releasing = false
+      s.burstLock = 0
+    }
+  }
   step() {
     if (this.over) return
     this.events.length = 0
     this.steps++
+    for (const s of this.sides) s.reaction = Math.max(0, s.reaction - STEP)
     for (const [i, s] of this.sides.entries()) this.drive(s, this.drops[i])
-    for (const list of this.drops) for (const d of list) this.move(d)
+    for (let i = 0; i < 2; i++) for (const d of this.drops[i]) this.move(d, this.sides[i])
     this.collide()
     const { shut } = lidAt(this.rule, this.time)
     for (let i = 0; i < 2; i++) this.drops[i] = this.drops[i].filter((d) => !this.land(d, this.sides[i], this.sides[1 - i], shut))
@@ -71,20 +134,56 @@ export class Duel {
     const on = (key) => (s.keys & key ? 1 : 0)
     s.angle = clamp(s.angle + (on(KEYS.up) - on(KEYS.down)) * AIM_RATE * STEP, AIM.min, AIM.max)
     s.power = clamp(s.power + (on(KEYS.more) - on(KEYS.less)) * POWER_RATE * STEP, POWER.min, POWER.max)
-    s.firing = !!on(KEYS.fire) && s.left > 0
-    // One drop every second step.
-    if (!s.firing || this.steps % 2) return
-    const angle = ((s.angle + swayOf(this.time)) * Math.PI) / 180
-    const v = speedOf(s.power, s.left)
+    const want = !!on(KEYS.fire) && s.left > 0
+    const was = s.firing
+    if (want) {
+      if (!was) {
+        s.bursts++
+        s.burstLock = MIN_BURST
+        // Symmetric anti-probe shifts on bursts 3 and 6 (main-game MAX_SHIFTS = 2).
+        if (s.shifts < MAX_SHIFTS && (s.bursts === 3 || s.bursts === 6)) {
+          s.shifts++
+          s.probed = true
+          s.windShift = s.shifts === 1 ? -1.4 : 1.4
+        }
+      }
+      s.firing = true
+      s.releasing = false
+    } else if (was && s.burstLock > 0) {
+      s.releasing = true
+    } else {
+      s.firing = false
+      s.releasing = false
+    }
+    if (s.cooldown > 0) s.cooldown--
+    if (!s.firing || s.left <= 0 || s.cooldown > 0) return
+    const spent = DROPS - s.left
+    const spread = Math.sin(spent * 0.246) * 0.65 + Math.cos(spent * 0.48) * 0.35
+    const w = weatherOf({ weather: this.rule.weather })
+    const pressure = staminaOf(s.left)
+    const angle = ((s.angle + swayOf(this.time, this.rule.weather) + spread * (w.spread || 1) * 0.53) * Math.PI) / 180
+    const v = speedOf(s.power, s.left, this.rule.weather, spread)
     s.left--
-    drops.push({ n: s.fired++, x: s.sign * FIELD.x, y: FIELD.y, vx: -s.sign * Math.cos(angle) * v, vy: Math.sin(angle) * v, from: FIELD.y, was: s.sign * FIELD.x, clashed: false })
+    if (s.burstLock > 0) s.burstLock--
+    const fill = s.left / DROPS
+    s.cooldown = fill >= 0.22 ? 2 : fill >= 0.09 ? 3 : 4 + (spent % 3 === 0 ? 3 : 0)
+    if (s.left <= 0 || (s.releasing && s.burstLock <= 0)) {
+      s.firing = false
+      s.releasing = false
+      s.burstLock = 0
+    }
+    drops.push({
+      n: s.fired++, burst: s.bursts,
+      x: s.sign * FIELD.x, y: FIELD.y, ox: s.sign * FIELD.x, oy: FIELD.y,
+      vx: -s.sign * Math.cos(angle) * v, vy: Math.sin(angle) * v,
+      ax: 0, ay: -this.rule.g, age: 0, pressure,
+      from: FIELD.y, was: s.sign * FIELD.x, clashed: false,
+    })
   }
-  move(d) {
+  move(d, side) {
     d.was = d.x
     d.from = d.y
-    d.vy -= this.rule.g * STEP
-    d.x += d.vx * STEP
-    d.y += d.vy * STEP
+    integrate(d, { weather: this.rule.weather, wind: -side.sign * (side.windShift || 0) }, STEP)
   }
   // Each drop hits at most one of the other side's, the nearest pairs first. A grid keeps this from
   // comparing every drop with every other.
@@ -138,27 +237,69 @@ export class Duel {
       this.events.push({ type: 'clash', x: (d.x + e.x) / 2, y: (d.y + e.y) / 2 })
     }
   }
+  // Symmetric rim splash-back matching game.js rimLeak(), deterministic per drop.
+  rimLeak(d, own, x) {
+    if (own.leaks >= MAX_LEAKS || d.vy >= 0) return false
+    const rel = -own.sign * x
+    const onFront = rel >= -0.55 && rel <= -FIELD.half
+    const onBack = rel >= FIELD.half && rel <= 0.55
+    if (!onFront && !onBack) return false
+    const inner = onFront
+      ? clamp((rel + 0.565) / 0.2, 0, 1)
+      : clamp((0.55 - rel) / 0.17, 0, 1)
+    const steep = clamp(-d.vy / Math.max(1, Math.hypot(d.vx, d.vy)), 0, 1)
+    const chance = 0.03 + 0.08 * inner + 0.04 * steep
+    return hashUnit(d.n, (d.burst || 0) * 17 + 77) < chance
+  }
   // True once the drop is spent.
   land(d, own, other, shut) {
-    const { rim, half, lip, body, tall, end } = FIELD
+    const { rim, half, lip, lidY, lidHalf, body, tall, end } = FIELD
+    if (shut && d.from > lidY && d.y <= lidY) {
+      const x = d.was + ((d.x - d.was) * (d.from - lidY)) / (d.from - d.y)
+      if (Math.abs(x) < lidHalf) return this.miss('lid', { ...d, x, y: lidY }, own)
+    }
     if (d.from > rim && d.y <= rim) {
       const x = d.was + ((d.x - d.was) * (d.from - rim)) / (d.from - d.y)
       if (Math.abs(x) < half + lip) {
-        const good = !shut && Math.abs(x) < half
-        if (good) own.scored++
-        this.events.push({ type: good ? 'in' : shut ? 'lid' : 'rim', x, y: rim, side: own.sign })
+        if (!shut && Math.abs(x) < half) {
+          own.scored++
+          this.events.push({ type: 'in', x, y: rim, side: own.sign })
+          return true
+        }
+        if (!shut && this.rimLeak(d, own, x)) {
+          own.scored++
+          own.leaks++
+          this.events.push({ type: 'in', leaked: true, x, y: rim, side: own.sign })
+          return true
+        }
+        this.events.push({ type: shut ? 'lid' : 'rim', x, y: rim, side: own.sign })
         return true
       }
     }
-    if (d.y < rim && Math.abs(d.x) < half + lip * 0.5) return this.miss('rim', d, own)
-    // Straight into the other one's shirt. It counts for nothing but the picture.
+    if (d.y < rim && d.y >= 0 && Math.abs(d.x) < bowlHalfAt(d.y)) return this.miss('rim', d, own)
+    // Straight into the other one's shirt.
     if (d.x * own.sign < -body && d.y < tall) {
+      const zone = zoneAt(d.y)
       own.hits++
       other.wetUntil = this.time + 0.6
-      return this.miss('wet', d, own)
+      other.reaction = Math.max(other.reaction, 1.45)
+      other.zone = zone
+      stain(other, zone)
+      this.events.push({ type: 'wet', zone, x: d.x, y: Math.max(0, d.y), side: own.sign })
+      return true
+    }
+    // Straight back onto himself (aimed high or backward).
+    if (d.age > 0.14 && d.x * own.sign > body && d.y < tall) {
+      const zone = zoneAt(d.y)
+      own.selfHits++
+      own.reaction = Math.max(own.reaction, 1.45)
+      own.zone = zone
+      stain(own, zone)
+      this.events.push({ type: 'self', zone, x: d.x, y: Math.max(0, d.y), side: own.sign })
+      return true
     }
     if (d.y <= 0) return this.miss('floor', d, own)
-    return Math.abs(d.x) > end && this.miss('out', d, own)
+    return (Math.abs(d.x) > end || d.age > 4.5) && this.miss('out', d, own)
   }
   miss(type, d, own) {
     this.events.push({ type, x: d.x, y: Math.max(0, d.y), side: own.sign })

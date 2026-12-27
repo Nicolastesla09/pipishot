@@ -515,7 +515,11 @@ h1 {
 }
 /* In a dialog card the list only fades: the card scrolls to it, which needs its full size at once. */
 dialog .lang-list {
+  display: none;
   scale: 1;
+}
+dialog .open .lang-list {
+  display: block;
 }
 [data-align='end'] .lang-list {
   left: auto;
@@ -4601,10 +4605,14 @@ body.silent #wcSign {
   outline-offset: -4px;
 }
 dialog p.silent-how {
-  margin: 12px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-  text-align: left;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: center;
+  color: #cde2e7;
 }
 .result.silent-card .result-tiles {
   grid-template-columns: repeat(3, minmax(0, 1fr));

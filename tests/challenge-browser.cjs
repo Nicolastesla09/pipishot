@@ -91,7 +91,7 @@ async function duel(browser) {
   await shot(a, 'a-card')
   const invite = await copyLink(a)
   await shot(a, 'a-dare')
-  assert.match(invite, /woke the whole house at 03:17 with \d+% in the bowl/)
+  assert.match(invite, /03:17: \d+% · woke the house/)
   assert.match(pathOf(invite), /^\?c=[a-z2-7]{12}$/)
   // Asking again gives the same link, not another row.
   await press(a, 'replay-close')
@@ -106,7 +106,7 @@ async function duel(browser) {
   const theirs = (await table(b)).map(([cell]) => cell)
   assert.equal(theirs[0], 'House awake')
   assert.equal(theirs[1], '100')
-  assert.match(await b.locator('.rules').innerText(), /lower peak noise wins/)
+  assert.match(await b.locator('.rules').innerText(), /lower noise/)
   assert.match(await b.locator('#clock').innerText(), /30s/, 'nothing runs while he reads')
   await press(b, 'dare-accept')
   assert.equal(await b.locator('#rival').isVisible(), true)
@@ -129,7 +129,7 @@ async function duel(browser) {
   // B dares A back; A finds B's very numbers.
   const back = await copyLink(b, 'challenge')
   assert.notEqual(pathOf(back), pathOf(invite))
-  assert.match(back, /still asleep\. Peak noise \d+/)
+  assert.match(back, /03:17 cleared\. Peak noise \d+/)
   await a.goto(url + pathOf(back))
   await a.locator('dialog[open] [data-action=dare-accept]').waitFor()
   assert.deepEqual((await table(a)).map(([cell]) => cell), rows.map((r) => r[0]))

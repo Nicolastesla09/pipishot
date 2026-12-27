@@ -61,7 +61,7 @@ export function trialPause(game, lang, soundOn, hapticsOn, match, edit) {
     button('leave-silent', icon('flag') + '<span class="lbl">' + tt(lang, 'leave') + '</span>', 'tile') +
     '</div></div><div class="menu-col">' + settings(lang, soundOn, hapticsOn) +
     (match?.note ? '<p class="silent-how"><b>' + match.note + '</b></p>' : '') +
-    '<p class="silent-how">' + trialGoal(game, lang) + (dayOf(game.code) && !match ? ' ' + tt(lang, 'how') : '') + '</p>' + (game.bar ? drinkList(lang) : '') + '</div>'
+    '<p class="silent-how">' + trialGoal(game, lang) + '</p>' + (game.bar ? drinkList(lang) : '') + '</div>'
 }
 // Every drink with what it gives, what it takes and for how long.
 const drinkList = (lang) => '<dl class="drink-list">' + DRINK_IDS.map((id) =>

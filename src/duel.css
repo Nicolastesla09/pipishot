@@ -72,12 +72,25 @@ body.dueling main {
   font-weight: 800;
   line-height: 1.25;
 }
+.duel-stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
 .duel-side strong {
   color: var(--c);
   font-size: clamp(24px, 3.4vw, 42px);
   font-weight: 900;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
+}
+.duel-aim {
+  color: #cfe0e6;
+  font-size: clamp(11px, 1.3vw, 13px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .duel-mark {
   flex: none;
@@ -299,6 +312,9 @@ body.dueling main {
   }
   .duel-side b {
     font-size: 11.5px;
+  }
+  .duel-aim {
+    display: none;
   }
   .duel-mid {
     padding: 6px 7px;

@@ -524,6 +524,7 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
     if (x === undefined) by = Math.max(...under(bx).map((box) => box[3])) + 4
     else bx = x
   }
+  bx = clamp(bx, from, Math.max(from, to - bw))
   // The tail stays with the speaker, leaning towards him if the bubble had to move.
   const moved = Math.abs(bx - home) > 0.5
   const tailX = clamp(anchorX, bx + 11, bx + bw - 11)
@@ -562,6 +563,7 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
   c.stroke()
   // Text
   c.fillStyle = '#10242c'
+  c.textAlign = 'left'
   c.textBaseline = 'middle'
   rows.forEach((row, i) =>
     c.fillText(row, bx + padX, by + padY + fontSize * 0.5 + i * lineH + 0.5, bw - padX * 2))
@@ -1147,6 +1149,8 @@ export function draw(g) {
   } else c.setTransform(dpr, 0, 0, dpr, qx * dpr, qy * dpr)
   c.lineJoin = 'round'
   c.lineCap = 'round'
+  c.textAlign = 'left'
+  c.textBaseline = 'alphabetic'
   // No sinking light in the men's room: its sheet would dim the urinals too.
   // It holds still while an act plays: the act has its own light.
   const held = level.urinal || (g.cast && hauntAt(level, g.time, g.motion, g.cast))

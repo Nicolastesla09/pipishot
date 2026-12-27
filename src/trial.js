@@ -6,21 +6,24 @@ import { isOldPlace, placesFor } from './places.js'
 import { CLUB_ORDER, levelAt } from './levels.js'
 import { defaultToilet, toiletPool } from './toilets.js'
 import { isDayKey } from './reality.js'
-import { bowlScale, bumperTop, ORIGIN, originOf, REAL_M, standY, WIDTH } from './physics.js'
+import { bowlScale, bumperTop, MIN_BURST, ORIGIN, originOf, REAL_M, standY, WIDTH } from './physics.js'
 import { levelFixture } from './fixtures.js'
 import { CLIMATES, recipe } from './custom.js'
 import { BOSS_LAYOUTS, URINALS, urinalLevel } from './urinal.js'
+import { clubOf, isClubPlace } from './club.js'
+import { gossipOf, isOfficePlace } from './office.js'
 
-export const TRIAL = { version: 2 }
+export const TRIAL = { version: 3 }
 const DAY = 86400_000
 
 // A short room seen whole on any screen, at one scale both ways. The bowl keeps its true width; version 1
-// drew and collided it 1.3 times wider, and old dares must keep that surface for both players.
-export const ROOM = { widen: 1, timeLimit: 30, guide: 1.7, minBurst: 4 }
+// drew and collided it 1.3 times wider, and versions 1–2 used minBurst 4 with no anti-probe shifts.
+export const ROOM = { widen: 1, timeLimit: 30, guide: 1.7, minBurst: MIN_BURST }
 export const widenOf = (version = TRIAL.version) => (version === 1 ? 1.3 : ROOM.widen)
+export const minBurstOf = (version = TRIAL.version) => (version < 3 ? 4 : ROOM.minBurst)
 export const roomOf = (x, more, version = TRIAL.version) => ({
   fixed: true, weather: 'calm', x, widen: widenOf(version), scale: widenOf(version), goals: [55], guide: ROOM.guide,
-  minBurst: ROOM.minBurst, timeLimit: ROOM.timeLimit, aim: [50, 30], view: [1.1, x + 1.5, 3.3], ...more, trialVersion: version,
+  minBurst: minBurstOf(version), timeLimit: ROOM.timeLimit, aim: [50, 30], view: [1.1, x + 1.5, 3.3], ...more, trialVersion: version,
 })
 
 // ---- The daily puzzle ------------------------------------------------------------------------------
@@ -117,7 +120,7 @@ function bossSpec(k, version) {
   const planned = { room: [20, 25, 26][k % 3], goals: [50], timeLimit: 25, guide: 1.7,
     boss: { variant: k % 3, level: Math.min(5, k + 1), look: (k * 5) % 14, who: k % 4, ask: 'bossFinal' } }
   return { rule: 'boss', toilet: 'classic', bottles: ['classic'], supports: 1, seed: 4001 + k,
-    level: { ...urinalLevel(planned, k, urinal, layout, 77, REAL_M, ORIGIN.x), fixed: true, minBurst: ROOM.minBurst, aim: [40, 45], trialVersion: version } }
+    level: { ...urinalLevel(planned, k, urinal, layout, 77, REAL_M, ORIGIN.x), fixed: true, minBurst: minBurstOf(version), aim: [40, 45], trialVersion: version } }
 }
 export const SPECIALS = ['boss', ...Object.keys(BUILD)]
 
@@ -156,7 +159,18 @@ function customSpec(code, version) {
   const { view = 3.3, ...parts } = made.parts
   // An old place brings its own seat.
   const toilet = isOldPlace(parts.room) ? toiletPool(parts.room)[0] : 'classic'
-  return { seed: made.seed, toilet, bottles: ['classic'], supports: 1, level: roomOf(made.x, { ...parts, view: [1.1, made.x + 1.5, view] }, version) }
+  const more = {}
+  if (version >= 3) {
+    if (isClubPlace(parts.room)) {
+      more.club = clubOf(made.seed, parts.room)
+      more.drunk = parts.drunk || 0.85
+      if (!parts.lid && !parts.move && !parts.bank)
+        more.fixture = ['hoodurinal', 'eggurinal', 'tallurinal'][parts.room - 79]
+    } else if (isOfficePlace(parts.room)) {
+      more.gossip = gossipOf(made.seed)
+    }
+  }
+  return { seed: made.seed, toilet, bottles: ['classic'], supports: 1, level: roomOf(made.x, { ...parts, ...more, view: [1.1, made.x + 1.5, view] }, version) }
 }
 
 // ---- A campaign or endless stage shared as a dare --------------------------------------------------
@@ -203,7 +217,13 @@ function stageSpec(code, version) {
   if (planned.boss && planned.urinal) {
     return {
       rule: 'boss', toilet, bottles: ['classic'], supports: 1, seed: luck,
-      level: { ...planned, fixed: true, scale: 1, goals: [planned.goals[0]], minBurst: ROOM.minBurst, aim: [40, 45], trialVersion: version },
+      level: {
+        ...planned, fixed: true, scale: 1,
+        goals: version < 3 ? [planned.goals[0]] : [...planned.goals],
+        minBurst: minBurstOf(version),
+        aim: version < 3 ? [40, 45] : (planned.aim || [40, 45]),
+        trialVersion: version,
+      },
     }
   }
   const fixture = planned.reality ? null : levelFixture(planned)
@@ -222,8 +242,12 @@ function stageSpec(code, version) {
   if (planned.rope) peak = Math.max(peak, standY(planned) + 2.15)
   const level = {
     ...planned, fixed: true, widen: planned.reality ? 1 : widenOf(version),
-    goals: [planned.goals[0]], timeLimit: planned.timeLimit || ROOM.timeLimit,
-    minBurst: ROOM.minBurst, aim: [48, 68], view: [left, right, peak], trialVersion: version,
+    goals: version < 3 ? [planned.goals[0]] : [...planned.goals],
+    guide: version < 3 ? planned.guide : (planned.guide ?? ROOM.guide),
+    timeLimit: planned.timeLimit || ROOM.timeLimit,
+    minBurst: minBurstOf(version),
+    aim: version < 3 ? [48, 68] : (planned.aim || [48, 68]),
+    view: [left, right, peak], trialVersion: version,
   }
   level.scale = bowlScale(1, level)
   return { rule: '', toilet, bottles: ['classic'], supports: 1, seed: luck, level }
@@ -231,8 +255,8 @@ function stageSpec(code, version) {
 
 // ---- Codes -----------------------------------------------------------------------------------------
 // Everything a turn needs, or null for a code that names nothing. `version` is the rules an old dare was
-// played by (1: the wide bowl); a new turn always takes the current ones.
-export const isTrialVersion = (v) => v === 1 || v === TRIAL.version
+// played by (1: the wide bowl; 2: minBurst 4, no anti-probe); a new turn always takes the current ones.
+export const isTrialVersion = (v) => v === 1 || v === 2 || v === TRIAL.version
 export function trialOf(code, version = TRIAL.version) {
   if (!isTrialVersion(version)) version = TRIAL.version
   const day = dayOf(code),

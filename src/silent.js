@@ -1,8 +1,10 @@
+import { MIN_BURST } from './physics.js'
+
 // 3 AM Silent Mode: the room, the bowl zones, the noise model and the outcome rules. Everything here
 // is pure and works in simulation ticks, so a replay of the same inputs gives the same night.
 // Bump `version` whenever a number here changes what an input script does.
 export const SILENT = {
-  version: 2,
+  version: 3,
   seed: 317,
   room: 41, // Japanese House: painted by the game itself, so it works offline
   goal: 58, // percent of the tank in the bowl
@@ -12,7 +14,7 @@ export const SILENT = {
   decay: 12, // noise lost per second of quiet
   x: 5.4, // bowl centre, m: a short room
   aim: [45, 23], // held as it is, this goes straight into the water
-  minBurst: 4, // parcels a tap commits (2% of the tank)
+  get minBurst() { return MIN_BURST }, // parcels a tap commits (matches main game)
 }
 // Noise per tank unit by where it lands, and Ninja points per unit that stays in the bowl.
 export const NOISE = { porcelain: 0.35, water: 1.15, lip: 1.5, outside: 1.5, floor: 1.7, self: 1.3 }
@@ -29,7 +31,7 @@ export const BOWL = {
 }
 
 export function silentLevel(name, version = SILENT.version) {
-  // Old challenges must keep their original collision surface for both players.
+  // Old challenges must keep their original collision surface and burst lock for both players.
   const widen = version === 1 ? 1.3 : 1
   return {
     silent: true,
@@ -41,7 +43,7 @@ export function silentLevel(name, version = SILENT.version) {
     widen,
     scale: widen,
     goals: [SILENT.goal],
-    minBurst: SILENT.minBurst,
+    minBurst: version < 3 ? 4 : SILENT.minBurst,
     timeLimit: SILENT.timeLimit,
     aim: [...SILENT.aim],
   }
