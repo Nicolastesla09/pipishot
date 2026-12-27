@@ -14,7 +14,7 @@ const SHADE = 'rgba(8,14,26,0.18)'
 const ease = (k) => k * k * (3 - 2 * k)
 // Skin and sleeve of each who gossips, as dim as he is drawn; a long sleeve reaches the wrist.
 const ARMS = {
-  2: ['#96664a', '#843a1f'], 4: ['#a07a5c', '#74879f', true], 8: ['#977054', '#535b40'],
+  2: ['#6b4530', '#b8b6b0'], 4: ['#a07a5c', '#74879f', true], 8: ['#977054', '#535b40'],
   9: ['#a1806a', '#2f4422', true], 10: ['#91684f', '#5a3937'], 13: ['#896043', '#8f1d20'],
 }
 

@@ -68,7 +68,9 @@ async function scenes(browser) {
     const before = await saved(p),
       calls = p.calls.length,
       card = await p.locator('#panel .result-tiles').innerText()
-    await press(p, 'replay')
+    assert.equal(await p.locator('dialog[open] [data-action=replay]').count(), 0, 'no duplicate replay button')
+    assert.equal(await p.locator('dialog[open] [data-action=clip]').count(), 1, 'Save clip button present')
+    await p.keyboard.press('v')
     await state(p, ['playing'])
     assert.match(await caption(p), text)
     await p.waitForFunction(() => document.querySelector('.replay').dataset.state === 'playing')
@@ -234,10 +236,10 @@ async function whole(browser) {
     const got = await opened(p, part.bytes, 'video/' + part.kind, -0.3)
     assert.ok(got.duration > 1.5 && got.duration < 6, how + ' ' + got.duration)
   }
-  // The short moment is still what Watch again and Replay show.
+  // The short moment is still what Watch again and V show.
   await press(p, 'replay-close')
   const started = Date.now()
-  await press(p, 'replay')
+  await p.keyboard.press('v')
   await state(p, ['ended'])
   assert.ok((Date.now() - started) / 1000 < 9)
   assert.deepEqual({ ...(await saved(p)), lang: before.lang }, before)
@@ -284,8 +286,8 @@ async function sizes(browser) {
     await lose(p)
     const name = lang + '-' + width + 'x' + height
     await shot(p, 'card-' + name)
-    await press(p, 'replay')
-    await state(p, ['ended'])
+    await press(p, 'clip')
+    await state(p, ['ready'])
     await shot(p, 'dialog-' + name)
     const bad = await p.evaluate(() => {
       const box = document.querySelector('dialog[open]').getBoundingClientRect()

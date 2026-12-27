@@ -72,8 +72,8 @@ test('player 1, player 2 with the ghost, the verdict, and the other way round', 
   assert.match(first, /wins|a draw/i)
   await shot(p, 'result')
   assert.deepEqual(await spill(p), [])
-  // The replay is of the last turn, and comes back to the verdict.
-  await press(p, 'replay')
+  // Saving/viewing the clip is of the last turn, and comes back to the verdict.
+  await press(p, 'clip')
   await press(p, 'replay-close')
   assert.equal((await text(p)).slice(0, 20), first.slice(0, 20))
   await press(p, 'pass-swap')

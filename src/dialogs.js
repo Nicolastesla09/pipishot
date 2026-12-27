@@ -230,10 +230,9 @@ export function badgeRow(game, lang) {
   return id ? '<p class="badge-row">' + faceSVG(id) + '<span><b>' + rt(lang, 'b_' + id) + '</b><small>' + rt(lang, 'bw_' + id) + '</small></span></p>' : ''
 }
 
-// Watch the moment again, or keep it: on every result card, won or lost.
+// Keep the moment as a clip: on every result card, won or lost.
 export const clipRow = (game, lang) => game.moment
   ? '<div class="secondary clips">' +
-    button('replay', icon('play') + '<span>' + rt(lang, 'watch') + '</span>') +
     button('clip', icon('save') + '<span>' + rt(lang, 'save') + '</span>') + '</div>'
   : ''
 
@@ -252,7 +251,7 @@ export function replayDialog(lang, { state, note, file, canShare, kind }) {
       : button('clip-save', icon('save') + '<span class="lbl">' + rt(lang, 'save') + '</span>', 'big') +
         '<div class="secondary">' + small('replay-again', 'again', 'again') + '</div>'
   return (
-    '<div class="replay" data-state="' + state + '"><div class="menu-head">' + title('<span>' + rt(lang, 'title') + '</span>') + closeBtn(lang) + '</div>' +
+    '<div class="replay" data-state="' + state + '"><div class="menu-head">' + title('<span>' + rt(lang, 'save') + '</span>') + closeBtn(lang) + '</div>' +
     '<canvas id="clip" role="img" aria-label="' + rt(lang, kind) + '"></canvas>' +
     '<div class="replay-side"><p class="share-toast" role="status">' + say + '</p>' +
     '<div class="replay-actions">' + actions +
@@ -781,7 +780,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     score = game.score
   const summary = won ? t(lang, 'sum' + game.rating) : t(lang, 'runOver')
   const quote = game.endQuote ? '<p class="quote">“' + game.endQuote + '”</p>' : ''
-  const trickCount = game.scoredBankHits || (won ? game.bankHits : 0)
+  const trickCount = Math.round(game.scoredBankHits || (won ? game.bankHits : 0))
   const bankStat =
     won && score?.bankBonus > 0
       ? '<p class="bank-note">' +
@@ -789,7 +788,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
         (score.maxBounces >= 2 ? ' · ' + t(lang, 'trickCushion', { n: score.maxBounces }) : '') +
         '</p>'
       : trickCount > 0
-        ? '<p class="bank-note">' + t(lang, 'bankStat', { n: trickCount }) + '</p>'
+        ? '<p class="bank-note">' + t(lang, 'bankStat', { n: formatNumber(trickCount, lang) }) + '</p>'
         : ''
   const evoBanner =
     won && score?.evolved

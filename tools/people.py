@@ -43,14 +43,16 @@ BOSSES = [
                  'head/head-square': .55, 'chin/chin-width-incr': .7, 'chin/chin-bones-incr': .4, 'chin/chin-height-incr': .25, 'neck/neck-scale-horiz-incr': .6, 'eyes/l-eye-bag-incr': .4, 'eyes/r-eye-bag-incr': .4},
          skin='middleage_lightskinned_male_diffuse.png', skin2=('old_lightskinned_male_diffuse.png', .4), tint=(.95, .88, .75), bald=False, hair='short04', haircol=(24, 20, 19), smile=.2, stubble=.28,
          brows='eyebrow001', browcol=(28, 22, 20), eyes='brown', suit=(58, 60, 66), tie=((32, 62, 130), (44, 82, 158)), card=False),
-    dict(name='tall', top=1.64, years=46, mix=dict(asian=1), weight=-.4, muscle=0, height=.5, head=1.10,
-         detail={'head/head-square': .4, 'chin/chin-width-incr': .4, 'chin/chin-prominent-incr': .3, 'nose/nose-volume-incr': .25, 'neck/neck-scale-horiz-incr': .5,
-                 'torso/torso-scale-horiz-incr': .25, 'measure/measure-waist-circ-incr': .9, 'hip/hip-scale-horiz-decr': .35, 'eyes/l-eye-bag-incr': .5, 'eyes/r-eye-bag-incr': .5,
-                 'torso/torso-muscle-pectoral-decr': 1.0, 'eyes/l-eye-scale-decr': .25, 'eyes/r-eye-scale-decr': .25},
-         skin='middleage_lightskinned_male_diffuse.png', tint=(.94, .84, .76), bald=False, hair='afro01', haircol=(30, 21, 17), smile=.5, stubble=0,
-         face=dict(lid=-.14, doubt=0, brow=.15, jaw=0, ee=0, units={'mouth-corner-puller': 1.0, 'mouth-upward-retraction': .2, 'mouth-part-later': .4}),
-         brows='eyebrow001', browcol=(24, 18, 15), eyes='brown', bat=True, teeth=(212, 178, 98), stains=True, outfit='tee', cloth='male_casualsuit06', shoes='shoes02',
-         suit=(66, 92, 128), tee=(170, 66, 44), card=False),
+    dict(name='tall', top=1.64, years=46, mix=dict(asian=1), weight=-.75, muscle=-.05, height=.5, head=1.10,
+         detail={'head/head-square': .3, 'chin/chin-width-incr': .2, 'chin/chin-prominent-incr': .25, 'nose/nose-volume-incr': .25, 'neck/neck-scale-horiz-incr': .15,
+                 'cheek/l-cheek-volume-decr': .2, 'cheek/r-cheek-volume-decr': .2, 'hip/hip-scale-horiz-decr': .35, 'eyes/l-eye-bag-incr': .45, 'eyes/r-eye-bag-incr': .45,
+                 'torso/torso-muscle-pectoral-decr': 1.0, 'eyes/l-eye-scale-decr': .25, 'eyes/r-eye-scale-decr': .25,
+                 'mouth/mouth-scale-depth-incr': .45, 'mouth/mouth-upperlip-volume-incr': .65, 'mouth/mouth-lowerlip-volume-incr': .70,
+                 'mouth/mouth-scale-horiz-decr': .22, 'mouth/mouth-trans-forward': .12},
+         skin='middleage_lightskinned_male_diffuse.png', skin2=('middleage_darkskinned_male_diffuse.png', .58), tint=(.94, .87, .82), bald=False, hair='afro01', haircol=(30, 21, 17), smile=0, stubble=0,
+         face=dict(lid=-.02, doubt=0, brow=.06, jaw=0, ee=0, units={'mouth-protusion': .52, 'mouth-pursing': .30}),
+         brows='eyebrow001', browcol=(24, 18, 15), eyes='brown', bat=True, teeth=(212, 178, 98), stains=True, outfit='tee', cloth='male_casualsuit06', shoes=None, sole=.028,
+         crocs=((228, 232, 238), (28, 102, 206)), suit=(66, 92, 128), tee=(232, 230, 224), card=False),
     dict(name='beard', top=1.39, years=69, mix=dict(caucasian=1), weight=-.15, muscle=.1, height=-.35, head=1.13,
          detail={'stomach/stomach-pregnant-incr': .3, 'armslegs/upperlegs-height-decr': .3, 'nose/nose-volume-incr': .55, 'nose/nose-hump-incr': .4,
                  'head/head-oval': .4, 'cheek/l-cheek-bones-incr': .5, 'cheek/r-cheek-bones-incr': .5, 'eyes/l-eye-bag-incr': .6, 'eyes/r-eye-bag-incr': .6},
@@ -71,11 +73,14 @@ BOSSES = [
          face=dict(lid=-.28, brow=.55, doubt=0, jaw=0, ee=0, units={'mouth-corner-puller': .9, 'mouth-upward-retraction': .25, 'mouth-part-later': .7}), teeth=(226, 214, 184), brows='eyebrow001', browcol=(34, 24, 20), eyes='brown', outfit='chinos', cloth='male_casualsuit03', shoes=None, hands=True,
          shirt=(207, 201, 216), stripes=(122, 112, 148), fine=True, legs=(32, 30, 32), suit=(32, 30, 32), fade=.1, tucked=True, roll=(200, 196, 208),
          watch=True, slides=(38, 78, 48), sole=.03, glasses='rect'),
-    dict(name='itman', top=1.58, years=35, mix=dict(caucasian=.5, asian=.5), weight=-.55, muscle=-.5, height=.1, head=1.10,
-         detail={'head/head-oval': .5, 'eyes/l-eye-bag-incr': .9, 'eyes/r-eye-bag-incr': .9, 'nose/nose-volume-incr': .15, 'cheek/l-cheek-volume-decr': .5, 'cheek/r-cheek-volume-decr': .5},
-         skin='young_lightskinned_male_diffuse.png', tint=(.93, .92, .91), bald=False, hair='short02', haircol=(22, 19, 18), comb='shag', smile=0, shoes='shoes02', stubble=.55,
-         face=dict(lid=.22, doubt=0, brow=-.1), brows='eyebrow001', browcol=(30, 24, 22), eyes='brown', outfit='hoodie', cloth='male_casualsuit02',
-         pockets='R', arms=True, stoop=.55, rings=.5),
+    dict(name='itman', top=1.58, years=44, mix=dict(caucasian=.5, asian=.5), weight=-.45, muscle=-.35, height=.1, head=1.10,
+         detail={'head/head-oval': .45, 'eyes/l-eye-bag-incr': .15, 'eyes/r-eye-bag-incr': .15, 'nose/nose-volume-incr': .15, 'cheek/l-cheek-volume-decr': .15, 'cheek/r-cheek-volume-decr': .15},
+         skin='middleage_lightskinned_male_diffuse.png', tint=(.97, .91, .86), bald=False, hair='short02', haircol=(14, 12, 12), streak=(188, 192, 196), grey_ratio=.40,
+         comb='thin', thin_hair=True, smile=1.15, shoes='shoes02', stubble=.08,
+         face=dict(lid=-.04, doubt=0, brow=.28, units={'mouth-corner-puller': .95, 'mouth-upward-retraction': .22, 'mouth-part-later': .45}), teeth=(234, 228, 214),
+         brows='eyebrow001', browcol=(52, 48, 46), eyes='brown', outfit='tee', cloth='male_casualsuit06',
+         tee=(236, 235, 230), collar=(36, 98, 198), legs=(198, 180, 146), suit=(198, 180, 146),
+         pockets='R', arms=True, stoop=.15, rings=0, glasses='rect'),
     # the three from the server corner: untidy, not unkind
     dict(name='smell1', top=1.50, years=33, mix=dict(caucasian=1), weight=1.0, muscle=-.3, height=-.1, head=1.10,
          detail={'stomach/stomach-pregnant-incr': .7, 'head/head-round': .6, 'head/head-fat-incr': .5, 'neck/neck-double-incr': .7, 'torso/torso-scale-horiz-incr': .4},
@@ -1028,6 +1033,13 @@ def build(P, st, parent):
         drop |= hand > .2
         if outfit in ('suit', 'hoodie'): drop |= side_weights(rig, 'upperarm01', s_) > .6
     if b.get('cobra'): drop |= rig.W[:, rig.tree('head')].sum(1) + rig.W[:, rig.ix['neck03']] + rig.W[:, rig.ix['neck02']] > .35
+    if b.get('crocs'):
+        for s_, k_ in (('L', 1), ('R', -1)):
+            ank = rig.head[rig.ix[f'foot.{s_}']]
+            ft = M['body'][(M['body'][:, 2] < ank[2] * .9) & (M['body'][:, 0] * k_ > 0)]
+            if len(ft):
+                toe_y, heel_y = ft[:, 1].min(), ft[:, 1].max()
+                drop |= (M['body'][:, 2] < ank[2] * .85) & (M['body'][:, 0] * k_ > 0) & (M['body'][:, 1] < toe_y + (heel_y - toe_y) * .48)
     keep = base.body & ~drop[base.fv].all(1)
     for s_ in pocket_sides: keep &= ~(side_weights(rig, 'wrist', s_)[base.fv] > .2).any(1)
     body_v = V['body']
@@ -1039,12 +1051,13 @@ def build(P, st, parent):
     mesh('suit', tv, suit.fv, suit.uv, suit.fuv, mats['suit'], 1, parent, kept)
     for k in ('shoes', 'eyes', 'brows', 'lashes', 'teeth', 'tongue', 'hair'):
         if k not in pr or (b.get('cobra') and k != 'shoes'): continue
-        if k == 'hair' and b['name'] == 'tall': continue
+        if k == 'hair' and (b['name'] == 'tall' or b.get('thin_hair')): continue
+        if k in ('teeth', 'tongue') and b['name'] == 'tall' and face.get('jaw', 0) < .05: continue
         p = pr[k]; only = enamel(p) if k == 'teeth' else None
         mesh(k, V[k], p.fv, p.uv, p.fuv, mats[k], 1 if k in ('shoes', 'teeth', 'tongue') else 0, parent, only)
     if b['name'] == 'tall': curls(P, V['hair'], pr['hair'], rig, pose, parent)
     comb = 'part' if b['name'] == 'short' else b.get('comb')
-    if comb: combed(P, V['hair'], pr['hair'], rig, pose, parent, comb)
+    if comb: combed(P, V['hair'], pr['hair'], rig, pose, parent, comb, V['body'])
     if b.get('cobra'): cobra_on(P, st, pose, parent)
     else: catchlights(P, V['eyes'], parent)
     trim(P, V, tv, suit, jacket, trousers, pockets if outfit != 'hoodie' else {}, parent, pose)
@@ -1143,10 +1156,15 @@ def cloth_texture(P, upper, legs):
     up = uvmask(suit, upper[suit.fv[:, 0]], (w, h)); lg = uvmask(suit, legs[suit.fv[:, 0]], (w, h))
     if outfit == 'holiday':
         art = print_shirt((w, h)); out[up] = art[up]; repaint(im, out, lg, (176, 152, 112), .18)
-    if outfit == 'tee':  # a plain brick-red tee with soft shading, the jeans as they were
+    if outfit == 'tee':  # a plain tee with soft shading; jeans stay as they were unless `legs` repaints them
         lum = np.array(Image.fromarray((im @ [.299, .587, .114]).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14)), float)
         out[up] = np.clip(np.array(b['tee'], float) * np.clip(lum[up] / lum[up].mean(), .85, 1.1)[:, None], 0, 255)
-        out[lg] = im[lg] * .86
+        if 'legs' in b: repaint(im, out, lg, b['legs'], .22)
+        else: out[lg] = im[lg] * .86
+        if 'collar' in b:
+            neck_v = set(neck_loop(P, P.place(swap(suit.fit(P.rest_raw))), upper))
+            edge_f = np.array([any(int(v_) in neck_v for v_ in f) and upper[f[0]] for f in suit.fv])
+            out[uvmask(suit, edge_f, (w, h))] = np.array(b['collar'], float)
     if outfit == 'cargo':
         lum = np.array(Image.fromarray((im @ [.299, .587, .114]).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14)), float)
         out[up] = np.clip(np.array(b['tee'], float) * np.clip(lum[up] / lum[up].mean(), .85, 1.1)[:, None], 0, 255)
@@ -1262,7 +1280,7 @@ def materials(P, upper, legs):
     m['lashes'] = tex_mat('lashes', tinted_alpha(f'{pr["lashes"].dir}/eyelashes01.png', (24, 16, 14), f'{t}/lash-{b["name"]}.png'), rough=.7, alpha=True, spec=.1)
     m['teeth'] = teeth_material(b)
     m['tongue'] = mat('tongue', rgb(78, 36, 36), .6)
-    if b['hair'] and b['name'] != 'tall':
+    if b['hair'] and b['name'] != 'tall' and not b.get('thin_hair'):
         src = [f for f in os.listdir(pr['hair'].dir) if f.endswith('diffuse.png')][0]
         m['hair'] = tex_mat('hair', tinted_alpha(f'{pr["hair"].dir}/{src}', b['haircol'], f'{t}/hair-{b["name"]}.png', .9), rough=.6, alpha=True, spec=.12)
     return m
@@ -1288,7 +1306,7 @@ def glasses(P, V, pose, parent, shape='round'):
     """Wire spectacles, round or thin rounded rectangles: two rims, a bridge and the arms back to the ears, carried by the head."""
     R = pose[0][P.rig.ix['head']]
     fwd = R @ np.array([0, -1.0, 0]); side = R @ np.array([1.0, 0, 0]); up = R @ np.array([0, 0, 1.0])
-    k = P.b['head'] / 1.08; wire = (.0019 if shape == 'rect' else .0025) * k
+    k = P.b['head'] / 1.08; wire = (.0025 if P.b['name'] == 'itman' else .0019 if shape == 'rect' else .0025) * k
     metal = mat('frame', rgb(42, 40, 44), .3, .7)
     ev = V['eyes']; rest_x = P.proxies['eyes'].fit(P.rest_raw)[:, 0]
     eyes = [(1 if side_[0] else -1, (ev[sel].min(0) + ev[sel].max(0)) / 2, np.ptp(ev[sel] @ fwd) / 2) for sel, side_ in ((rest_x > 0, (True,)), (rest_x < 0, (False,)))]
@@ -1299,9 +1317,9 @@ def glasses(P, V, pose, parent, shape='round'):
     half = float(np.percentile(np.abs((body[near] - mid) @ side), 97)) if near.any() else apart * 1.2
     half = min(half, apart * 1.35)
     rims = []
-    wide = rr * .92 if shape == 'rect' else rr  # half the width of a rim
+    wide = rr * (.78 if P.b['name'] == 'itman' else .92) if shape == 'rect' else rr  # half the width of a rim
     for sg, c, r in eyes:
-        o = c + fwd * (r + .010) - up * .003; rims.append((sg, o))
+        o = c + fwd * (r + .010) - up * .003 + (side * sg * .0028 if P.b['name'] == 'itman' else 0); rims.append((sg, o))
         if shape == 'rect':  # wider than high, with soft corners
             sq = lambda v: math.copysign(abs(v) ** .5, v)
             rim = [o + side * sq(math.cos(a)) * wide + up * sq(math.sin(a)) * rr * .68 for a in np.linspace(0, 2 * math.pi, 25)[:-1]]
@@ -1326,7 +1344,7 @@ def belt(P, tv, suit, kept, jacket, armw, z, pose0, parent):
     for i in range(72):
         a = i / 72 * 2 * math.pi; d = np.array([math.sin(a), -math.cos(a), 0])
         hits = [hit(tree, np.array([c[0], c[1], zz + dz]) + d * .6, -d) for dz in (-.02, 0, .02)]
-        r = max([float(np.dot(q - c, d)) for q in hits if q is not None] or [.1]) + (.003 if slim else .005)
+        r = max([float(np.dot(q - c, d)) for q in hits if q is not None] or [.1]) + (.003 if slim else .0115)
         pts += [(c[0] + d[0] * r, c[1] + d[1] * r, zz + dz) for dz in (-half, half)]
         j = 2 * i; k = 2 * ((i + 1) % 72); faces.append([j, k, k + 1, j + 1])
     me = D.meshes.new('belt'); me.from_pydata(pts, [], faces); me.update()
@@ -1414,25 +1432,39 @@ def strands_object(name, strands, width, col, parent, rough=.42, spec=.3):
     o = D.objects.new(name, cu); bpy.context.collection.objects.link(o); o.parent = parent
     return o
 
-def combed(P, hv, proxy, rig, pose, parent, style='part'):
-    """Short strands on the head: parted, slicked back, messy, shaggy or cropped."""
+def combed(P, hv, proxy, rig, pose, parent, style='part', body_v=None):
+    """Short strands on the head: parted, slicked back, messy, shaggy, thin or cropped."""
     rnd = random.Random(11); R, T = pose; i = rig.ix['head']
     side = R[i] @ np.array([1.0, 0, 0]); back = R[i] @ np.array([0, 1.0, 0]); up = R[i] @ np.array([0, 0, 1.0])
-    tris, cum = cap_triangles(hv, proxy); tree = bvh(hv, tris)
+    tris, cum = cap_triangles(hv, proxy)
+    if style == 'thin' and body_v is not None:
+        head_v = rig.W[:, rig.tree('head')].sum(1) > .5
+        scalp_f = P.base.fv[P.base.body & head_v[P.base.fv].all(1)]
+        tree = bvh(body_v, scalp_f)
+    else:
+        tree = bvh(hv, tris)
     centre = (hv.min(0) + hv.max(0)) / 2 - up * .02
     part = np.dot(centre, side) + .034
     strands = []
-    for _ in range(5000 if style == 'crop' else 9000):
+    for _ in range(7500 if style == 'thin' else 5000 if style == 'crop' else 9000):
         p = sample(hv, tris, cum, rnd)
         off = np.dot(p, side) - part
         if style == 'part' and abs(off) < .0035: continue
         n0 = unit(p - centre); h = float(np.dot(n0, up)); f = -float(np.dot(n0, back))
         if (f > -.25 and h < .05) or h < -.55: continue  # off the cheeks and ears
+        if style == 'thin':
+            if f > .32 and h < .38: continue  # slightly receding temples/hairline
+            if (f > .16 and rnd.random() < .38) or (h > .72 and rnd.random() < .28): continue  # visibly thinning top
+            if body_v is not None:
+                p = np.array(tree.find_nearest(Vector(p))[0])
         top = max(0.0, h)
         flow = unit((1 if off > 0 else -1) * side * (1.0 if top > .55 else .2) + back * .7 - up * (.25 if top > .55 else .8))
         pts = [p]; lift = rnd.uniform(.0008, .0045) + (.007 if off < 0 else .003) * top
         step = rnd.uniform(.0045, .007); q = p
         if style == 'back': flow = unit(back + up * .1 - side * .15 * np.sign(np.dot(p - centre, side))); lift += .006 * top * max(0.0, f)
+        if style == 'thin':
+            flow = unit(back * .72 + side * (1 if off > 0 else -1) * .38 - up * (1 - top) * .68)
+            step = rnd.uniform(.0036, .0054); lift = rnd.uniform(.0012, .0038) * (.6 + .5 * top)
         if style == 'crop': flow = unit(back * -.3 - up + side * .2); step *= .35; lift *= .7
         if style in ('messy', 'shag'):
             swirl = math.sin(np.dot(p, side) * 190 + np.dot(p, back) * 140)
@@ -1465,11 +1497,17 @@ def combed(P, hv, proxy, rig, pose, parent, style='part'):
                 r0 = root + side * rnd.uniform(-.012, .012) + back * rnd.uniform(-.012, .012) - up * .005
                 h_ = rnd.uniform(.028, .05)
                 strands.append([r0 + aim_ * h_ * t + side * lean * .03 * t * t - up * .012 * t * t * t for t in (j / 7 for j in range(8))])
-    if 'streak' in P.b:  # going grey in streaks, by where each strand starts
-        grey = [math.sin(np.dot(q[0], side) * 330) + rnd.uniform(-.9, .9) > .55 for q in strands]
-        strands_object('streak', [q for q, g in zip(strands, grey) if g], .00046, rgb(*P.b['streak']), parent, .36, .35)
+    w_strand = .00058 if style == 'thin' else .00042
+    if 'streak' in P.b:  # going grey in streaks, or heavily salt-and-pepper when grey_ratio is set
+        if 'grey_ratio' in P.b:
+            ratio = P.b['grey_ratio']
+            grey = [rnd.random() < ratio + (.08 if float(np.dot(unit(q[0] - centre), up)) < .35 and -float(np.dot(unit(q[0] - centre), back)) < .25 else 0) for q in strands]
+            strands_object('streak', [q for q, g in zip(strands, grey) if g], .00048 if style == 'thin' else w_strand + .00004, rgb(*P.b['streak']), parent, .36, .35)
+        else:
+            grey = [math.sin(np.dot(q[0], side) * 330) + rnd.uniform(-.9, .9) > .55 for q in strands]
+            strands_object('streak', [q for q, g in zip(strands, grey) if g], .00046, rgb(*P.b['streak']), parent, .36, .35)
         strands = [q for q, g in zip(strands, grey) if not g]
-    strands_object('combed', strands, .00042, rgb(*P.b['haircol']), parent, .36, .35)
+    strands_object('combed', strands, w_strand, rgb(*P.b['haircol']), parent, .36, .35)
 
 def curls(P, hv, proxy, rig, pose, parent):
     """Ringlets grown out of the head, so the outline is made of curls, not a ball."""
@@ -1650,20 +1688,20 @@ def paint_body(P, o, rest, used):
             rings = np.maximum(rings, np.clip(1 - (d / r - .4), 0, 1) * (v[:, 1] < c[1]) * (v[:, 2] < c[2] - r * .6))
     put('rings', rings * b.get('rings', 0))
     scalp = np.zeros(len(used)); col = np.zeros((len(used), 4))
-    if b['name'] in ('beard', 'bald', 'smell3'):
+    if b['name'] in ('beard', 'bald', 'smell3') or b.get('thin_hair'):
         head = rig.W[used][:, rig.tree('head')].sum(1) > .7
         if b['name'] == 'bald': head = rig.W[used][:, rig.tree('head')].sum(1) + rig.W[used][:, rig.ix['neck03']] > .5
         e = eyes.mean(0); v = rest[used]
         over = np.maximum((v[:, 2] - e[2] - .05) / .02, np.minimum((v[:, 1] - e[1] - .09) / .03, (v[:, 2] - e[2] + .01) / .02))
         if b['name'] == 'bald':  # and round the sides and nape, where the picture has a crop too
             over = np.maximum(over, np.minimum((v[:, 1] - e[1] - .045) / .02, (v[:, 2] - e[2] + .14) / .03))
-        scalp = np.clip(over, 0, 1) * head * (.82 if b['name'] == 'beard' else .97)
+        scalp = np.clip(over, 0, 1) * head * (.82 if b['name'] == 'beard' else .72 if b.get('thin_hair') else .97)
         im = np.array(Image.open(f'{OUT}/tex/skin-{b["name"]}.png').convert('RGB'), float)
         brow = used[head & (np.abs(v[:, 0]) < .03) & (v[:, 2] - e[2] > .025) & (v[:, 2] - e[2] < .05) & (v[:, 1] < e[1] + .02)]
         uv = P.base.uv[np.unique(P.base.fuv[P.base.body][np.isin(P.base.fv[P.base.body], brow)])]
         px = im[((1 - uv[:, 1]) * (im.shape[0] - 1)).astype(int), (uv[:, 0] * (im.shape[1] - 1)).astype(int)]
         col[:] = (*rgb(*np.median(px, 0)), 1)
-    if b['name'] == 'tall':  # the texture's lips are grey: a warm lip and clear skin above it
+    if b['name'] == 'tall':  # adapt lip tint to tanned brown skin so lips read full and natural
         co = P.rest_raw; mouth = co[P.proxies['teeth'].refs[:, 0]].mean(0)
         y = co[used, 1] - mouth[1]; x = np.abs(co[used, 0]); front = co[used, 2] - mouth[2]
         ramp = lambda v: np.clip(v, 0, 1)
@@ -1672,9 +1710,10 @@ def paint_body(P, o, rest, used):
         uv = P.base.uv[np.unique(P.base.fuv[P.base.body][np.isin(P.base.fv[P.base.body], near)])]
         px = im[((1 - uv[:, 1]) * (im.shape[0] - 1)).astype(int), (uv[:, 0] * (im.shape[1] - 1)).astype(int)]
         skin = np.median(px, 0)
-        scalp = ramp((y - .0) / .02) * ramp((.34 - y) / .1) * ramp((.36 - x) / .1) * (front > -.05) * .85
+        lip = skin * np.array((.78, .60, .55))
+        scalp = ramp((y - .0) / .02) * ramp((.34 - y) / .1) * ramp((.36 - x) / .1) * (front > -.05) * .48
         t = (ramp((.12 - y) / .04) * ramp((.27 - x) / .06))[:, None]
-        col[:, :3] = [rgb(*c) for c in skin * (1 - t) + np.array((166, 92, 78.0)) * t]; col[:, 3] = 1
+        col[:, :3] = [rgb(*c) for c in skin * (1 - t) + lip * t]; col[:, 3] = 1
     # the inside of the mouth is a dark hole, not a red one
     co = P.rest_raw; mouth = co[P.proxies['teeth'].refs[:, 0]].mean(0); d = co[used] - mouth
     cave = (np.abs(d[:, 0]) < .34) & (np.abs(d[:, 1]) < .22) & (d[:, 2] > -.9) & (d[:, 2] < .15)
@@ -1837,6 +1876,130 @@ def slides(P, rest, used, pose, parent):
             y, prof = rows[row]; x, z = prof[at]
             ball(*move((x, y, z + .0022)), .0048, .0062, .0022, hole, parent)
 
+def crocs(P, rest, used, pose, parent):
+    """Foam clogs (no logo): chunky white sole with blue stripe, rounded holed toe dome, blue heel strap."""
+    main_col, accent_col = P.b['crocs']
+    foam = mat('clogwhite', rgb(*main_col), .48, noise_amt=.05, scale=90)
+    blue = mat('clogblue', rgb(*accent_col), .42, noise_amt=.04, scale=90)
+    hole = mat('cloghole', rgb(26, 32, 42), .85)
+    R, T = pose; rig = P.rig; thick = P.b.get('sole', SOLE)
+    for s_, k in (('L', 1), ('R', -1)):
+        i, j = rig.ix[f'foot.{s_}'], rig.ix[f'toe3-1.{s_}']
+        v = rest[used]; ankle = rig.head[i]
+        foot = v[(v[:, 2] < ankle[2] * .9) & (v[:, 0] * k > 0)]
+        z0 = foot[:, 2].min(); toe, heel = foot[:, 1].min(), foot[:, 1].max(); ball_y = rig.head[j][1]
+        flen = heel - toe
+        def move(p):
+            p = np.array(p, float); u = min(1.0, max(0.0, (ball_y + .012 - p[1]) / .03))
+            return tuple((R[i] @ p + T[i]) * (1 - u) + (R[j] @ p + T[j]) * u)
+        def across(y):
+            near = foot[(np.abs(foot[:, 1] - y) < .014) & (foot[:, 2] < z0 + .055)]
+            return (near[:, 0].min(), near[:, 0].max()) if len(near) > 2 else (ankle[0] - .03, ankle[0] + .03)
+        # 1. Chunky rounded white EVA sole + 2. bold blue midsole stripe wrapping perimeter
+        ys = np.linspace(toe - .017, heel + .016, 20)
+        sole_rings, stripe_rings = [], []
+        top, bot = z0 + .008, z0 - thick + .001
+        sb, st_ = z0 - thick * .62, z0 - thick * .10
+        for n, y in enumerate(ys):
+            lo, hi = across(min(max(y, toe + .012), heel - .012)); c = (lo + hi) / 2
+            end = min(n, len(ys) - 1 - n)
+            taper = (.56, .84, .96, 1.0)[min(end, 3)]
+            if n < 5: taper = max(taper, 1.05 * math.sin(math.pi * (n + .8) / 10))
+            w = ((hi - lo) / 2 + .014) * taper
+            sole_rings.append([move((c + dx * w, y, z)) for dx, z in (
+                (-.84, bot), (.84, bot), (.97, bot + .005), (.99, top - .005), (.92, top), (-.92, top), (-.99, top - .005), (-.97, bot + .005))])
+            ws = w * 1.03 + .0042
+            stripe_rings.append([move((c + dx * ws, y, z)) for dx, z in (
+                (-1.0, sb), (1.0, sb), (1.01, st_), (-1.01, st_))])
+        loft(sole_rings, foam, parent, sub=1)
+        loft(stripe_rings, blue, parent, sub=1)
+        # 3. Closed rounded white upper/vamp dome covering the toes back to instep
+        rows = []; vent_pts = []
+        v_ys = np.linspace(toe - .017, toe + flen * .60, 10)
+        for n, y in enumerate(v_ys):
+            u = n / (len(v_ys) - 1)
+            lo, hi = across(min(max(y, toe + .012), heel - .012)); c = (lo + hi) / 2
+            end_k = (.56, .84, .96, 1.0)[min(n, 3)]
+            w = ((hi - lo) / 2 + .015) * end_k
+            near = foot[(np.abs(foot[:, 1] - y) < .012) & (foot[:, 2] < ankle[2] * .85)]
+            h_foot = (near[:, 2].max() - z0) if len(near) > 2 else .032
+            dome_h = max(h_foot + .016, .036 + .034 * math.sin(min(1.0, u * 1.15) * math.pi / 2))
+            z_base = z0 + .004 if n == 0 else z0 + .002
+            if n == 0: dome_h = 0.0
+            elif n == 1: dome_h = max(dome_h, .040)
+            xs = np.linspace(-1.0, 1.0, 9)
+            z_off = 0.0 if n == 0 else .006
+            prof = [(c - w, z_base)]
+            for x in xs:
+                arch = math.sqrt(max(0.0, 1.0 - x * x))
+                prof.append((c + x * w * .98, z_base + z_off + dome_h * (arch ** .68)))
+            prof.append((c + w, z_base))
+            rows.append((y, prof))
+            if n in (2, 4, 6):
+                for idx in ((4, 6) if n == 2 else (3, 5, 7) if n == 4 else (4, 6)):
+                    x_, z_ = prof[idx]
+                    vent_pts.append((x_, y, z_ + .0016, .0048, .0054, .0024))
+            if n in (3, 5, 7):
+                for sg in (-1, 1):
+                    side_x = c + sg * (w + .0015)
+                    vent_pts.append((side_x, y, z0 + .019, .0026, .0048, .0042))
+        upper_obj = loft([[move((x, y, z)) for x, z in prof] for y, prof in rows], foam, parent, sub=1, close=False)
+        solid = upper_obj.modifiers.new('t', 'SOLIDIFY'); solid.thickness = .0048; solid.offset = 0
+        # 4. Ventilation holes on dome and side walls
+        for x_, y_, z_, rx_, ry_, rz_ in vent_pts:
+            ball(*move((x_, y_, z_)), rx_, ry_, rz_, hole, parent)
+        # 5. Blue heel strap + side rivet buttons
+        y_piv = toe + flen * .56
+        lo_p, hi_p = across(y_piv); cp = (lo_p + hi_p) / 2; wp = (hi_p - lo_p) / 2 + .020
+        z_piv = z0 + .046
+        y_back = heel + .024
+        strap_pts = []
+        for t in np.linspace(0, 1, 15):
+            a = math.pi * t  # 0 (right) -> pi/2 (back) -> pi (left)
+            sx = cp + math.cos(a) * wp * (1.0 - .04 * math.sin(a))
+            sy = y_piv + math.sin(a) * (y_back - y_piv)
+            sz = z_piv + .006 * math.sin(a)
+            strap_pts.append(move((sx, sy, sz)))
+        loft([[(p[0], p[1], p[2] - .0075), (p[0], p[1], p[2] + .0075)] for p in strap_pts], blue, parent, sub=1, close=False)
+        tube(strap_pts, [.0052] * len(strap_pts), blue, parent)
+        for sg in (-1, 1):
+            riv = move((cp + sg * (wp + .001), y_piv, z_piv))
+            ball(*riv, .0065, .0078, .0078, blue, parent)
+
+def neck_loop(P, v, upper):
+    """Ordered vertex loop of the upper garment's neck opening (highest boundary loop)."""
+    fv = P.proxies['suit'].fv[upper[P.proxies['suit'].fv[:, 0]]]
+    ec = {}
+    for f in fv:
+        for a, b_ in zip(f, np.roll(f, -1)):
+            if a != b_: e = (min(int(a), int(b_)), max(int(a), int(b_))); ec[e] = ec.get(e, 0) + 1
+    adj = {}
+    for a, b_ in ec:
+        if ec[(a, b_)] == 1:
+            adj.setdefault(a, []).append(b_); adj.setdefault(b_, []).append(a)
+    seen = set(); best = None
+    for start in adj:
+        if start in seen: continue
+        loop = [start]; seen.add(start); cur = start
+        while True:
+            nxt = [x for x in adj[cur] if x not in seen]
+            if not nxt: break
+            cur = nxt[0]; seen.add(cur); loop.append(cur)
+        if len(loop) >= 12:
+            zm = float(v[loop, 2].mean())
+            if best is None or zm > best[0]: best = (zm, loop)
+    return best[1] if best else []
+
+def collar_trim(P, tv, upper, parent):
+    """A crisp ribbed ringer collar band around the T-shirt neckline."""
+    loop = neck_loop(P, tv, upper)
+    if len(loop) < 12: return
+    pts = tv[loop]; c = pts.mean(0)
+    ring = [tuple(p + unit(p - c) * .002 + np.array([0, 0, .0022])) for p in pts]
+    blue = mat('collar', rgb(*P.b['collar']), .82, sheen=.15)
+    t = tube(ring, [.0058] * len(ring), blue, parent)
+    t.data.splines[0].use_cyclic_u = True
+
 def watch(P, V, M, pose, parent):
     """A round black watch on a black strap, on the left wrist."""
     rig = P.rig; R = pose[0]; rest = M['body']
@@ -1954,20 +2117,21 @@ def hoodie(P, tv, jf, pose, parent):
         if len(pts) > 2: tube(pts, [.0028] * len(pts), seam, parent)
 
 def it_gear(P, tv, jf, pose, parent):
-    """Hood, headphones round the neck, keycard on its reel and the laptop."""
+    """Hood and headphones when wearing a hoodie; always keycard on its reel and the laptop."""
     rig = P.rig; H = P.b['top']; neck = rig.at(pose, 'neck02'); R = pose[0][rig.ix['spine01']]
     tree = bvh(tv, jf); front = surface_front(tree)
     black = mat('plastic', rgb(20, 20, 23), .35, coat=.3); pad = mat('pad', rgb(34, 34, 38), .8, bump=.3, scale=80)
     metal = mat('metal', (.55, .57, .6), .3, 1)
-    at = lambda x, y, z: tuple(neck + R @ np.array([x, y, z]))
-    w = .046 * H
-    tube([at(-w, -.035, -.028), at(-w * 1.25, .012, -.006), at(0, .06, .004), at(w * 1.25, .012, -.006), at(w, -.035, -.028)], [.007] * 5, black, parent)
-    for k in (-1, 1):
-        c = neck + R @ np.array([k * w * 1.02, -.048, -.04])
-        d = R @ unit(np.array([k * .5, -.75, .45]))
-        cylinder(c - d * .014, c + d * .012, .027, black, parent); cylinder(c - d * .019, c - d * .012, .025, pad, parent)
-        cylinder(c + d * .012, c + d * .0135, .013, metal, parent)
-    hoodie(P, tv, jf, pose, parent)
+    if P.b.get('outfit') == 'hoodie':
+        at = lambda x, y, z: tuple(neck + R @ np.array([x, y, z]))
+        w = .046 * H
+        tube([at(-w, -.035, -.028), at(-w * 1.25, .012, -.006), at(0, .06, .004), at(w * 1.25, .012, -.006), at(w, -.035, -.028)], [.007] * 5, black, parent)
+        for k in (-1, 1):
+            c = neck + R @ np.array([k * w * 1.02, -.048, -.04])
+            d = R @ unit(np.array([k * .5, -.75, .45]))
+            cylinder(c - d * .014, c + d * .012, .027, black, parent); cylinder(c - d * .019, c - d * .012, .025, pad, parent)
+            cylinder(c + d * .012, c + d * .0135, .013, metal, parent)
+        hoodie(P, tv, jf, pose, parent)
     hem = rig.at(pose, 'root'); card = mat('card', rgb(226, 232, 240), .3, coat=.5); ink = mat('cardink', rgb(40, 90, 160), .5)
     top = front(-.055 * H, hem[2] + .035 * H, .008)
     if top is not None:
@@ -1979,7 +2143,7 @@ def it_gear(P, tv, jf, pose, parent):
     # the laptop, half shut, between his left arm and his ribs
     elbow = rig.at(pose, 'lowerarm01.L'); wrist = rig.at(pose, 'wrist.L')
     a = unit(wrist - elbow); up = unit(np.array([0, 0, 1.0]) - a * a[2]); side = np.cross(up, a)
-    Rm = np.stack([side, a, up], 1); c = (elbow + wrist) / 2 + up * .085 - side * .012
+    Rm = np.stack([side, a, up], 1); c = (elbow + wrist) / 2 + up * .102 + side * .004
     shell = mat('alu', (.32, .33, .35), .35, 1); screen = mat('screen', rgb(30, 60, 90), .15)
     block_(c - side * .007, (.009, .235, .165), shell, parent, Rm, .003)
     lid = rot(Vector(a), .12) @ Rm
@@ -2061,6 +2225,8 @@ def extras(P, st, M, V, tv, jacket, trousers, kept, used, pose, parent, extra):
         sleeve_rolls(P, pose, M, parent)
     if b.get('watch'): watch(P, V, M, pose, parent)
     if b.get('slides'): slides(P, M['body'], used, pose, parent)
+    if b.get('crocs'): crocs(P, M['body'], used, pose, parent)
+    if b.get('collar'): collar_trim(P, tv, jacket, parent)
     if name == 'itman': it_gear(P, tv, jf, pose, parent)
     if name.startswith('smell'): untidy(P, st, M, V, used, pose, parent)
     if name == 'smell1': sandals(P, M['body'], used, pose, parent)
@@ -2127,7 +2293,7 @@ def turn_state(i, n=9):
 URINAL_ANGLE = -(math.pi / 2 + .28)
 URINAL = [dict(head=0), dict(head=.45, eyes=.15), dict(head=.9, eyes=.25), dict(head=1.0, eyes=.2, face=dict(jaw=.35)), dict(head=1.0, eyes=.2, face=dict(jaw=.7, oh=.6)), dict(head=1.0, eyes=.2, face=dict(jaw=.2, ee=1))]
 SMIRK = dict(smirk=1, smile=.15, brow=.5, doubt=.9, look=.38, jaw=0, ee=0, lid=.12)
-SLY = dict(smile=.8, brow=.3, units={'mouth-corner-puller': 1.25, 'mouth-upward-retraction': .2, 'mouth-part-later': .5})
+SLY = dict(smile=.02, brow=.24, doubt=.45, lid=-.04, units={'mouth-protusion': .58, 'mouth-pursing': .32})
 TALK = [dict(), dict(jaw=.25), dict(jaw=1.0), dict(jaw=.6, oh=1), dict(jaw=.22, ee=1), dict(blink=1), dict(brow=.9, doubt=0)]
 # the colleagues' talking loop: mouth, how far the free hand lifts, a little nod
 CHATTER = [({}, 0, 0), (dict(jaw=.3), .3, .02), (dict(jaw=.9), .8, .05), (dict(jaw=.45, oh=1), 1, .02), (dict(jaw=.15, ee=.8), .7, 0),
