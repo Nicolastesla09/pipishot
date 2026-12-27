@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync, readdirSync, copyFileSync, exis
 import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
 import { shareCardPng } from './src/share-card.js'
-import { CARD_PATH } from './src/scorelink.js'
+import { CARD_PATH, PREVIEW_CARD_PATH } from './src/scorelink.js'
 const out = process.env.OUT_DIR || 'dist'
 const read = (path) => readFileSync(path, 'utf8')
 const url = (path, mime) => 'data:' + mime + ';base64,' + readFileSync(path).toString('base64')
@@ -40,6 +40,7 @@ const result = await build({
   },
 })
 const html = read('src/index.html')
+  .replaceAll('SHARE_CARD_PATH', PREVIEW_CARD_PATH)
   // The tab icon, Pipi the flying drop, inside the page like every other picture, so it shows offline too.
   .replace('FAVICON_DATA', url('art/favicon.svg', 'image/svg+xml'))
   .replace('ROOMS_DATA', url('art/rooms.webp', 'image/webp'))
@@ -91,7 +92,8 @@ files.static['/manifest.webmanifest'] = short(readFileSync('src/manifest.json'))
 const worker = read('src/sw.js').replace('const FILES = { scenes: {}, static: {} }', () => 'const FILES = ' + JSON.stringify(files))
 writeFileSync(out + '/sw.js', worker)
 copyFileSync('src/_headers', out + '/_headers')
-// The link preview picture for score links (/s, functions/s.js) and challenges (/?play=, /?c=).
-if (existsSync('art/share-card.png')) copyFileSync('art/share-card.png', out + CARD_PATH)
-else writeFileSync(out + CARD_PATH, await shareCardPng())
+// Serve the same preview image under the new cache key and the original filename.
+const card = existsSync('art/share-card.png') ? readFileSync('art/share-card.png') : await shareCardPng()
+writeFileSync(out + PREVIEW_CARD_PATH, card)
+writeFileSync(out + CARD_PATH, card)
 console.log('PipiShot    ' + out + '/index.html   ' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB')

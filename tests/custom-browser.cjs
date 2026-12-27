@@ -201,7 +201,7 @@ test('every size and language: the maker, the hub, and a streamed turn', async (
       await p.waitForTimeout(150)
       assert.deepEqual(await spill(p), [], say('hub, streaming'))
       if (lang === 'pt') await shot(p, 'hub-' + name)
-      await press(p, 'play:t-bidet')
+      await p.goto(url + '?play=t-bidet')
       await playing(p)
       await p.waitForTimeout(500)
       await shot(p, 'live-' + name)

@@ -3,10 +3,11 @@
 // the code and the inputs. Bump `version` whenever anything here changes what an input script does.
 import { hashUnit } from './hazards.js'
 import { isOldPlace, placesFor } from './places.js'
-import { CLUB_ORDER, levelAt } from './levels.js'
+import { baseStage, levelAt } from './levels.js'
+import { ROOM, SPECIAL_RULES, compactRoom, specialLayout } from './special-levels.js'
 import { defaultToilet, toiletPool } from './toilets.js'
-import { isDayKey } from './reality.js'
-import { bowlScale, bumperTop, MIN_BURST, ORIGIN, originOf, REAL_M, standY, WIDTH } from './physics.js'
+import { isRealDay, isStageCode, parseStageCode } from './stage-codes.js'
+import { bowlScale, bumperTop, ORIGIN, originOf, REAL_M, standY, WIDTH } from './physics.js'
 import { levelFixture } from './fixtures.js'
 import { CLIMATES, recipe } from './custom.js'
 import { BOSS_LAYOUTS, URINALS, urinalLevel } from './urinal.js'
@@ -18,18 +19,16 @@ const DAY = 86400_000
 
 // A short room seen whole on any screen, at one scale both ways. The bowl keeps its true width; version 1
 // drew and collided it 1.3 times wider, and versions 1–2 used minBurst 4 with no anti-probe shifts.
-export const ROOM = { widen: 1, timeLimit: 30, guide: 1.7, minBurst: MIN_BURST }
+export { ROOM }
 export const widenOf = (version = TRIAL.version) => (version === 1 ? 1.3 : ROOM.widen)
 export const minBurstOf = (version = TRIAL.version) => (version < 3 ? 4 : ROOM.minBurst)
 export const roomOf = (x, more, version = TRIAL.version) => ({
-  fixed: true, weather: 'calm', x, widen: widenOf(version), scale: widenOf(version), goals: [55], guide: ROOM.guide,
-  minBurst: minBurstOf(version), timeLimit: ROOM.timeLimit, aim: [50, 30], view: [1.1, x + 1.5, 3.3], ...more, trialVersion: version,
+  ...compactRoom(x, more, widenOf(version), minBurstOf(version)), trialVersion: version,
 })
 
 // ---- The daily puzzle ------------------------------------------------------------------------------
 export const dayCode = (day) => 'day-' + day
 export const dayOf = (code) => (/^day-/.test(code || '') && isRealDay(code.slice(4)) ? code.slice(4) : null)
-const isRealDay = (s) => isDayKey(s) && Number.isFinite(Date.parse(s)) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s
 export const dayNumber = (day) => Math.round(Date.parse(day + 'T00:00:00Z') / DAY)
 export const dayAfter = (day, n = 1) => new Date((dayNumber(day) + n) * DAY).toISOString().slice(0, 10)
 
@@ -78,39 +77,12 @@ function dailySpec(day, version) {
 }
 
 // ---- The specials ----------------------------------------------------------------------------------
-// One stage for each rule (see specials.js), built from a source of numbers: always the same ones for the
-// stage in the menu, others for each stage of the gauntlet.
-const flat = (y = 2.9, x2 = 7.7) => ({ kind: 'ceiling', x1: 3.4, y1: y, x2, y2: y, bounce: 0.85 })
-const BUILD = {
-  drunk: (r) => ({ drunk: round(0.45 + 0.25 * r()), stagger: { period: round(2.5 + 0.4 * r()), duration: 0.8, amp: 24, seed: 1 + Math.floor(r() * 9999) },
-    room: 17, wall: [4.3, 1.2] }),
-  // Twice off something before it counts: up to the ceiling, down on the trampoline, and in.
-  trick: (r) => ({ room: 10, bank: 2, guide: 4, goals: [30], timeLimit: 40, view: 3.4,
-    bumpers: [flat(round(2.75 + 0.1 * r())), { kind: 'pad', x1: 4.1, x2: 5.35, y: 0.42, bounce: 1.05 }, { kind: 'backwall', x1: 7.7, y1: 0.6, x2: 7.7, y2: 2.8, bounce: 0.86 }] }),
-  // Something to wait for: a panel that keeps closing the way.
-  shake: (r) => ({ room: 12, shake: true, timeLimit: 40,
-    bumpers: [{ kind: 'slider', x1: 4.7, y1: 0.14, x2: 4.7, y2: 2.6, dx: 0, dy: round(1.5 + 0.2 * r()), rate: round(0.62 + 0.1 * r()), phase: round(-1.2 + 0.4 * r()) }], view: 4 }),
-  fan: (r) => ({ room: 18, goals: [50], devices: [{ kind: 'switch', x: 4.6, y: round(1.52 + 0.1 * r()), r: 0.2, act: 'blow', delay: 0.7, lasts: 2, cap: 3 }] }),
-  slip: (r) => ({ room: 9, wall: [round(4.1 + 0.2 * r()), 1.35], slick: { need: 14, from: 5.2, cap: 3 } }),
-  flush: () => ({ room: 20, goals: [45], timeLimit: 40, lid: { flap: true }, view: 3.6,
-    devices: [{ kind: 'button', x: 7.05, y: 2.3, r: 0.2, act: 'lid', delay: 0.5, lasts: 4.5, cap: 6 }] }),
-  bell: (r) => ({ room: 0, devices: [{ kind: 'bell', x: 4.7, y: round(1.5 + 0.12 * r()), r: 0.2, act: 'dog', delay: 1, lasts: 2.4, cap: 3 }] }),
-  sensor: (r) => ({ room: 26, goals: [50], devices: [{ kind: 'sensor', x: 4.5, y: 2.9, beam: [round(1.44 + 0.08 * r()), 2.9], act: 'spray', delay: 0.6, lasts: 2, cap: 3, tap: 5.2 }] }),
-  bidet: (r) => ({ room: 41, toilet: 'smart', bidet: { first: round(1.1 + 0.3 * r()), period: round(4 + 0.5 * r()), warn: 1.1, lasts: 1.2, need: 5 } }),
-  plane: (r) => ({ room: 13, cabin: true, view: 3.6, quake: { period: round(5 + r()), duration: 1, amp: 3, phase: round(2 * r()) },
-    bumpers: [4.05, 5.05].map((x, i) => ({ kind: 'bag', x, y: 2.75, w: 0.5, h: 0.34, period: round(3.9 + i * 0.7 + 0.5 * r()), phase: round(0.4 + i * 1.2 + 0.6 * r()), bounce: 0.35 })) }),
-  zero: (r) => ({ room: 13, goals: [40], timeLimit: 45, guide: 2.4,
-    float: { drag: 1.05, drift: round(-0.75 - 0.15 * r()), fall: 0.5, pull: 15, reach: 1.5, life: 9, merge: 0.13, cap: 12 } }),
-}
 const BOTTLE = { shake: ['xl'], trick: ['xl', 'classic'], zero: ['xl'] }
 function special(rule, n, version) {
-  let k = 0
-  const r = () => hashUnit(n * 131 + 7, 400 + k++)
-  const { toilet = 'classic', view = 3.3, ...parts } = BUILD[rule](r)
-  const x = round(6.2 + 0.2 * r())
+  const { x, toilet, parts, luck } = specialLayout(rule, n * 131 + 7)
   return {
-    rule, toilet, bottles: BOTTLE[rule] || ['classic'], supports: 1, seed: 1 + Math.floor(r() * 0x7ffffffe),
-    level: roomOf(x, { ...parts, view: [1.1, x + 1.5, view] }, version),
+    rule, toilet, bottles: BOTTLE[rule] || ['classic'], supports: 1, seed: luck,
+    level: roomOf(x, parts, version),
   }
 }
 // The boss, in his men's room and life size: he opens with the question about the file.
@@ -122,7 +94,7 @@ function bossSpec(k, version) {
   return { rule: 'boss', toilet: 'classic', bottles: ['classic'], supports: 1, seed: 4001 + k,
     level: { ...urinalLevel(planned, k, urinal, layout, 77, REAL_M, ORIGIN.x), fixed: true, minBurst: minBurstOf(version), aim: [40, 45], trialVersion: version } }
 }
-export const SPECIALS = ['boss', ...Object.keys(BUILD)]
+export const SPECIALS = ['boss', ...SPECIAL_RULES]
 
 // ---- The open bar ----------------------------------------------------------------------------------
 // Free mode: no clock, no score kept, no dares. Fill the bowl whatever it takes (see bar.js), in a calm
@@ -174,32 +146,7 @@ function customSpec(code, version) {
 }
 
 // ---- A campaign or endless stage shared as a dare --------------------------------------------------
-// s-<orderVersion>-<index36>-<seed36>[-YYYYMMDD] (date included only for Reality Check stages).
-export const isStageCode = (code) => /^s-/.test(code || '')
-export function stageCode(src) {
-  if (!src || typeof src !== 'object') return ''
-  const orderVersion = src.orderVersion ?? src.tape?.setup?.orderVersion ?? 1
-  const index = src.index
-  const seed = src.seed
-  const day = src.day ?? src.tape?.setup?.day
-  const reality = src.level?.reality ?? src.reality
-  if (!Number.isInteger(orderVersion) || orderVersion < 1 || orderVersion > CLUB_ORDER) return ''
-  if (!Number.isInteger(index) || index < 0 || index > 9999) return ''
-  if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) return ''
-  const base = 's-' + orderVersion + '-' + index.toString(36) + '-' + seed.toString(36)
-  return reality && day && isRealDay(day) ? base + '-' + day.replace(/-/g, '') : base
-}
-export function parseStageCode(code) {
-  const m = /^s-([1-9]\d?)-([a-z0-9]{1,4})-([a-z0-9]{1,7})(?:-(\d{8}))?$/.exec(code || '')
-  if (!m) return null
-  const orderVersion = Number(m[1])
-  const index = parseInt(m[2], 36)
-  const seed = parseInt(m[3], 36)
-  const day = m[4] ? m[4].slice(0, 4) + '-' + m[4].slice(4, 6) + '-' + m[4].slice(6, 8) : undefined
-  if (day && !isRealDay(day)) return null
-  if (stageCode({ orderVersion, index, seed, day, reality: !!day }) !== code) return null
-  return { orderVersion, index, seed, day }
-}
+export { isStageCode, parseStageCode, stageCode } from './stage-codes.js'
 function bumperRight(bm) {
   if (bm.x2 !== undefined) return Math.max(bm.x1 ?? 0, bm.x2) + (bm.dx || 0)
   if (bm.cx !== undefined) return bm.cx + (bm.r || 0)
@@ -210,10 +157,16 @@ function bumperRight(bm) {
 function stageSpec(code, version) {
   const parsed = parseStageCode(code)
   if (!parsed) return null
-  const { orderVersion, index, seed, day } = parsed
-  const planned = levelAt(index, seed, 'en', orderVersion, day)
+  const { orderVersion, index, seed, day, card } = parsed
+  const planned = levelAt(index, seed, 'en', orderVersion, day, card)
   const luck = 1 + ((Math.imul(seed ^ Math.imul(index + 1, 2654435761), 2246822519) ^ Math.imul(orderVersion, 374761393)) >>> 0) % 0x7ffffffe
-  const toilet = planned.toiletId || (isOldPlace(planned.room) ? toiletPool(planned.room)[0] : defaultToilet(index))
+  const toilet = planned.toiletId || (isOldPlace(planned.room) ? toiletPool(planned.room)[0] : defaultToilet(baseStage(index, orderVersion) ?? index))
+  if (planned.specialRule) {
+    return {
+      rule: planned.specialRule, toilet, bottles: ['classic'], supports: 1, seed: planned.specialLuck,
+      level: { ...planned, trialVersion: version },
+    }
+  }
   if (planned.boss && planned.urinal) {
     return {
       rule: 'boss', toilet, bottles: ['classic'], supports: 1, seed: luck,
@@ -262,7 +215,7 @@ export function trialOf(code, version = TRIAL.version) {
   const day = dayOf(code),
     stage = runStage(code),
     name = /^t-([a-z]+)$/.exec(code || '')?.[1]
-  const spec = day ? dailySpec(day, version) : stage ? runSpec(stage, version) : freeRoom(code) ? freeSpec(freeRoom(code), version) : /^c-/.test(code || '') ? customSpec(code, version) : isStageCode(code) ? stageSpec(code, version) : name === 'boss' ? bossSpec(0, version) : Object.hasOwn(BUILD, name) ? special(name, 0, version) : null
+  const spec = day ? dailySpec(day, version) : stage ? runSpec(stage, version) : freeRoom(code) ? freeSpec(freeRoom(code), version) : /^c-/.test(code || '') ? customSpec(code, version) : isStageCode(code) ? stageSpec(code, version) : name === 'boss' ? bossSpec(0, version) : SPECIAL_RULES.includes(name) ? special(name, 0, version) : null
   return spec && { code, rule: '', ...spec }
 }
 

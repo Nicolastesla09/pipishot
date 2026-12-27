@@ -42,11 +42,11 @@ test('invite, play at the same time, lose the line in the middle, come back, agr
   const [a, path] = await host()
   await shot(a, 'waiting')
   // Somebody with nothing saved, on another device, opens the link: no menu, no sign-in, no Starter.
-  const b = await open(path, { opts: WIDE })
+  const b = await open(path, { opts: sized([360, 640]) })
   await says(b, 'roomHere')
   await says(a, 'roomHere')
-  await pick(a, 't-bell')
-  await b.waitForFunction(() => /Dinner Bell/.test(document.querySelector('#panel').innerText))
+  await pick(a, 't-bidet')
+  await b.waitForFunction(() => /Toilet Revenge/.test(document.querySelector('#panel').innerText))
   await shot(b, 'guest')
   await press(b, 'room-ready')
   await says(a, 'roomTheirReady')
@@ -70,6 +70,9 @@ test('invite, play at the same time, lose the line in the middle, come back, agr
   b.down = true
   await b.locator('#line:not([hidden])').waitFor({ timeout: 15000 })
   assert.equal(await b.locator('#line').innerText(), duo('en', 'roomOffline'))
+  const [line, sign] = await Promise.all(['#line', '#sign'].map((id) => b.locator(id).boundingBox()))
+  assert.ok(line && sign && (line.y + line.height <= sign.y || line.x + line.width <= sign.x),
+    'the room connection status stays clear of the Toilet Revenge sign at 360×640')
   await shot(b, 'offline')
   await shot(a, 'a-plays')
   const kept = db.prepare('SELECT upto_b FROM rooms').get().upto_b
@@ -106,7 +109,7 @@ test('invite, play at the same time, lose the line in the middle, come back, agr
   assert.match(await text(a), new RegExp('^' + duo('en', 'roomWon'), 'i'))
   assert.match(await text(a), new RegExp(duo('en', 'roomNoTheirs')))
   await at(b, 'room')
-  await says(b, 'roomNext', { name: 'Dinner Bell' })
+  await says(b, 'roomNext', { name: 'Toilet Revenge' })
   // One of them goes, and the other is told.
   await press(b, 'room-leave')
   await says(a, 'roomLeft')

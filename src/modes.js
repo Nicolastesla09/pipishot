@@ -3,9 +3,8 @@ import { badgeRow, button, clipRow, closeBtn, resultCard, title, toggle, versus 
 import { icon } from './icons.js'
 import { formatNumber, LOCALE, normalizeLang, roomName, t } from './i18n.js'
 import { rt } from './replay-i18n.js'
-import { HEARTS } from './progress.js'
 import { BREWS, DRINK_IDS } from './bar.js'
-import { dayCode, dayOf, FREE_COUNT, freeCode, freeRoom, isDareable, parseStageCode, runStage, SPECIALS, trialResult } from './trial.js'
+import { dayCode, dayOf, FREE_COUNT, freeCode, freeRoom, isDareable, parseStageCode, runStage, trialResult } from './trial.js'
 import { levelAt } from './levels.js'
 import { tt } from './trial-i18n.js'
 import { duo } from './duo-i18n.js'
@@ -18,7 +17,7 @@ export const dayName = (day, lang, month = 'short') =>
 export function trialName(code, lang) {
   const day = dayOf(code)
   const stage = parseStageCode(code)
-  if (stage) return t(lang, 'stage') + ' ' + (stage.index + 1) + ' \u00b7 ' + roomName(levelAt(stage.index, stage.seed, lang, stage.orderVersion, stage.day).room, lang)
+  if (stage) return t(lang, 'stage') + ' ' + (stage.index + 1) + ' \u00b7 ' + levelAt(stage.index, stage.seed, lang, stage.orderVersion, stage.day, stage.card).name
   if (isCustom(code)) return duo(lang, 'customName') + ' \u00b7 ' + roomName(decode(code).room, lang)
   if (freeRoom(code)) return tt(lang, 'name_free') + ' \u00b7 ' + tt(lang, 'free' + freeRoom(code))
   return day ? tt(lang, 'dayLabel', { date: dayName(day, lang) }) : tt(lang, 'name_' + code.replace(/^t-/, '').replace(/-\d+$/, ''), { n: runStage(code) })
@@ -27,19 +26,17 @@ export function trialName(code, lang) {
 export function trialShort(code, lang) {
   const day = dayOf(code)
   const stage = parseStageCode(code)
-  if (stage) return roomName(levelAt(stage.index, stage.seed, lang, stage.orderVersion, stage.day).room, lang)
+  if (stage) return levelAt(stage.index, stage.seed, lang, stage.orderVersion, stage.day, stage.card).name
   if (isCustom(code)) return duo(lang, 'customName')
   return day ? tt(lang, 'daily') + ' \u00b7 ' + dayName(day, lang) : trialName(code, lang)
 }
 // What it takes, in one line. Said as a turn begins, and in the pause menu.
 export function trialGoal(game, lang) {
   const vars = { goal: game.level.goals[0], s: game.level.timeLimit }
-  if (game.trial.rule) return tt(lang, 'rule_' + game.trial.rule, vars)
+  const rule = game.level.specialRule || game.trial?.rule
+  if (rule) return tt(lang, 'rule_' + rule, vars)
   return tt(lang, game.level.bank ? 'goalBank' : 'goal', vars)
 }
-export const heartsRow = (n, lang) =>
-  '<span class="hearts" role="img" aria-label="' + tt(lang, 'heartsLeft', { n }) + '">' +
-  Array.from({ length: HEARTS }, (_, i) => icon('heart').replace('<svg', '<svg class="' + (i < n ? 'left' : 'gone') + '"')).join('') + '</span>'
 
 const settings = (lang, soundOn, hapticsOn) =>
   '<section class="menu-settings" aria-label="' + t(lang, 'settings') + '"><div class="pause-lang"></div>' +
@@ -72,9 +69,8 @@ const drinkList = (lang) => '<dl class="drink-list">' + DRINK_IDS.map((id) =>
 const tile = (label, value) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>'
 export const seconds = (n, lang) => tt(lang, 'secs', { n: n.toLocaleString(LOCALE[normalizeLang(lang)], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
 
-// `run`: { state, n, hearts } in the gauntlet; `best` the best score on a special stage.
 // `day`: { today, n, left, best, streak } for a daily puzzle, n < 0 in practice. `dare`: both sides of a duel.
-export function trialCard(game, lang, { dare, day, run, best, edit } = {}) {
+export function trialCard(game, lang, { dare, day, best, edit } = {}) {
   const custom = isCustom(game.code)
   const r = trialResult(game)
   const need = { acc: r.acc, goal: game.level.goals[0] }
@@ -83,13 +79,11 @@ export function trialCard(game, lang, { dare, day, run, best, edit } = {}) {
     ? '<p class="day-row">' + (day.n >= 0 ? tt(lang, 'counted', { n: day.n + 1, of: day.of }) : tt(lang, 'practice')) +
       (day.best ? ' \u00b7 ' + tt(lang, 'bestOfDay', { n: formatNumber(day.best, lang) }) : '') +
       (day.streak > 1 ? ' \u00b7 ' + tt(lang, 'streak', { n: day.streak }) : '') + '</p>'
-    : run
-      ? '<p class="day-row">' + (run.state === 'over' ? tt(lang, 'runLost', { n: run.n }) : run.state === 'won' ? tt(lang, 'runWon') : heartsRow(run.hearts, lang)) + '</p>'
-      : best
-        ? '<p class="day-row">' + tt(lang, 'best', { n: formatNumber(best, lang) }) + '</p>'
-        : edit
-          ? '<p class="day-row">' + duo(lang, r.won ? 'makeProven' : 'makeProve') + '</p>'
-          : ''
+    : best
+      ? '<p class="day-row">' + tt(lang, 'best', { n: formatNumber(best, lang) }) + '</p>'
+      : edit
+        ? '<p class="day-row">' + duo(lang, r.won ? 'makeProven' : 'makeProve') + '</p>'
+        : ''
   const again = day && day.today && day.left <= 0 ? 'practise' : 'tryAgain'
   return resultCard('silent-card trial-card ' + (r.won ? 'won' : 'lost'),
     title('<span>' + tt(lang, r.won ? 'clearedT' : 'failedT') + '</span>') +
@@ -100,11 +94,9 @@ export function trialCard(game, lang, { dare, day, run, best, edit } = {}) {
       : '<dl class="result-tiles">' + (game.bar
         ? tile(tt(lang, 'inBowl'), r.acc + '%') + tile(tt(lang, 'barTab'), game.level.brew.poured)
         : tile(tt(lang, 'score'), formatNumber(r.score, lang)) + tile(tt(lang, 'waterLeft'), r.left + '%')) + tile(tt(lang, 'time'), seconds(r.time, lang)) + '</dl>') + badgeRow(game, lang),
-    (run && run.state !== 'again'
-      ? button('run', icon('play') + '<span class="lbl">' + tt(lang, run.state === 'next' ? 'runNext' : 'runAgain') + '</span>', 'big')
-      : edit && r.won
-        ? button('challenge', icon('link') + '<span class="lbl">' + duo(lang, 'makeLink') + '</span>', 'big')
-        : button('retry', icon('again') + '<span class="lbl">' + tt(lang, again) + '</span>', 'big')) +
+    (edit && r.won
+      ? button('challenge', icon('link') + '<span class="lbl">' + duo(lang, 'makeLink') + '</span>', 'big')
+      : button('retry', icon('again') + '<span class="lbl">' + tt(lang, again) + '</span>', 'big')) +
     (edit ? '<div class="secondary">' + (r.won ? button('retry', icon('again') + '<span>' + tt(lang, 'tryAgain') + '</span>') : '') +
       button('maker', icon('pencil') + '<span>' + duo(lang, 'makeEdit') + '</span>') + '</div>' : '') +
     (day ? '<div class="secondary">' + button('day-share', icon('more') + '<span>' + tt(lang, 'shareDay') + '</span>') +
@@ -115,18 +107,7 @@ export function trialCard(game, lang, { dare, day, run, best, edit } = {}) {
     '<p class="share-toast" role="status"></p>')
 }
 
-// The hub. `day`: { key, left, of, tries, best, streak, past: [{ key, best }] }; `best` by code;
-// `run`: { stage, hearts } or null, and how far he once got.
-export function modesDialog(lang, { day, best, run, furthest, stream }) {
-  const gauntlet = '<section class="hub-day hub-run" aria-labelledby="hub-run"><div><h3 id="hub-run">' + tt(lang, 'run') + '</h3>' + (run ? heartsRow(run.hearts, lang) : '') + '</div>' +
-    '<p>' + tt(lang, 'do_run') + (furthest ? ' ' + tt(lang, 'runBest', { n: furthest }) : '') + '</p>' +
-    button('run', icon('play') + '<span class="lbl">' + (run ? tt(lang, 'runGo', { n: run.stage }) : tt(lang, 'runNew')) + '</span>', 'big') +
-    '<p class="hub-note">' + tt(lang, 'runLocal') + '</p></section>'
-  const specials = '<h4 class="hub-head">' + tt(lang, 'specials') + '</h4><div class="hub-list">' + SPECIALS.map((name) => {
-    const score = best['t-' + name]
-    return button('play:t-' + name, '<b>' + tt(lang, 'name_' + name) + '</b><span>' + tt(lang, 'do_' + name) + '</span><small>' +
-      (score === undefined ? tt(lang, 'fresh') : (score >= 1000 ? '\u2713 ' : '') + tt(lang, 'best', { n: formatNumber(score, lang) + (score >= 1000 ? '' : '%') })) + '</small>', score >= 1000 ? 'done' : '')
-  }).join('') + '</div>'
+export function modesDialog(lang, { day, stream }) {
   const bar = '<section class="hub-day hub-bar" aria-labelledby="hub-bar"><div><h3 id="hub-bar">' + tt(lang, 'name_free') + '</h3></div>' +
     '<p>' + tt(lang, 'do_free') + '</p><div class="hub-past">' + Array.from({ length: FREE_COUNT }, (_, i) =>
       button('play:' + freeCode(i + 1), '<b>' + tt(lang, 'free' + (i + 1)) + '</b>')).join('') + '</div></section>'
@@ -149,5 +130,5 @@ export function modesDialog(lang, { day, best, run, furthest, stream }) {
       button('play:' + dayCode(key), '<b>' + dayName(key, lang) + '</b><small>' + (best ? formatNumber(best, lang) : '\u2013') + '</small>')).join('') + '</div></section>'
   const night = button('silent', '<b>' + t(lang, 'silentMode') + '</b><span>' + t(lang, 'silentAsk') + '</span>', 'menu-3am')
   return '<div class="menu-head">' + title('<span>' + tt(lang, 'modes') + '</span>') + closeBtn(lang) + '</div>' +
-    '<div class="menu-col">' + today + two + makerSection(lang) + bar + night + streamSection(stream, lang) + '</div><div class="menu-col">' + gauntlet + specials + '</div>'
+    '<div class="menu-col">' + today + bar + night + '</div><div class="menu-col">' + two + makerSection(lang) + streamSection(stream, lang) + '</div>'
 }

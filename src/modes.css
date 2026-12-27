@@ -72,14 +72,16 @@ body.trial #runScore {
   box-shadow: var(--shadow);
   font-size: clamp(12.5px, 1.05vw, 17px);
   font-weight: 900;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 #sign[hidden] {
   display: none;
 }
 #sign > i {
   display: flex;
-  width: 1.25em;
+  flex: 0 0 1.25em;
 }
 #sign > i,
 #sign > span {
@@ -391,25 +393,14 @@ dialog .hub-day p.hub-note {
   font-weight: 800;
   color: #ffd98a;
 }
-.hub-list .done small {
-  color: #8ee0c4;
+dialog p.special-how {
+  margin: 0;
+  text-align: left;
 }
-.hub-day.hub-run {
-  border-color: #c9704e;
-  background: #2a140d;
-}
-.hearts {
-  display: inline-flex;
-  gap: 3px;
-  vertical-align: -3px;
-  color: #ff6a5a;
-}
-.hearts svg {
-  width: 17px;
-  height: 17px;
-}
-.hearts svg.gone {
-  color: #6b5a57;
+.special-how strong {
+  display: block;
+  margin-bottom: 2px;
+  color: #ffd98a;
 }
 /* Titles here are longer than "Paused": they end before the close button, on two lines if need be. */
 dialog[data-mode='pause'][data-screen] .menu-head h2 {

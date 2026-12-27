@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CARD_PATH, PREVIEW_CARD_PATH } from '../src/scorelink.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const manifest = JSON.parse(readFileSync(root + 'src/manifest.json'))
@@ -40,7 +41,7 @@ test('the manifest is complete and its pictures are what it says', () => {
 })
 
 let files
-test('the built worker lists every picture and icon by its content', () => {
+test('the build lists worker assets by content and publishes the versioned share card', () => {
   const out = mkdtempSync(join(tmpdir(), 'pipi-install-'))
   try {
     execFileSync('node', ['build.js'], { cwd: root, env: { ...process.env, OUT_DIR: out } })
@@ -52,6 +53,12 @@ test('the built worker lists every picture and icon by its content', () => {
       ['/icons/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/manifest.webmanifest'])
     for (const hash of [...Object.values(files.scenes), ...Object.values(files.static)]) assert.match(hash, /^[0-9a-f]{12}$/)
     for (const name of ['_headers', 'manifest.webmanifest', 'icons/icon-192.png', 'screenshots/portrait-1.webp']) assert.ok(statSync(join(out, name)).size, name)
+    for (const path of [CARD_PATH, PREVIEW_CARD_PATH])
+      assert.deepEqual(readFileSync(join(out, path)), file(CARD_PATH))
+    const html = readFileSync(join(out, 'index.html'), 'utf8')
+    assert.notEqual(PREVIEW_CARD_PATH, CARD_PATH)
+    for (const attr of ['property="og:image"', 'property="og:image:secure_url"', 'name="twitter:image"'])
+      assert.ok(html.includes(`${attr} content="https://pipishot.pages.dev${PREVIEW_CARD_PATH}"`), attr)
   } finally {
     rmSync(out, { recursive: true, force: true })
   }

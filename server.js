@@ -2,7 +2,8 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CARD_PATH, SHARE_PATH, SCORE_IMAGE, scoreResponse } from './src/scorelink.js'
+import { CARD_PATH, PREVIEW_CARD_PATH, SHARE_PATH, SCORE_IMAGE, scoreResponse } from './src/scorelink.js'
+import { onRequest as gamePage } from './functions/index.js'
 import { onRequest as scoreImage } from './functions/score-card.js'
 const port = Number(process.env.PORT) || 3000
 // The built files; DIST=path serves another build.
@@ -22,10 +23,11 @@ createServer(async (req, res) => {
     res.writeHead(preview.status, Object.fromEntries(preview.headers))
     return res.end(Buffer.from(await preview.arrayBuffer()))
   }
-  if (path === CARD_PATH) {
-    return readFile(new URL('.' + CARD_PATH, dist), (err, image) => {
+  if (path === CARD_PATH || path === PREVIEW_CARD_PATH) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
+    return readFile(new URL('.' + path, dist), (err, image) => {
       if (err) return res.writeHead(404).end()
-      res.writeHead(200, { 'Content-Type': 'image/png' }).end(image)
+      res.writeHead(200, { 'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff' }).end(image)
     })
   }
   // Only the exact names of the on-demand pictures.
@@ -56,10 +58,13 @@ createServer(async (req, res) => {
     res.writeHead(404).end()
     return
   }
-  readFile(new URL('index.html', dist), (e, html) => {
+  readFile(new URL('index.html', dist), async (e, html) => {
     if (e) return res.writeHead(503).end('Run npm run build')
-    res
-      .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
-      .end(html)
+    const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+    const next = () => new Response(req.method === 'HEAD' ? null : html, { headers })
+    const page = path === '/' && (req.method === 'GET' || req.method === 'HEAD')
+      ? await gamePage({ request: new Request('http://' + req.headers.host + req.url, { method: req.method }), next })
+      : next()
+    res.writeHead(page.status, Object.fromEntries(page.headers)).end(Buffer.from(await page.arrayBuffer()))
   })
 }).listen(port, '0.0.0.0', () => console.log(`Serving PipiShot on port ${port}`))

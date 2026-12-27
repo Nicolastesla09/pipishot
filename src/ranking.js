@@ -1,7 +1,8 @@
 import { dayKey, isDayKey, REALITY_BONUS } from './reality.js'
 import { realityTitle } from './titles.js'
 import { settledPuddles } from './liquid.js'
-import { CLUB_ORDER, isFullCampaign, TOTAL_LEVELS } from './levels.js'
+import { ADAPTIVE_ORDER, campaignLength, isFullCampaign } from './levels.js'
+import { finishTurn, readDirector } from './director.js'
 import { freshSeed, openRun, readSeen, remember, sight } from './fresh.js'
 import { TANK } from './physics.js'
 import { cleanName, newPid, validPid } from './world.js'
@@ -153,7 +154,7 @@ export function allEvolutions(lang = 'en') {
 function defaultRun() {
   return {
     round: 0,
-    orderVersion: CLUB_ORDER,
+    orderVersion: ADAPTIVE_ORDER,
     score: 0,
     streak: 0,
     bottles: START_ITEMS,
@@ -196,7 +197,8 @@ export function rememberStage(data, level, toilet) {
 
 export function resetRun(data) {
   data.run = defaultRun()
-  data.seed = freshSeed(data.seen, Math.random)
+  data.attempt = null
+  data.seed = freshSeed(data.seen, Math.random, { orderVersion: data.run.orderVersion })
   data.seen = openRun(data.seen, data.seed)
   return data.run
 }
@@ -204,10 +206,11 @@ export function resetRun(data) {
 // Retry the current stage once per stage. Cost: the streak resets. No refunds: the retried stage
 // starts with the inventory held right now, so retrying never restores spent drinks/supports.
 // Refused once used, or after the stage has ended (the result is already settled).
-export function retryRun(data, game) {
+export function retryRun(data, game, used = 0) {
   if (!data.run) data.run = defaultRun()
   if (game.ended || game.mop || game.timeUp) return { ok: false, reason: 'ended' }
   if (data.run.retried) return { ok: false, reason: 'used' }
+  if (data.run.active || game.spent || used) finishTurn(data.run, data.seed, game, used)
   data.run.streak = 0
   data.run.retried = true
   data.run.active = false
@@ -223,8 +226,13 @@ export function retryRun(data, game) {
 export function reloadPenalty(data) {
   const run = data.run
   if (!run?.active) return null
+  if (run.orderVersion === ADAPTIVE_ORDER && run.round >= campaignLength(run.orderVersion)) {
+    const attempt = data.attempt
+    finishTurn(run, data.seed, { index: run.round, accuracy: attempt?.acc ?? 0 }, attempt?.used ?? 0)
+  }
+  data.attempt = null
   run.active = false
-  const keepCampaign = isFullCampaign(run.orderVersion) && run.round < TOTAL_LEVELS
+  const keepCampaign = isFullCampaign(run.orderVersion) && run.round < campaignLength(run.orderVersion)
   if (!run.retried || keepCampaign) {
     run.streak = 0
     run.retried = true
@@ -285,6 +293,8 @@ export function career(stored) {
             typeof rawRun.cleaning.toilet === 'string' ? { ...rawRun.cleaning } : null,
         }
       : defaultRun()
+  if (run.orderVersion === ADAPTIVE_ORDER && run.round >= campaignLength(run.orderVersion))
+    run.director = readDirector(rawRun?.director, run.round, seed)
   const bestScore = Math.max(
     Number.isSafeInteger(stored?.bestScore) ? stored.bestScore : 0,
     run.score,

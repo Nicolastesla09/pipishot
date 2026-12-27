@@ -1,4 +1,3 @@
-import { TOTAL_LEVELS } from './levels.js'
 import { AUTH_REQUIRED, disableGoogleAutoSelect, googleButton, logout, preloadGoogle, session, setNickname } from './auth.js'
 import { pauseMenu, holdCard, silentPause, replayDialog, metDialog, dareDialog, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
@@ -20,9 +19,9 @@ import { decode, encode, isCustom, shuffle } from './custom.js'
 import { loadDraft, makerCard, saveDraft } from './maker.js'
 import { loadStream, saveStream, shownBoard, shownName } from './streamer.js'
 import { activeBrews, BREWS, DRINK_IDS } from './bar.js'
-import { keepBest, loadProgress, openStage, saveProgress, settleStage, startRun } from './progress.js'
+import { keepBest, loadProgress, saveProgress } from './progress.js'
 import { signOf } from './specials.js'
-import { dayAfter, dayCode, dayOf, isStageCode, runCode, runStage, stageCode, trialOf, trialResult } from './trial.js'
+import { dayAfter, dayCode, dayOf, isStageCode, stageCode, trialOf, trialResult } from './trial.js'
 import { beginTry, bestOf, dailyText, loadBook, saveBook, settleTry, streakOf, TRIES, triesLeft, triesOf } from './daily.js'
 import { dayKey } from './reality.js'
 import { Sounds } from './audio.js'
@@ -47,7 +46,8 @@ import {
 import { Game, SLOWMO } from './game.js'
 import { pickRandomToilet, defaultToilet, toiletForRoom, toiletPool } from './toilets.js'
 import { isOldPlace } from './places.js'
-import { levelAt, ROOM_COUNT } from './levels.js'
+import { campaignLength, levelAt, ROOM_COUNT } from './levels.js'
+import { cardFor, finishTurn } from './director.js'
 import { TANK, clamp, STEP, windAt } from './physics.js'
 import { gravityMps2, toMps } from './units.js'
 import { bandOf, speedColor } from './bio.js'
@@ -112,6 +112,7 @@ let lang = stored?.lang ? normalizeLang(stored.lang) : detectLang()
 const audio = new Sounds(stored?.sound !== false, stored?.haptics !== false)
 // Per-stage bookkeeping for skill rating: aim supports at stage start and whether it is a retry.
 let stage = { supports0: 0, retried: false }
+const supportsUsed = () => Math.max(0, stage.supports0 - game.supports)
 // The campaign stage set aside, untouched, while he plays something else. Null when that was opened by link.
 let home = null
 // Playing outside the campaign: 3 AM, or a trial (the daily puzzle and the other modes).
@@ -133,9 +134,8 @@ const unproven = !linked && isCustom(new URLSearchParams(location.search).get('p
 // The daily puzzle: his book, and the go under way ({ day, n }, n < 0 in practice), if water has flowed.
 let book = loadBook(),
   go = null
-// The special stages: best scores and the gauntlet. `inRun` is null outside it, else { state, n, hearts }.
+// Standalone special stages still keep their own best scores.
 const progress = loadProgress()
-let inRun = null
 // The run he has been dared to beat: { dare, night }, where the link came from, and its ghost.
 let dare = null,
   dareFrom = null,
@@ -750,12 +750,12 @@ function updatePhysicsHUD(force = false) {
 // Reality Check and boss stages: a big banner before the stage. It never blocks input and leaves by itself.
 let bannerTimer = 0
 const RULE_MS = 6000
-// A trial says its rule in the same place: too much to read under the thumb on Fire.
+// Special stages and trials show their rules above the room.
 let ruleWords = null
 // Where the signs at the top end, the webcam's corner among them when it is up there.
 const hudBottom = () => Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom || 0))
 function sayRule() {
-  const [text, title = trialName(game.code, lang)] = ruleWords()
+  const [text, title] = ruleWords()
   $('realityBanner').querySelector('b').textContent = title
   $('realityBanner').querySelector('span').textContent = text
 }
@@ -808,8 +808,9 @@ function realityBanner() {
 
 let lastSign = ''
 function updateSign() {
-  const s = game.trial?.rule && !game.ended && !game.cleared ? signOf(game.level, game.time) : null
-  const key = s ? [s.key, Math.round(s.fill * 20), lang].join() : ''
+  const s = (game.level.specialRule || game.trial?.rule) && !game.mop && !game.ended && !game.cleared
+    ? signOf(game.level, game.time) : null
+  const key = s ? [s.key, s.state, Math.round(s.fill * 20), lang].join() : ''
   if (key === lastSign) return
   lastSign = key
   const el = $('sign')
@@ -817,9 +818,9 @@ function updateSign() {
   if (!s) return
   if (el.dataset.key !== s.key + lang) {
     el.dataset.key = s.key + lang
-    el.dataset.state = s.state
     el.innerHTML = '<em aria-hidden="true"></em><i>' + icon(s.icon) + '</i><span>' + tt(lang, 'sg_' + s.key) + '</span>'
   }
+  el.dataset.state = s.state
   el.querySelector('em').style.transform = 'scaleX(' + Math.round(s.fill * 20) / 20 + ')'
 }
 // A shudder in the hand when something comes at the screen, once for each time. An act is met once it
@@ -944,7 +945,8 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
   if (modal.open) modal.close()
   document.activeElement?.blur()
   const practice = starter !== undefined
-  const planned = practice ? starterLevel(starter, lang) : levelAt(index, data.seed, lang, data.run.orderVersion, data.run.day)
+  const card = practice ? undefined : cardFor(data.run, data.seed, index)
+  const planned = practice ? starterLevel(starter, lang) : levelAt(index, data.seed, lang, data.run.orderVersion, data.run.day, card)
   const toilet =
     mop?.toilet || planned.toiletId || (keepToilet && lastToilet && (!isOldPlace(planned.room) || toiletPool(planned.room).includes(lastToilet))
       ? lastToilet
@@ -955,6 +957,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
     seed: data.seed,
     orderVersion: data.run.orderVersion,
     day: data.run.day,
+    card,
     lang,
     points: total(data),
     bottles: data.run.bottles,
@@ -980,7 +983,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
     rememberStage(data, game.level, toilet)
     save()
     // This stage's pictures, if the preload has not fetched them, then the next one's while he plays.
-    const next = levelAt(index + 1, data.seed, lang, data.run.orderVersion, data.run.day)
+    const next = levelAt(index + 1, data.seed, lang, data.run.orderVersion, data.run.day, cardFor(data.run, data.seed, index + 1))
     for (const name of [...sceneNames(game.level), ...sceneNames(next)]) preload(name)
   } else if (starter === STARTER_STAGES - 1) {
     // Its men's room wants person 0; the real first stage comes next.
@@ -1044,7 +1047,6 @@ function setModeURL(code) {
 }
 // `keep`: the card in front stays up while the stage behind it changes.
 function startApart(code, startPaused = false, keep = false) {
-  leaveStage(code)
   guestOffer = null
   go = null
   $('notice').textContent = ''
@@ -1140,7 +1142,6 @@ function enterApart(code) {
   }
   dare = pass = null
   quitRoom()
-  leaveStage('')
   setModeURL(code)
   startApart(code)
 }
@@ -1164,7 +1165,6 @@ function passTurn() {
   dare = pass.turns[0] || null
   dareFrom = null
   quitRoom()
-  leaveStage('')
   setModeURL(null)
   pass.on = true
   startApart(pass.code)
@@ -1261,7 +1261,6 @@ function roomStart() {
     home = { game, stage, lastToilet }
   }
   dare = pass = null
-  leaveStage('')
   roomRound = round
   startApart(mode, document.hidden)
   setModeURL(null)
@@ -1308,10 +1307,7 @@ function openMaker(code = building) {
   }
   dare = pass = null
   quitRoom()
-  if (game.code !== building || game.time) {
-    leaveStage('')
-    startApart(building, true, keep)
-  }
+  if (game.code !== building || game.time) startApart(building, true, keep)
   setModeURL(building)
   show('maker', keep)
 }
@@ -1340,37 +1336,12 @@ function streamAction(name) {
   applyStream()
   show('modes', true)
 }
-// ---- The gauntlet ---------------------------------------------------------------------------------
-function playRun() {
-  if (progress.run?.open) settleStage(progress, false) // closed half-way through, last time
-  if (!progress.run) startRun(progress)
-  saveProgress(progress)
-  const { stage: n, hearts } = progress.run
-  enterApart(runCode(n))
-  inRun = { state: 'on', n, hearts }
-}
-// Walking out on a stage that has begun costs what losing it does.
-function leaveStage(next) {
-  if (inRun?.state === 'on' && progress.run?.open) {
-    settleRun(false)
-    saveProgress(progress)
-  }
-  if (inRun && next === runCode(inRun.n) && progress.run) inRun = { state: 'on', n: inRun.n, hearts: progress.run.hearts }
-  else inRun = null
-}
-function settleRun(won) {
-  const state = settleStage(progress, won)
-  if (state) inRun = { ...inRun, state, hearts: progress.run?.hearts || 0 }
-}
 function settleSpecial() {
-  if (inRun?.state === 'on') settleRun(!!game.rating)
-  else if (!keepBest(progress, game.code, trialResult(game).score)) return
-  saveProgress(progress)
+  if (keepBest(progress, game.code, trialResult(game).score)) saveProgress(progress)
 }
 // Back to the campaign as it was left, paused. From a link there is nothing set aside: it boots as
 // any visit would, settling whatever an earlier closed page had left half played.
 function leaveApart() {
-  leaveStage('')
   stop()
   dare = rival = go = pass = null
   quitRoom()
@@ -1390,10 +1361,6 @@ function leaveApart() {
 // ---- The daily puzzle -----------------------------------------------------------------------------
 // A go counts from its first drop, and is settled once, on the puzzle's own day.
 function countGo() {
-  if (inRun?.state === 'on' && game.spent && progress.run && !progress.run.open) {
-    openStage(progress)
-    saveProgress(progress)
-  }
   const day = game.trial && !pass && !roomOn() && dayOf(game.code)
   if (!day || go || !game.spent) return
   go = { day, n: beginTry(book, day) }
@@ -1411,7 +1378,7 @@ const goView = () => {
 const hubView = () => {
   const key = dayKey()
   return {
-    stream, best: progress.best, run: progress.run, furthest: progress.furthest,
+    stream,
     day: { key, of: TRIES, left: triesLeft(book, key), tries: triesOf(book, key), best: dayBest(key), streak: streakOf(book),
       past: Array.from({ length: 6 }, (_, i) => dayAfter(key, -1 - i)).map((past) => ({ key: past, best: dayBest(past) })) },
   }
@@ -1445,6 +1412,9 @@ function goalHints() {
     const keys = !matchMedia('(pointer: coarse)').matches
     note = t(lang, ['starterCoach1' + (keys ? 'Keys' : ''), 'starterCoach2', 'starterCoach3'][game.starter], { goal })
     seconds = COACH_SECONDS
+  } else if (!game.goalTold && game.level.specialRule && !game.trial) {
+    game.goalTold = true
+    return ruleBanner(() => [trialGoal(game, lang), game.level.name])
   } else if (!game.goalTold && game.trial) {
     game.goalTold = true
     const day = dayOf(game.code)
@@ -1472,25 +1442,17 @@ function goalHints() {
 function retryStage() {
   if (pass || roomOn()) return // a turn is a turn
   // 3 AM or a trial: the same room again, at once.
-  if (apart()) {
-    // The last heart went with the stage he walked out on.
-    if (inRun?.state === 'on' && progress.run?.open && progress.run.hearts <= 1) {
-      const { n } = inRun
-      playRun()
-      $('notice').textContent = tt(lang, 'runLost', { n })
-      game.noticeEnd = 3
-      return
-    }
-    return startApart(game.code)
-  }
+  if (apart()) return startApart(game.code)
   // A Starter step is simply played again.
   if (game.starter !== undefined) return startNext()
-  const res = retryRun(data, game)
+  const res = retryRun(data, game, supportsUsed())
   if (!res.ok) {
     $('notice').textContent = t(lang, res.reason === 'ended' ? 'retryEndedNote' : 'retryUsedNote')
     game.noticeEnd = game.time + 2.2
     return
   }
+  data.attempt = null
+  attemptDirty = false
   save()
   start(res.index, true)
 }
@@ -1829,6 +1791,7 @@ function show(mode, keep = false) {
   currentDialog = mode
   const screen = {
     pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, {
+      rule: game.level.specialRule ? trialGoal(game, lang) : null,
       quip: idle.lang === lang ? idle.text : (idle = { lang, text: pickChatter('idle', lang) }).text,
       board: pauseBoard, cache: rankCache(), install: canInstall(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
@@ -1843,7 +1806,7 @@ function show(mode, keep = false) {
       if (roomOver()) return roomResult(room, game, lang, { day: dayKey() })
       if (pass) return passResult(pass, game, lang)
       const duel = dare && apart() ? { mine: nightOf(game), theirs: dare.night } : null
-      return game.trial ? trialCard(game, lang, { dare: duel, day: goView(), run: inRun, best: progress.best[game.code], edit: ownStage() }) : results(game, data, lang, {
+      return game.trial ? trialCard(game, lang, { dare: duel, day: goView(), best: progress.best[game.code], edit: ownStage() }) : results(game, data, lang, {
         guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
         dare: duel,
       })
@@ -1953,7 +1916,7 @@ function action(name) {
   if (AUTH_REQUIRED && accountGate?.open) return
   if ((name === 'sign-out' || name === 'delete-account') && !account) return
   if (['result', 'hand', 'room'].includes(currentDialog) && modal.classList.contains('settling') &&
-    ['pass', 'pass-go', 'pass-swap', 'room-ready', 'room-leave', 'next', 'revive', 'newrun', 'ranking', 'challenge', 'leave-silent', 'modes', 'run', 'play:today', ...(game.starter === undefined && !apart() ? [] : ['retry'])].includes(name)) return
+    ['pass', 'pass-go', 'pass-swap', 'room-ready', 'room-leave', 'next', 'revive', 'newrun', 'ranking', 'challenge', 'leave-silent', 'modes', 'play:today', ...(game.starter === undefined && !apart() ? [] : ['retry'])].includes(name)) return
   audio.play('click')
   if (name.startsWith('lang:')) {
     setLanguage(name.slice(5))
@@ -2009,9 +1972,6 @@ function action(name) {
       break
     case 'duel':
       playDuel()
-      break
-    case 'run':
-      playRun()
       break
     case 'day-share':
       shareDay()
@@ -2525,7 +2485,9 @@ function finish() {
     return show('result')
   }
   if (game.starter !== undefined) return finishPractice()
+  finishTurn(data.run, data.seed, game, supportsUsed())
   data.run.active = false
+  data.attempt = null
   attemptDirty = false
   updateSrBadge()
   if (game.rating) {
@@ -2541,7 +2503,7 @@ function finish() {
   audio.play(game.rating ? 'win' : 'lose')
   show('result')
   const finished = !game.rating && !canRevive(data, game)
-  const completedCampaign = AUTH_REQUIRED && game.rating && game.index === TOTAL_LEVELS - 1
+  const completedCampaign = AUTH_REQUIRED && game.rating && game.index === campaignLength(game.orderVersion) - 1
   if (completedCampaign || (finished && !data.run.worldOffered)) {
     if (finished) data.run.worldOffered = true
     rememberCompletedRun()
@@ -2597,7 +2559,7 @@ function syncActiveRun(now) {
     run.supports = game.supports
   }
   // Snapshot of the attempt (accuracy so far, supports used) so a reload can be settled as a loss.
-  const used = Math.max(0, stage.supports0 - game.supports)
+  const used = supportsUsed()
   if (!data.attempt || data.attempt.acc !== game.accuracy || data.attempt.used !== used) {
     data.attempt = attemptSnapshot(game, used, stage.retried)
     attemptDirty = true

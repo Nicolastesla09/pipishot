@@ -379,14 +379,14 @@ async function desktop(browser) {
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await remaining(), 100)
   const reset = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
-  assert.equal(reset.run.orderVersion, 6)
+  assert.equal(reset.run.orderVersion, 9)
   assert.notEqual(reset.seed, 145)
   // Use a reproducible opening for the fixed-angle win assertions below.
   await setSave(p, {
     ...reset,
     seed: 145,
     attempt: null,
-    run: { ...reset.run, active: false, retried: false },
+    run: { ...reset.run, orderVersion: 2, active: false, retried: false },
   })
   await win(p)
   await capture(p, 'win')

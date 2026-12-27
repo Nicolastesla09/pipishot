@@ -1061,6 +1061,7 @@ export function draw(g) {
   const level = g.level,
     tx = targetX(level, g.time),
     lift = level.lift || 0
+  const special = level.specialRule || g.trial?.rule
   const over = g.silent && (g.silent.outcome || g.silent.met)
   const showAim = !studio && !g.demo && !g.ended && !over && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
   let forecast = null
@@ -1181,7 +1182,7 @@ export function draw(g) {
   else if (fixture) drawFixtureBack(m, g, fixture, tx, t)
   else drawBowl(m, g, t, tx, lift)
   if (g.silent) drawSilentBowl(b, m, g, tx)
-  if (g.trial?.rule) drawSpecialsBack(b, m, g, t)
+  if (special) drawSpecialsBack(b, m, g, t)
   if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
   if (!g.mop) drawDog(b, m, g, t)
   drawBoss(b, m, g)
@@ -1223,7 +1224,7 @@ export function draw(g) {
     if (alarm) c.globalAlpha = 1
   }
   if (!fixture && g.films.length) films(b, m, g)
-  if (g.trial?.rule) drawSpecialsFront(b, m, g, t)
+  if (special) drawSpecialsFront(b, m, g, t)
   if (!hush && g.trickPop && g.time < g.trickPop.until && g.motion) {
     const tp = g.trickPop
     const life = clamp((g.time - tp.started) / (tp.until - tp.started), 0, 1)

@@ -1,6 +1,6 @@
 // Server-side Open Graph metadata for shared challenge links (?play=, ?c=, ?mode=silent / 3am).
 // Returns null for plain `/` so normal visits pass through untouched.
-import { CARD_PATH } from './scorelink.js'
+import { PREVIEW_CARD_PATH } from './scorelink.js'
 import { validId } from './dare.js'
 import { parseStageCode, trialOf } from './trial.js'
 import { trialName } from './modes.js'
@@ -9,7 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 export function playMeta(params, origin) {
   const safeOrigin = /^https?:\/\//.test(origin || '') ? new URL(origin).origin : 'https://pipishot.pages.dev'
-  const image = safeOrigin + CARD_PATH
+  const image = safeOrigin + PREVIEW_CARD_PATH
   const play = params.get('play')
   const challenge = params.get('c')
   const mode = params.get('mode')
@@ -50,16 +50,17 @@ export function playMeta(params, origin) {
 
 function replaceMeta(html, attr, key, value) {
   const re = new RegExp(`(<meta\\s+${attr}="${key}"\\s+content=")[^"]*(")`)
-  return re.test(html) ? html.replace(re, `$1${esc(value)}$2`) : html
+  return html.replace(re, (_match, open, close) => open + esc(value) + close)
 }
 
 export function rewriteMeta(html, meta) {
-  let out = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(meta.title)} · PipiShot</title>`)
+  let out = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(meta.title)} · PipiShot</title>`)
   out = replaceMeta(out, 'name', 'description', meta.description)
   out = replaceMeta(out, 'property', 'og:title', meta.title)
   out = replaceMeta(out, 'property', 'og:description', meta.description)
   out = replaceMeta(out, 'property', 'og:url', meta.url)
   out = replaceMeta(out, 'property', 'og:image', meta.image)
+  out = replaceMeta(out, 'property', 'og:image:secure_url', meta.image)
   out = replaceMeta(out, 'name', 'twitter:title', meta.title)
   out = replaceMeta(out, 'name', 'twitter:description', meta.description)
   out = replaceMeta(out, 'name', 'twitter:image', meta.image)
