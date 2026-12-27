@@ -12,7 +12,9 @@ export async function onRequest({ request, next }) {
   if (!res.ok || !ct.includes('text/html')) return res
   const headers = new Headers(res.headers)
   headers.set('cache-control', 'public, max-age=300')
+  headers.set('x-content-type-options', 'nosniff')
   headers.delete('content-length')
+  headers.delete('etag')
   const html = request.method === 'HEAD' ? null : rewriteMeta(await res.text(), meta)
   return new Response(html, { status: res.status, headers })
 }

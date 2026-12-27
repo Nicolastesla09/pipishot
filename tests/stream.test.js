@@ -53,12 +53,15 @@ test('missing parcels and merged blobs interrupt the ribbon, adjacent drops stil
 })
 
 test('duel does not bridge two bursts even with consecutive drop numbers', () => {
-  const view = { ...m, c: { stroke() {} } }
-  const draw = x => segments(() => DuelView.prototype.stream.call(view, 0, [
-    { n: 1, x: 0, y: 1 }, { n: 2, x, y: 1 },
-  ]))
-  assert.ok(draw(0.1).some(line => line.length > 9))
-  assert.ok(draw(4).every(line => line.length < 1))
+  const view = { ...m, c: { fill() {} } }
+  const drop = { y: 1, vx: 6, vy: 2, age: 0.06 }
+  const draw = x => segments(() => DuelView.prototype.stream.call(view, 0, { firing: false }, [
+    { ...drop, n: 1, x: 0 }, { ...drop, n: 2, x },
+  ], { g: 9.8 }, true))
+  const ribbon = draw(0.1)
+  assert.ok(ribbon.some(({ x }) => Math.abs(x) < 0.1))
+  assert.ok(ribbon.some(({ x }) => Math.abs(x - 10) < 0.1))
+  assert.deepEqual(draw(4), [])
 })
 
 test('restarting and snapping aim in the ice cave keeps the jet local to its drops', () => {

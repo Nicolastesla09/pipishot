@@ -215,7 +215,7 @@ test('the IT man stares, then blocks line by line while the stickman eavesdrops'
   assert.equal(eavesdrop(make({ visit: 0 }).level.boss, 8), null)
 })
 
-test('in a men\'s room he is the size of the office people; elsewhere and in trials he is as before', () => {
+test('men\'s-room trials use the campaign rig from trial version 3', () => {
   const g = make()
   const p = pose(g, 1, false)
   const top = ((-p.head[1] + 32.5 * p.headScale) * REAL_M) / 100
@@ -228,10 +228,13 @@ test('in a men\'s room he is the size of the office people; elsewhere and in tri
   assert.deepEqual([plain.headScale, plain.thick], [1, 1])
   assert.equal(Math.round(plain.hip[1]), -81)
 
-  // A trial's recorded shots collide with the adult build it was made with.
-  const trial = pose({ ...g, level: { ...g.level, fixed: true } }, 1, false)
-  assert.deepEqual([trial.headScale, trial.thick], [0.87, 1])
-  assert.ok(trial.hip[1] < -90)
+  for (const trialVersion of [1, 2]) {
+    const trial = pose({ ...g, level: { ...g.level, fixed: true, trialVersion } }, 1, false)
+    assert.deepEqual([trial.headScale, trial.thick], [0.87, 1])
+    assert.ok(trial.hip[1] < -90)
+  }
+  const trial = pose({ ...g, level: { ...g.level, fixed: true, trialVersion: 3 } }, 1, false)
+  assert.deepEqual(trial, p)
 })
 
 test('nerves tell on the shot only in the men\'s rooms of the current order', () => {
@@ -297,7 +300,7 @@ test('nerves: calm before the door and with friends, full while he may fire, in 
   assert.ok(worst(end, end + 2) > 2 * worst(0, start - 1.01))
 })
 
-test('in every campaign men\'s room his hands are just below his hip; trials keep their release height', () => {
+test('campaign and version 3 men\'s-room trials release from 0.79 m', () => {
   const rooms = Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i, 1, 'en', 2)).filter(inMensRoom)
   assert.ok(rooms.length > 0)
   for (const level of rooms) {
@@ -306,6 +309,9 @@ test('in every campaign men\'s room his hands are just below his hip; trials kee
     const { hip, grip } = pose(g, 1, false)
     const below = grip[1] - hip[1]
     assert.ok(below >= 2 && below <= 7, `${level.name}: ${below}`)
-    assert.ok(Math.abs(dimsOf({ ...level, fixed: true }).oy * REAL_M - 0.9) < 1e-9)
+    assert.ok(Math.abs(dimsOf(level).oy * REAL_M - 0.79) < 1e-9)
+    assert.ok(Math.abs(dimsOf({ ...level, fixed: true, trialVersion: 3 }).oy * REAL_M - 0.79) < 1e-9)
+    for (const trialVersion of [1, 2])
+      assert.ok(Math.abs(dimsOf({ ...level, fixed: true, trialVersion }).oy * REAL_M - 0.9) < 1e-9)
   }
 })

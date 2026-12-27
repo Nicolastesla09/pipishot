@@ -1,7 +1,7 @@
 // Order version 7: bar/club stages, curved urinals, horror trembling, boosted dogs/pests, guaranteed Mr. Sleep.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, CLUB_ORDER, OFFICE_ORDER, TOTAL_LEVELS, URINAL_FIXTURES, BOSS_STAGES, RESTROOM_STAGES, HAUNTED_ROOM } from '../src/levels.js'
+import { levelAt, CLUB_ORDER, ADAPTIVE_ORDER, OFFICE_ORDER, TOTAL_LEVELS, URINAL_FIXTURES, BOSS_STAGES, RESTROOM_STAGES, HAUNTED_ROOM } from '../src/levels.js'
 import { CLUB_PLACES, CLUB_AIRS, clubDizzy } from '../src/club.js'
 import { CLUB_DOG_ROOMS } from '../src/dog.js'
 import { CLUB_PEST_ROOMS } from '../src/pests.js'
@@ -21,9 +21,9 @@ const SEEDS = Array.from({ length: 100 }, (_, n) => Math.imul(n + 1, 2654435761)
 const SLEEP_SEEDS = Array.from({ length: 200 }, (_, n) => Math.imul(n + 1, 2654435761) >>> 1)
 const stages = (seed, v = CLUB_ORDER) => Array.from({ length: TOTAL_LEVELS }, (_, i) => levelAt(i, seed, 'en', v))
 
-test('default order version is CLUB_ORDER (7); versions 1-6 remain untouched', () => {
+test('new runs default to version 9 and versions 1–6 predate clubs', () => {
   assert.equal(CLUB_ORDER, 7)
-  assert.equal(career({}).run.orderVersion, CLUB_ORDER)
+  assert.equal(career({}).run.orderVersion, ADAPTIVE_ORDER)
   for (const seed of SEEDS.slice(0, 20)) {
     for (let v = 1; v <= OFFICE_ORDER; v++) {
       for (const l of stages(seed, v)) {

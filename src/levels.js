@@ -10,6 +10,11 @@ import { ORIGIN, REAL_M } from './physics.js'
 import { urinalLevel, bossLayout, URINALS, BOSS_LAYOUTS as URINAL_LAYOUTS } from './urinal.js'
 import { SPACE_ROOMS, PLACES, ERA_PLACES, OLD_PLACES, isOldPlace, ROPE_PLACES, LOOK_COUNT, MOODS, placesFor, roomWeather, roomMoods, lookMoods } from './places.js'
 import { TOILETS, toiletPool } from './toilets.js'
+import { compactRoom, specialLayout } from './special-levels.js'
+import { tt } from './trial-i18n.js'
+import { ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial } from './stage-codes.js'
+
+export { ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial }
 
 // Boss stages are life size and give 25 s to finish; dog stages have their own (see DOG_TIME_LIMIT).
 export const BOSS_TIME_LIMIT = 25
@@ -104,7 +109,7 @@ export const BOSS_TIME_LIMIT = 25
  *           6 is Mr. Idead, 7 the IT man).
  * ================================================================================================= */
 
-// Levels are a deterministic function of (stage index, career seed), including on retry.
+// A stage is determined by its index, career seed, and any saved Endless card.
 export const TOTAL_LEVELS = 43
 export const FULL_CAMPAIGN_ORDER = 2
 export const PLACES_ORDER = 3
@@ -112,9 +117,35 @@ export const GROUPS_ORDER = 4
 export const ERAS_ORDER = 5
 export const OFFICE_ORDER = 6
 export const CLUB_ORDER = 7
+export const SPECIAL_ORDER = 8
+const CAMPAIGN_SPECIALS = [
+  ['drunk', 'shake', 'fan', 'bell'],
+  ['slip', 'flush', 'sensor', 'bidet'],
+  ['plane', 'trick', 'zero'],
+]
+const ENDLESS_SPECIALS = CAMPAIGN_SPECIALS.flat()
+// Display stages 10, 14, ... are inserted into the original 43-stage order.
+const SPECIAL_SLOTS = ENDLESS_SPECIALS.map((_, i) => 9 + 4 * i)
+const hasSpecials = (orderVersion) => orderVersion === SPECIAL_ORDER || orderVersion === ADAPTIVE_ORDER
+export const campaignLength = (orderVersion) => TOTAL_LEVELS + (hasSpecials(orderVersion) ? SPECIAL_SLOTS.length : 0)
+// The index in the original order, or undefined for an inserted stage.
+export function baseStage(index, orderVersion) {
+  if (!hasSpecials(orderVersion)) return index
+  const offset = index - campaignLength(orderVersion)
+  if (offset < 0) {
+    if (SPECIAL_SLOTS.includes(index)) return undefined
+    return index - SPECIAL_SLOTS.filter((slot) => slot < index).length
+  }
+  if (isEndlessSpecial(index)) return undefined
+  return TOTAL_LEVELS + offset - Math.floor(offset / ENDLESS_SPECIAL_CYCLE)
+}
+export function endlessCardAt(index, orderVersion, card) {
+  if (orderVersion !== ADAPTIVE_ORDER || !isEndlessSpecial(index)) return undefined
+  return isEndlessCard(card) ? card : ((index - ENDLESS_SPECIAL_FIRST) / ENDLESS_SPECIAL_CYCLE) % ENDLESS_CARD_COUNT
+}
 export const URINAL_FIXTURES = ['eggurinal', 'tallurinal', 'hoodurinal']
 // What version 4 added to the deal, and every order after it keeps.
-const hasClubs = (orderVersion) => orderVersion === CLUB_ORDER
+const hasClubs = (orderVersion) => orderVersion === CLUB_ORDER || hasSpecials(orderVersion)
 const hasOffices = (orderVersion) => orderVersion === OFFICE_ORDER || hasClubs(orderVersion)
 const hasEras = (orderVersion) => orderVersion === ERAS_ORDER || hasOffices(orderVersion)
 const isCurrent = (orderVersion) => orderVersion === GROUPS_ORDER || hasEras(orderVersion)
@@ -554,7 +585,7 @@ function getOrder(seed, orderVersion) {
 export const shuffleOrder = (seed) => [...getOrder(seed, 1)]
 // Which campaign slot (0-39) the career `seed` serves at stage `index`.
 export function campaignSlot(index, seed = 0, orderVersion = 1) {
-  return getOrder(seed, isDealt(orderVersion) ? FULL_CAMPAIGN_ORDER : orderVersion)[index]
+  return getOrder(seed, isDealt(orderVersion) ? FULL_CAMPAIGN_ORDER : orderVersion)[baseStage(index, orderVersion)]
 }
 
 // ---- The deal (version 3) ------------------------------------------------------------------------
@@ -1171,8 +1202,14 @@ function campaignDeal(seed, orderVersion = PLACES_ORDER) {
   return dealt
 }
 // What a new career shows in its first `count` stages, for the memory kept across runs.
-export function openingDeal(seed, count = 8) {
-  const deals = clubDeal(seed).deals.slice(0, count)
+export function openingDeal(seed, count = 8, orderVersion = CLUB_ORDER) {
+  const original = clubDeal(seed).deals
+  const deals = Array.from({ length: campaignLength(orderVersion) }, (_, i) => i).slice(0, count).map((index) => {
+    const base = baseStage(index, orderVersion)
+    return base === undefined
+      ? specialLevel(campaignSpecial(SPECIAL_SLOTS.indexOf(index), seed), index, seed, 'en')
+      : original[base]
+  })
   const arcade = deals.filter((d) => d.look === undefined)
   return {
     places: deals.map((d) => (d.look === undefined ? 'r' + d.room : 'w' + d.look)),
@@ -1181,7 +1218,7 @@ export function openingDeal(seed, count = 8) {
     stages: deals.map((d, i) =>
       d.look === undefined
         ? `c:r${d.room}|${d.fixture || d.toiletId}|${d.layout}`
-        : `c:w${d.look}|${bossSpot(i, seed)[0]}|${d.layout}`),
+        : `c:w${d.look}|${bossSpot(baseStage(i, orderVersion), seed)[0]}|${d.layout}`),
   }
 }
 
@@ -1545,11 +1582,62 @@ function rawLevel(index, seed = 0, orderVersion = 1) {
   return endlessChain(seed, index)
 }
 
-// The full permutation and the challenges are both seeded. Legacy campaigns and endless keep
-// their original scheduling rules.
+function specialDeck(rules, seed, group) {
+  const rng = makeRng(Math.imul(seed | 0, 1597334677) ^ Math.imul(group + 1, 2654435761))
+  return shuffled(rules, rng)
+}
+
+function campaignSpecial(ordinal, seed) {
+  for (const [group, rules] of CAMPAIGN_SPECIALS.entries()) {
+    if (ordinal < rules.length) return specialDeck(rules, seed, group)[ordinal]
+    ordinal -= rules.length
+  }
+}
+
+export const lastCampaignSpecial = (seed) => campaignSpecial(SPECIAL_SLOTS.length - 1, seed)
+
+export function endlessCardRule(seed, deckNumber, card) {
+  const group = deckNumber + CAMPAIGN_SPECIALS.length
+  const deck = specialDeck(ENDLESS_SPECIALS, seed, group)
+  // A boundary swap leaves the last card of a deck alone, so any deck can be dealt directly.
+  if (card < 2) {
+    const previous = deckNumber === 0
+      ? lastCampaignSpecial(seed)
+      : specialDeck(ENDLESS_SPECIALS, seed, group - 1).at(-1)
+    if (deck[0] === previous) return deck[1 - card]
+  }
+  return deck[card]
+}
+
+function specialLevel(rule, index, seed, lang) {
+  const layoutSeed = Math.imul(seed | 0, 3266489917) ^ Math.imul(index + 1, 2246822519)
+  const { x, toilet, parts, luck } = specialLayout(rule, layoutSeed)
+  const level = compactRoom(x, parts)
+  const [goal] = level.goals
+  return {
+    ...level, name: tt(lang, 'name_' + rule), layout: 'special-' + rule, specialRule: rule, specialLuck: luck, toiletId: toilet,
+    goals: [goal, Math.min(88, goal + 14), Math.min(96, goal + 24)],
+  }
+}
+
+// Version 8 inserts stages before the original stage generator sees the index.
 // Boss stages are always life size (urinal.js). With `day` (a UTC date) that day's Reality Check stages
 // are served life size too.
-export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = null) {
+export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = null, card) {
+  if (hasSpecials(orderVersion)) {
+    const base = baseStage(index, orderVersion)
+    if (base === undefined) {
+      if (index < campaignLength(orderVersion))
+        return specialLevel(campaignSpecial(SPECIAL_SLOTS.indexOf(index), seed), index, seed, lang)
+      const ordinal = (index - ENDLESS_SPECIAL_FIRST) / ENDLESS_SPECIAL_CYCLE
+      const deck = Math.floor(ordinal / ENDLESS_CARD_COUNT)
+      const position = endlessCardAt(index, orderVersion, card) ?? ordinal % ENDLESS_CARD_COUNT
+      const originalIndex = ENDLESS_SPECIAL_FIRST + (deck * ENDLESS_CARD_COUNT + position) * ENDLESS_SPECIAL_CYCLE
+      return specialLevel(endlessCardRule(seed, deck, position), originalIndex, seed, lang)
+    }
+    index = base
+    orderVersion = CLUB_ORDER
+  }
   const level = arcadeLevel(index, seed, lang, orderVersion)
   // The life-size stages are built anew: they keep what version 3 dealt, bar the fixture.
   const dealt = level.mood && { mood: level.mood, layout: level.layout }

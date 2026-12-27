@@ -367,14 +367,15 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     cell(t(lang, 'streak'), '<strong>×' + streak + '</strong>') +
     cell(t(lang, 'bestScore'), '<strong>' + formatNumber(data?.bestScore || 0, lang) + '</strong>') +
     '</dl>'
+  const room = view.rule ? roomName(game.level.room, lang) : game.level.name
   const stage =
     '<details class="fold-card stage-info"><summary><span>' +
     t(lang, 'stageInfo') +
     '</span><em>' +
     icon(wMeta.icon) +
-    game.level.name +
+    room +
     '</em></summary><dl class="menu-info">' +
-    cell(t(lang, 'roomLabel'), game.level.name) +
+    cell(t(lang, 'roomLabel'), room) +
     cell(t(lang, 'weatherLabel'), icon(wMeta.icon) + wMeta.label) +
     cell(t(lang, 'charTitle'), t(lang, 'charLevel', { n: game.evolution.level }) + ' · ' + game.evolution.name) +
     cell(t(lang, 'toiletLabel'), game.level.fixture ? fixtureName(game.level.fixture, lang) : toiletName(game.toilet, lang)) +
@@ -402,7 +403,9 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     closeBtn(lang) +
     '</div>' +
     '<div class="menu-col">' +
-    (view.quip && !game.ended ? '<p class="idle-line">“' + view.quip + '”</p>' : '') +
+    (view.rule
+      ? '<p class="silent-how special-how"><strong>' + t(lang, 'stage') + ' ' + (game.index + 1) + ' · ' + game.level.name + '</strong> ' + view.rule + '</p>'
+      : view.quip && !game.ended ? '<p class="idle-line">“' + view.quip + '”</p>' : '') +
     strip +
     button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
     '<div class="menu-actions">' +

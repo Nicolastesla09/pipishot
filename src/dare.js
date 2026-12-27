@@ -1,11 +1,13 @@
 // What travels between two players: the rules' version, the mode, and one turn as inputs by step.
 // No names, no accounts and no claimed result: whoever opens it plays the inputs again and sees for
 // himself how it ended. Pure, because the Worker checks a dare with the same code.
+import { isStageCode, parseStageCode } from './stage-codes.js'
+
 export const DARE_MODE = '3am'
 export const DARE_MAX = 24000 // characters of log
-// 3 AM, a day's puzzle, a special, or a challenge somebody built. Whether the code names a real puzzle
-// is for the game to say (trialOf): the server only needs to know its shape.
-const MODE = /^(?:3am|day-\d{4}-\d\d-\d\d|t-[a-z]{2,12}(?:-\d{1,3})?|c-[a-z0-9]{6,60}|s-[1-9]\d?-[a-z0-9]{1,4}-[a-z0-9]{1,7}(?:-\d{8})?)$/
+// 3 AM, a day's puzzle, a special, or a challenge somebody built. Stage links must carry the fields
+// needed to recreate the stage. Other trial codes are checked by shape here and resolved by trialOf.
+const MODE = /^(?:3am|day-\d{4}-\d\d-\d\d|t-[a-z]{2,12}(?:-\d{1,3})?|c-[a-z0-9]{6,60})$/
 // Steps since the input before, then what it was: `a45,29` the dials, `t1`/`t0` fire on and off, `x` cut,
 // and outside 3 AM (where the pockets are empty) `d` a drink and `s` an aim support.
 const HANDS = '\\d{1,4}(?:a-?\\d{1,3},\\d{1,3}|t[01]|x'
@@ -15,7 +17,7 @@ const NIGHT = list(HANDS + ')'),
 const ID = /^[a-z2-9]{12}$/
 
 export const validId = (id) => typeof id === 'string' && ID.test(id)
-export const validMode = (mode) => typeof mode === 'string' && MODE.test(mode)
+export const validMode = (mode) => typeof mode === 'string' && (isStageCode(mode) ? parseStageCode(mode) !== null : MODE.test(mode))
 
 // A dare read from anywhere outside: the checked fields and nothing else, or null.
 export function readDare(raw) {
@@ -62,6 +64,7 @@ const through = async (bytes, stream) => new Uint8Array(await new Response(new B
 // `version|log` is a night in 3 AM, as it was before there were other modes; else `version|mode|log`.
 // '' when it is too long to survive being pasted into a chat.
 export async function sealDare({ v, mode = DARE_MODE, log }) {
+  if (!validMode(mode)) return ''
   const plain = new TextEncoder().encode(v + '|' + (mode === DARE_MODE ? '' : mode + '|') + log)
   let sealed = 'r' + toText(plain)
   if (typeof CompressionStream === 'function') sealed = 'z' + toText(await through(plain, new CompressionStream('deflate-raw')))

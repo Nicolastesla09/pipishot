@@ -11,7 +11,7 @@ import { SHAKE, bidetState, crosses, gather, setOff, staggerState, wet as soakFl
 import { SILENT, NINJA, silentLevel, zoneOf, addNoise, calmDown, outcomeOf, seeded } from './silent.js'
 import { momentOf, better } from './moments.js'
 import { spill, stepLiquid, readPuddles } from './liquid.js'
-import { levelAt } from './levels.js'
+import { ADAPTIVE_ORDER, baseStage, campaignLength, endlessCardAt, levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
 import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime } from './character.js'
 import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
@@ -82,6 +82,8 @@ export class Game {
     this.silent = silent ? { noise: 0, peak: 0, points: 0, met: false, lit: false, outcome: '', over: 0, at: 0 } : undefined
     this.seed = silent ? SILENT.seed : opts.seed || 0
     this.orderVersion = opts.orderVersion
+    this.card = opts.starter === undefined ? endlessCardAt(index, this.orderVersion, opts.card) : undefined
+    if (!tape && this.card !== undefined) this.tape.setup.card = this.card
     this.day = opts.day
     this.lang = normalizeLang(opts.lang)
     this.rankPoints = opts.points || 0
@@ -91,11 +93,13 @@ export class Game {
     const planned = silent
       ? silentLevel(roomName(SILENT.room, this.lang), setup.silentVersion)
       : trial
-      ? { ...trial.level, name: roomName(trial.level.room, this.lang) }
+      ? { ...trial.level, name: trial.level.specialRule ? tt(this.lang, 'name_' + trial.level.specialRule) : roomName(trial.level.room, this.lang) }
       : opts.starter === undefined
-        ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day)
+        ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day, this.card)
         : starterLevel(opts.starter, this.lang)
     this.level = { ...planned, windShift: 0, xShift: 0 }
+    // Numbered specials give a shared stage the same rim luck and anti-probe jumps.
+    if (!tape && this.level.specialRule) this.tape.luck = this.luck = this.level.specialLuck
     // opts.place and opts.snake (tests, localhost): an arcade stage in that place, with the snake's visit.
     if (!this.level.boss && (opts.place !== undefined || opts.snake)) {
       const room = opts.place ?? (isOfficePlace(this.level.room) ? this.level.room : 69)
@@ -141,7 +145,7 @@ export class Game {
     this.soaked = this.accident = 0
     this.feats = { slips: 0, soaks: 0, dodges: 0, parries: 0, accidents: 0, chains: 0, caught: 0 }
     this.toilet = toilet || this.level.toiletId ||
-      (isOldPlace(this.level.room) ? toiletPool(this.level.room)[0] : defaultToilet(index))
+      (isOldPlace(this.level.room) ? toiletPool(this.level.room)[0] : defaultToilet(baseStage(index, this.orderVersion) ?? index))
     this.level.toilet = this.toilet
     // opts.visit (tests, localhost): a men's-room stage played as a visit; a number also picks who.
     // 'devs' and 'flatter' bring the whole group. The sleep leader does not visit: he takes the urinal.
@@ -218,6 +222,8 @@ export class Game {
     this.spent = 0
     this.hits = 0
     this.parcels = 0
+    if (this.orderVersion === ADAPTIVE_ORDER && index >= campaignLength(this.orderVersion))
+      this.shotStats = { low: 0, volume: 0, longest: 0, burst: 0, from: 0 }
     this.nearUntil = -NEAR_MISS_GAP
     this.nearMiss = null
     this.exitMps = 0
@@ -675,7 +681,7 @@ export class Game {
     if (!this.ended) this.note('l', code)
     else if (this.endKind && code !== this.lang) this.endQuote = this.speech.text = pickSpeech(this.endKind, code)
     this.lang = code
-    this.level.name = roomName(this.level.room, this.lang)
+    this.level.name = this.level.specialRule ? tt(this.lang, 'name_' + this.level.specialRule) : roomName(this.level.room, this.lang)
     this.evolution = characterLevel(this.rankPoints, this.lang)
   }
   // The stickman only speaks at the end of a stage (the win/lose quote); everything else is
@@ -802,6 +808,16 @@ export class Game {
       drop.vol = vol
     }
     this.drops.push({ ...drop, id: this.parcels++, launchAngle: this.angle, pressure })
+    if (this.shotStats) {
+      const stats = this.shotStats
+      if (stats.burst !== this.bursts) {
+        stats.burst = this.bursts
+        stats.from = this.parcels - 1
+      }
+      stats.volume += vol
+      if (this.angle >= -5 && this.angle <= 28) stats.low++
+      stats.longest = Math.max(stats.longest, this.parcels - stats.from)
+    }
     if (this.spent === 0 && !(this.bar && this.began !== undefined)) this.began = this.time
     this.lastShot = this.time
     this.spent = this.spent + vol > TANK - 1e-6 ? TANK : this.spent + vol
@@ -1436,7 +1452,7 @@ export class Game {
   // Dog, clock and chatter, once per step while the stage is live.
   stepEvents() {
     if (this.cleared) return
-    if (this.trial?.rule) this.stepSpecials()
+    if (this.level.specialRule || this.trial?.rule) this.stepSpecials()
     if (this.level.boss?.kind === 'visit') this.stepVisit()
     else if (this.level.boss) {
       // Every time he turns round he asks about work, unless his last question is still up.

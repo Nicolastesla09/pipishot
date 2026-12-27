@@ -51,7 +51,7 @@ export function remember(seen = [], keys) {
 
 // Of `tries` seeds, the one whose first stages repeat least of the last runs: places weigh most, then
 // what is aimed at, then layouts; the same three together is the worst. After `limit` ms, the best so far.
-export function freshSeed(history, random, { tries = 40, stages = 12, limit = 60 } = {}) {
+export function freshSeed(history, random, { tries = 40, stages = 12, limit = 60, orderVersion } = {}) {
   const runs = runsOf(readSeen(history))
   const recent = new Set(runs.flat().filter((key) => key[0] === '#').map((key) => +key.slice(1)))
   const weight = new Map()
@@ -59,7 +59,7 @@ export function freshSeed(history, random, { tries = 40, stages = 12, limit = 60
     for (const key of run) weight.set(key, 1 / (all.length - i))
   })
   const of = (key) => weight.get(key) || 0
-  const cost = (seed) => openingDeal(seed, stages).stages.reduce((sum, stage, i) => {
+  const cost = (seed) => openingDeal(seed, stages, orderVersion).stages.reduce((sum, stage, i) => {
     const [place, target, layout] = stage.slice(2).split('|')
     const aimed = place[0] === 'r' ? of('t:' + target) + of('f:' + target) : 0
     const room = place[0] === 'r'

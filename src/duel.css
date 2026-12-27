@@ -347,11 +347,18 @@ body.dueling main {
 }
 /* A room whose line is down. */
 #line {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 5px 11px;
   border-radius: 99px;
   background: #a93423f0;
   font-size: 12px;
   font-weight: 900;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #env-hud:has(#line:not([hidden])) {
+    flex-wrap: wrap;
+  }
 }
 #line[hidden] {
   display: none;

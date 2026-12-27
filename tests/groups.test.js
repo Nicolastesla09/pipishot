@@ -1,7 +1,7 @@
 // The two group scenes: how order version 4 deals them, what they say and when.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, PLACES_ORDER, GROUPS_ORDER, ERAS_ORDER, CLUB_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
+import { levelAt, PLACES_ORDER, GROUPS_ORDER, ERAS_ORDER, ADAPTIVE_ORDER, SPECIAL_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
 import { career } from '../src/ranking.js'
 import { Game } from '../src/game.js'
 import { VISIT, readTime } from '../src/character.js'
@@ -16,9 +16,10 @@ const SEEDS = Array.from({ length: 150 }, (_, n) => Math.imul(n + 1, 2654435761)
 const MENS = [...BOSS_STAGES, ...RESTROOM_STAGES].sort((a, b) => a - b)
 const ENDLESS = TOTAL_LEVELS + 120
 
-test('new runs are dealt order version 7; runs saved under 1-4 keep theirs', () => {
-  assert.equal(career({}).run.orderVersion, CLUB_ORDER)
-  for (const orderVersion of [1, 2, 3, 4]) assert.equal(career({ run: { orderVersion } }).run.orderVersion, orderVersion)
+test('new runs use version 9 and saved runs preserve their order version', () => {
+  assert.equal(career({}).run.orderVersion, ADAPTIVE_ORDER)
+  for (const orderVersion of [1, 2, 3, 4, 5, 6, 7, SPECIAL_ORDER])
+    assert.equal(career({ run: { orderVersion } }).run.orderVersion, orderVersion)
 })
 
 test('ice caves use freezing physics in the campaign and endless, including at launch', () => {

@@ -1,119 +1,235 @@
-// The special stages and the gauntlet in a real browser:
-//   npm run build && node --test tests/specials-browser.cjs
+// Special campaign stages and legacy links in a real browser.
+// Run with npm run build && node --test tests/specials-browser.cjs
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { SIZES, aim, clash, dir, finish, open, press, result, screen, sized, spill, start } = require('./play.cjs')
 const shot = dir('specials')
-const career = { seed: 145, starter: 3, run: { orderVersion: 2, round: 3, score: 700, streak: 2 } }
-const MODES = 'pipishot-modes-1'
-const progress = (p) => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), MODES)
-const setProgress = (p, value) => p.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [MODES, value])
-let SPECIALS, held // held: a gauntlet stage that one aim, held down, clears
+const DAY = '2026-01-01'
+const career = { seed: 145, starter: 3, sound: false, run: { orderVersion: 8, day: DAY, score: 700, streak: 2, bottles: 2, supports: 2 } }
+const MODES_KEY = 'pipishot-modes-1'
+const CAREER_KEY = 'pipi-duck-1'
+const legacyProgress = { best: { 't-bell': 880 }, run: { stage: 5, hearts: 2, open: true }, furthest: 4 }
+const read = (p, key) => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), key)
+const write = (p, key, value) => p.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [key, value])
+let levelAt, t, tt, SPECIALS
 
 test.before(async () => {
-  const { solve, play } = await import('./trial-bot.js')
-  const trial = await import('../src/trial.js')
-  SPECIALS = trial.SPECIALS
-  for (let n = 1; n < 20 && !held; n++) {
-    const code = trial.runCode(n)
-    if (trial.trialOf(code).rule === 'flush') continue
-    const s = solve(code, { tries: 6 })
-    const g = s && play(code, { 60: (g) => g.tap(true) }, { prepare: (g) => ([g.angle, g.power] = [s.angle, s.power]) })
-    if (g?.rating) held = { n, angle: s.angle, power: s.power }
-  }
-  assert.ok(held, 'some stage is cleared by one steady hold')
+  ;({ levelAt } = await import('../src/levels.js'))
+  ;({ t } = await import('../src/i18n.js'))
+  ;({ tt } = await import('../src/trial-i18n.js'))
+  ;({ SPECIALS } = await import('../src/trial.js'))
   await start()
 })
 test.after(finish)
 
-async function shoot(p, { angle, power }) {
+const saveAt = (stage, lang = 'en', orderVersion = 8) => ({
+  ...career, lang, run: { ...career.run, orderVersion, round: stage - 1 },
+})
+const campaignPage = (stage, opts = {}) =>
+  open('', { save: saveAt(stage), down: true, more: { reducedMotion: 'reduce' }, ...opts })
+const panel = (p, action) => p.locator('#panel [data-action="' + action + '"]')
+const openHub = async (p) => {
+  await p.keyboard.press('Escape')
+  await press(p, 'modes')
+  assert.equal(await screen(p), 'modes')
+}
+const shoot = async (p, angle, power) => {
   await aim(p, angle, power)
   await p.keyboard.down('Space')
   await result(p)
   await p.keyboard.up('Space')
 }
-const MISS = { angle: 5, power: 10 }
+const ruleText = (level, lang) => tt(lang, 'rule_' + level.specialRule, { goal: level.goals[0], s: level.timeLimit })
 
-test('every special opens from the hub, shows its rule and its sign, and plays', async () => {
-  const p = await open('', { save: career, down: true })
-  await p.keyboard.press('Escape')
-  await press(p, 'modes')
-  assert.equal(await screen(p), 'modes')
-  assert.equal(await p.locator('.hub-list [data-action^="play:t-"]').count(), SPECIALS.length)
-  await shot(p, 'hub')
-  for (const name of SPECIALS) {
-    await press(p, 'play:t-' + name)
-    assert.match(p.url(), new RegExp('play=t-' + name + '$'))
-    await aim(p, 52, 46)
-    await p.keyboard.down('Space')
-    await p.waitForTimeout(1500)
-    await shot(p, name)
-    await p.keyboard.up('Space')
-    assert.deepEqual(await clash(p), [], name)
-    await p.keyboard.press('Escape')
-    if ((await screen(p)) !== 'modes') await press(p, 'modes')
-  }
-  const after = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
-  assert.deepEqual([after.run.score, after.run.round], [700, 3], 'the campaign is where it was')
-  await p.context().close()
-})
-
-test('the gauntlet: hearts go one at a time, a cleared stage leads on, and it survives a reload', async () => {
-  const p = await open('', { save: career, down: true })
-  await p.keyboard.press('Escape')
-  await press(p, 'modes')
-  await press(p, 'run')
-  assert.match(p.url(), /play=t-run-1$/)
-  await shoot(p, MISS)
-  assert.equal(await p.locator('.trial-card .hearts .left').count(), 2)
-  assert.deepEqual((await progress(p)).run, { stage: 1, hearts: 2, open: false })
-  await shot(p, 'run-lost')
-  // Leaving a stage that has begun costs a heart too, and so does closing the page on it.
-  await press(p, 'retry')
-  await aim(p, MISS.angle, MISS.power)
-  await p.keyboard.press('Space', { delay: 200 })
-  await p.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).run?.open, MODES)
-  await p.reload()
-  await p.keyboard.press('Escape')
-  await press(p, 'modes')
-  await press(p, 'run')
-  assert.equal((await progress(p)).run.hearts, 1)
-  await shoot(p, MISS)
-  assert.match(await p.locator('.trial-card').innerText(), /stage 1|1 of 20|1\b/i)
-  assert.equal((await progress(p)).run, null)
-  await shot(p, 'run-over')
-  await setProgress(p, { best: {}, run: { stage: held.n, hearts: 3, open: false }, furthest: 0 })
-  await p.reload()
-  await p.keyboard.press('Escape')
-  await press(p, 'modes')
-  await press(p, 'run')
-  assert.match(p.url(), new RegExp('t-run-' + held.n + '$'))
-  await shoot(p, held)
-  assert.deepEqual((await progress(p)).run, { stage: held.n + 1, hearts: 3, open: false })
-  await shot(p, 'run-next')
-  await press(p, 'run')
-  assert.match(p.url(), new RegExp('t-run-' + (held.n + 1) + '$'))
-  await p.context().close()
-})
-
-test('hub and stage fit every size in every language', async () => {
+test('Modes shows the remaining modes in both columns and leaves stored gauntlet progress alone', async () => {
   for (const [i, size] of SIZES.entries()) {
-    const lang = ['es', 'zh', 'es', 'en'][i]
-    const p = await open('', { opts: sized(size), save: { ...career, lang }, down: true, more: { reducedMotion: i % 2 ? 'reduce' : 'no-preference' } })
-    await p.keyboard.press('Escape')
-    await press(p, 'modes')
-    const name = lang + '-' + size.join('x')
-    await shot(p, 'hub-' + name)
-    assert.deepEqual(await spill(p), [], 'hub ' + name)
-    for (const code of ['shake', 'plane', 'bidet']) {
-      await press(p, 'play:t-' + code)
-      await p.waitForTimeout(700)
-      await shot(p, code + '-' + name)
-      assert.deepEqual(await clash(p), [], code + ' ' + name)
-      await p.keyboard.press('Escape')
-      assert.deepEqual(await spill(p), [], 'pause ' + code + ' ' + name)
-      await press(p, 'modes')
+    const lang = ['es', 'zh', 'pt', 'en'][i]
+    const p = await campaignPage(1, { opts: sized(size), save: saveAt(1, lang) })
+    await write(p, MODES_KEY, legacyProgress)
+    await p.reload()
+    await openHub(p)
+    assert.equal(await p.locator('#panel [data-action="run"], #hub-run, .hub-run, .hearts').count(), 0)
+    assert.equal(await p.locator('#panel .hub-list [data-action^="play:t-"]').count(), 0)
+    assert.equal(await p.getByRole('heading', { name: tt(lang, 'specials'), exact: true }).count(), 0)
+    for (const action of ['play:today', 'play:t-free-1', 'play:t-free-2', 'play:t-free-3', 'silent', 'duel', 'pass', 'room', 'maker', 'stream']) {
+      assert.equal(await panel(p, action).count(), 1, action)
     }
+    assert.equal(await p.locator('#panel .menu-col').count(), 2)
+    assert.deepEqual(await spill(p), [], lang + ' ' + size.join('x'))
+    assert.deepEqual(await read(p, MODES_KEY), legacyProgress)
+    await shot(p, 'hub-' + lang + '-' + size.join('x'))
     await p.context().close()
   }
+})
+
+test('campaign specials appear in all eleven slots and in endless, with localized rule and regular campaign controls', async () => {
+  const stages = Array.from({ length: 11 }, (_, i) => 10 + 4 * i)
+  const p = await campaignPage(stages[0], { opts: sized([360, 640]) })
+  const seen = []
+  for (const n of [...stages, 61]) {
+    const lang = n === 26 ? 'es' : 'en'
+    await write(p, CAREER_KEY, saveAt(n, lang))
+    await p.reload()
+    const level = levelAt(n - 1, career.seed, lang, 8, DAY)
+    assert.ok(level.specialRule, 'stage ' + n)
+    seen.push(level.specialRule)
+    const banner = p.locator('#realityBanner.rule:not([hidden])')
+    await banner.waitFor()
+    assert.equal(await banner.locator('b').textContent(), level.name)
+    assert.equal(await banner.locator('span').textContent(), ruleText(level, lang))
+    assert.equal(await p.locator('body').evaluate((el) => el.classList.contains('trial')), false)
+    assert.equal(new URL(p.url()).searchParams.get('play'), null)
+    assert.equal(await p.locator('#support span').textContent(), '2')
+    assert.match(await p.locator('#runScore').textContent(), /700/)
+    assert.equal(await p.locator('#clock').isVisible(), true)
+    if (['drunk', 'shake', 'slip', 'bidet'].includes(level.specialRule)) {
+      const sign = p.locator('#sign')
+      await sign.waitFor()
+      assert.ok((await sign.textContent()).trim(), level.name)
+    }
+    assert.deepEqual(await clash(p), [], level.name)
+    if (n === 26 || n === 61) await shot(p, 'campaign-' + n)
+    await p.keyboard.press('Escape')
+    assert.equal(await screen(p), 'pause')
+    const rule = p.locator('#panel .special-how')
+    const title = t(lang, 'stage') + ' ' + n + ' · ' + level.name
+    assert.equal(await rule.locator('strong').textContent(), title)
+    assert.equal(await rule.textContent(), title + ' ' + ruleText(level, lang))
+    assert.ok((await rule.boundingBox()).y < 200, 'pause rule is at the top')
+    assert.deepEqual(await spill(p), [], level.name)
+    assert.equal(await panel(p, 'newrun').count(), 1)
+    assert.equal(await panel(p, 'leave-silent').count(), 0)
+  }
+  assert.deepEqual([...new Set(seen.slice(0, 11))].sort(), SPECIALS.filter((rule) => rule !== 'boss').sort())
+  await p.context().close()
+})
+
+test('clearing a campaign special updates the run, persists after reload, and offers the next campaign stage', async () => {
+  const p = await campaignPage(10)
+  await shoot(p, 53, 42)
+  assert.equal(await p.locator('.result.won').count(), 1)
+  assert.equal(await p.locator('.trial-card').count(), 0)
+  const after = await read(p, CAREER_KEY)
+  assert.equal(after.run.round, 10)
+  assert.equal(after.run.streak, 3)
+  assert.ok(after.run.score > career.run.score)
+  assert.equal(await panel(p, 'next').count(), 1)
+  assert.equal(await read(p, MODES_KEY), null)
+  await press(p, 'next')
+  // Stage 11 is timed, so play has already begun when the page is closed.
+  await p.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.run?.active === true, CAREER_KEY)
+  await p.reload()
+  await p.keyboard.press('Escape')
+  assert.equal(await p.locator('#panel .special-how').count(), 0, 'stage 11 is an original campaign stage')
+  const reloaded = await read(p, CAREER_KEY)
+  assert.equal(reloaded.run.retried, true, 'the regular reload penalty still applies')
+  assert.deepEqual([reloaded.run.round, reloaded.run.score, reloaded.run.streak], [10, after.run.score, 0])
+  await p.context().close()
+})
+
+test('a legacy t-run link plays on its own without costing a heart or moving the campaign', async () => {
+  const p = await open('?play=t-run-1', { save: saveAt(4, 'en', 7), down: true })
+  await write(p, MODES_KEY, legacyProgress)
+  await p.reload()
+  const runBefore = (await read(p, CAREER_KEY)).run
+  await p.keyboard.press('Escape')
+  assert.match(await p.locator('.menu-head').textContent(), /Gauntlet 1\/20/)
+  await press(p, 'resume')
+  await shoot(p, 5, 10)
+  assert.equal(await p.locator('.trial-card.lost').count(), 1)
+  assert.equal(await p.locator('.hearts').count(), 0)
+  assert.equal(await panel(p, 'run').count(), 0)
+  assert.equal(await panel(p, 'next').count(), 0)
+  assert.deepEqual(await read(p, MODES_KEY), legacyProgress)
+  await press(p, 'retry')
+  assert.equal(new URL(p.url()).searchParams.get('play'), 't-run-1')
+  assert.deepEqual((await read(p, CAREER_KEY)).run, runBefore)
+  await p.context().close()
+})
+
+test('a legacy t-bidet link keeps its rule, standalone score, and way back to the campaign', async () => {
+  const p = await open('?play=t-bidet', { save: saveAt(4, 'en', 7), down: true, opts: sized([360, 640]) })
+  await p.locator('#sign').waitFor()
+  const intro = p.locator('#realityBanner.rule')
+  assert.equal(await intro.locator('b').textContent(), 'Toilet Revenge')
+  await p.keyboard.press('Escape')
+  assert.match(await p.locator('#panel .silent-how').textContent(), /Stop or hit the nozzle 5×/)
+  await press(p, 'resume')
+  await shoot(p, 5, 10)
+  assert.equal(await p.locator('.trial-card.lost').count(), 1)
+  assert.ok(Number.isInteger((await read(p, MODES_KEY)).best['t-bidet']))
+  assert.deepEqual(await clash(p), [])
+  await press(p, 'modes')
+  assert.equal(await panel(p, 'play:t-bidet').count(), 0)
+  await p.reload()
+  await p.keyboard.press('Escape')
+  await press(p, 'leave-silent')
+  assert.equal(new URL(p.url()).searchParams.get('play'), null)
+  const { round, score, orderVersion } = (await read(p, CAREER_KEY)).run
+  assert.deepEqual([round, score, orderVersion], [3, 700, 7])
+  await p.context().close()
+})
+
+test('an adaptive Endless card stays locked through a retry or reload and reproduces through a copied link', async () => {
+  const { cardFor } = await import('../src/director.js')
+  const { parseStageCode } = await import('../src/trial.js')
+  const save = saveAt(61, 'en', 9)
+  const trained = { ...save, run: { ...save.run, director: { weights: { timing: 1 } } } }
+  const p = await campaignPage(61, { save: trained })
+  const current = async () => (await read(p, CAREER_KEY)).run
+  await p.waitForFunction((key) => {
+    const run = JSON.parse(localStorage.getItem(key))?.run
+    return run?.active && run?.director
+  }, CAREER_KEY)
+  const before = await current()
+  const card = cardFor(structuredClone(before), save.seed)
+  assert.equal(card, 2, 'timing weight selects the third available card for this seed')
+  assert.equal(before.director.locked, card, 'the career has persisted its selected card')
+  const level = levelAt(60, save.seed, 'en', 9, DAY, card)
+
+  await p.keyboard.press('Escape')
+  const title = 'Stage 61 · ' + level.name
+  const pauseTitle = p.locator('#panel .special-how strong')
+  assert.equal(await pauseTitle.textContent(), title)
+  await press(p, 'retry')
+  await p.keyboard.press('Escape')
+  assert.equal(await pauseTitle.textContent(), title)
+  const retried = await current()
+  assert.equal(retried.retried, true)
+  assert.equal(cardFor(structuredClone(retried), save.seed), card)
+
+  await press(p, 'challenge')
+  await press(p, 'dare-copy')
+  await p.waitForFunction(() => window.copied)
+  const copied = await p.evaluate(() => window.copied)
+  const url = new URL(copied.match(/https?:\/\/\S+$/)[0])
+  const code = url.searchParams.get('play')
+  assert.ok(copied.includes(level.name))
+  assert.equal(parseStageCode(code)?.card, card)
+  const q = await open('?' + url.searchParams, { save, down: true })
+  await q.keyboard.press('Escape')
+  assert.equal(await q.locator('.menu-head h2').textContent(), title)
+  assert.equal(await q.locator('.silent-how').textContent(), ruleText(level, 'en'))
+  assert.equal((await read(q, CAREER_KEY)).run.director, undefined, 'opening the shared link does not update a career')
+  await q.context().close()
+
+  // Reloading a first attempt keeps its card and charges the existing Endless retry penalty.
+  await write(p, CAREER_KEY, { ...save, run: { ...before, active: true } })
+  await p.reload()
+  await p.keyboard.press('Escape')
+  assert.equal(await pauseTitle.textContent(), title)
+  const reloaded = await current()
+  assert.equal(reloaded.retried, true)
+  assert.equal(reloaded.streak, 0)
+  assert.equal(reloaded.score, save.run.score)
+  assert.equal(cardFor(structuredClone(reloaded), save.seed), card)
+  await press(p, 'resume')
+  await shoot(p, 49, 40)
+  assert.equal(await p.locator('.result.won').count(), 1)
+  const cleared = await current()
+  assert.equal(cleared.round, 61)
+  assert.ok(cleared.score > reloaded.score)
+  assert.deepEqual(cleared.director.played, [card])
+  assert.equal(cleared.director.locked, null)
+  await p.context().close()
 })

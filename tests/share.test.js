@@ -6,7 +6,7 @@ import { TITLES, titleIndex, topPercent, nextTitle, standing } from '../src/titl
 import { TITLE_NAMES, st, titleName } from '../src/share-i18n.js'
 import { inflateSync } from 'node:zlib'
 import { gameLink, scoreLink, shareTargets, shareText } from '../src/share.js'
-import { readScoreLink, scoreResponse, MAX_SHARE_SCORE, CARD_SIZE } from '../src/scorelink.js'
+import { readScoreLink, scoreResponse, MAX_SHARE_SCORE, CARD_SIZE, PREVIEW_CARD_PATH } from '../src/scorelink.js'
 import { shareCardPng, crc32, CARD_LINES } from '../src/share-card.js'
 import { LANGS, HTML_LANG, formatNumber } from '../src/i18n.js'
 import { onRequest as sharePageRoute } from '../functions/s.js'
@@ -209,7 +209,8 @@ test('the score page works in every language and without a score', async () => {
   const bare = await page('')
   assert.equal(tag(bare.html, 'og:title'), 'PipiShot · Aim &amp; Pray')
   assert.equal(tag(bare.html, 'og:url'), 'https://pew.example/')
-  assert.equal(tag(bare.html, 'og:image'), 'https://pew.example/share-card.png')
+  for (const key of ['og:image', 'og:image:secure_url', 'twitter:image'])
+    assert.equal(tag(bare.html, key), 'https://pew.example' + PREVIEW_CARD_PATH)
 })
 
 test('the score page escapes everything and only answers GET and HEAD', async () => {
@@ -333,10 +334,11 @@ test('worker returns the points needed for the next title (real SQL)', async () 
   assert.equal((await get('?pid=' + pid(1))).next, null)
 })
 
-test('dynamic challenge OG tags rewrite /?play=, /?c=, and /?mode= while leaving / alone', async () => {
+test('stage, challenge, and 3 AM links rewrite Open Graph and Twitter metadata', async () => {
   const { playMeta, rewriteMeta } = await import('../src/playmeta.js')
   const { onRequest: indexRoute } = await import('../functions/index.js')
   const baseHtml = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8')
+    .replaceAll('SHARE_CARD_PATH', PREVIEW_CARD_PATH)
 
   assert.equal(playMeta(new URLSearchParams(''), 'https://pew.example'), null)
   assert.equal(playMeta(new URLSearchParams('play=not-a-mode'), 'https://pew.example'), null)
@@ -344,27 +346,60 @@ test('dynamic challenge OG tags rewrite /?play=, /?c=, and /?mode= while leaving
 
   const stage = playMeta(new URLSearchParams('play=s-6-7-uygurm-20261227'), 'https://pew.example')
   assert.equal(stage.title, 'Stage 8 · Office Washroom')
-  assert.equal(stage.image, 'https://pew.example/share-card.png')
+  assert.equal(stage.image, 'https://pew.example' + PREVIEW_CARD_PATH)
   assert.equal(playMeta(new URLSearchParams('play=t-bidet'), 'https://pew.example').title, 'Toilet Revenge')
   assert.equal(playMeta(new URLSearchParams('c=abcdefghijkl'), 'https://pew.example').title, 'PipiShot Challenge')
   assert.equal(playMeta(new URLSearchParams('mode=silent'), 'https://pew.example').title, '3 AM Mode')
 
   const rewritten = rewriteMeta(baseHtml, stage)
   assert.equal(tag(rewritten, 'og:title'), 'Stage 8 · Office Washroom')
-  assert.equal(tag(rewritten, 'og:image'), 'https://pew.example/share-card.png')
+  assert.equal(tag(rewritten, 'og:image'), 'https://pew.example' + PREVIEW_CARD_PATH)
   assert.equal(tag(rewritten, 'twitter:title'), 'Stage 8 · Office Washroom')
   assert.doesNotMatch(rewritten, /<script>alert/)
 
-  const xss = rewriteMeta(baseHtml, { title: '<b onmouseover=1>', description: '"x"&y', url: 'https://pew.example/', image: 'https://pew.example/share-card.png' })
+  const xss = rewriteMeta(baseHtml, { title: '<b onmouseover=1>', description: '"x"&y $& $1', url: 'https://pew.example/', image: stage.image })
   assert.equal(tag(xss, 'og:title'), '&lt;b onmouseover=1&gt;')
-  assert.equal(tag(xss, 'og:description'), '&quot;x&quot;&amp;y')
+  assert.equal(tag(xss, 'og:description'), '&quot;x&quot;&amp;y $&amp; $1')
 
-  const next = () => new Response(baseHtml, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
-  const plain = await indexRoute({ request: new Request('https://pew.example/'), next })
+  const next = () => new Response(baseHtml, { headers: {
+    'content-type': 'text/html; charset=utf-8',
+    'content-length': String(Buffer.byteLength(baseHtml)),
+    etag: '"static"',
+  } })
+  const route = (query = '', method = 'GET') => indexRoute({
+    request: new Request('https://pew.example/' + query, { method }), next,
+  })
+  const plain = await route('?play=unknown')
   assert.equal(tag(await plain.text(), 'og:title'), 'PipiShot')
-  const dare = await indexRoute({ request: new Request('https://pew.example/?play=t-bidet'), next })
-  assert.equal(tag(await dare.text(), 'og:title'), 'Toilet Revenge')
-  assert.match(dare.headers.get('cache-control'), /public/)
-  const head = await indexRoute({ request: new Request('https://pew.example/?play=t-bidet', { method: 'HEAD' }), next })
+  assert.equal(plain.headers.get('etag'), '"static"')
+  for (const [query, title] of [['play=t-bidet', 'Toilet Revenge'], ['c=abcdefghijkl', 'PipiShot Challenge'], ['mode=silent', '3 AM Mode'], ['mode=3am', '3 AM Mode']]) {
+    const dare = await route('?' + query + '&name=Nico')
+    const html = await dare.text()
+    assert.equal(tag(html, 'og:title'), title)
+    assert.equal(tag(html, 'twitter:title'), title)
+    assert.equal(tag(html, 'og:url'), 'https://pew.example/?' + query)
+    for (const key of ['og:image', 'og:image:secure_url', 'twitter:image'])
+      assert.equal(tag(html, key), 'https://pew.example' + PREVIEW_CARD_PATH)
+    assert.match(dare.headers.get('cache-control'), /public/)
+    assert.equal(dare.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(dare.headers.get('content-length'), null)
+    assert.equal(dare.headers.get('etag'), null)
+  }
+  const head = await route('?play=t-bidet', 'HEAD')
+  assert.equal(head.status, 200)
+  assert.equal(head.headers.get('x-content-type-options'), 'nosniff')
   assert.equal(await head.text(), '')
+})
+
+test('the stage preview names the source card from a v9 endless special link', async () => {
+  const { playMeta } = await import('../src/playmeta.js')
+  const { levelAt } = await import('../src/levels.js')
+  const origin = 'https://pew.example'
+  const code = 's-9-1o-41-ra'
+  const preview = playMeta(new URLSearchParams({ play: code }), origin)
+  assert.equal(preview.title, 'Stage 61 · ' + levelAt(60, 145, 'en', 9, undefined, 10).name)
+  assert.equal(preview.url, origin + '/?play=' + code)
+  assert.equal(preview.image, origin + PREVIEW_CARD_PATH)
+  assert.notEqual(preview.title, playMeta(new URLSearchParams('play=s-9-1o-41-r0'), origin).title)
+  assert.equal(playMeta(new URLSearchParams('play=s-9-1o-41'), origin), null)
 })

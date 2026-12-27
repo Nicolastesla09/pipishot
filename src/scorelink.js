@@ -9,6 +9,8 @@ import { st, titleName } from './share-i18n.js'
 
 export const SHARE_PATH = '/s'
 export const CARD_PATH = '/share-card.png'
+// Change this filename when the shared artwork changes so preview caches see a fresh URL.
+export const PREVIEW_CARD_PATH = '/share-card-v2.png'
 export const SCORE_IMAGE = '/score-card'
 export const CARD_SIZE = { width: 1200, height: 630 }
 // Same cap as the leaderboard Worker (worker/index.js MAX_SCORE).
@@ -76,7 +78,7 @@ export function scorePage({ info, lang }, origin, url) {
   const title = scoreHeadline(info, lang)
   const text = scoreSummary(info, lang)
   const game = origin + '/'
-  const image = origin + (info ? SCORE_IMAGE + '?p=' + info.score + '&r=' + info.rank : CARD_PATH)
+  const image = origin + (info ? SCORE_IMAGE + '?p=' + info.score + '&r=' + info.rank : PREVIEW_CARD_PATH)
   const meta = (key, value, attr = 'property') => '<meta ' + attr + '="' + key + '" content="' + esc(value) + '">'
   return '<!doctype html>\n<html lang="' + esc(HTML_LANG[lang] || 'en') + '">\n<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">\n' +

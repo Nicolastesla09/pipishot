@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { SIZES, aim, clash, dir, finish, open, press, result, sized, spill, start } = require('./play.cjs')
+const { SIZES, aim, clash, dir, finish, open, press, result, sized, spill, start, url } = require('./play.cjs')
 const shot = dir('lang')
 const career = { seed: 145, starter: 3, run: { orderVersion: 2, round: 3, score: 700, streak: 2 } }
 let LANGS, HTML_LANG, tt, rt, t, pack
@@ -98,14 +98,14 @@ test('hub, stage, menu and rules fit every size in the new languages', async () 
       await press(p, 'modes')
       await shot(p, 'hub-' + name)
       assert.deepEqual(await spill(p), [], 'hub ' + name)
-      for (const code of ['t-bidet', 't-free-1']) {
-        await press(p, 'play:' + code)
+      for (const code of ['t-free-1', 't-bidet']) {
+        if (code === 't-free-1') await press(p, 'play:' + code)
+        else await p.goto(url + '?play=' + code)
         await p.waitForTimeout(500)
         await shot(p, code + '-' + name)
         assert.deepEqual(await clash(p), [], code + ' ' + name)
         await p.keyboard.press('Escape')
         assert.deepEqual(await spill(p), [], 'pause ' + code + ' ' + name)
-        await press(p, 'modes')
       }
       await p.context().close()
     }

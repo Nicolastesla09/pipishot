@@ -246,7 +246,7 @@ test('the replay and challenge words exist in every language, for every moment',
 
 test('campaign and endless stage challenge codes round-trip, reproduce stage types, and support ghost dares', async () => {
   const { stageCode, parseStageCode, isStageCode } = await import('../src/trial.js')
-  const { levelAt, CLUB_ORDER, TOTAL_LEVELS } = await import('../src/levels.js')
+  const { ADAPTIVE_ORDER, levelAt, CLUB_ORDER, SPECIAL_ORDER, TOTAL_LEVELS } = await import('../src/levels.js')
   const { bowlScale } = await import('../src/physics.js')
   const { results, pauseMenu, metDialog } = await import('../src/dialogs.js')
   const { trialName, trialShort } = await import('../src/modes.js')
@@ -257,14 +257,16 @@ test('campaign and endless stage challenge codes round-trip, reproduce stage typ
   const plain = stageCode({ orderVersion: CLUB_ORDER, index: 5, seed: 145 })
   assert.ok(isStageCode(plain))
   assert.deepEqual(parseStageCode(plain), { orderVersion: CLUB_ORDER, index: 5, seed: 145, day: undefined })
+  const special = stageCode({ orderVersion: SPECIAL_ORDER, index: 9, seed: 145 })
+  assert.deepEqual(parseStageCode(special), { orderVersion: SPECIAL_ORDER, index: 9, seed: 145, day: undefined })
   const dated = stageCode({ orderVersion: CLUB_ORDER, index: 7, seed: 145, day: '2026-01-01', reality: true })
   assert.deepEqual(parseStageCode(dated), { orderVersion: CLUB_ORDER, index: 7, seed: 145, day: '2026-01-01' })
   // Non-reality omits day
   assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: 7, seed: 145, day: '2026-01-01', reality: false }), stageCode({ orderVersion: CLUB_ORDER, index: 7, seed: 145 }))
   // Rejects bad, non-canonical, or out-of-range codes
-  for (const bad of ['', 's-0-0-1', 's-99-0-1', 's-7-00-1', 's-7-0-1-20260230', 's-7-0--1', 's-7-zzzz-1', 't-bell'])
+  for (const bad of ['', 's-0-0-1', 's-10-0-1', 's-99-0-1', 's-7-00-1', 's-7-0-1-20260230', 's-7-0--1', 's-7-zzzz-1', 't-bell'])
     assert.equal(parseStageCode(bad), null, 'bad ' + bad)
-  assert.equal(stageCode({ orderVersion: CLUB_ORDER + 1, index: 0, seed: 1 }), '')
+  assert.equal(stageCode({ orderVersion: ADAPTIVE_ORDER + 1, index: 0, seed: 1 }), '')
   assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: -1, seed: 1 }), '')
   assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: 0, seed: 0x80000000 }), '')
 
@@ -378,5 +380,59 @@ test('campaign and endless stage challenge codes round-trip, reproduce stage typ
     assert.ok(trialShort(sampleCode, lang).length > 1, lang + ' trialShort')
     for (const k of ['stageDareWin', 'stageDarePlay', 'stageDareAsk']) assert.ok(TRIAL_TEXT[lang][k], lang + ' ' + k)
   }
+})
+
+test('v9 links require a canonical source card only for endless specials', async () => {
+  const { parseStageCode, stageCode } = await import('../src/trial.js')
+  const opts = { orderVersion: 9, index: 60, seed: 145 }
+  for (let card = 0; card <= 10; card++) {
+    const code = 's-9-1o-41-r' + card.toString(36)
+    assert.equal(stageCode({ ...opts, card }), code)
+    assert.deepEqual(parseStageCode(code), { ...opts, day: undefined, card })
+  }
+  assert.equal(stageCode(opts), '')
+  assert.equal(stageCode({ ...opts, card: 11 }), '')
+  assert.equal(stageCode({ ...opts, index: 59, card: 10 }), 's-9-1n-41')
+  assert.equal(stageCode({ ...opts, index: 61, day: '2026-12-27', reality: true }), 's-9-1p-41-20261227')
+  assert.equal(parseStageCode('s-9-1p-41-20261227').day, '2026-12-27')
+  assert.equal(parseStageCode('s-8-1o-41').orderVersion, 8)
+  for (const mode of ['s-9-1o-41', 's-9-1o-41-rb', 's-9-1o-41-rA', 's-9-1o-41-r00', 's-9-1o-41-r0-r1', 's-9-1o-41-20261227-r0', 's-9-1p-41-r0', 's-9-1n-41-r0', 's-8-1o-41-r0']) {
+    const raw = { mode, v: TRIAL.version, log: '0t1' }
+    assert.equal(parseStageCode(mode), null, mode)
+    assert.equal(readDare(raw), null, mode)
+    assert.equal(await sealDare(raw), '', mode)
+  }
+})
+
+test('a v9 endless special preserves its source card, layout and luck in replays and ghost dares', async () => {
+  const { stageCode } = await import('../src/trial.js')
+  const { Player } = await import('../src/replay.js')
+  const { trialName, trialShort } = await import('../src/modes.js')
+  const opts = { orderVersion: 9, seed: 145, card: 10, lang: 'en' }
+  const live = new Game(60, false, null, opts)
+  const code = stageCode(live)
+  assert.equal(code, 's-9-1o-41-ra')
+  assert.equal(live.tape.setup.card, 10)
+  const replay = new Player(live.tape).game
+  assert.equal(stageCode(replay), code)
+  assert.deepEqual(replay.level, live.level)
+  const shared = new Game(0, false, null, { trial: code, lang: 'en' })
+  for (const key of ['specialRule', 'specialLuck', 'goals', 'view', 'x', 'scale', 'timeLimit', 'minBurst'])
+    assert.deepEqual(shared.level[key], live.level[key], key)
+  assert.notEqual(shared.level.specialRule, new Game(60, false, null, { ...opts, card: 0 }).level.specialRule)
+  assert.equal(shared.luck, live.luck)
+  assert.equal(trialName(code, 'en'), 'Stage 61 · ' + live.level.name)
+  assert.equal(trialShort(code, 'en'), live.level.name)
+  shared.tap(true)
+  for (let i = 0; i < 5000 && !shared.ended; i++) shared.step()
+  assert.ok(shared.ended)
+  const dare = dareOf(shared)
+  const sealed = await sealDare(dare)
+  assert.deepEqual(await openDare(sealed), dare)
+  assert.deepEqual((await fetchDare({ sealed })).night, nightOf(shared))
+  const ghost = rivalOf(dare, 'en').game
+  assert.deepEqual(ghost.level.view, live.level.view)
+  assert.equal(ghost.level.specialRule, live.level.specialRule)
+  assert.equal(ghost.luck, live.luck)
 })
 
