@@ -129,6 +129,17 @@ export const FRIGHT = { angle: [2, 5], speed: [0.035, 0.09] }
 export const isHaunted = (level) => !!(level?.ghost || level?.haunted)
 export function frightOf(level, time = 0) {
   if (!level?.fright) return { angle: 0, speed: 0 }
+  if (level.fright === 'horror') {
+    const scale = level.reality ? 0.55 : 1
+    const ph = (level.room || 0) * 1.3 + (level.phase || 0)
+    const surge = 0.5 + 0.5 * Math.sin(0.95 * time + ph)
+    const angAmp = scale * (3.4 + 3.8 * surge)
+    const spdAmp = scale * (0.055 + 0.055 * surge)
+    return {
+      angle: angAmp * (0.52 * Math.sin(3.6 * time + ph) + 0.3 * Math.sin(7.9 * time + 1.1) + 0.18 * Math.sin(17.5 * time + 2.4)),
+      speed: spdAmp * (0.55 * Math.sin(3.1 * time + 0.4 + ph) + 0.3 * Math.sin(8.4 * time + 1.9) + 0.15 * Math.sin(19.2 * time + 0.7)),
+    }
+  }
   const k = ghostAlpha(level.ghost, time)
   const amp = ([calm, shows]) => (level.ghost ? calm + (shows - calm) * k : calm / 2)
   return {

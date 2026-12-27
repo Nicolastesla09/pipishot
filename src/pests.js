@@ -17,6 +17,51 @@ export const PEST_ROOMS = {
   35: 'storage',
   38: 'industrial',
 }
+// Order version 7: more enclosed/damp/storage/jungle/old pest rooms (never boss rooms 20/25/26, space, ice, haunted 42, or clubs 79-81).
+export const CLUB_PEST_ROOMS = {
+  ...PEST_ROOMS,
+  0: 'jungle',
+  1: 'damp',
+  7: 'steam',
+  9: 'cellar',
+  10: 'storage',
+  15: 'jungle',
+  17: 'arcade',
+  18: 'industrial',
+  23: 'steam',
+  27: 'storage',
+  28: 'industrial',
+  29: 'damp',
+  31: 'storage',
+  33: 'workshop',
+  37: 'jungle',
+  40: 'cellar',
+  41: 'damp',
+  45: 'damp',
+  46: 'storage',
+  47: 'cellar',
+  48: 'storage',
+  49: 'damp',
+  50: 'cellar',
+  52: 'damp',
+  55: 'jungle',
+  56: 'damp',
+  57: 'cellar',
+  58: 'damp',
+  59: 'cellar',
+  60: 'steam',
+  61: 'damp',
+  62: 'cellar',
+  63: 'damp',
+  64: 'damp',
+  65: 'damp',
+  66: 'jungle',
+  68: 'damp',
+}
+export function hasClubPest(index, seed = 0, from = 3) {
+  if (index < from) return false
+  return roll(index + 73, seed + 29) < 0.46
+}
 
 export const PEST_TIME_LIMIT = 15
 const RAMP = 0.3 // seconds for bugs to swoop in or flee off-screen

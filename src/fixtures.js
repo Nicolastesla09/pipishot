@@ -22,6 +22,7 @@ export const MATERIALS = {
   bark: { roughness: 150, contact: 80, restitution: 0.2, absorb: 0.55, resonance: 0.4, friction: 0.85 },
   iron: { roughness: 12, contact: 80, restitution: 0.62, absorb: 0, resonance: 0.9, friction: 0.35 },
   water: { roughness: 0, contact: 0, restitution: 0.55, absorb: 0, resonance: 0.3, friction: 0, film: true },
+  urinal: { roughness: 0.04, contact: 80, restitution: 0.9, absorb: 0, resonance: 0.72, friction: 0.15 },
 }
 
 // Which of those the existing toilets are made of (only the look of their splash uses it).
@@ -202,6 +203,30 @@ const LIST = [
     outer: [[-0.42, 0.82], [-0.5, 0.83], [-0.56, 0.71], [-0.58, 0.53], [-0.48, 0.29], [-0.33, 0.18], [-0.41, 0], [-0.29, 0], [-0.2, 0.15], [0.21, 0.15], [0.31, 0], [0.43, 0], [0.35, 0.18], [0.5, 0.29], [0.61, 0.53], [0.59, 0.72], [0.52, 0.84], [0.44, 0.83]],
     pool: 0.62,
     sump: [0, 0.62],
+  },
+  {
+    id: 'eggurinal', // wall-hung rounded porcelain egg urinal: tight curved walls & narrow mouth
+    urinal: true,
+    material: 'urinal',
+    inner: [[-0.25, 0.7], [-0.14, 0.67], [0.0, 0.66], [0.06, 0.74], [0.07, 0.94], [0.02, 1.07], [-0.08, 1.13]],
+    outer: [[-0.25, 0.7], [-0.3, 0.65], [-0.27, 0.5], [-0.07, 0.39], [-0.04, 0], [0.22, 0], [0.21, 0.4], [0.25, 0.58], [0.25, 0.92], [0.18, 1.16], [0.04, 1.23], [-0.06, 1.21], [-0.08, 1.13]],
+    sump: [0.0, 0.66],
+  },
+  {
+    id: 'tallurinal', // tall narrow floor-standing porcelain stall urinal
+    urinal: true,
+    material: 'urinal',
+    inner: [[-0.25, 0.58], [-0.14, 0.54], [0.0, 0.54], [0.08, 0.63], [0.09, 0.88], [0.05, 1.02], [-0.06, 1.07]],
+    outer: [[-0.25, 0.58], [-0.31, 0.53], [-0.3, 0.2], [-0.27, 0], [0.26, 0], [0.26, 0.58], [0.24, 1.06], [0.14, 1.2], [-0.02, 1.19], [-0.06, 1.07]],
+    sump: [0.0, 0.54],
+  },
+  {
+    id: 'hoodurinal', // sleek charcoal & chrome overhanging-hood club urinal
+    urinal: true,
+    material: 'urinal',
+    inner: [[-0.24, 0.72], [-0.13, 0.72], [0.0, 0.72], [0.06, 0.8], [0.07, 0.96], [0.01, 1.09], [-0.11, 1.14]],
+    outer: [[-0.24, 0.72], [-0.29, 0.67], [-0.25, 0.56], [-0.07, 0.48], [-0.05, 0], [0.2, 0], [0.19, 0.47], [0.25, 0.64], [0.25, 0.94], [0.17, 1.17], [0.03, 1.23], [-0.08, 1.22], [-0.11, 1.14]],
+    sump: [0.0, 0.72],
   },
 ]
 

@@ -4,6 +4,7 @@
 // Pure. If a list or a number here changes, raise TRIAL.version (trial.js).
 import { ERA_PLACES, isOldPlace, placesFor, OFFICE_AIRS } from './places.js'
 import { OFFICE_PLACES, isOfficePlace } from './office.js'
+import { CLUB_PLACES, isClubPlace, CLUB_AIRS } from './club.js'
 
 // Weather and the wind that comes with it.
 export const CLIMATES = [['calm', 0], ['wind', 2.2], ['wind', -2.2], ['rain', -1.2], ['fog', 1.5], ['heat', 1], ['humid', 0], ['snow', 0.8], ['cold', 0]]
@@ -11,7 +12,8 @@ export const CLIMATES = [['calm', 0], ['wind', 2.2], ['wind', -2.2], ['rain', -1
 // pictures are fetched like a career's.
 const offered = (room) => (room < 43 && room !== 42) || isOldPlace(room)
 export const roomsFor = (weather) => [...placesFor(CLIMATES[weather][0], false, true).filter(offered),
-  ...(OFFICE_AIRS.includes(CLIMATES[weather][0]) ? OFFICE_PLACES : [])]
+  ...(OFFICE_AIRS.includes(CLIMATES[weather][0]) ? OFFICE_PLACES : []),
+  ...(CLUB_AIRS.includes(CLIMATES[weather][0]) ? CLUB_PLACES : [])]
 export const OBSTACLES = ['none', 'wall', 'slider', 'pendulum', 'fan', 'bank', 'move', 'lift']
 export const SIZES = ['easy', 'mid', 'hard']
 export const TWISTS = ['none', 'lid', 'quake', 'drunk']
@@ -39,7 +41,7 @@ export const isCustom = (code) => /^c-/.test(code || '')
 // The choices behind a code, or null for one that this game would never have made.
 export function decode(code) {
   const [, room, rest] = /^c-1(\d\d)(\d{7})$/.exec(code || '') || []
-  if (!rest || !(ERA_PLACES.includes(Number(room)) || isOfficePlace(Number(room)))) return null
+  if (!rest || !(ERA_PLACES.includes(Number(room)) || isOfficePlace(Number(room)) || isClubPlace(Number(room)))) return null
   const c = { room: Number(room) }
   Object.keys(LISTS).forEach((key, i) => (c[key] = Number(rest[i])))
   return encode(c) === code ? c : null

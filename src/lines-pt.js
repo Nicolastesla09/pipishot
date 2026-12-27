@@ -1343,19 +1343,21 @@ Ouvido sem salário, tudo sem salário.
 Isso mesmo. Errado, mas isso.
 `),
   sleeperAsk: rows(`
+Zzz... ei... como eu estou?
+Bom dia... espera, como eu estou?
+Hã? Ah... como eu estou hoje?
+Meio dormindo... como eu estou?
+Zzz... diz aí, como eu estou?
+Ei... como eu estou? Prazo?
+Espera... como eu estou? Zzz...
+Que sono... enfim, como eu estou?
 Zzz... o prazo é hoje?
 Sai hoje, ou ainda não?
-Hã? Quê... hoje, pronto?
-Prazo. Hoje. Zzz...
 Sonhei que você atrasava.
 Não dormi. Estou vigiando o prazo.
-Hoje é hoje, né? Pronto?
 Mais cinco minutinhos... já terminou?
-Quem roncou? Enfim, hoje, né?
 Só descansando os olhos. O prazo?
-Zzz... entrega... hoje... zzz.
 Era pra ontem? Ou hoje?
-Meu travesseiro pergunta: já foi?
 Me acorde quando terminar. Hoje?
 `),
   kindAsk: rows(`

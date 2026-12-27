@@ -1,7 +1,8 @@
 // Order version 6: version 5 with office places in six of the men's-room stages, gossip and the snake boss.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, openingDeal, OFFICE_ORDER, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
+import { levelAt, openingDeal, CLUB_ORDER, OFFICE_ORDER, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
+import { CLUB_PLACES } from '../src/club.js'
 import { OFFICE_PLACES, SNAKE, GOSSIPS, SNAKE_PHASES, HEAR_WARN, HEAR_TIME, snakeState, snakeAt, hearMoments,
   overhear, officeSway, company } from '../src/office.js'
 import { haunts } from '../src/haunt.js'
@@ -26,8 +27,8 @@ const office = (index, seed, opts = {}) => new Game(index, false, null, { seed, 
 const firstOffice = (seed, snake = false) => stages(seed).findIndex((l) => l.gossip && !!l.snake === snake)
 const until = (g, time) => { while (g.time < time && !g.ended) g.step() }
 
-test('new runs take version 6: six office places in men\'s-room stages, one of them early', () => {
-  assert.equal(career({}).run.orderVersion, OFFICE_ORDER)
+test('new runs take version 7: six office places in men\'s-room stages, one of them early', () => {
+  assert.equal(career({}).run.orderVersion, CLUB_ORDER)
   const met = new Set()
   for (const seed of SEEDS) {
     const levels = stages(seed)
@@ -71,11 +72,11 @@ test('older versions have no office place, gossip or snake', () => {
         assert.ok(!l.gossip && !l.snake && !OFFICE_PLACES.includes(l.room) && l.boss?.who !== SNAKE)
   // What a new run is told it will see is what it is dealt.
   for (const i of [1, 3, 4])
-    assert.equal(openingDeal(145).places[i], 'r' + levelAt(i, 145, 'en', OFFICE_ORDER).room)
+    assert.equal(openingDeal(145).places[i], 'r' + levelAt(i, 145, 'en', CLUB_ORDER).room)
 })
 
 test('the places have six names and can be built, and the pictures are asked for', () => {
-  for (const lang of LANGS) assert.equal(ROOM_NAMES[lang].length, OFFICE_PLACES.at(-1) + 1, lang)
+  for (const lang of LANGS) assert.equal(ROOM_NAMES[lang].length, CLUB_PLACES.at(-1) + 1, lang)
   for (const room of OFFICE_PLACES) {
     assert.ok(roomsFor(DEFAULT.weather).includes(room) || roomsFor('calm').includes(room), `room ${room}`)
   }

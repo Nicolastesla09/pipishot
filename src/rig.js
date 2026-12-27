@@ -78,21 +78,23 @@ export function pose(g, t, motion = g.motion, look = true) {
   const alone = g.level.boss?.kind === 'visit' && g.bossState?.phase === 'away'
   // The dev team goes on staring after their four seconds.
   const stared = g.level.boss?.group === 'devs' && visitSchedule(g.level.boss).some((v) => t >= v.free && t < v.turn)
-  // Haunted restroom: he is frightened all the time, and far more while she looks out.
+  // Haunted restroom or horror mood: he is frightened all the time, and far more while scares show.
+  const haunt = look && !g.mop ? hauntAt(g.level, t, motion, g.cast) : null
   const eye = g.level.ghost && !g.mop ? ghostAlpha(g.level.ghost, t) : 0
-  const spook = isHaunted(g.level) && !g.mop ? 0.35 + 0.65 * eye : 0
+  const horrorMood = g.level.fright === 'horror' && !g.mop
+  const horrorSpook = horrorMood ? (haunt?.phase === 'lunge' ? 1 : haunt ? 0.9 : 0.62) : 0
+  const spook = isHaunted(g.level) && !g.mop ? 0.35 + 0.65 * eye : horrorSpook
   // Where the nerves tell on the shot, what is seen is what the stream does: it swells and eases with them.
   const racing = g.level.nerves && scared ? nerveLevel(g.level, t) : 0
   const tense = !scared || !motion ? 0
     : g.level.nerves ? 0.3 * !alone + 4.2 * racing ** 1.5
     : alone ? 0 : 1.1 + 2.2 * bossTurn(g.level.boss, t) + (stared ? 1.6 : 0)
-  const haunt = look && !g.mop ? hauntAt(g.level, t, motion, g.cast) : null
   const still = haunt?.act === 'smile' // he stops dead
   const startle = haunt?.phase === 'lunge' ? 5 * (1 - haunt.k) : 0
   const shake = still ? 0 :
     startle +
     tense +
-    (spook && motion ? (g.firing ? 1.6 : 0.8) + 2.6 * eye : 0)
+    (spook && motion ? (g.firing ? 1.6 : 0.8) + 2.6 * eye + (horrorMood ? 1.8 * horrorSpook : 0) : 0)
   // Knocking knees: they swing against each other over planted feet.
   const knock = motion && !still ? (2.6 * spook + 3 * racing ** 2) * Math.sin(t * 31) : 0
   // The snake at his ear: he stiffens and leans away (looks only, like her fright).
@@ -120,6 +122,7 @@ export function pose(g, t, motion = g.motion, look = true) {
       (g.power - 65) * 0.0015 +
       shiver + fear -
       0.3 * stiff +
+      (horrorMood && motion ? Math.sin(t * 23) * 0.055 * horrorSpook : 0) +
       (g.silent?.lit && motion ? Math.sin(t * 34) * 0.06 : 0) +
       (motion ? eye * 0.05 : 0) +
       (ear ? ear.k * (ear.big ? 0.24 : 0.12) : 0) +
@@ -135,7 +138,10 @@ export function pose(g, t, motion = g.motion, look = true) {
   const shoulders = [hip[0] - Math.sin(lean) * body.torso, hip[1] - Math.cos(lean) * body.torso + breath]
   shoulders[0] += tremor * 0.6
   const head = [shoulders[0] - 6 * Math.sin(lean) + 1 + tremor, shoulders[1] - body.neck + shake * 0.35 * Math.sin(t * 53)]
-  const grip = [-4.5, -dimsOf(g.level).oy * 100 + 1.5]
+  const aimJitter = look && motion && (horrorMood || (isHaunted(g.level) && !g.mop))
+    ? spook * (1.8 * Math.sin(t * 17.5) + 1.1 * Math.cos(t * 29))
+    : 0
+  const grip = [-4.5 + aimJitter * 0.45, -dimsOf(g.level).oy * 100 + 1.5 + aimJitter]
   const backFoot = need || slip || skid
       ? [-41 + need * 3.5 + quiver * 1.4 - slip * 14, -10 - (need ? 9 * Math.max(0, Math.sin(t * (need > 1 ? 17 : 8))) : 0)]
       : panic
@@ -194,7 +200,7 @@ export function pose(g, t, motion = g.motion, look = true) {
   else if (urge(g.level) >= 2) mood = 'strained'
   else if (g.silent && !g.silent.outcome && (g.silent.lit || !g.firing)) mood = g.silent.lit ? 'shocked' : 'holding'
   else if (holding) mood = 'holding'
-  else if (g.bossState?.looking || g.pestBlocked || eye > 0.5 || racing > 0.65 || haunt?.phase === 'lunge') mood = 'shocked'
+  else if (g.bossState?.looking || g.pestBlocked || eye > 0.5 || racing > 0.65 || haunt?.phase === 'lunge' || (horrorMood && ['face', 'near'].includes(haunt?.phase))) mood = 'shocked'
   else if (drinking > 0.15) mood = 'drinking'
   else if (stiff > 0.5) mood = 'nervous'
   // No joke face while the haunted room has him.
@@ -213,7 +219,7 @@ export function pose(g, t, motion = g.motion, look = true) {
   else if (weather === 'fog') mood = 'peering'
   else if (weather === 'wind' || weather === 'storm') mood = 'bracing'
   return {
-    shotAngle: g.level.drunk || g.level.brew || officeSway(g.level, t) ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
+    shotAngle: g.level.drunk || g.level.brew || g.level.fright || g.level.club || officeSway(g.level, t) ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
     hip,
     shoulders,
     head,

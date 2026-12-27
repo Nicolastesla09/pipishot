@@ -32,6 +32,9 @@ export default {
     'Kantin',
     'Ruang Server',
     'Ruangan Bos',
+    'Klub Malam Neon',
+    'Lounge Koktail VIP',
+    'Klub Dansa Atap',
   ],
   weather: {
     calm: { label: 'Cerah', effect: 'Kondisi normal' },
@@ -62,6 +65,7 @@ export default {
   fixtures: {
     cornucopia: 'Tanduk kelimpahan', nautilus: 'Nautilus porselen', trough: 'Talang baja', waterfall: 'Air terjun kaca', gramophone: 'Gramofon kuningan', ice: 'Baskom es ukir',
     tyre: 'Ban di atas drum', haybale: 'Sarang jerami', gargoyle: 'Mulut gargoyle', well: 'Sumur batu tua', treetrunk: 'Batang pohon berongga', cauldron: 'Kuali besi',
+    eggurinal: 'Urinoir oval', tallurinal: 'Urinoir tinggi', hoodurinal: 'Urinoir bertudung',
   },
   evolutions: { rookie: 'Rekrut kerempeng', brawler: 'Murid baja', ninja: 'Penyerang bayangan', paladin: 'Kesatria emas', warlord: 'Panglima badai', prehistoric: 'Penguasa prasejarah' },
   drinks: { rookie: 'Air putih', brawler: 'Minuman isotonik', ninja: 'Teh hijau', paladin: 'Jus apel', warlord: 'Minuman energi', prehistoric: 'Bir' },
@@ -91,7 +95,7 @@ export default {
     supportAria: 'Bantuan bidik biliar tanpa batas waktu, sisa {n}', supportUsed: 'Bidik biliar AKTIF. Bidik sesukanya!', supportAlready: 'Bidik biliar sudah aktif', supportEmpty: 'Bantuan sudah habis', close: 'Tutup', back: 'Kembali', resume: 'Lanjut', retry: 'Coba lagi', retryStage: 'Ulangi babak', retryCost: 'Beruntun → ×0', retryUsed: 'Sudah diulang', retryUsedNote: 'Babak ini sudah pernah diulang!', retryEndedNote: 'Babak selesai, tidak bisa diulang', reloadRetryNote: 'Memuat ulang dihitung sebagai mengulang',
     reloadLostNote: 'Permainan hangus: dimuat ulang setelah mengulang', selectStage: 'Babak', ranking: 'Peringkat', sound: 'Suara', pause: 'Jeda', menu: 'Menu', paused: 'Dijeda', stageInfo: 'Babak ini', settings: 'Pengaturan', howToPlay: 'Cara main', roomLabel: 'Ruang', weatherLabel: 'Cuaca', prev: '← Sebelumnya', nextPage: 'Berikutnya →', nextStage: 'Babak berikut', waterLeft: 'Sisa air', stamina: 'Stamina',
     drinkAria: '{name}, sisa {n} ({effect})', drinkTitle: '{name} (B) · {effect} · sisa {n} (tak diisi ulang)', drinkGain: '{name}! {effect}', bottleXL: 'Jus jeruk', bottleZen: 'Teh lavender', nextBottleShort: '{name} · +{n}%', bottleXLEffect: 'Air +{n}%', bottleZenEffect: 'Air +{n}% · goyangan cuaca berkurang 45% selama 5,5 dtk', pauseRankOffline: 'Peringkat tak tersedia', pauseRankSynced: 'Diperbarui {date}', drinkFull: 'Air masih penuh', drinkEmpty: 'Minuman permainan ini habis', supportTitle: 'Bidik biliar (H) · Tanpa batas waktu · sisa {n} (tak diisi ulang)',
-    tipTitle: 'Air yang masuk dibanding target', tipAria: 'Masuk {acc}%, target {goal}%', starsAria: '{n} dari 3 bintang', selectAria: 'Skor permainan {score}, beruntun {streak}. Buka peringkat', runBadge: '{score} poin', streakShort: '×{n}', score: 'Skor permainan', bestScore: 'Skor terbaik', streak: 'Beruntun', runOver: 'Permainan selesai!', newRun: 'Main baru', nextChallenge: 'Tantangan berikut', endlessMode: 'Mode tanpa akhir', bonusDrink: '+1 {name}!', bonusSupport: '+1 bantuan bidik!', materialLabel: 'Bahan', drinkBuff: 'Efek minuman',
+    tipTitle: 'Air yang masuk dibanding target', tipAria: 'Masuk {acc}%, target {goal}%', starsAria: '{n} dari 3 bintang', selectAria: 'Skor permainan {score}, beruntun {streak}. Buka peringkat', runBadge: '{score} poin', streakShort: '×{n}', score: 'Skor permainan', bestScore: 'Skor terbaik', newBest: 'REKOR BARU!', streak: 'Beruntun', runOver: 'Permainan selesai!', newRun: 'Main baru', nextChallenge: 'Tantangan berikut', endlessMode: 'Mode tanpa akhir', bonusDrink: '+1 {name}!', bonusSupport: '+1 bantuan bidik!', materialLabel: 'Bahan', drinkBuff: 'Efek minuman',
     itemsCarryNote: 'Minuman & bantuan <strong>tidak diisi ulang</strong> antar babak. Hanya permainan baru yang kembali ke 3/3!', roundPts: '+{n} poin', totalRunPts: 'Total permainan', carryItems: 'Sisa: {drinks} minum · {supports} bantu', angleTitle: 'Sudut dari -180° sampai 180° (360°)', angleUnit: '{n} derajat', powerUnit: '{n} persen', bankNote: '<strong>Pantulan biliar:</strong> pantulkan pancuran ke plafon, dinding, atau bantalan!', toiletLabel: 'Kloset', pauseControls: 'Geser tegak untuk sudut 360° (-180° sampai 180°), mendatar untuk tenaga.',
     pauseGoals: 'Tekan <strong>B</strong> untuk botol berikut (tak diisi ulang). Tekan <strong>H</strong> untuk bidik biliar (tak diisi ulang). Capai <strong>{goals}</strong> untuk lolos (kini <strong>{acc}%</strong>).', haptics: 'Getar', installApp: 'Pasang gim ini', installIos: 'Ketuk Bagikan, lalu Tambah ke Layar Utama.', on: 'Nyala', off: 'Mati', starsEarned: 'Dapat <strong>{n} bintang</strong>', playing: '{room} · {weather}', points: '{n} poin',
     worldTitle: 'Peringkat dunia', worldNameHelp: 'Opsional · 2–16 karakter. Nama panggilanmu terlihat umum saat kamu mengirim skor.', worldPosted: 'Skor terkirim', worldTop: '20 Besar Dunia', worldEmpty: 'Belum ada skor dunia.', worldUnranked: 'Belum berperingkat.', worldCached: 'Luring · sinkron terakhir {date}', worldSlow: 'Terlalu banyak permintaan. Tunggu sebentar.', worldRefresh: 'Segarkan', worldOffer: 'Kirim skor', worldConsent: 'Kirim ke 20 Besar Dunia?', worldSkip: 'Lewati', worldConfirm: 'Kirim skor', worldPostHelp: '{name}', worldNoName: 'Pilih nama panggilan',

@@ -100,3 +100,12 @@ export function drunkOf(index, seed = 0, from = DRUNK_FROM_INDEX) {
   return Math.round((0.3 + 0.7 * roll(index, seed + 63)) * 100) / 100
 }
 export const drunkLabel = (d) => (d >= 0.67 ? 'heavy' : d >= 0.45 ? 'medium' : 'light')
+
+// Order version 7: more guard dogs across plausible home/street/public/old rooms (never space, ice, haunted 42, or clubs 79-81).
+export const CLUB_DOG_ROOMS = new Set([...PLACE_DOG_ROOMS, 4, 8, 10, 11, 15, 22, 27, 29, 32, 37, 43, 44, 48, 51, 59, 66, 68])
+export const CLUB_DOG_SHARE = 0.34
+export function hasClubDog(index, seed = 0, from = 3) {
+  if (index < from) return false
+  if (roll(index + 41, seed + 17) >= CLUB_DOG_SHARE) return false
+  return !(index > from && roll(index + 40, seed + 17) < CLUB_DOG_SHARE)
+}

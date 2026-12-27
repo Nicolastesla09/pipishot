@@ -1,7 +1,7 @@
 import { dayKey, isDayKey, REALITY_BONUS } from './reality.js'
 import { realityTitle } from './titles.js'
 import { settledPuddles } from './liquid.js'
-import { OFFICE_ORDER, isFullCampaign, TOTAL_LEVELS } from './levels.js'
+import { CLUB_ORDER, isFullCampaign, TOTAL_LEVELS } from './levels.js'
 import { freshSeed, openRun, readSeen, remember, sight } from './fresh.js'
 import { TANK } from './physics.js'
 import { cleanName, newPid, validPid } from './world.js'
@@ -153,7 +153,7 @@ export function allEvolutions(lang = 'en') {
 function defaultRun() {
   return {
     round: 0,
-    orderVersion: OFFICE_ORDER,
+    orderVersion: CLUB_ORDER,
     score: 0,
     streak: 0,
     bottles: START_ITEMS,
@@ -382,7 +382,9 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
   data.run.streak = (data.run.streak || 0) + 1
   setBottles(data.run, bottles)
   data.run.supports = supports
-  data.bestScore = Math.max(data.bestScore || 0, data.run.score)
+  const prevBest = data.bestScore || 0
+  data.bestScore = Math.max(prevBest, data.run.score)
+  const newBest = data.run.score > prevBest
   data.bestStreak = Math.max(data.bestStreak || 0, data.run.streak)
 
   let reality = null
@@ -404,6 +406,7 @@ export function recordWin(data, g, lang = 'en', rand = Math.random) {
     runScore: data.run.score,
     streak: data.run.streak,
     bestScore: data.bestScore,
+    newBest,
     bestStreak: data.bestStreak,
     bottles: bottles.length,
     supports,

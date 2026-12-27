@@ -135,6 +135,7 @@ export class Sounds {
     this.haunt(h, haunted(0.09))
     this.still(h?.act === 'smile')
     this.creak(h?.act === 'rocker' && !!game.watch?.on)
+    this.club(live && game.level.club && !this.stilled ? game.level.club.bpm || 124 : 0)
   }
   // Her chair, for as long as his stream runs.
   // Not one sound, while his smile is up.
@@ -222,7 +223,7 @@ export class Sounds {
       this.moodName = wanted
       this.stopDrone()
       this.stopBed()
-      if (!wanted) return this.still(false), this.creak(false), this.hush()
+      if (!wanted) return this.still(false), this.creak(false), this.hush(), this.stopClub()
       this.motifAt = this.ctx.currentTime + MOTIFS[wanted].first
       if (wanted === 'horror') for (const file in HORROR_FILES) this.load(file)
     }
@@ -241,6 +242,59 @@ export class Sounds {
     const motif = MOTIFS[wanted]
     this.motifAt = this.ctx.currentTime + motif.every
     for (const [freq, delay, dur, volume, type, end = freq] of motif.notes) this.tone(freq, dur, end, volume, delay, type)
+  }
+  // Synthesised 4-on-the-floor club/EDM loop synced to bpm; pure Web Audio, zero external files.
+  club(bpm = 0) {
+    const live = bpm > 0 && this.on && this.output && this.ctx?.state === 'running'
+    if (!live) return this.stopClub()
+    const stepLen = 60 / bpm / 2 // eighth-note pulse
+    const now = this.ctx.currentTime
+    if (this.clubBpm !== bpm) {
+      this.clubBpm = bpm
+      this.clubStep = 0
+      this.clubAt = now
+    }
+    const bass = [55, 55, 65.41, 55, 49, 49, 41.2, 49] // A1 / C2 / G1 / E1 club progression
+    const arp = [220, 261.63, 329.63, 261.63, 196, 246.94, 293.66, 246.94]
+    while (this.clubAt < now + 0.14) {
+      const s = this.clubStep % 8
+      const delay = Math.max(0, this.clubAt - now)
+      // Four-on-the-floor kick on even eighth notes (beats 1, 2, 3, 4)
+      if (s % 2 === 0) this.tone(135, 0.14, 42, 0.044, delay, 'sine')
+      // Crisp off-beat hi-hat
+      if (s % 2 === 1 && this.noise) {
+        try {
+          const t = this.ctx.currentTime + delay
+          const h = this.filtered(7500, 1.8)
+          h.filter.type = 'highpass'
+          h.gain.setValueAtTime(0.0001, t)
+          h.gain.exponentialRampToValueAtTime(0.018, t + 0.004)
+          h.gain.exponentialRampToValueAtTime(0.0001, t + 0.055)
+          h.source.start(t, Math.random(), 0.065)
+        } catch {}
+      }
+      // Subtle clap/snare on beats 2 & 4
+      if ((s === 2 || s === 6) && this.noise) {
+        try {
+          const t = this.ctx.currentTime + delay
+          const sn = this.filtered(1650, 0.9)
+          sn.gain.setValueAtTime(0.0001, t)
+          sn.gain.exponentialRampToValueAtTime(0.024, t + 0.005)
+          sn.gain.exponentialRampToValueAtTime(0.0001, t + 0.08)
+          sn.source.start(t, Math.random(), 0.09)
+        } catch {}
+      }
+      // Bouncy minor bassline + soft neon synth arpeggio (kept <= 0.045 so SFX stay clear)
+      this.tone(bass[s], stepLen * 0.85, bass[s] * 0.98, 0.032, delay, 'sawtooth')
+      this.tone(arp[(this.clubStep + Math.floor(this.clubStep / 8)) % arp.length], stepLen * 0.72, arp[s], 0.014, delay, 'triangle')
+      this.clubStep++
+      this.clubAt += stepLen
+    }
+  }
+  stopClub() {
+    this.clubBpm = 0
+    this.clubStep = 0
+    this.clubAt = 0
   }
   stopDrone() {
     if (!this.drone) return
@@ -306,6 +360,7 @@ export class Sounds {
       this.flow(0)
       this.ambientWeather('calm', 0)
       this.mood('')
+      this.stopClub()
     }
   }
   toggleHaptics() {

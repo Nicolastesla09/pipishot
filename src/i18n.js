@@ -104,6 +104,9 @@ export const ROOM_NAMES = {
     'Canteen',
     'Server Room',
     'The Boss\'s Office',
+    'Neon Nightclub',
+    'VIP Cocktail Lounge',
+    'Rooftop Dance Club',
   ],
   es: [
     'Jardín Tropical',
@@ -185,6 +188,9 @@ export const ROOM_NAMES = {
     'Comedor de empresa',
     'Sala de servidores',
     'Despacho del jefe',
+    'Club Nocturno Neón',
+    'Lounge Cóctel VIP',
+    'Club en la Azotea',
   ],
   zh: [
     '热带花园',
@@ -266,6 +272,9 @@ export const ROOM_NAMES = {
     '食堂',
     '机房',
     '老板办公室',
+    '霓虹夜店',
+    'VIP鸡尾酒廊',
+    '天台舞厅',
   ],
 }
 
@@ -397,6 +406,9 @@ export const FIXTURE_NAMES = {
     well: 'Old Stone Well',
     treetrunk: 'Hollow Tree Trunk',
     cauldron: 'Iron Cauldron',
+    eggurinal: 'Egg Wall Urinal',
+    tallurinal: 'Tall Stall Urinal',
+    hoodurinal: 'Hooded Club Urinal',
   },
   es: {
     cornucopia: 'Cuerno de la abundancia',
@@ -411,6 +423,9 @@ export const FIXTURE_NAMES = {
     well: 'Viejo pozo de piedra',
     treetrunk: 'Tronco hueco',
     cauldron: 'Caldero de hierro',
+    eggurinal: 'Urinario ovalado',
+    tallurinal: 'Urinario alto',
+    hoodurinal: 'Urinario con capucha',
   },
   zh: {
     cornucopia: '丰饶号角',
@@ -425,6 +440,9 @@ export const FIXTURE_NAMES = {
     well: '老石井',
     treetrunk: '空心树干',
     cauldron: '铸铁大锅',
+    eggurinal: '蛋形小便斗',
+    tallurinal: '立式小便斗',
+    hoodurinal: '带罩夜店小便斗',
   },
 }
 
@@ -674,6 +692,7 @@ export const UI = {
     streakShort: '×{n}',
     score: 'Run Score',
     bestScore: 'Best Score',
+    newBest: 'NEW BEST!',
     streak: 'Streak',
     runOver: 'Run Over!',
     newRun: 'New Run',
@@ -976,6 +995,7 @@ export const UI = {
     streakShort: '×{n}',
     score: 'Puntaje',
     bestScore: 'Mejor puntaje',
+    newBest: '¡NUEVO RÉCORD!',
     streak: 'Racha',
     runOver: '¡Fin de partida!',
     newRun: 'Nueva partida',
@@ -1278,6 +1298,7 @@ export const UI = {
     streakShort: '×{n}',
     score: '本局得分',
     bestScore: '最高分',
+    newBest: '新纪录！',
     streak: '连胜',
     runOver: '本局结束！',
     newRun: '新开一局',

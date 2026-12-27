@@ -12,7 +12,7 @@ import { glow, shade, block } from './materials.js'
 // in: for 43 and up one of the same mood, for the others their own.
 const STAND_INS = { 43: 11, 44: 21, 45: 33, 46: 22, 47: 27, 48: 35, 49: 40, 50: 32, 51: 17, 52: 12, 53: 25, 54: 23,
   55: 15, 56: 14, 57: 32, 58: 22, 59: 4, 60: 23, 61: 40, 62: 22, 63: 41, 64: 40, 65: 41, 66: 15, 67: 4, 68: 23,
-  69: 26, 70: 25, 71: 20, 72: 25, 73: 12, 74: 20, 75: 12, 76: 26, 77: 25, 78: 20 }
+  69: 26, 70: 25, 71: 20, 72: 25, 73: 12, 74: 20, 75: 12, 76: 26, 77: 25, 78: 20, 79: 17, 80: 9, 81: 11 }
 function paintPicture(c, img, w, h, seam) {
   // The wall keeps its proportions and covers the screen above the seam; the floor fills the rest.
   const k = Math.max(w / 2160, seam / 900)

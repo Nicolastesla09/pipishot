@@ -1374,19 +1374,21 @@ Unpaid ear, unpaid everything.
 That's right. Wrong, but right.
 `),
   sleeperAsk: rows(`
+Zzz... hey... how am I?
+Morning... wait, how am I doing?
+Huh? Oh... how am I today?
+Half asleep... how am I?
+Zzz... tell me, how am I?
+Yo... how am I? Deadline?
+Wait... how am I? Zzz...
+Sleepy... anyway, how am I?
 Zzz... deadline today?
 Is it done today, or not yet?
-Huh? Wha... today, done?
-Deadline. Today. Zzz...
 I dreamt you were late.
 Not asleep. Tracking the deadline.
-Today's today, right? Done?
 Five more minutes... is it finished?
-Who's snoring? Anyway, today, yes?
 I'm resting my eyes. Deadline?
-Zzz... ship it... today... zzz.
 Was that yesterday's deadline? Or today's?
-My pillow asked. Done yet?
 Wake me when it's done. Today?
 `),
   kindAsk: rows(`

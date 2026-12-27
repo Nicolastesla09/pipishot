@@ -32,6 +32,9 @@ export default {
     '社員食堂',
     'サーバー室',
     '社長室',
+    'ネオンナイトクラブ',
+    'VIPカクテルラウンジ',
+    '屋上ダンスクラブ',
   ],
   weather: {
     calm: { label: '快晴', effect: '標準の状態' },
@@ -62,6 +65,7 @@ export default {
   fixtures: {
     cornucopia: '豊穣の角', nautilus: '陶器のオウムガイ', trough: 'ステンレスの樋', waterfall: 'ガラスの滝', gramophone: '真鍮の蓄音機', ice: '氷彫りの鉢',
     tyre: 'ドラム缶の上のタイヤ', haybale: '干し草の巣', gargoyle: 'ガーゴイルの口', well: '古い石井戸', treetrunk: '空洞の木の幹', cauldron: '鉄の大釜',
+    eggurinal: '卵型小便器', tallurinal: '縦長小便器', hoodurinal: 'フード付き小便器',
   },
   evolutions: { rookie: 'ひょろひょろ新兵', brawler: '鉄の訓練生', ninja: '影の刺客', paladin: '黄金の聖騎士', warlord: '嵐の将軍', prehistoric: '太古の覇者' },
   drinks: { rookie: '水', brawler: 'スポーツドリンク', ninja: '緑茶', paladin: 'りんごジュース', warlord: 'エナジードリンク', prehistoric: 'ビール' },
@@ -96,7 +100,7 @@ export default {
     prev: '← 前へ', nextPage: '次へ →', nextStage: '次のステージ', waterLeft: '残りの水', stamina: 'スタミナ', drinkAria: '{name}、残り{n} ({effect})', drinkTitle: '{name} (B) · {effect} · 残り{n} (補充なし)', drinkGain: '{name}！{effect}',
     bottleXL: 'オレンジジュース', bottleZen: 'ラベンダーティー', nextBottleShort: '{name} · +{n}%', bottleXLEffect: '水 +{n}%', bottleZenEffect: '水 +{n}% · 5.5秒間、天気の揺れ45%減', pauseRankOffline: 'ランキングを取得できません', pauseRankSynced: '{date} 更新', drinkFull: '水は満タンです', drinkEmpty: 'このランの飲み物は残っていません',
     supportTitle: 'ビリヤード照準 (H) · 時間無制限 · 残り{n} (補充なし)', tipTitle: '便器に入った水と目標', tipAria: '命中{acc}%、目標{goal}%', starsAria: '星3つ中{n}', selectAria: 'ランの得点{score}、連勝{streak}。ランキングを開く', runBadge: '{score}点', streakShort: '×{n}',
-    score: 'ランの得点', bestScore: 'ベスト', streak: '連勝', runOver: 'ラン終了！', newRun: '新しいラン', nextChallenge: '次の挑戦', endlessMode: 'エンドレス', bonusDrink: '{name} +1', bonusSupport: '照準補助 +1', materialLabel: '材質', drinkBuff: '飲み物の効果',
+    score: 'ランの得点', bestScore: 'ベスト', newBest: '自己ベスト！', streak: '連勝', runOver: 'ラン終了！', newRun: '新しいラン', nextChallenge: '次の挑戦', endlessMode: 'エンドレス', bonusDrink: '{name} +1', bonusSupport: '照準補助 +1', materialLabel: '材質', drinkBuff: '飲み物の効果',
     itemsCarryNote: '飲み物と補助はステージ間で<strong>補充されません</strong>。新しいランで3/3に戻ります！', roundPts: '+{n}点', totalRunPts: 'ラン合計', carryItems: '持ち越し: 飲み物{drinks} · 補助{supports}', angleTitle: '発射角度 -180°~180° (360°)', angleUnit: '{n}度', powerUnit: '{n}パーセント',
     bankNote: '<strong>クッションショット:</strong> 天井、奥の壁、バンパーに跳ね返して入れよう！', toiletLabel: '便器', pauseControls: '縦ドラッグで角度360° (-180°~180°)、横ドラッグで強さ。',
     pauseGoals: '<strong>B</strong>で次のボトル(自動補充なし)。<strong>H</strong>でビリヤード照準(自動補充なし)。<strong>{goals}</strong>でクリア(現在<strong>{acc}%</strong>)。', haptics: '振動', installApp: 'ゲームをインストール', installIos: '「共有」をタップして「ホーム画面に追加」を選んでください。', on: 'オン', off: 'オフ', starsEarned: '<strong>星{n}つ</strong>獲得', playing: '{room} · {weather}', points: '{n}点',

@@ -291,65 +291,46 @@ test('SR deltas on retried stages are smaller than clean play for the same resul
   assert.ok(retried.delta < clean.delta)
 })
 
-test('dialogs: ranking shows the SR card with tier, SR, ladder and sparkline in en and es', () => {
-  const d = career({ sr: 1312, srPeak: 1405, srGames: 31, srHist: [18, -6, 22, 9, -12] })
+test('dialogs: ranking shows World Ranking, title badge and Best Score with no SR card', () => {
+  const d = career({ bestScore: 4782, bestStreak: 4, sr: 1312, srPeak: 1405, srGames: 31, srHist: [18, -6, 22, 9, -12] })
   const en = ranking(d, true, 'en')
-  assert.match(en, /Gold II/)
-  assert.match(en, /1,312/)
-  assert.match(en, /Skill Rank/)
-  assert.match(en, /Peak/)
-  assert.match(en, /class="sr-spark"/)
   assert.match(en, /Best Score/)
-  for (const name of ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Master', 'Grandmaster', 'Legend']) assert.match(en, new RegExp(name))
-  assert.equal((en.match(/aria-current="true"/g) || []).length, 1)
+  assert.match(en, /4,782/)
+  assert.match(en, /title-badge/)
+  assert.doesNotMatch(en, /Skill Rank|sr-card|sr-spark/)
   assert.match(en, /<details class="fold evo-fold">/)
   const es = ranking(d, true, 'es')
-  assert.match(es, /Oro II/)
-  assert.match(es, /Rango de habilidad/)
-  assert.match(es, /Leyenda/)
-  assert.doesNotMatch(es, /Skill Rank/)
-  assert.match(ranking(career({ sr: 2400 }), true, 'en'), /Legend/)
+  assert.match(es, /Mejor puntaje/)
+  assert.doesNotMatch(es, /Rango de habilidad|sr-card|sr-spark/)
   assert.match(sparkline(fresh(), 'en'), /Play a stage/)
   assert.equal(srText(1312, 'en'), 'Gold II · 1,312 SR')
 })
 
-test('dialogs: result shows SR change, promotion and demotion banners in en and es', () => {
+test('dialogs: result shows Best Score and Rank Title with no SR or promotion banners', () => {
   const g = new Game(0, false, 'smart', { seed: 3 })
+  g.level.goals = [50, 68, 85]
   g.ended = true
-  g.hits = 0
-  const data = fresh()
-  g.sr = { before: 1095, after: 1112, delta: 17, p: 0.9, e: 0.5, d: 900, k: 40, won: true }
-  const promoted = results(g, data, 'en')
-  assert.match(promoted, /Silver III · 1,112 SR/)
-  assert.match(promoted, /\(\+17\)/)
-  assert.match(promoted, /sr-delta up/)
-  assert.match(promoted, /PROMOTED to Silver III!/)
-  assert.match(promoted, /sr-banner promoted major/)
-  assert.match(results(g, data, 'es'), /¡ASCENSO a Plata III!/)
-  g.sr = { before: 1112, after: 1090, delta: -22, won: false }
-  const demoted = results(g, data, 'en')
-  assert.match(demoted, /Bronze I · 1,090 SR/)
-  assert.match(demoted, /sr-delta down/)
-  assert.match(demoted, /\(\u221222\)/)
-  assert.match(demoted, /Demoted to Bronze I/)
-  assert.match(results(g, data, 'es'), /Descenso a Bronce I/)
-  g.sr = { before: 1300, after: 1312, delta: 12, won: true }
-  const same = results(g, data, 'en')
-  assert.match(same, /Gold II · 1,312 SR/)
-  assert.doesNotMatch(same, /sr-banner/)
-  // division-only change is a promotion but not a "major" (tier) one
-  g.sr = { before: 1295, after: 1305, delta: 10, won: true }
-  assert.doesNotMatch(results(g, data, 'en'), /promoted major/)
-  delete g.sr
-  assert.doesNotMatch(results(g, data, 'en'), /sr-line/)
+  g.hits = 120
+  g.score = { points: 1000, time: 12, runScore: 4782, streak: 3, bestScore: 4782, newBest: true, bottles: 3, supports: 3 }
+  const data = career({ bestScore: 4782 })
+  const en = results(g, data, 'en')
+  assert.match(en, /best-rank/)
+  assert.match(en, /Best Score: 4,782/)
+  assert.match(en, /NEW BEST!/)
+  assert.doesNotMatch(en, /\bSR\b|sr-result|PROMOTED|Bronze/)
+  const es = results(g, data, 'es')
+  assert.match(es, /Mejor puntaje: 4[.,]?782/)
+  assert.match(es, /¡NUEVO RÉCORD!/)
+  assert.doesNotMatch(es, /\bSR\b|sr-result|ASCENSO|Bronce/)
 })
 
-test('menu info card has a Skill rank row', () => {
+test('menu info card shows Best Score instead of Skill rank', () => {
   const g = new Game(0, false, 'smart', { seed: 3 })
-  const data = career({ sr: 1312 })
-  assert.match(pauseMenu(g, true, 'en', data), /Skill rank[\s\S]*Gold II · 1,312 SR/)
-  assert.match(pauseMenu(g, true, 'es', data), /Rango de habilidad[\s\S]*Oro II · 1\.?312 SR/)
-  assert.match(pauseMenu(g, true, 'en'), /Bronze II · 1,000 SR/)
+  const data = career({ bestScore: 4782, sr: 1312 })
+  assert.match(pauseMenu(g, true, 'en', data), /Best Score[\s\S]*4,782/)
+  assert.doesNotMatch(pauseMenu(g, true, 'en', data), /Skill rank|\bSR\b/)
+  assert.match(pauseMenu(g, true, 'es', data), /Mejor puntaje[\s\S]*4[.,]?782/)
+  assert.doesNotMatch(pauseMenu(g, true, 'es', data), /Rango de habilidad|\bSR\b/)
 })
 
 test('emblems: one distinct crisp SVG per tier, gradients defined in the shared sprite', () => {

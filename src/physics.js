@@ -3,6 +3,7 @@ import { quakeAccel, quakeJiggle, lidClosed, frightOf } from './hazards.js'
 import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
 import { bossTremble, nerveShot, CONFIDENT_SWAY, CONFIDENT_WIND } from './boss.js'
 import { officeSway } from './office.js'
+import { clubDizzy } from './club.js'
 import { urinalOf, porcelain } from './urinal.js'
 import { MATERIALS, impact, levelFixture } from './fixtures.js'
 import { BOWL } from './silent.js'
@@ -231,7 +232,8 @@ export function effectiveShot(
   const office = officeSway(level, time) * swayScale
   const fright = frightOf(level, time)
   const flutter = nerveShot(level, time)
-  const effAngle = angle + sway + rope + nerves + drunkSway(level, time) + specialAngle(level, time, angle) + fright.angle + flutter.angle + office + spread * (w.spread || 1) * 0.53
+  const dizzy = clubDizzy(level, time)
+  const effAngle = angle + sway + rope + nerves + drunkSway(level, time) + specialAngle(level, time, angle) + fright.angle + flutter.angle + office + dizzy.angle + spread * (w.spread || 1) * 0.53
   let speed
   if (level?.reality) {
     // Climate, drink and physique act on the driving pressure; speed goes with its square root.
@@ -247,6 +249,7 @@ export function effectiveShot(
   }
   speed *= 1 + fright.speed
   speed *= 1 + flutter.speed
+  speed *= 1 + dizzy.speed
   return { angle: effAngle, speed, sway }
 }
 

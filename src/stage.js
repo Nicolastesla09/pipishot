@@ -20,6 +20,8 @@ import { onPicture, sceneNames, picture } from './scenes.js'
 import { scene, urinalOf } from './urinal.js'
 import { drawDog } from './dogart.js'
 import { drawGossipers, drawWhisper, drawPerk, drawSnake, drawSnakeLine } from './officeart.js'
+import { clubDizzy } from './club.js'
+import { drawClubBack, drawClubFront } from './clubart.js'
 import { gradeMood, drawMood, shadeAlpha } from './moods.js'
 import { drawPests } from './pests.js'
 import { drawGhostBehind, drawGhostLunge } from './ghost.js'
@@ -1076,6 +1078,7 @@ export function draw(g) {
       !level.bidet &&
       !level.lid &&
       !level.fright &&
+      !level.club &&
       !level.gossip &&
       !level.snake &&
       level.tremble == null &&
@@ -1114,9 +1117,17 @@ export function draw(g) {
   // While he smiles the picture stands still; only his head and the aim are live.
   // A quake shakes the whole scene, backdrop included (slightly enlarged so no edge shows).
   const [qx, qy] = level.quake && !smiling ? shakeOffset(level, g.time, g.motion) : [0, 0]
-  const shake = qx || qy ? `translate(${qx}px, ${qy}px) scale(1.025)` : ''
+  const dizzy = level.club && !level.quake && !smiling && !level.urinal && g.motion ? clubDizzy(level, g.time) : null
+  const shake = qx || qy
+    ? `translate(${qx}px, ${qy}px) scale(1.025)`
+    : dizzy
+      ? `translate(${dizzy.dx.toFixed(2)}px, ${dizzy.dy.toFixed(2)}px) rotate(${dizzy.roll.toFixed(2)}deg) scale(1.06)`
+      : ''
   if (level.urinal) restroom(m, g)
-  else if (backdrop.style.transform !== shake) backdrop.style.transform = gloom.style.transform = shake
+  else if (backdrop.style.transform !== shake) {
+    backdrop.style.transformOrigin = dizzy ? '50% 50%' : ''
+    backdrop.style.transform = gloom.style.transform = shake
+  }
   if (level.ghost && !smiling) gloom.style.opacity = gloomAlpha(g.time, !g.motion).toFixed(2)
   if (smiling && stopped?.game === g && stopped.from === act.from && stopped.el.width === canvas.width && stopped.el.height === canvas.height) {
     c.setTransform(1, 0, 0, 1, 0, 0)
@@ -1127,7 +1138,13 @@ export function draw(g) {
     return m
   }
   if (!smiling) stopped = null
-  c.setTransform(dpr, 0, 0, dpr, qx * dpr, qy * dpr)
+  if (dizzy) {
+    const cx = w * 0.5, cy = h * 0.5
+    c.setTransform(dpr, 0, 0, dpr, (cx + dizzy.dx) * dpr, (cy + dizzy.dy) * dpr)
+    c.rotate((dizzy.roll * Math.PI) / 180)
+    c.scale(1.03, 1.03)
+    c.translate(-cx, -cy)
+  } else c.setTransform(dpr, 0, 0, dpr, qx * dpr, qy * dpr)
   c.lineJoin = 'round'
   c.lineCap = 'round'
   // No sinking light in the men's room: its sheet would dim the urinals too.
@@ -1150,6 +1167,7 @@ export function draw(g) {
   drawScareBehind(c, m, g, p, safeTop, backdrop, mouth)
   drawGhostBehind(c, m, g, p, safeTop)
   // Behind him and every obstacle.
+  if (level.club && !g.mop) drawClubBack(b, m, g, p, tx, t)
   if (!g.mop) drawGossipers(b, m, g, p, tx)
   if (level.rope) drawRope(b, m, g, t, p.mop?.y)
   drawBumpers(b, m, level, g, t)
@@ -1173,6 +1191,7 @@ export function draw(g) {
   }
   drawPests(b, m, g, t)
   foregroundWeather(b, m, t, level)
+  if (level.club && !g.mop) drawClubFront(b, m, g, t)
   // Her rush at the screen covers the room and everyone in it; the toilet goes back in front, and the
   // tag, the aim and the stream are drawn after, so the shot is still seen.
   const jumped = drawScareFront(c, m, g, p, safeTop, mouth)

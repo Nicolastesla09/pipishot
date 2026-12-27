@@ -327,6 +327,9 @@ const ROOM_TOILET_POOLS = {
   76: ['classic', 'squat', 'smart'],
   77: ['smart', 'classic', 'squat'],
   78: ['gold', 'classic', 'smart'],
+  79: ['classic', 'smart', 'gold'],
+  80: ['smart', 'gold', 'classic'],
+  81: ['classic', 'smart', 'gold'],
 }
 export const toiletPool = (room) => ROOM_TOILET_POOLS[room] || TOILETS.map((t) => t.id)
 

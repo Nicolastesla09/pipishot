@@ -17,6 +17,7 @@ const TONES = {
   stone: ['#c9c5bb', '#8f8b82', '#57544d', '#2f2d29', '#6f6b63', '#38362f'],
   bark: ['#a98460', '#73523a', '#44301f', '#261a10', '#5a3f2a', '#241709'],
   iron: ['#8d9399', '#474c52', '#1e2125', '#0d0e10', '#33373c', '#101214'],
+  urinal: ['#ffffff', '#e6edf1', '#a5b5be', '#475760', '#cfdbe0', '#8fa2ad'],
 }
 
 // The lips of the opening, seen a little from above: the far edge bulges one way, the near edge the other.
@@ -34,7 +35,7 @@ export function rims(f, depth) {
   return { near: [mx + px * depth * 2, my + py * depth * 2], far: [mx - px * depth * 2, my - py * depth * 2] }
 }
 // How far the near lip dips. The pots with liquid in them keep it small so the level shows.
-const DIP = { trough: 0.035, well: 0.05, cauldron: 0.06, tyre: 0.06, waterfall: 0.05 }
+const DIP = { trough: 0.035, well: 0.05, cauldron: 0.06, tyre: 0.06, waterfall: 0.05, eggurinal: 0.055, tallurinal: 0.05, hoodurinal: 0.055 }
 
 function paint(f) {
   const { x0, y0, x1, y1 } = f.sprite
@@ -169,6 +170,9 @@ function paint(f) {
     // The flat back stands clear of the floor of the trough.
     line(b, [[0.33, 0.66], [0.335, 1.1]], '#ffffffaa', 0.02)
     dot(b, f.sump[0], f.sump[1] + 0.02, 0.05, 0.014, '#30373c')
+  } else if (f.urinal) {
+    dot(b, f.sump[0], f.sump[1] + 0.02, 0.042, 0.016, '#1c242a')
+    dot(b, f.sump[0], f.sump[1] + 0.02, 0.026, 0.009, '#090d10')
   }
 
   // ---- in front of the stream: the near shell of the thing ----

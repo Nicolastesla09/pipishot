@@ -1,7 +1,7 @@
 // The two group scenes: how order version 4 deals them, what they say and when.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, PLACES_ORDER, GROUPS_ORDER, ERAS_ORDER, OFFICE_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
+import { levelAt, PLACES_ORDER, GROUPS_ORDER, ERAS_ORDER, CLUB_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
 import { career } from '../src/ranking.js'
 import { Game } from '../src/game.js'
 import { VISIT, readTime } from '../src/character.js'
@@ -16,8 +16,8 @@ const SEEDS = Array.from({ length: 150 }, (_, n) => Math.imul(n + 1, 2654435761)
 const MENS = [...BOSS_STAGES, ...RESTROOM_STAGES].sort((a, b) => a - b)
 const ENDLESS = TOTAL_LEVELS + 120
 
-test('new runs are dealt order version 6; runs saved under 1-4 keep theirs', () => {
-  assert.equal(career({}).run.orderVersion, OFFICE_ORDER)
+test('new runs are dealt order version 7; runs saved under 1-4 keep theirs', () => {
+  assert.equal(career({}).run.orderVersion, CLUB_ORDER)
   for (const orderVersion of [1, 2, 3, 4]) assert.equal(career({ run: { orderVersion } }).run.orderVersion, orderVersion)
 })
 

@@ -1359,19 +1359,21 @@ Oreja sin paga, todo sin paga.
 That's right. Mal, pero right.
 `),
   sleeperAsk: rows(`
+Zzz... oye... ¿cómo estoy?
+Buenos días... espera, ¿cómo estoy?
+¿Eh? Ah... ¿cómo estoy hoy?
+Medio dormido... ¿cómo estoy?
+Zzz... dime, ¿cómo estoy?
+Oye... ¿cómo estoy? ¿La entrega?
+Espera... ¿cómo estoy? Zzz...
+Qué sueño... bueno, ¿cómo estoy?
 Zzz... ¿la entrega es hoy?
 ¿Está hoy, o todavía no?
-¿Eh? ¿Qué... hoy, terminado?
-Entrega. Hoy. Zzz...
 Soñé que llegabas tarde.
 No duermo. Vigilo la fecha límite.
-Hoy es hoy, ¿no? ¿Listo?
 Cinco minutitos más... ¿ya acabaste?
-¿Quién ronca? En fin, ¿hoy, sí?
 Solo descanso los ojos. ¿La entrega?
-Zzz... envíalo... hoy... zzz.
 ¿Era para ayer? ¿O para hoy?
-Mi almohada pregunta: ¿ya está?
 Despiértame cuando acabes. ¿Hoy?
 `),
   kindAsk: rows(`

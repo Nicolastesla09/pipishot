@@ -24,7 +24,7 @@ def size(f):
     b=f['sprite']; w,h=b['x1']-b['x0'],b['y1']-b['y0']; k=LONG/max(w,h); return round(w*k),round(h*k)
 
 # How far the lips stand from the mouth line: the near one dips, the far one rises.
-DIP=dict(cornucopia=.12,nautilus=.12,trough=.035,waterfall=.05,gramophone=.11,ice=.085,tyre=.065,haybale=.085,gargoyle=.11,well=.06,treetrunk=.09,cauldron=.075)
+DIP=dict(cornucopia=.12,nautilus=.12,trough=.035,waterfall=.05,gramophone=.11,ice=.085,tyre=.065,haybale=.085,gargoyle=.11,well=.06,treetrunk=.09,cauldron=.075,eggurinal=.055,tallurinal=.05,hoodurinal=.055)
 def bez(a,c,b,n=24): return [tuple((1-t)**2*a[i]+2*(1-t)*t*c[i]+t*t*b[i] for i in (0,1)) for t in (k/n for k in range(n+1))]
 def outlines(f):
     """(front polygon, near lip, back polygon, far lip)."""
@@ -414,7 +414,60 @@ def cauldron(f,layer,F,near,far):
     r=random.Random(5)
     for x,z in s.points(70,r,.04):
         if z<.3: s.dot(x,z,r.uniform(.006,.018),rust,.25)
-BUILD=dict(cornucopia=cornucopia,nautilus=nautilus,trough=trough,waterfall=waterfall,gramophone=gramophone,ice=ice,tyre=tyre,haybale=haybale,gargoyle=gargoyle,well=well,treetrunk=treetrunk,cauldron=cauldron)
+def _urinal_common(f,layer,F,near,body_col,inside_col,rim_col,trim_col,dark=False):
+    cer=M(body_col,.06,0,coat=1.0)
+    ins=M(inside_col,.09,0,coat=1.0)
+    chrome=M('#d8e0e6',.10,1.0); rimm=M(rim_col,.08,0,coat=1.0); drain=M('#151a20',.25,.85); hole=M('#06080a',.4,.2)
+    gasket=M('#262c34' if not dark else '#12161c',.55,.2)
+    sx,sy=f['sump']
+    if layer=='back':
+        h=F('pill',.24,.16); h.skin(ins,1)
+        # dark recessed drain grate with concentric strainer ring
+        ball(sx,.012,sy+.025,.052,.015,.018,drain)
+        ball(sx,.004,sy+.025,.032,.012,.011,hole)
+        for k in range(3):
+            x=sx-.022+k*.022; h.line([(x,sy+.015),(x,sy+.04)],.003,chrome,sign=1)
+        # subtle curved flush spreader nozzle seated near upper back cavity wall
+        nz_z=min(sy+.34,max(q[1] for q in f['inner'])-.1)
+        nz_x=sx-(.02 if dark else -.01)
+        if h.has(nz_x,nz_z):
+            ny=h(nz_x,nz_z)
+            ball(nz_x,ny-.012,nz_z,.024,.014,.012,chrome)
+            ball(nz_x,ny-.020,nz_z-.006,.014,.008,.006,M('#3a4a58',.3,.8))
+        return
+    s=F('pill',.22,.11); s.skin(cer)
+    def smooth_curve(pts, off, lift):
+        raw=[-max(.025,s(x,z))-lift for x,z in inset(pts,off,f)]
+        sm=[sum(raw[max(0,i-2):i+3])/len(raw[max(0,i-2):i+3]) for i in range(len(raw))]
+        return [(x,y,z) for (x,z),y in zip(inset(pts,off,f),sm)]
+    # continuous smooth front rim tube (no dropped segments or discrete depth steps)
+    path(smooth_curve(near,.016,.005),.016,rimm)
+    # clean top chrome flushometer valve + slim vertical inlet pipe seated on top-back
+    top=max(q[1] for q in f['outer']); hi=[q[0] for q in f['outer'] if q[1]>.9]
+    bx=sum(hi)/max(1,len(hi))
+    cyl((bx,-.055,top-.07),(bx,-.055,top-.005),.015,chrome,16)
+    ball(bx,-.082,top-.052,.024,.020,.024,chrome)
+    cyl((bx,-.055,top-.076),(bx,-.055,top-.066),.024,chrome,16)
+    # subtle recessed floor gasket ring inside base width at z=.012
+    if f['id']=='tallurinal':
+        gx0,gx1=-.23,.22
+        # small vertical brushed-chrome infrared flush sensor plate near upper-right face
+        px,pz=.14,1.08
+        py=-max(.02,s(px,pz))-.006
+        boxes([(px,py,pz,.052,.010,.082,0)],[M('#b8c0c8',.22,.95)])
+        ball(px,py-.006,pz+.010,.010,.004,.010,M('#10161e',.08,.2,coat=1.0))
+        ball(px,py-.006,pz-.016,.004,.003,.004,M('#28e070',.2,emit='#20d060',estr=.5))
+    elif f['id']=='hoodurinal':
+        gx0,gx1=-.02,.17
+        led=M('#42d8f8',.12,.2,emit='#2ad0f5',estr=.75)
+        path(smooth_curve(near,.034,.007),.0055,led)
+    else:
+        gx0,gx1=-.01,.19
+    path([(gx0,-max(.02,s(gx0,.012))-.002,.012),(gx1,-max(.02,s(gx1,.012))-.002,.012)],.007,gasket)
+def eggurinal(f,layer,F,near,far): _urinal_common(f,layer,F,near,'#f5f9fc','#bfd3df','#ffffff','#b8c6ce',False)
+def tallurinal(f,layer,F,near,far): _urinal_common(f,layer,F,near,'#f4f1ea','#cbd4d6','#fbf9f4','#c8d0d6',False)
+def hoodurinal(f,layer,F,near,far): _urinal_common(f,layer,F,near,'#2c3340','#5e6e80','#505d70','#9aa8b8',True)
+BUILD=dict(cornucopia=cornucopia,nautilus=nautilus,trough=trough,waterfall=waterfall,gramophone=gramophone,ice=ice,tyre=tyre,haybale=haybale,gargoyle=gargoyle,well=well,treetrunk=treetrunk,cauldron=cauldron,eggurinal=eggurinal,tallurinal=tallurinal,hoodurinal=hoodurinal)
 
 # ---------------- rendering ----------------
 def sun(rx,ry,strength,col,angle):
@@ -439,11 +492,11 @@ def render(f,layer,samples,tmp):
         return Field(p,f['sprite'],mode,depth,R,**kw)
     BUILD[f['id']](f,layer,F,near,far)
     if layer=='back':  # the far lip
-        col=dict(cornucopia='#f2f2ee',nautilus='#f6ece2',trough='#d8e0e6',waterfall=None,gramophone='#f4d070',ice='#f0fcff',tyre='#34383e',haybale='#d8a838',gargoyle='#a8a498',well='#a8a294',treetrunk='#c89458',cauldron='#4a5058')[f['id']]
+        col=dict(cornucopia='#f2f2ee',nautilus='#f6ece2',trough='#d8e0e6',waterfall=None,gramophone='#f4d070',ice='#f0fcff',tyre='#34383e',haybale='#d8a838',gargoyle='#a8a498',well='#a8a294',treetrunk='#c89458',cauldron='#4a5058',eggurinal='#f6f9fa',tallurinal='#f7f4ec',hoodurinal='#586678')[f['id']]
         metal=1 if f['id'] in('trough','gramophone') else (.8 if f['id']=='cauldron' else 0)
         if col:
-            m=M(col,.2 if f['id'] not in('gargoyle','well','treetrunk','haybale','tyre') else .8,metal,coat=.5 if f['id'] in('cornucopia','nautilus') else 0,var=.3 if f['id'] in('gargoyle','well','treetrunk','haybale') else 0,scale=30,bump=.6 if f['id'] in('gargoyle','well','haybale') else 0)
-            r=.028 if f['id'] not in('trough',) else .014
+            m=M(col,.2 if f['id'] not in('gargoyle','well','treetrunk','haybale','tyre') else .8,metal,coat=.5 if f['id'] in('cornucopia','nautilus','eggurinal','tallurinal','hoodurinal') else 0,var=.3 if f['id'] in('gargoyle','well','treetrunk','haybale') else 0,scale=30,bump=.6 if f['id'] in('gargoyle','well','haybale') else 0)
+            r=.028 if f['id'] not in('trough','eggurinal','tallurinal','hoodurinal') else .016
             cord(inset(far,r*.9,f),r,m,.0); cord(f['inner'],.016,m,.0)
             if f['id'] in('cornucopia','nautilus','gramophone'): cord(inset(far,.058,f),.006,GOLD(),-.02)
     b=f['sprite']; W,H=size(f); w,h=b['x1']-b['x0'],b['y1']-b['y0']
@@ -472,7 +525,7 @@ def save(layers,f,limit=28):
     print(f['id'],size(f),round(total/1024,1),'KiB q',q,'soften',round(soften,2))
 
 # ---------------- proof sheets ----------------
-ROOM_OF=dict(cornucopia=51,nautilus=44,trough=48,waterfall=53,gramophone=47,ice=54,tyre=52,haybale=49,gargoyle=45,well=43,treetrunk=50,cauldron=46)
+ROOM_OF=dict(cornucopia=51,nautilus=44,trough=48,waterfall=53,gramophone=47,ice=54,tyre=52,haybale=49,gargoyle=45,well=43,treetrunk=50,cauldron=46,eggurinal=69,tallurinal=71,hoodurinal=79)
 def sheets(fx,out):
     cell=470; a=Image.new('RGB',(cell*4,cell*3),(70,90,80)); pen=ImageDraw.Draw(a)
     rooms=Image.new('RGB',(1600,900),(0,0,0))

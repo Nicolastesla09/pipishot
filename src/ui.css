@@ -5115,6 +5115,46 @@ dialog[data-mode='result'] .result-tiles .need {
   border-bottom: 1px solid #ffffff17;
 }
 
+/* Best single-run rank row (replaces SR point-grinding bar). */
+.best-rank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 18px;
+  margin: 1px 0 0;
+  font-size: 11px;
+  line-height: 1.15;
+  color: #e8f4f7;
+}
+.best-rank .br-icon svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+  color: #ffcb3d;
+}
+.best-rank .br-title {
+  color: #ffe28a;
+  font-weight: 700;
+}
+.best-rank .br-sep {
+  opacity: 0.5;
+}
+.best-rank .br-score {
+  font-weight: 800;
+}
+.best-rank .br-new {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe36e, #f5a623);
+  color: #16222a;
+}
+
 /* Skill rank: one line, no box. */
 .result .sr-result {
   margin: 0;

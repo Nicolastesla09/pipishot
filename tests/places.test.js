@@ -67,7 +67,7 @@ test('a campaign never shows a place twice, and every room and men\'s room turns
   }
   assert.deepEqual([...rooms].sort((a, b) => a - b), PLACES)
   assert.equal(PLACES.length, 52)
-  assert.equal(ROOM_NAMES.zh.length, 79)
+  assert.equal(ROOM_NAMES.zh.length, 82)
   assert.equal(looks.size, LOOK_COUNT)
 })
 

@@ -1,8 +1,9 @@
 import { OFFICE_PLACES, SNAKE, gossipOf } from './office.js'
+import { CLUB_PLACES, CLUB_AIRS, isClubPlace, clubOf } from './club.js'
 import { CASTS, CURLY, SLEEPER, KIND, ELDER, IDEAS } from './boss.js'
 import { ROOM_NAMES, roomName, weatherMeta } from './i18n.js'
-import { hasDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS, PLACE_DOG_ROOMS } from './dog.js'
-import { PEST_ROOMS, pestOf, PEST_TIME_LIMIT } from './pests.js'
+import { hasDog, hasClubDog, dogOf, drunkOf, DOG_TIME_LIMIT, DOG_ROOMS, PLACE_DOG_ROOMS, CLUB_DOG_ROOMS } from './dog.js'
+import { PEST_ROOMS, CLUB_PEST_ROOMS, hasClubPest, pestOf, PEST_TIME_LIMIT } from './pests.js'
 import { hashUnit } from './hazards.js'
 import { realityPick, realityLevel } from './reality.js'
 import { ORIGIN, REAL_M } from './physics.js'
@@ -110,8 +111,12 @@ export const PLACES_ORDER = 3
 export const GROUPS_ORDER = 4
 export const ERAS_ORDER = 5
 export const OFFICE_ORDER = 6
+export const CLUB_ORDER = 7
+export const URINAL_FIXTURES = ['eggurinal', 'tallurinal', 'hoodurinal']
 // What version 4 added to the deal, and every order after it keeps.
-const hasEras = (orderVersion) => orderVersion === ERAS_ORDER || orderVersion === OFFICE_ORDER
+const hasClubs = (orderVersion) => orderVersion === CLUB_ORDER
+const hasOffices = (orderVersion) => orderVersion === OFFICE_ORDER || hasClubs(orderVersion)
+const hasEras = (orderVersion) => orderVersion === ERAS_ORDER || hasOffices(orderVersion)
 const isCurrent = (orderVersion) => orderVersion === GROUPS_ORDER || hasEras(orderVersion)
 export const isDealt = (orderVersion) => orderVersion === PLACES_ORDER || isCurrent(orderVersion)
 // Versions that shuffle the whole campaign together.
@@ -976,7 +981,114 @@ function officeDeal(seed) {
   officeCache.set(seed, dealt)
   return dealt
 }
-const dealOf = (seed, orderVersion) => orderVersion === OFFICE_ORDER ? officeDeal(seed)
+
+// ---- Version 7: bar/club, curved urinals, horror trembling, boosted dogs/bugs, guaranteed Mr. Sleep ----
+const clubCache = new Map()
+function clubDeal(seed) {
+  if (clubCache.has(seed)) return clubCache.get(seed)
+  if (clubCache.size > 32) clubCache.clear()
+  const base = officeDeal(seed)
+  const random = makeRng(Math.imul(seed | 0, 2654435761) ^ 0x9e3779b9)
+  const deals = base.deals.map((d) => ({ ...d, ...(d.club && { club: { ...d.club } }) }))
+
+  // 1. Guarantee Mr. Sleep (SLEEPER = 11) in 100% of campaigns.
+  const menIdx = MENS_STAGES.filter((idx) => deals[idx].look !== undefined)
+  if (!menIdx.some((idx) => deals[idx].who === SLEEPER)) {
+    const pick = menIdx.find((idx, k) => k > 0 && !deals[idx].visit &&
+      deals[menIdx[k - 1]]?.who !== SLEEPER && deals[menIdx[k + 1]]?.who !== SLEEPER)
+      ?? menIdx.find((idx, k) => k > 0 && !deals[idx].visit)
+    if (pick !== undefined) deals[pick].who = SLEEPER
+  }
+
+  // 2. Place all 3 Bar/Club rooms (79, 80, 81) into spaced stationary non-special arcade stages.
+  const bands = [[5, 14], [15, 28], [29, TOTAL_LEVELS - 1]]
+  const clubSlots = []
+  const okClub = (i) => {
+    const d = deals[i]
+    return d && d.look === undefined && !d.office && !d.move && !isOldPlace(d.room) &&
+      d.room !== HAUNTED_ROOM && !SPACE_ROOMS.has(d.room) &&
+      !CAMPAIGN[campaignSlot(i, seed, PLACES_ORDER)]?.rope &&
+      clubSlots.every((o) => Math.abs(o - i) >= 2)
+  }
+  for (const [lo, hi] of bands) {
+    const pool = []
+    for (let i = lo; i <= hi; i++) if (okClub(i)) pool.push(i)
+    if (pool.length) clubSlots.push(pickOf(pool, random))
+  }
+  if (clubSlots.length < CLUB_PLACES.length) {
+    for (let i = 5; i < TOTAL_LEVELS && clubSlots.length < CLUB_PLACES.length; i++)
+      if (!clubSlots.includes(i) && deals[i].look === undefined && !deals[i].office && !deals[i].move &&
+        !isOldPlace(deals[i].room) && deals[i].room !== HAUNTED_ROOM && !SPACE_ROOMS.has(deals[i].room))
+        clubSlots.push(i)
+  }
+  clubSlots.sort((a, b) => a - b)
+  const clubRooms = shuffled(CLUB_PLACES, random)
+  const clubUrinal = { 79: 'hoodurinal', 80: 'eggurinal', 81: 'tallurinal' }
+  clubSlots.forEach((idx, n) => {
+    const room = clubRooms[n]
+    const d = deals[idx]
+    const prevAir = deals[idx - 1]?.air || deals[idx - 1]?.weather
+    const nextAir = deals[idx + 1]?.air || deals[idx + 1]?.weather
+    const airs = CLUB_AIRS.filter((a) => a !== prevAir && a !== nextAir)
+    d.room = room
+    d.club = clubOf(seed + idx + 1, room)
+    d.air = pickOf(airs.length ? airs : CLUB_AIRS, random)
+    d.fixture = clubUrinal[room]
+    delete d.toiletId
+    d.move = false
+    d.mood = random() < 0.65 ? 'comic' : 'calm'
+  })
+
+  // 3. Replace many easy toilets with curved men's urinals:
+  //    - 3 of the 6 office stages (stationary) -> eggurinal / tallurinal
+  const officeIdx = shuffled(
+    deals.map((d, i) => (d.office && !d.move ? i : -1)).filter((i) => i >= 0),
+    random,
+  )
+  let lastUrinal = ''
+  for (const idx of officeIdx.slice(0, 3)) {
+    const choices = ['eggurinal', 'tallurinal'].filter((id) => id !== lastUrinal)
+    deals[idx].fixture = lastUrinal = pickOf(choices.length ? choices : ['eggurinal', 'tallurinal'], random)
+    delete deals[idx].toiletId
+  }
+  //    - ~55% of remaining stationary non-warmUp, non-old, non-haunted, non-layout-15 toilet stages -> URINAL_FIXTURES
+  for (let i = 2; i < TOTAL_LEVELS; i++) {
+    const d = deals[i]
+    if (d.look !== undefined || d.club || d.office || d.fixture || d.move || isOldPlace(d.room) ||
+      d.room === HAUNTED_ROOM || d.layout === '15') continue
+    if (random() < 0.55) {
+      const choices = URINAL_FIXTURES.filter((id) => id !== lastUrinal)
+      d.fixture = lastUrinal = pickOf(choices.length ? choices : URINAL_FIXTURES, random)
+      delete d.toiletId
+    }
+  }
+
+  // Re-solve moods if a club room forced a neighbour rule issue.
+  const carried = deals.map((d) => (d.look === undefined ? roomMoods(d.room) : lookMoods(d.look)))
+  let moods = null
+  for (let tries = 0; !moods && tries < 30; tries++) moods = campaignMoods(carried, random)
+  if (moods) deals.forEach((d, i) => (d.mood = moods[i]))
+
+  const places = deals.map((d) => (d.look === undefined ? 'r' + d.room : 'w' + d.look))
+  const fixtures = deals.filter((d) => d.fixture).map((d) => d.fixture)
+  const toilets = deals.filter((d) => d.toiletId).map((d) => d.toiletId)
+  const combos = new Set(deals.map((d, i) => comboKey(places[i], d.urinal || d.fixture || d.toiletId || '', d.layout)))
+  const history = {
+    ...base.history,
+    clubs: true,
+    places,
+    moods: deals.map((d) => d.mood),
+    fixtures,
+    toilets,
+    combos,
+  }
+  const dealt = { deals, history }
+  clubCache.set(seed, dealt)
+  return dealt
+}
+
+const dealOf = (seed, orderVersion) => hasClubs(orderVersion) ? clubDeal(seed)
+  : orderVersion === OFFICE_ORDER ? officeDeal(seed)
   : isCurrent(orderVersion) ? groupDeal(seed, orderVersion) : campaignDeal(seed)
 
 // Everything version 3 decides for the campaign, stage by stage; and version 5, with its old places.
@@ -1060,7 +1172,7 @@ function campaignDeal(seed, orderVersion = PLACES_ORDER) {
 }
 // What a new career shows in its first `count` stages, for the memory kept across runs.
 export function openingDeal(seed, count = 8) {
-  const deals = officeDeal(seed).deals.slice(0, count)
+  const deals = clubDeal(seed).deals.slice(0, count)
   const arcade = deals.filter((d) => d.look === undefined)
   return {
     places: deals.map((d) => (d.look === undefined ? 'r' + d.room : 'w' + d.look)),
@@ -1361,21 +1473,52 @@ function makeEndless(index, seed, prev, history) {
   def.goals = randomGoals(index, seed)
   if (history) {
     def.layout = String(from)
-    def.mood = dealMood(history, roomMoods(room), own)
-    const place = 'r' + room
-    Object.assign(def, dealTarget(history, { room, place, layout: def.layout, wantFixture: !def.move && own() < 0.8, canFixture: !def.move }, own))
-    remember(history, place, def.fixture || def.toiletId, def.layout, def.mood)
+    if (history.clubs && !def.move && !base.rope && !SPACE_ROOMS.has(room) &&
+      !history.places.slice(-10).some((p) => p[0] === 'r' && isClubPlace(+p.slice(1))) && own() < 0.24) {
+      const pickClub = pickOf(CLUB_PLACES, own)
+      def.room = room = pickClub
+      const clubAirs = CLUB_AIRS.filter((a) => a !== prev.weather)
+      def.weather = pickOf(clubAirs.length ? clubAirs : CLUB_AIRS, own)
+      def.club = clubOf(seed + index + 1, pickClub)
+      def.fixture = ['hoodurinal', 'eggurinal', 'tallurinal'][pickClub - 79]
+      def.mood = own() < 0.65 ? 'comic' : 'calm'
+      delete def.quake
+      delete def.lid
+      def.drunk = Math.round((0.78 + 0.18 * hashUnit(index, seed + 91)) * 100) / 100
+      if (def.wind) def.wind = Math.round(def.wind * DRAFT * 10) / 10
+      if (def.gust) def.gust = Math.round(def.gust * DRAFT * 100) / 100
+    } else {
+      def.mood = dealMood(history, roomMoods(room), own)
+      const place = 'r' + room
+      if (history.clubs && !def.move && !isOldPlace(room) && room !== HAUNTED_ROOM && own() < 0.52) {
+        const lastFix = history.fixtures.at(-1)
+        const pool = URINAL_FIXTURES.filter((id) => id !== lastFix)
+        def.fixture = pickOf(pool.length ? pool : URINAL_FIXTURES, own)
+        history.fixtures.push(def.fixture)
+      } else {
+        Object.assign(def, dealTarget(history, { room, place, layout: def.layout, wantFixture: !def.move && own() < 0.8, canFixture: !def.move }, own))
+      }
+    }
+    remember(history, 'r' + room, def.fixture || def.toiletId, def.layout, def.mood)
   }
   return def
 }
 
-// A campaign stage as version 3 deals it.
+// A campaign stage as version 3-7 deals it.
 function dealtLevel(index, seed, orderVersion) {
   const deal = dealOf(seed, orderVersion).deals[index]
   const { room, look, who, visit, mood, layout, variant, air, fixture, toiletId, group, plot } = deal
   let level = rawLevel(index, seed, FULL_CAMPAIGN_ORDER)
   if (deal.office) level = officeLevel(deal, level)
-  else if (variant !== undefined) level = { ...earlyLayout(air || level.weather, variant), goals: level.goals, guide: level.guide }
+  else if (deal.club) {
+    level = { ...level, weather: deal.air || AIR_FOR[level.weather] || 'calm',
+      ...(level.wind && { wind: Math.round(level.wind * DRAFT * 10) / 10 }),
+      ...(level.gust && { gust: Math.round(level.gust * DRAFT * 100) / 100 }) }
+    delete level.rope
+    delete level.quake
+    delete level.lid
+    delete level.move
+  } else if (variant !== undefined) level = { ...earlyLayout(air || level.weather, variant), goals: level.goals, guide: level.guide }
   level = { ...level, room, mood, layout, ...(fixture && { fixture }), ...(toiletId && { toiletId }) }
   if (level.boss)
     level.boss = { ...level.boss, look, who, ...(visit && { kind: 'visit' }), ...(group && { group }), ...(plot !== undefined && { plot }) }
@@ -1384,6 +1527,7 @@ function dealtLevel(index, seed, orderVersion) {
     level.gossip = gossipOf(deal.gossip)
     if (deal.snake) level.snake = { seed: deal.gossip }
   }
+  if (deal.club) level.club = { ...deal.club }
   return level
 }
 
@@ -1411,12 +1555,14 @@ export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = nu
   const dealt = level.mood && { mood: level.mood, layout: level.layout }
   if (level.boss) return { ...urinalLevel(level, index, ...bossSpot(index, seed), seed, REAL_M, ORIGIN.x), ...dealt }
   if (!realityPick(day, index)) return level
-  return { ...realityLevel(level, index, REAL_M, ORIGIN.x), ...dealt, ...(level.toiletId && { toiletId: level.toiletId }), ...(level.fright && { haunted: true, fright: true }) }
+  return { ...realityLevel(level, index, REAL_M, ORIGIN.x), ...dealt, ...(level.toiletId && { toiletId: level.toiletId }),
+    ...(level.fright && (level.ghost ? { haunted: true, fright: true } : { fright: level.fright })) }
 }
 function arcadeLevel(index, seed, lang, orderVersion) {
   const level = cloneLevel(rawLevel(index, seed, orderVersion), lang)
   const fullCampaign = index < TOTAL_LEVELS && isFullCampaign(orderVersion)
-  const dogRooms = isDealt(orderVersion) ? PLACE_DOG_ROOMS : DOG_ROOMS
+  const clubs = hasClubs(orderVersion)
+  const dogRooms = clubs ? CLUB_DOG_ROOMS : isDealt(orderVersion) ? PLACE_DOG_ROOMS : DOG_ROOMS
   if (level.boss) {
     level.boss = { ...level.boss }
     level.timeLimit = BOSS_TIME_LIMIT
@@ -1428,20 +1574,37 @@ function arcadeLevel(index, seed, lang, orderVersion) {
   if (isCurrent(orderVersion)) {
     level.weather = roomWeather(level.room, level.weather)
     if (level.ghost) level.fright = true
+    if (clubs && !level.fright && level.mood === 'horror') level.fright = 'horror'
   }
-  const warmUp = index < BOSS_STAGES[0]
-  if (warmUp) {
-    // No dog, pest or drunk before the first boss.
-  } else if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : dogRooms.has(level.room) && hasDog(index, seed)) {
-    level.dog = dogOf(index, seed)
-    level.timeLimit = DOG_TIME_LIMIT
-  } else if (PEST_ROOMS[level.room]) {
-    level.pest = isCurrent(orderVersion) ? { ...pestOf(index, seed), slow: true } : pestOf(index, seed)
-    level.timeLimit = PEST_TIME_LIMIT
+  if (level.club) {
+    delete level.dog
+    delete level.pest
+    level.drunk = Math.round((0.78 + 0.18 * hashUnit(index, seed + 91)) * 100) / 100
+  } else {
+    const warmUp = clubs ? index < 3 : index < BOSS_STAGES[0]
+    if (warmUp) {
+      // No dog, pest or drunk during the opening warm-up.
+    } else if (clubs) {
+      const dogs = index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion) : null
+      const pests = index < TOTAL_LEVELS ? campaignPests(seed, dogs) : null
+      if (index < TOTAL_LEVELS ? dogs.has(index) : !level.gossip && dogRooms.has(level.room) && hasClubDog(index, seed)) {
+        level.dog = dogOf(index, seed)
+        level.timeLimit = DOG_TIME_LIMIT
+      } else if (index < TOTAL_LEVELS ? pests.has(index) : !level.gossip && CLUB_PEST_ROOMS[level.room] && hasClubPest(index, seed)) {
+        level.pest = { ...pestOf(index, seed), slow: true }
+        level.timeLimit = PEST_TIME_LIMIT
+      }
+    } else if (index < TOTAL_LEVELS ? campaignDogs(seed, orderVersion).has(index) : dogRooms.has(level.room) && hasDog(index, seed)) {
+      level.dog = dogOf(index, seed)
+      level.timeLimit = DOG_TIME_LIMIT
+    } else if (PEST_ROOMS[level.room]) {
+      level.pest = isCurrent(orderVersion) ? { ...pestOf(index, seed), slow: true } : pestOf(index, seed)
+      level.timeLimit = PEST_TIME_LIMIT
+    }
+    // Timed dog/boss/pest stages already have the clock against you: they never stack with a drunk stickman.
+    const drunk = warmUp || level.dog || level.pest ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
+    if (drunk) level.drunk = drunk
   }
-  // Timed dog/boss/pest stages already have the clock against you: they never stack with a drunk stickman.
-  const drunk = warmUp || level.dog || level.pest ? 0 : drunkOf(index, seed, fullCampaign ? 0 : undefined)
-  if (drunk) level.drunk = drunk
   const bonus = Math.round(calmGoalBonus(level) * calmBonusShare(index))
   if (bonus > 0) {
     const g1 = Math.min(80, level.goals[0] + bonus)
@@ -1530,10 +1693,33 @@ export function demoLevel(name, lang = 'en') {
 }
 
 const dogOrders = new Map()
+const pestOrders = new Map()
 function campaignDogs(seed, orderVersion) {
   const key = `${orderVersion}:${seed}`
   if (dogOrders.has(key)) return dogOrders.get(key)
   if (dogOrders.size > 32) dogOrders.clear()
+  if (hasClubs(orderVersion)) {
+    const deals = clubDeal(seed).deals
+    const eligible = []
+    for (let index = 3; index < TOTAL_LEVELS; index++) {
+      const d = deals[index]
+      if (d.look === undefined && !d.office && !d.club && d.room !== HAUNTED_ROOM && CLUB_DOG_ROOMS.has(d.room))
+        eligible.push(index)
+    }
+    const rand = makeRng(Math.imul(seed | 0, 2654435761) ^ 0x4b1d5a93)
+    const target = Math.min(eligible.length, 4 + Math.floor(rand() * 3)) // 4..6 dogs
+    const dogs = new Set()
+    for (const index of shuffled(eligible, rand)) {
+      if (dogs.size >= target) break
+      if (!dogs.has(index - 1) && !dogs.has(index + 1)) dogs.add(index)
+    }
+    for (const index of eligible) {
+      if (dogs.size >= Math.min(4, eligible.length)) break
+      dogs.add(index)
+    }
+    dogOrders.set(key, dogs)
+    return dogs
+  }
   const fullCampaign = isFullCampaign(orderVersion)
   const dogRoom = isDealt(orderVersion)
     ? (index) => PLACE_DOG_ROOMS.has(campaignDeal(seed, hasEras(orderVersion) ? ERAS_ORDER : PLACES_ORDER).deals[index].room)
@@ -1565,4 +1751,28 @@ function campaignDogs(seed, orderVersion) {
   }
   dogOrders.set(key, dogs)
   return dogs
+}
+function campaignPests(seed, dogs) {
+  if (pestOrders.has(seed)) return pestOrders.get(seed)
+  if (pestOrders.size > 32) pestOrders.clear()
+  const deals = clubDeal(seed).deals
+  const eligible = []
+  for (let index = 3; index < TOTAL_LEVELS; index++) {
+    const d = deals[index]
+    if (d.look === undefined && !d.office && !d.club && d.room !== HAUNTED_ROOM && !dogs.has(index) && CLUB_PEST_ROOMS[d.room])
+      eligible.push(index)
+  }
+  const rand = makeRng(Math.imul(seed | 0, 2654435761) ^ 0x7a2c91e5)
+  const target = Math.min(eligible.length, 5 + Math.floor(rand() * 3)) // 5..7 pest stages
+  const pests = new Set()
+  for (const index of shuffled(eligible, rand)) {
+    if (pests.size >= target) break
+    if (!pests.has(index - 1) && !pests.has(index + 1)) pests.add(index)
+  }
+  for (const index of eligible) {
+    if (pests.size >= Math.min(5, eligible.length)) break
+    pests.add(index)
+  }
+  pestOrders.set(seed, pests)
+  return pests
 }

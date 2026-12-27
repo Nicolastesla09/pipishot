@@ -9,6 +9,7 @@ import { fixtureName, FIXTURE_NAMES } from '../src/i18n.js'
 import { play } from './bot.js'
 
 const IDS = ['cornucopia', 'nautilus', 'trough', 'waterfall', 'gramophone', 'ice', 'tyre', 'haybale', 'gargoyle', 'well', 'treetrunk', 'cauldron']
+const URINAL_IDS = ['eggurinal', 'tallurinal', 'hoodurinal']
 const seeded = (seed = 1) => () => ((seed = (Math.imul(seed, 48271) >>> 0) % 0x7fffffff) / 0x7fffffff)
 const RAD = Math.PI / 180
 // A hit at `angle` degrees to a floor, at `speed` world units/s.
@@ -31,8 +32,8 @@ function empty(g) {
   return g
 }
 
-test('twelve fixtures, each with a closed and sane profile and a name in every language', () => {
-  assert.deepEqual(FIXTURES.map((f) => f.id), IDS)
+test('twelve fixtures plus three curved urinals, each with a closed and sane profile and a name in every language', () => {
+  assert.deepEqual(FIXTURES.map((f) => f.id), [...IDS, ...URINAL_IDS])
   for (const f of FIXTURES) {
     assert.ok(MATERIALS[f.material], f.id)
     for (const run of [f.inner, f.outer]) {
@@ -233,3 +234,42 @@ for (const id of IDS) {
     }
   })
 }
+
+test('three curved urinals conserve drops, match predict(), are narrower than classic toilet, and stay clearable', () => {
+  const classic = classicWindow()
+  for (const id of URINAL_IDS) {
+    const f = fixtureOf(id)
+    assert.ok(f && f.urinal === true && f.material === 'urinal', id)
+    // Conservation of mass
+    for (const angle of [33, 45, 56]) {
+      const g = empty(game(id, angle))
+      assert.ok(g.ended && !g.drops.length && !g.spray.length, id)
+      const { absorbed, film, lost } = g.tally
+      assert.ok(Math.abs(absorbed + film + lost - TANK) < 1e-6, `${id} ${angle}: ${absorbed + film + lost}`)
+      assert.ok(Math.abs(g.hits - (absorbed + film)) < 1e-6, `${id} ${angle}: ${g.hits}`)
+    }
+    // Guide matches live first contact
+    const level = stage(id)
+    const guide = predict(level, 0, 46, 68, 104)
+    const d = launch(46, 68, 104, 0, level, 0)
+    let hit
+    for (let i = 0, t = 0; !hit && i < 540; i++, t += STEP) hit = fly(d, level, t)
+    assert.equal(hit.type, guide.type, id)
+    assert.ok(Math.hypot(d.x - guide.path.at(-1).x, d.y - guide.path.at(-1).y) < 1e-9, id)
+    // Harder than classic toilet yet fair
+    const { window, best, square } = scan(id)
+    console.log(`# ${id.padEnd(11)} best ${(best * 100).toFixed(0)}%  window ${window.toFixed(1)} deg (${((window / classic - 1) * 100).toFixed(0)}%)  square ${(square * 100).toFixed(0)}%`)
+    assert.ok(best >= 0.9, `${id} best ${best}`)
+    assert.ok(window < classic * 0.75, `${id} window ${window} vs ${classic}`)
+    assert.ok(square <= 0.7, `${id} square ${square}`)
+    // Bot clears calm and breezy layouts >= 65%
+    for (const [label, layout] of LAYOUTS) {
+      const g = new Game(0, false, null, { fixture: id, rand: seeded(11) })
+      Object.assign(g.level, { weather: 'calm', wind: 0, gust: 0, bumpers: undefined, wall: undefined, lift: 0 }, layout)
+      g.level.goals = [65, 65, 65]
+      play(g)
+      assert.ok(g.ended && g.accuracy >= 65, `${id} ${label}: ${g.accuracy}%`)
+    }
+  }
+})
+

@@ -75,7 +75,7 @@ const ROOM_MOODS = (
   '33:hqs 34:qsc 35:hsc 36:chq 37:qcs 38:hsc 39:shq 40:sqc 41:qsh 42:hs 43:cqs 44:qsc 45:qsh 46:hsc ' +
   '47:sch 48:cqh 49:cqs 50:chs 51:cqs 52:hsq 53:cqh 54:cqs 55:cqh 56:csq 57:qhs 58:cqs 59:cqs 60:cqs ' +
   '61:csh 62:shc 63:qsh 64:cqs 65:qsh 66:qhc 67:csh 68:shq ' +
-  '69:cqs 70:cqs 71:cqs 72:cqsh 73:cqsh 74:cqs 75:cqsh 76:cqs 77:cqsh 78:cqs'
+  '69:cqs 70:cqs 71:cqs 72:cqsh 73:cqsh 74:cqs 75:cqsh 76:cqs 77:cqsh 78:cqs 79:cq 80:cq 81:cq'
 ).split(' ')
 const LOOK_MOODS = ['cqs', 'qsh', 'cqh', 'csh']
 const named = (letters) => [...letters].map((l) => MOODS['cqsh'.indexOf(l)])

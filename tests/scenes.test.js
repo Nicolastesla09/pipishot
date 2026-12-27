@@ -15,10 +15,12 @@ test('a stage names its place and both layers of its fixture', () => {
   assert.deepEqual(sceneNames({ room: 45, fixture: 'ice', reality: true }), ['room-45'])
   assert.deepEqual(sceneNames({ room: 45, urinal: 'x', boss: { look: 7, who: 3 } }), ['wc-7', 'man-3'])
   assert.deepEqual(sceneNames({ room: 45, urinal: 'x', boss: { look: 1, variant: 0 } }), ['man-0'])
+  assert.deepEqual(sceneNames({ room: 79, fixture: 'hoodurinal', club: { bpm: 124, dancers: [0, 1, 2] } }), ['room-79', 'hoodurinal-back', 'hoodurinal-front', 'dancer-0', 'dancer-1', 'dancer-2'])
 })
 
 test('every name has its picture', () => {
-  for (const room of PHOTO_ROOMS) assert.ok(existsSync(new URL('../art/scenes/room-' + room + '.webp', import.meta.url)), 'room-' + room)
+  for (const room of [...PHOTO_ROOMS, 79, 80, 81]) assert.ok(existsSync(new URL('../art/scenes/room-' + room + '.webp', import.meta.url)), 'room-' + room)
+  for (const d of [0, 1, 2]) assert.ok(existsSync(new URL('../art/scenes/dancer-' + d + '.webp', import.meta.url)), 'dancer-' + d)
   for (const f of FIXTURES)
     for (const name of fixtureLayers(f.id))
       assert.ok(existsSync(new URL('../art/fixtures/' + name + '.webp', import.meta.url)), name)

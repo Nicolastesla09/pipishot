@@ -30,8 +30,9 @@ export function sceneNames(level) {
   const toilet = fixture ? null : level.toilet || level.toiletId
   const office = [...(level.gossip?.who || []), ...(level.snake ? [SNAKE] : [])].map(personName).filter(Boolean)
   if (level.snake) office.push('snake-peek')
+  const dancers = level.club ? [...new Set((level.club.dancers || []).map((id) => 'dancer-' + id))] : []
   // Slow pests bring the close-up roach (src/pests.js).
-  return [...(pictureRoom(level.room) ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(hasPicture(toilet) ? ['toilet-' + toilet] : []), ...(level.pest?.slow ? ['roach-close'] : []), ...office]
+  return [...(pictureRoom(level.room) ? ['room-' + level.room] : []), ...(fixture ? fixtureLayers(fixture.id) : []), ...(hasPicture(toilet) ? ['toilet-' + toilet] : []), ...(level.pest?.slow ? ['roach-close'] : []), ...office, ...dancers]
 }
 export const onPicture = (listener) => listeners.add(listener)
 

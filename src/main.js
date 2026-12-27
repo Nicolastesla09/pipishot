@@ -169,18 +169,12 @@ function save() {
   }
 }
 
-// Tier emblem at the left of the status pill: emblem only, name + SR in the tooltip / aria label.
+// SR badge hidden: ranking is strictly Best Single-Run Score and World Top.
 function updateSrBadge() {
   const el = $('srBadge')
-  const tier = srTier(data.sr, lang)
-  if (el.dataset.tier !== tier.id) {
-    el.innerHTML = emblem(tier.id)
-    el.dataset.tier = tier.id
-  }
-  const label = srText(data.sr, lang)
-  el.title = label
-  el.setAttribute('aria-label', label)
-  el.style.setProperty('--c', tier.color)
+  if (!el) return
+  el.hidden = true
+  el.innerHTML = ''
 }
 
 function applyLangUI() {
@@ -1481,18 +1475,8 @@ function retryStage() {
     game.noticeEnd = game.time + 2.2
     return
   }
-  // The attempt thrown away here is settled as a loss, so a retry never dodges an SR drop.
-  const abandoned = settleAbandoned(data)
   save()
   start(res.index, true)
-  if (abandoned) srNotice(abandoned.delta)
-}
-
-function srNotice(delta, prefix = '') {
-  if (!delta) return
-  $('notice').textContent =
-    prefix + t(lang, 'srAbandonNote', { n: (delta > 0 ? '+' : '\u2212') + Math.abs(delta) })
-  game.noticeEnd = game.time + 3.5
 }
 
 // A fresh result card ignores its buttons briefly: a finger or held key may still be going.
@@ -1514,8 +1498,6 @@ for (const type of ['pointerdown', 'click'])
 
 function startNewRun() {
   freshAt = performance.now()
-  // Abandoning a stage in progress through New Run settles that attempt as a loss too.
-  settleAbandoned(data)
   if (!AUTH_REQUIRED || (game.ended && !game.rating)) rememberCompletedRun()
   resetRun(data)
   runOwner = account?.id || (AUTH_REQUIRED ? 'guest' : null)
@@ -2527,15 +2509,6 @@ function finish() {
   }
   if (game.starter !== undefined) return finishPractice()
   data.run.active = false
-  game.sr = recordSr(data, {
-    level: game.level,
-    index: game.index,
-    accuracy: game.accuracy,
-    goals: game.level.goals,
-    time: game.time - (game.began ?? game.time),
-    supportsUsed: Math.max(0, stage.supports0 - game.supports),
-    retried: stage.retried,
-  })
   attemptDirty = false
   updateSrBadge()
   if (game.rating) {
@@ -3107,18 +3080,12 @@ function bootGame(startPaused = false) {
     return
   }
   // A page that was closed or reloaded in the middle of a stage pays for it (see reloadPenalty).
-  // The abandoned attempt is settled in SR first (from the accuracy it had reached), then the run
-  // penalty applies as before.
-  const abandonedOnLoad = settleAbandoned(data)
   const reloaded = reloadPenalty(data)
-  if (reloaded || abandonedOnLoad || !stored?.seed || !stored?.run?.day) save()
+  if (reloaded || !stored?.seed || !stored?.run?.day) save()
   start(data.run.round || 0, false, data.run.cleaning, startPaused)
   if (reloaded) {
     $('notice').textContent = t(lang, reloaded === 'retry' ? 'reloadRetryNote' : 'reloadLostNote')
     game.noticeEnd = game.time + 4
-    if (abandonedOnLoad?.delta)
-      $('notice').textContent +=
-        ' · ' + t(lang, 'srAbandonNote', { n: (abandonedOnLoad.delta > 0 ? '+' : '\u2212') + Math.abs(abandonedOnLoad.delta) })
   }
   if (!startPaused) scheduleFrame()
 }

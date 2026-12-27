@@ -18,6 +18,7 @@ import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
 import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, talkOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP,
   SLEEPER, KIND, ELDER, CONFIDENT_SWAY, CONFIDENT_WIND } from './boss.js'
 import { SNAKE, company, gossipOf, isOfficePlace, overhear, snakeState, snakeGone } from './office.js'
+import { clubOf, isClubPlace, CLUB_AIRS } from './club.js'
 import { OFFICE_AIRS } from './places.js'
 import { dogPosition, dogBlocks, drunkLabel } from './dog.js'
 import { pestState } from './pests.js'
@@ -110,6 +111,21 @@ export class Game {
         }
         // Nor the thin rain of a sad stage, for pictures.
         if (this.level.mood === 'sad') this.level.mood = 'comic'
+      } else if (isClubPlace(room)) {
+        this.level.club ??= clubOf(this.seed + index + 1, room)
+        this.level.drunk ||= 0.85
+        this.level.fixture = opts.fixture || ['hoodurinal', 'eggurinal', 'tallurinal'][room - 79]
+        delete this.level.rope
+        delete this.level.quake
+        delete this.level.lid
+        delete this.level.move
+        delete this.level.dog
+        delete this.level.pest
+        if (!CLUB_AIRS.includes(this.level.weather || 'calm')) {
+          for (const key of ['wind', 'gust', 'gustRate']) delete this.level[key]
+          this.level.weather = 'calm'
+        }
+        if (!['comic', 'calm'].includes(this.level.mood)) this.level.mood = 'comic'
       }
       if (opts.snake) this.level.snake ??= { seed: this.level.gossip?.seed ?? 1 }
     }

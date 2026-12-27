@@ -1345,19 +1345,21 @@ Telinga tak digaji, semua tak digaji.
 Benar itu. Salah, tapi benar.
 `),
   sleeperAsk: rows(`
+Zzz... hei... apa kabarku?
+Pagi... tunggu, bagaimana kabarku?
+Hah? Oh... bagaimana kabarku hari ini?
+Masih ngantuk... apa kabarku?
+Zzz... bilang dong, apa kabarku?
+Hei... apa kabarku? Tenggatnya?
+Tunggu... apa kabarku? Zzz...
+Ngantuk banget... ngomong-ngomong, apa kabarku?
 Zzz... tenggatnya hari ini?
 Selesai hari ini, atau belum?
-Hah? A... hari ini, beres?
-Tenggat. Hari ini. Zzz...
 Aku mimpi kamu telat.
 Tidak tidur. Lagi pantau tenggat.
-Hari ini hari ini, kan? Selesai?
 Lima menit lagi... sudah kelar?
-Siapa ngorok? Pokoknya, hari ini, ya?
 Cuma istirahatkan mata. Tenggatnya?
-Zzz... kirim... hari ini... zzz.
 Tenggatnya kemarin? Atau hari ini?
-Bantalku tanya: sudah beres?
 Bangunkan kalau selesai. Hari ini?
 `),
   kindAsk: rows(`

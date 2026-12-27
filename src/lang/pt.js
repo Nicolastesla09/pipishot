@@ -32,6 +32,9 @@ export default {
     'Refeitório',
     'Sala dos Servidores',
     'Sala do Chefe',
+    'Boate Neon',
+    'Lounge VIP',
+    'Clube no Terraço',
   ],
   weather: {
     calm: { label: 'Céu limpo', effect: 'Condições normais' },
@@ -62,6 +65,7 @@ export default {
   fixtures: {
     cornucopia: 'Cornucópia', nautilus: 'Náutilo de porcelana', trough: 'Calha de aço', waterfall: 'Cascata de vidro', gramophone: 'Gramofone de latão', ice: 'Bacia de gelo esculpido',
     tyre: 'Pneu no tambor', haybale: 'Ninho de feno', gargoyle: 'Boca da gárgula', well: 'Poço de pedra', treetrunk: 'Tronco oco', cauldron: 'Caldeirão de ferro',
+    eggurinal: 'Mictório oval', tallurinal: 'Mictório alto', hoodurinal: 'Mictório com capuz',
   },
   evolutions: { rookie: 'Recruta magrelo', brawler: 'Aprendiz de ferro', ninja: 'Golpe das sombras', paladin: 'Paladino dourado', warlord: 'Senhor da tempestade', prehistoric: 'Predador pré-histórico' },
   drinks: { rookie: 'Água', brawler: 'Isotônico', ninja: 'Chá verde', paladin: 'Suco de maçã', warlord: 'Energético', prehistoric: 'Cerveja' },
@@ -92,7 +96,7 @@ export default {
     retryUsedNote: 'Você já repetiu esta fase!', retryEndedNote: 'A fase acabou, não dá para repetir', reloadRetryNote: 'Recarregar a página contou como repetição', reloadLostNote: 'Partida perdida: recarregou depois de repetir', selectStage: 'Fases', ranking: 'Ranking', sound: 'Som', pause: 'Pausa', menu: 'Menu', paused: 'Pausado', stageInfo: 'Esta fase', settings: 'Ajustes', howToPlay: 'Como jogar',
     roomLabel: 'Sala', weatherLabel: 'Clima', prev: '← Anterior', nextPage: 'Próxima →', nextStage: 'Próxima fase', waterLeft: 'Água restante', stamina: 'Fôlego', drinkAria: '{name}, restam {n} ({effect})', drinkTitle: '{name} (B) · {effect} · restam {n} (sem recarga)', drinkGain: '{name}! {effect}', bottleXL: 'Suco de laranja', bottleZen: 'Chá de lavanda', nextBottleShort: '{name} · +{n}%',
     bottleXLEffect: '+{n}% de água', bottleZenEffect: '+{n}% de água · 45% menos balanço do clima por 5,5 s', pauseRankOffline: 'Ranking indisponível', pauseRankSynced: 'Atualizado em {date}', drinkFull: 'O tanque está cheio', drinkEmpty: 'Acabaram as bebidas desta partida', supportTitle: 'Mira de sinuca (H) · Sem limite de tempo · restam {n} (sem recarga)', tipTitle: 'Água no vaso e meta do desafio', tipAria: 'Acertou {acc}%, meta {goal}%', starsAria: '{n} de 3 estrelas', selectAria: 'Pontos da partida {score}, sequência {streak}. Abrir ranking',
-    runBadge: '{score} pts', streakShort: '×{n}', score: 'Pontos da partida', bestScore: 'Recorde', streak: 'Sequência', runOver: 'Fim da partida!', newRun: 'Nova partida', nextChallenge: 'Próximo desafio', endlessMode: 'Modo infinito', bonusDrink: '+1 {name}!', bonusSupport: '+1 ajuda de mira!', materialLabel: 'Material', drinkBuff: 'Efeito da bebida', itemsCarryNote: 'Bebidas e ajudas <strong>não recarregam</strong> entre os desafios. Só uma nova partida volta a 3/3!',
+    runBadge: '{score} pts', streakShort: '×{n}', score: 'Pontos da partida', bestScore: 'Recorde', newBest: 'NOVO RECORDE!', streak: 'Sequência', runOver: 'Fim da partida!', newRun: 'Nova partida', nextChallenge: 'Próximo desafio', endlessMode: 'Modo infinito', bonusDrink: '+1 {name}!', bonusSupport: '+1 ajuda de mira!', materialLabel: 'Material', drinkBuff: 'Efeito da bebida', itemsCarryNote: 'Bebidas e ajudas <strong>não recarregam</strong> entre os desafios. Só uma nova partida volta a 3/3!',
     roundPts: '+{n} pts', totalRunPts: 'Total da partida', carryItems: 'Tem: {drinks} bebidas · {supports} ajudas', angleTitle: 'Ângulo de -180° a 180° (360°)', angleUnit: '{n} graus', powerUnit: '{n} por cento', bankNote: '<strong>Tabela de sinuca:</strong> quique o jato no teto, na parede ou nos amortecedores!', toiletLabel: 'Vaso', pauseControls: 'Arraste na vertical para o ângulo de 360° (-180° a 180°) e na horizontal para a força.',
     pauseGoals: 'Aperte <strong>B</strong> para a próxima garrafa (sem recarga). Aperte <strong>H</strong> para a mira de sinuca (sem recarga). Chegue a <strong>{goals}</strong> para passar (agora <strong>{acc}%</strong>).', haptics: 'Vibração', installApp: 'Instalar o jogo', installIos: 'Toque em Compartilhar e depois em Adicionar à Tela de Início.', on: 'Ligado', off: 'Desligado', starsEarned: '<strong>{n} estrelas</strong> ganhas', playing: '{room} · {weather}', points: '{n} pts',
     worldTitle: 'Ranking mundial', worldNameHelp: 'Opcional · 2 a 16 caracteres. O apelido fica público quando você publica.', worldPosted: 'Melhor publicado', worldTop: 'Top 20 mundial', worldEmpty: 'Ainda não há pontos no mundo.', worldUnranked: 'Ainda sem posição.', worldCached: 'Offline · última sincronização {date}', worldSlow: 'Muitos pedidos. Espere um pouco.', worldRefresh: 'Atualizar', worldOffer: 'Publicar pontos', worldConsent: 'Publicar no Top 20 mundial?', worldSkip: 'Pular', worldConfirm: 'Publicar pontos',

@@ -186,41 +186,20 @@ function skillSection(data, lang) {
   )
 }
 
-// Result-dialog block: emblem, "Gold II · 1,312 SR (+18)" and, when the division changes, a banner.
-function srResult(sr, lang) {
-  if (!sr) return ''
-  const after = srTier(sr.after, lang)
-  const before = srTier(sr.before, lang)
-  const dir = after.key > before.key ? 'promoted' : after.key < before.key ? 'demoted' : ''
-  const cls = sr.delta > 0 ? 'up' : sr.delta < 0 ? 'down' : 'flat'
-  const sparks = dir === 'promoted' ? Array.from({ length: 10 }, (_, i) => '<span style="--i:' + i + '"></span>').join('') : ''
-  const banner = dir
-    ? '<p class="sr-banner ' +
-      dir +
-      (after.index !== before.index ? ' major' : '') +
-      '" role="status"><span class="burst" aria-hidden="true">' +
-      sparks +
-      '</span>' +
-      // One word to see, beside the rank it names; the whole sentence to hear.
-      '<span class="said">' + t(lang, dir === 'promoted' ? 'srPromoted' : 'srDemoted', { label: after.label }) + '</span>' +
-      '<span aria-hidden="true">' + t(lang, dir === 'promoted' ? 'srUp' : 'srDown') + '</span></p>'
-    : ''
+// Single compact Best-Score rank row on result cards (no per-stage SR point grinding).
+function bestRankRow(game, data, lang) {
+  const best = Math.max(data?.bestScore || 0, game.score?.runScore || 0)
+  if (!best) return ''
+  const won = game.rating > 0
+  const label = titleName(titleIndex({ score: best }), lang)
   return (
-    '<div class="sr-result ' +
-    dir +
-    '" style="--c:' +
-    after.color +
-    '">' +
-    '<div class="sr-line">' +
-    emblem(after.id, dir ? 'pulse' : '') +
-    '<div class="sr-line-col">' + banner +
-    '<span class="sr-line-text"><strong>' +
-    srText(sr.after, lang) +
-    '</strong><b class="sr-delta ' +
-    cls +
-    '">(' +
-    signed(sr.delta) +
-    ')</b></span></div></div></div>'
+    '<div class="best-rank">' +
+    '<i class="br-icon" aria-hidden="true">' + icon('trophy') + '</i>' +
+    '<span class="br-title">' + label + '</span>' +
+    '<span class="br-sep" aria-hidden="true">·</span>' +
+    '<strong class="br-score">' + t(lang, 'bestScore') + ': ' + formatNumber(best, lang) + '</strong>' +
+    (won && game.score?.newBest ? '<em class="br-new">' + t(lang, 'newBest') + '</em>' : '') +
+    '</div>'
   )
 }
 
@@ -380,7 +359,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     '">' +
     cell(t(lang, 'score'), '<strong>' + formatNumber(runScore, lang) + '</strong>') +
     cell(t(lang, 'streak'), '<strong>×' + streak + '</strong>') +
-    cell(t(lang, 'srRow'), emblem(srTier(sr).id, 'inline') + '<span>' + srText(sr, lang) + '</span>', true) +
+    cell(t(lang, 'bestScore'), '<strong>' + formatNumber(data?.bestScore || 0, lang) + '</strong>') +
     '</dl>'
   const stage =
     '<details class="fold-card stage-info"><summary><span>' +
@@ -722,11 +701,12 @@ export function ranking(data, canSave, lang = 'en', world, view = {}) {
     '</span></div><ul class="evo-list">' +
     ladder +
     '</ul></div></div></details>'
+  const board = world && !world.error ? world : view.cache?.board
   return (
     closeBtn(lang) +
     title(t(lang, 'worldTitle')) +
     worldSection(data, world, lang, view) +
-    skillSection(data, lang) +
+    titleBadge(standing(board, data.bestScore || 0), lang) +
     '<div class="stats run-summary"><span>' +
     t(lang, 'bestScore') +
     '<strong>' +
@@ -873,7 +853,7 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
   return resultCard(won ? 'won' : 'lost',
     title('<span>' + summary + '</span>') + quote,
     '<div class="result-score">' + heroScore + tiles + '</div>' +
-    srResult(game.sr, lang) +
+    bestRankRow(game, data, lang) +
     badgeRow(game, lang) +
     (chips || carried ? '<div class="result-chips">' + chips + carried + '</div>' : '') +
     guestBanner,
