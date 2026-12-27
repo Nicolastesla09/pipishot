@@ -1451,6 +1451,8 @@ function retryStage() {
     game.noticeEnd = game.time + 2.2
     return
   }
+  data.attempt = null
+  attemptDirty = false
   save()
   start(res.index, true)
 }

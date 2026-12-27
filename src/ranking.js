@@ -211,7 +211,6 @@ export function retryRun(data, game, used = 0) {
   if (game.ended || game.mop || game.timeUp) return { ok: false, reason: 'ended' }
   if (data.run.retried) return { ok: false, reason: 'used' }
   if (data.run.active || game.spent || used) finishTurn(data.run, data.seed, game, used)
-  data.attempt = null
   data.run.streak = 0
   data.run.retried = true
   data.run.active = false
