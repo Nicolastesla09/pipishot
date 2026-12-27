@@ -1799,7 +1799,8 @@ async function bottleRewardsAndPauseRank(browser) {
     await page.locator('#pause').click()
     await summary.getByText(/unavailable|no disponible/i).waitFor()
     assert.match(await summary.innerText(), /#7/)
-    assert.match(await summary.innerText(), /last synced|Sin conexión/)
+    assert.match(await summary.innerText(), /#7 \/ 12/)
+    assert.doesNotMatch(await summary.innerText(), /last synced|Sin conexión|Updated/)
     await resume.click()
     offline = false
     rank = 0

@@ -10,8 +10,43 @@ import { REPLAY_TEXT } from '../src/replay-i18n.js'
 import { LANGS } from '../src/i18n.js'
 import { MOMENTS } from '../src/moments.js'
 import { isDareable, TRIAL, trialOf } from '../src/trial.js'
+import { metDialog } from '../src/dialogs.js'
+import { readStageResult, stageResultOf, stageResultQuery, writeStageResult } from '../src/stage-result.js'
 import worker from '../worker/index.js'
 import { KEEP_MS, PER_HOUR } from '../worker/challenge.js'
+
+test('a shared campaign stage carries its own result and opens with the performance to beat', () => {
+  const code = 's-7-0-1k7mav'
+  const game = { ended: true, rating: 2, accuracy: 83, score: { points: 1383, runScore: 28401 } }
+  const query = stageResultQuery(code, stageResultOf(game))
+  assert.equal(query, '?play=s-7-0-1k7mav&pts=1383&hit=83')
+  const result = readStageResult(new URLSearchParams(query), code)
+  const view = { state: 'stage', name: 'Stage 1 · Storm Cargo Port', goal: 'Land 72% in the bowl.' }
+  const invite = metDialog('en', { ...view, result })
+  assert.match(invite, /class="stage-target">Their run<strong>1,383 pts · 83%/)
+  assert.match(invite, /data-action="dare-accept"/)
+  assert.doesNotMatch(invite, /28,401/)
+  assert.doesNotMatch(metDialog('en', view), /stage-target/)
+
+  assert.equal(stageResultQuery(code, stageResultOf({ ...game, ended: false })), '?play=' + code)
+  assert.equal(stageResultQuery(code, stageResultOf({ ...game, rating: 0, accuracy: 0 })), '?play=' + code + '&hit=0')
+  assert.equal(stageResultOf({ ...game, trial: {} }), null)
+})
+
+test('stage result parameters use bounded canonical decimals and only follow their own link', () => {
+  const code = 's-7-0-1k7mav'
+  const resultOf = (query) => readStageResult(new URLSearchParams('play=' + code + '&' + query))
+  for (const invalid of ['101', '-1', '083', '83.0', '8e1', '%2083', '%3Cimg%3E', '83%0A', '83&hit=83']) {
+    assert.equal(resultOf('pts=1383&hit=' + invalid), null)
+  }
+  for (const invalid of ['1000000', '-1', '01383', '1383.0', '1e3', '%2B1383', '%3Cimg%3E', '1383&pts=1383']) {
+    assert.deepEqual(resultOf('hit=83&pts=' + invalid), { hit: 83 })
+  }
+  const params = new URLSearchParams('play=' + code + '&hit=83&pts=1383')
+  assert.equal(writeStageResult(params, readStageResult(params, code)).toString(), 'play=' + code + '&pts=1383&hit=83')
+  assert.equal(writeStageResult(params, readStageResult(params, 't-bidet')).toString(), 'play=' + code)
+  assert.equal(readStageResult(new URLSearchParams('play=s-7-bad-bad-not-a-stage&pts=1383&hit=83')), null)
+})
 
 // A night by script: { step: fn }. Any screen, any frame rate: only steps count.
 function night(script, prepare) {

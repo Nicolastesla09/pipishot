@@ -107,7 +107,7 @@ export function trialCard(game, lang, { dare, day, best, edit } = {}) {
     '<p class="share-toast" role="status"></p>')
 }
 
-export function modesDialog(lang, { day, stream }) {
+export function modesDialog(lang, { day, stream, install }) {
   const bar = '<section class="hub-day hub-bar" aria-labelledby="hub-bar"><div><h3 id="hub-bar">' + tt(lang, 'name_free') + '</h3></div>' +
     '<p>' + tt(lang, 'do_free') + '</p><div class="hub-past">' + Array.from({ length: FREE_COUNT }, (_, i) =>
       button('play:' + freeCode(i + 1), '<b>' + tt(lang, 'free' + (i + 1)) + '</b>')).join('') + '</div></section>'
@@ -129,6 +129,11 @@ export function modesDialog(lang, { day, stream }) {
     '<h4>' + tt(lang, 'earlier') + '</h4><div class="hub-past">' + day.past.map(({ key, best }) =>
       button('play:' + dayCode(key), '<b>' + dayName(key, lang) + '</b><small>' + (best ? formatNumber(best, lang) : '\u2013') + '</small>')).join('') + '</div></section>'
   const night = button('silent', '<b>' + t(lang, 'silentMode') + '</b><span>' + t(lang, 'silentAsk') + '</span>', 'menu-3am')
+  const installButton = install
+    ? button('install', icon('save') + '<span>' + t(lang, 'installApp') + '</span>', 'menu-signin menu-install') +
+      '<p class="share-toast" role="status"></p>'
+    : ''
   return '<div class="menu-head">' + title('<span>' + tt(lang, 'modes') + '</span>') + closeBtn(lang) + '</div>' +
-    '<div class="menu-col">' + today + bar + night + '</div><div class="menu-col">' + two + makerSection(lang) + streamSection(stream, lang) + '</div>'
+    '<div class="menu-col">' + today + bar + night + '</div><div class="menu-col">' +
+    two + makerSection(lang) + streamSection(stream, lang) + installButton + '</div>'
 }
