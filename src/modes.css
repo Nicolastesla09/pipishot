@@ -270,14 +270,6 @@ dialog .badge-row {
   font-size: 11px;
   font-weight: 600;
 }
-.menu-3am.menu-modes {
-  border-top: 1px solid #ffffff24;
-  background: linear-gradient(160deg, #3a2c12, #1c1408);
-  color: #fff1d6;
-}
-.menu-3am.menu-modes b {
-  color: #ffd45c;
-}
 .hub-day {
   display: grid;
   gap: 9px;
@@ -403,7 +395,7 @@ dialog p.special-how {
   color: #ffd98a;
 }
 /* Titles here are longer than "Paused": they end before the close button, on two lines if need be. */
-dialog[data-mode='pause'][data-screen] .menu-head h2 {
+dialog[data-mode='pause'][data-screen] .menu-head:not(.campaign-head) h2 {
   padding-right: 52px;
 }
 dialog[data-screen='modes'] .menu-head h2,

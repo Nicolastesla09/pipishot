@@ -82,6 +82,8 @@ async function button(browser) {
     return event.defaultPrevented
   })
   assert.equal(await offer(), true)
+  assert.equal(await install.count(), 0, 'pause stays compact even when installation is available')
+  await page.locator('#panel [data-action=modes]').click()
   await install.waitFor()
   await install.scrollIntoViewIfNeeded()
   await page.screenshot({ path: out + 'install-menu.png' })
@@ -95,6 +97,8 @@ async function button(browser) {
   await context.close()
   ;({ context, page } = await open(browser, save, { viewport: { width: 390, height: 844 }, userAgent: IPHONE, hasTouch: true, isMobile: true }))
   await page.locator('#pause').click()
+  assert.equal(await page.locator('[data-action=install]').count(), 0)
+  await page.locator('#panel [data-action=modes]').click()
   await page.locator('[data-action=install]').click()
   assert.match(await page.locator('#panel .share-toast').innerText(), /Add to Home Screen/)
   await page.screenshot({ path: out + 'install-menu-ios.png' })

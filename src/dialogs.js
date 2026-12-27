@@ -11,8 +11,7 @@ import {
   SR_START,
   canRevive,
 } from './ranking.js'
-import { toiletName } from './toilets.js'
-import { t, weatherMeta, formatNumber, oneDecimal, roomName, fixtureName } from './i18n.js'
+import { t, formatNumber, oneDecimal, roomName } from './i18n.js'
 import { standing, titleIndex } from './titles.js'
 import { st, titleName } from './share-i18n.js'
 import { rt } from './replay-i18n.js'
@@ -20,6 +19,7 @@ import { badgeOf, faceSVG } from './badges.js'
 import { tt } from './trial-i18n.js'
 import { compareNights } from './nights.js'
 import { scoreLink, shareTargets, shareText } from './share.js'
+import { stageImage, stageResultText } from './stage-result.js'
 
 export const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
@@ -54,14 +54,7 @@ export const toggle = (action, label, on, iconName) =>
   '<span aria-hidden="true">' +
   label +
   '</span></button>'
-const cell = (key, value, wide = false) =>
-  '<div class="kv' +
-  (wide ? ' wide' : '') +
-  '"><dt>' +
-  key +
-  '</dt><dd>' +
-  value +
-  '</dd></div>'
+const cell = (key, value) => '<div class="kv"><dt>' + key + '</dt><dd>' + value + '</dd></div>'
 
 const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '\u2212' + Math.abs(n) : '\u00b10')
 
@@ -287,12 +280,14 @@ export function versus(mine, theirs, lang) {
 }
 // What a dare link opens: what there is to beat and how it is judged, one press from playing.
 // `name`: the puzzle it is about, when it is not 3 AM.
-export function metDialog(lang, { state, night, ghost, name, goal }) {
+export function metDialog(lang, { state, night, ghost, name, goal, room, result }) {
   const head = title('<span>' + rt(lang, 'metTitle') + '</span>')
   if (state === 'loading') return '<div class="met">' + head + '<p role="status">' + rt(lang, 'metLoading') + '</p></div>'
   if (state === 'stage')
     return '<div class="met">' + head +
       (name ? '<p class="trial-name">' + name + '</p>' : '') +
+      (Number.isInteger(room) ? '<img class="stage-scene" alt="" src="' + stageImage(room) + '">' : '') +
+      (result ? '<p class="stage-target">' + rt(lang, 'theirs') + '<strong>' + stageResultText(result, lang) + '</strong></p>' : '') +
       (goal ? '<p class="rules">' + goal + '</p>' : '') +
       button('dare-accept', icon('play') + '<span class="lbl">' + rt(lang, 'accept') + '</span>', 'big') +
       button('leave-silent', icon('flag') + '<span>' + tt(lang, 'leave') + '</span>', 'gate-ghost') + '</div>'
@@ -348,13 +343,14 @@ export const holdCard = (lang, note) =>
   button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
   button('pause', icon('menu') + '<span>' + t(lang, 'menu') + '</span>', 'gate-ghost') + '</div>'
 
+const playChoice = (action, graphic, heading, description, style) =>
+  button(action, icon(graphic) + '<span><b>' + heading + '</b><small>' + description + '</small></span>' +
+    icon('down'), 'play-choice ' + style)
+
 export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data = null, soundOn = true, view = {}) {
   const goals = game.level.goals.join('%, ') + '%'
-  const wMeta = weatherMeta(game.level.weather || 'calm', lang)
-  const drink = game.drinkInfo
   const runScore = data?.run?.score || 0
   const streak = data?.run?.streak || 0
-  const sr = data?.sr ?? SR_START
   const practice = game.starter !== undefined && data?.starter < STARTER_STAGES
   const bankNote = game.level.bumpers?.length
     ? '<p class="env-note">' + t(lang, 'bankNote') + '</p>'
@@ -367,24 +363,6 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     cell(t(lang, 'streak'), '<strong>×' + streak + '</strong>') +
     cell(t(lang, 'bestScore'), '<strong>' + formatNumber(data?.bestScore || 0, lang) + '</strong>') +
     '</dl>'
-  const room = view.rule ? roomName(game.level.room, lang) : game.level.name
-  const stage =
-    '<details class="fold-card stage-info"><summary><span>' +
-    t(lang, 'stageInfo') +
-    '</span><em>' +
-    icon(wMeta.icon) +
-    room +
-    '</em></summary><dl class="menu-info">' +
-    cell(t(lang, 'roomLabel'), room) +
-    cell(t(lang, 'weatherLabel'), icon(wMeta.icon) + wMeta.label) +
-    cell(t(lang, 'charTitle'), t(lang, 'charLevel', { n: game.evolution.level }) + ' · ' + game.evolution.name) +
-    cell(t(lang, 'toiletLabel'), game.level.fixture ? fixtureName(game.level.fixture, lang) : toiletName(game.toilet, lang)) +
-    cell(
-      t(lang, 'drinkBuff'),
-      drink ? '<span style="color:' + drink.accent + '">' + drink.name + '</span><small>' + drink.effect + '</small>' : t(lang, 'drinkEmpty'),
-      true,
-    ) +
-    '</dl></details>'
   const nameLabel = view.account
     ? t(lang, 'worldEditName')
     : data?.name ? t(lang, 'worldEdit', { name: esc(data.name) }) : t(lang, 'worldName')
@@ -398,14 +376,20 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
       icon('pencil') +
       '</button>'
   return (
-    '<div class="menu-head">' +
-    title('<span>' + t(lang, 'paused') + '</span>') +
+    '<div class="menu-head campaign-head">' +
+    title(t(lang, 'paused')) +
+    '<dl class="pause-profile">' +
+    cell(t(lang, 'worldName'), esc(view.guestAuth ? t(lang, 'guestLabel') : (data?.name || t(lang, 'worldNoName')))) +
+    cell(t(lang, 'worldRank'), '<div id="pauseWorldRank" role="status">' +
+      pauseWorldRank(view.board, view.cache, lang) + '</div>') +
+    '</dl>' +
+    editName +
     closeBtn(lang) +
     '</div>' +
     '<div class="menu-col">' +
     (view.rule
       ? '<p class="silent-how special-how"><strong>' + t(lang, 'stage') + ' ' + (game.index + 1) + ' · ' + game.level.name + '</strong> ' + view.rule + '</p>'
-      : view.quip && !game.ended ? '<p class="idle-line">“' + view.quip + '”</p>' : '') +
+      : '') +
     strip +
     button('resume', icon('play') + '<span class="lbl">' + t(lang, 'resume') + '</span>', 'big') +
     '<div class="menu-actions">' +
@@ -420,9 +404,9 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     button('ranking', icon('trophy') + '<span class="lbl">' + t(lang, 'ranking') + '</span>', 'tile menu-rank') +
     '</div>' +
     '<div class="menu-more">' +
-    (!practice ? button('challenge', '<b>' + rt(lang, 'challenge') + '</b><span>' + tt(lang, 'stageDareAsk') + '</span>', 'menu-3am menu-dare') : '') +
-    button('silent', '<b>' + t(lang, 'silentMode') + '</b><span>' + t(lang, 'silentAsk') + '</span>', 'menu-3am') +
-    button('modes', '<b>' + tt(lang, 'modes') + '</b><span>' + tt(lang, 'modesAsk') + '</span>', 'menu-3am menu-modes') +
+    (practice ? '' : playChoice('challenge', 'target', rt(lang, 'challenge'), tt(lang, 'stageDareAsk'), 'dare-choice')) +
+    playChoice('silent', 'ghost', t(lang, 'silentMode'), t(lang, 'silentAsk'), 'night-choice') +
+    playChoice('modes', 'grid', tt(lang, 'modes'), tt(lang, 'modesAsk'), 'modes-choice') +
     '</div>' +
     '</div><div class="menu-col">' +
     '<section class="menu-settings" aria-label="' +
@@ -432,21 +416,10 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     toggle('sound', t(lang, 'sound'), soundOn, soundOn ? 'sound' : 'mute') +
     toggle('haptics', t(lang, 'haptics'), hapticsOn, 'vibrate') +
     '</section>' +
-    // Only where it can be installed, and never in the installed game (src/install.js).
-    (view.install ? button('install', icon('save') + '<span>' + t(lang, 'installApp') + '</span>', 'menu-signin menu-install') +
-      '<p class="share-toast" role="status"></p>' : '') +
-    '<div class="profile-row"><dl class="pause-profile">' +
-    cell(t(lang, 'worldName'), esc(view.guestAuth ? t(lang, 'guestLabel') : (data?.name || t(lang, 'worldNoName')))) +
-    cell(t(lang, 'worldRank'), '<div id="pauseWorldRank" role="status">' +
-      pauseWorldRank(view.board, view.cache, lang, data?.bestScore || 0) + '</div>') +
-    '</dl>' +
-    editName +
-    '</div>' +
     (view.account ? '<div class="secondary account">' +
       button('sign-out', view.account.logout) +
       button('delete-account', view.account.delete) + '</div>' : '') +
     (view.guestAuth ? button('sign-in', t(lang, 'signInGoogle'), 'menu-signin') : '') +
-    stage +
     '<details class="fold-card howto"><summary><span>' +
     t(lang, 'howToPlay') +
     '</span></summary>' +
@@ -464,26 +437,15 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
-export function pauseWorldRank(world, cache, lang, score = 0) {
+export function pauseWorldRank(world, cache, lang) {
   const live = world && !world.error
   const board = live ? world : cache?.board
-  const status = world === undefined ? t(lang, 'worldLoading')
-    : live ? '' : t(lang, 'pauseRankOffline')
-  const rank = board?.rank > 0
-    ? '#' + formatNumber(board.rank, lang) + ' ' + t(lang, 'worldOf', { n: formatNumber(board.total, lang) })
-    : board ? t(lang, 'worldUnranked') : ''
-  const date = board && cache
-    ? t(lang, live ? 'pauseRankSynced' : 'worldCached', {
-      date: new Date(cache.at).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-    })
-    : ''
-  const ranked = board?.rank > 0
-  const honour = world === undefined && !board ? '' : titleName(
-    titleIndex(ranked ? { rank: board.rank, total: board.total } : { score }), lang)
-  return (rank ? '<strong>' + rank + '</strong>' : '') +
-    (honour ? '<em class="rank-title">' + honour + '</em>' : '') +
-    (status ? '<small>' + status + '</small>' : '') +
-    (date ? '<small>' + date + '</small>' : '')
+  if (!board) return '<small>' + t(lang, world === undefined ? 'worldLoading' : 'pauseRankOffline') + '</small>'
+  const rank = board.rank > 0
+    ? '#' + formatNumber(board.rank, lang) + ' / ' + formatNumber(board.total, lang)
+    : t(lang, 'worldUnranked')
+  return '<strong>' + rank + '</strong>' +
+    (!live && world !== undefined ? '<small>' + t(lang, 'pauseRankOffline') + '</small>' : '')
 }
 
 function worldSection(data, world, lang, view) {

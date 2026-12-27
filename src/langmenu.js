@@ -32,6 +32,8 @@ export function langMenu(root, onSelect) {
   function open() {
     // Open towards whichever side has room, so the list always stays on screen.
     const box = button.getBoundingClientRect()
+    // Closed dialog lists use display:none and have no measurable size.
+    root.classList.add('open')
     list.style.maxHeight = ''
     const width = list.offsetWidth
     const height = list.offsetHeight
@@ -47,7 +49,6 @@ export function langMenu(root, onSelect) {
     root.dataset.side = below < height + EDGE * 2 && fitsAbove ? 'up' : 'down'
     // Over the game nothing scrolls but the list itself.
     if (!card && root.dataset.side === 'down') list.style.maxHeight = Math.max(110, below - EDGE * 2) + 'px'
-    root.classList.add('open')
     button.setAttribute('aria-expanded', 'true')
     options[LANGS.indexOf(current)].focus({ preventScroll: true })
     options[LANGS.indexOf(current)].scrollIntoView({ block: 'nearest' })

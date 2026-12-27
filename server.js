@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { ROOM_COUNT } from './src/levels.js'
 import { CARD_PATH, PREVIEW_CARD_PATH, SHARE_PATH, SCORE_IMAGE, scoreResponse } from './src/scorelink.js'
 import { onRequest as gamePage } from './functions/index.js'
 import { onRequest as scoreImage } from './functions/score-card.js'
@@ -28,6 +29,18 @@ createServer(async (req, res) => {
     return readFile(new URL('.' + path, dist), (err, image) => {
       if (err) return res.writeHead(404).end()
       res.writeHead(200, { 'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff' }).end(image)
+    })
+  }
+  const challengeScene = path.match(/^\/challenge-scenes\/(0|[1-9][0-9]*)\.jpg$/)
+  if (challengeScene && Number(challengeScene[1]) < ROOM_COUNT) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
+    return readFile(new URL('.' + path, dist), (err, image) => {
+      if (err) return res.writeHead(404).end()
+      res.writeHead(200, {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': image.length,
+        'X-Content-Type-Options': 'nosniff',
+      }).end(req.method === 'HEAD' ? undefined : image)
     })
   }
   // Only the exact names of the on-demand pictures.

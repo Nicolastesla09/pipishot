@@ -22,6 +22,7 @@ import { activeBrews, BREWS, DRINK_IDS } from './bar.js'
 import { keepBest, loadProgress, saveProgress } from './progress.js'
 import { signOf } from './specials.js'
 import { dayAfter, dayCode, dayOf, isStageCode, stageCode, trialOf, trialResult } from './trial.js'
+import { readStageResult, stagePointsText, stageResultOf, stageResultQuery, stageResultText, writeStageResult } from './stage-result.js'
 import { beginTry, bestOf, dailyText, loadBook, saveBook, settleTry, streakOf, TRIES, triesLeft, triesOf } from './daily.js'
 import { dayKey } from './reality.js'
 import { Sounds } from './audio.js'
@@ -1031,6 +1032,7 @@ const modeQuery = (code) => (code === NIGHT ? '?mode=' : '?play=') + code
 function setModeURL(code) {
   try {
     const url = new URL(location.href)
+    const result = readStageResult(url.searchParams, code)
     for (const key of ['mode', 'play', 'c', 'room']) url.searchParams.delete(key)
     if (url.hash.startsWith('#c=')) url.hash = ''
     // In a room, a reload leads back to it.
@@ -1042,6 +1044,7 @@ function setModeURL(code) {
     if (code && dare && dareFrom?.id) url.searchParams.set('c', dareFrom.id)
     else if (code && dare && dareFrom) url.hash = 'c=' + dareFrom.sealed
     else if (code) url.searchParams.set(code === NIGHT ? 'mode' : 'play', code)
+    writeStageResult(url.searchParams, url.searchParams.has('play') ? result : null)
     history.replaceState(history.state, '', url)
   } catch {}
 }
@@ -1092,7 +1095,13 @@ const inviteText = () => {
   if (!apart()) {
     const code = made?.code || stageCode(game)
     const name = code ? trialName(code, lang) : game.level.name
-    if (game.ended && game.rating > 0) return tt(lang, 'stageDareWin', { name, acc: game.accuracy })
+    if (game.ended && game.rating > 0) {
+      const points = made?.result?.points
+      return tt(lang, 'stageDareWin', {
+        name: points === undefined ? name : name + ' · ' + stagePointsText(points, lang),
+        acc: game.accuracy,
+      })
+    }
     if (game.ended) return tt(lang, 'dareLoss', { name, acc: game.accuracy })
     return tt(lang, 'stageDarePlay', { name, goal: game.level.goals[0] })
   }
@@ -1108,7 +1117,8 @@ async function makeDare(again = false) {
     if (game.starter !== undefined) return
     const code = stageCode(game)
     if (!code) return
-    made = { game, state: 'ready', code, link: gameLink() + modeQuery(code) }
+    const result = stageResultOf(game)
+    made = { game, state: 'ready', code, result, link: gameLink() + stageResultQuery(code, result) }
     track('stage-dare-made')
     show('dare')
     return
@@ -1379,6 +1389,7 @@ const hubView = () => {
   const key = dayKey()
   return {
     stream,
+    install: canInstall(),
     day: { key, of: TRIES, left: triesLeft(book, key), tries: triesOf(book, key), best: dayBest(key), streak: streakOf(book),
       past: Array.from({ length: 6 }, (_, i) => dayAfter(key, -1 - i)).map((past) => ({ key: past, best: dayBest(past) })) },
   }
@@ -1587,7 +1598,7 @@ async function loadPauseRank() {
   const rank = $('pauseWorldRank')
   if (rank) {
     const scroll = modal.scrollTop
-    rank.innerHTML = pauseWorldRank(pauseBoard, rankCache(), lang, data.bestScore)
+    rank.innerHTML = pauseWorldRank(pauseBoard, rankCache(), lang)
     modal.scrollTop = scroll
   }
 }
@@ -1685,8 +1696,11 @@ async function clipAction(name) {
   if (!file) return
   const { trial, code, moment } = replayed
   const shareCode = trial && !isCustom(code) ? code : !trial && !replayed.silent && replayed.starter === undefined ? stageCode(replayed) : ''
-  const url = gameLink() + (shareCode ? modeQuery(shareCode) : '')
-  const dare = rt(lang, moment.kind) + ' · ' + rt(lang, 'dare', { url })
+  const result = shareCode && stageResultOf(replayed)
+  const query = result ? stageResultQuery(shareCode, result) : shareCode ? modeQuery(shareCode) : ''
+  const url = gameLink() + query
+  const dare = rt(lang, moment.kind) + ' · ' +
+    (result ? stageResultText(result, lang) + ' · ' : '') + rt(lang, 'dare', { url })
   if (name === 'clip-share') {
     if (!(await nativeShare({ files: [file], text: dare }))) shareToast(rt(lang, 'failed'))
   } else if (name === 'clip-file') {
@@ -1760,18 +1774,13 @@ async function endOrRestart() {
 }
 // The pause card's language menu, re-mounted with every render of the panel.
 let panelLang = null
-// The stickman's one-liner on the pause card: one per opening, re-picked only if the language changes.
-let idle = { lang: '', text: '' }
 function show(mode, keep = false) {
   // keep: re-render in place (language/sound/haptics toggles) without losing scroll or focus.
   hudLang.close()
   panelLang?.close()
   if (!keep) {
     settleResult(mode === 'result' || mode === 'hand' || mode === 'room')
-    if (mode === 'pause') {
-      pauseBoard = undefined
-      idle = { lang: '', text: '' }
-    }
+    if (mode === 'pause') pauseBoard = undefined
   }
   const scroll = keep ? modal.scrollTop : 0
   const oldName = keep && mode === 'ranking' ? $('nameInput') : null
@@ -1792,8 +1801,7 @@ function show(mode, keep = false) {
   const screen = {
     pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, {
       rule: game.level.specialRule ? trialGoal(game, lang) : null,
-      quip: idle.lang === lang ? idle.text : (idle = { lang, text: pickChatter('idle', lang) }).text,
-      board: pauseBoard, cache: rankCache(), install: canInstall(),
+      board: pauseBoard, cache: rankCache(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
@@ -2166,7 +2174,7 @@ $('support').onclick = (e) => {
   if (!e.detail && !e.pointerType) triggerSupport()
 }
 // The button comes and goes with the browser's offer, also while the menu is open.
-onInstallChange(() => modal.open && currentDialog === 'pause' && show('pause', true))
+onInstallChange(() => modal.open && currentDialog === 'modes' && show('modes', true))
 for (const id of ['ranking', 'sound', 'hold', 'pause']) $(id).onclick = () => action(id)
 $('mop').onclick = pressMop
 $('skipStarter').onclick = skipStarter
@@ -3088,7 +3096,7 @@ if (invited !== null) {
   setModeURL(linked)
   if (isStageCode(linked)) {
     startApart(linked, true)
-    met = { state: 'stage', mode: linked }
+    met = { state: 'stage', mode: linked, room: game.level.room, result: readStageResult(new URLSearchParams(location.search), linked) }
     show('met')
   } else startApart(linked)
 }
