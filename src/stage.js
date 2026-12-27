@@ -1194,7 +1194,7 @@ export function draw(g) {
     const stand = m.Y(standY(level))
     figure = { top: stand + ((p.head[1] - 36 * p.headScale) * m.u) / 100, bottom: Math.max(stand, m.Y(lift)) }
   }
-  drawPests(b, m, g, t)
+  drawPests(b, m, g, t, picture)
   foregroundWeather(b, m, t, level)
   if (level.club && !g.mop) drawClubFront(b, m, g, t)
   // Her rush at the screen covers the room and everyone in it; the toilet goes back in front, and the
