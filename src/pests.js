@@ -5,7 +5,6 @@
 import { prng } from './paint.js'
 import { windAt, originOf, targetX } from './physics.js'
 import { sheet, ready } from './restroomart.js'
-import { picture } from './scenes.js'
 import { inMensRoom } from './rig.js'
 
 export const PEST_ROOMS = {
@@ -662,8 +661,7 @@ export function closeRoach(pest, field, t, still = false) {
   return { x, y, heading, distance, speed, length: w.length }
 }
 
-function drawCloseRoach(c, r, t) {
-  const img = picture('roach-close')
+function drawCloseRoach(c, r, t, img) {
   if (!img) return
   const L = r.length
   const k = L / CLOSE.span // pixels per model unit
@@ -773,7 +771,8 @@ function spiderDrop(pest, t) {
   return t < w.end ? down : down * (1 - eased((t - w.end) / 1.2))
 }
 
-export function drawPests(b, m, g, t) {
+// The stage supplies the sprite loader. Level generation also runs on Pages without the browser's art imports.
+export function drawPests(b, m, g, t, picture) {
   // Never draw blocking bugs on guard-dog rooms or while mopping.
   if (g.mop || !g.level.pest) return
   const { c } = b
@@ -811,5 +810,5 @@ export function drawPests(b, m, g, t) {
 
   // Last, the one on the glass, over the whole scene.
   const near = closeRoach(pest, room.field, t, still)
-  if (near) drawCloseRoach(c, near, still ? 0 : t)
+  if (near) drawCloseRoach(c, near, still ? 0 : t, picture('roach-close'))
 }

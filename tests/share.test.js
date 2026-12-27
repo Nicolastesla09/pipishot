@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
@@ -332,6 +333,14 @@ test('worker returns the points needed for the next title (real SQL)', async () 
   assert.equal(projected.next.points, (101 - nextTitle(50, 101).rank) * 10 - 515)
   assert.equal((await get('')).next, null)
   assert.equal((await get('?pid=' + pid(1))).next, null)
+})
+
+test('Pages can build stage previews without parsing the browser sprite atlases', async () => {
+  const { metafile } = await build({
+    entryPoints: ['functions/index.js'], bundle: true, format: 'esm', write: false, metafile: true,
+  })
+  // Wrangler 3 rejects JSON import attributes before tree shaking, so check inputs, not output size.
+  assert.deepEqual(Object.keys(metafile.inputs).filter(path => path.endsWith('.json')), [])
 })
 
 test('stage, challenge, and 3 AM links rewrite Open Graph and Twitter metadata', async () => {
