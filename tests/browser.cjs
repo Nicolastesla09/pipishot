@@ -1609,6 +1609,37 @@ async function shuffledSway(browser) {
   }
   console.log('Opening drunk room sways before launch and survives reload on desktop and touch')
 }
+// Weather sits opposite zoom on an upright phone, even after rotating the device.
+async function weatherRow(browser) {
+  const p = await load(browser, { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true })
+  for (const [width, height, lang, round] of [
+    [360, 640, 'en', 0], [320, 568, 'es', 46], [360, 634, 'es', 16],
+    [375, 667, 'pt', 16], [390, 844, 'id', 46], [320, 568, 'ja', 0], [412, 915, 'zh', 0],
+  ]) {
+    const label = width + 'x' + height + '-' + lang
+    await p.setViewportSize({ width, height })
+    await setSave(p, { seed: 1, sound: false, lang, run: { orderVersion: 9, round, day: DAY } })
+    await p.locator('#wind').waitFor()
+    await p.evaluate(() => document.fonts.ready)
+    if (lang === 'en') {
+      await p.setViewportSize({ width: height, height: width })
+      await p.locator('#env-hud #wind').waitFor()
+      assert.deepEqual(await overlaps(p), [], 'landscape after rotation')
+      await p.setViewportSize({ width, height })
+    }
+    await p.locator('.corner-sub #wind').waitFor()
+    const wind = await p.locator('#wind').boundingBox()
+    const zoom = await p.locator('#zoom').boundingBox()
+    assert.equal(wind.y, zoom.y, label + ' top edge')
+    assert.equal(wind.height, zoom.height, label + ' matching heights')
+    assert.ok(wind.x + wind.width + 4 <= zoom.x, label + ' gap before zoom')
+    assert.ok(await p.locator('#wind').evaluate(el => el.scrollWidth <= el.clientWidth), label + ' weather fits')
+    assert.deepEqual(await overlaps(p), [], label)
+    await capture(p, 'weather-' + label)
+  }
+  await p.close()
+  console.log('Weather and zoom aligned in portrait across six languages and after rotation')
+}
 async function compactHUD(browser) {
   // Guard-dog stages give a timed shot lock, released by key or by touch.
   const keyDog = { seed: 6, round: 3, release: 'key' }
@@ -2462,7 +2493,7 @@ async function resultSheet(browser) {
     executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync),
   })
   try {
-    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter, pauseButton, resultSheet }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, weatherRow, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter, pauseButton, resultSheet }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])

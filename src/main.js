@@ -275,10 +275,17 @@ function applyLangUI() {
   }
 }
 
+const upright = matchMedia('(max-width: 740px) and (orientation: portrait)')
+// On upright phones weather shares the zoom row. Streamer Mode reserves that corner for the camera.
+function placeWind() {
+  const next = upright.matches && !stream.on ? $('zoom') : $('speed')
+  if (next.previousElementSibling !== $('wind')) next.before($('wind'))
+}
+upright.addEventListener('change', placeWind)
+
 // On a phone held upright the top line may not run under the logo or the buttons: its icons go first,
 // then its letters shrink.
 const statusLine = document.querySelector('.status')
-const upright = matchMedia('(max-width: 740px) and (orientation: portrait)')
 function fitStatus() {
   statusLine.classList.remove('tight')
   statusLine.style.fontSize = statusLine.style.maxWidth = ''
@@ -1337,6 +1344,7 @@ modal.addEventListener('change', (e) => {
 function applyStream() {
   document.body.classList.toggle('streaming', stream.on)
   document.body.dataset.cam = stream.cam
+  placeWind()
   window.dispatchEvent(new Event('resize')) // the stage measures its controls again
 }
 function streamAction(name) {

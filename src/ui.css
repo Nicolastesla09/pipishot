@@ -3283,6 +3283,20 @@ dialog .revive-note {
     grid-template-areas: 'logo status tools' 'quick quick quick';
     row-gap: 3px;
   }
+  .corner-sub #wind {
+    order: 0;
+    margin-right: auto;
+    min-width: 46px;
+    gap: 4px;
+    padding: 3px 8px;
+    line-height: 1.15;
+    white-space: normal;
+    text-wrap: balance;
+    text-align: center;
+  }
+  .corner-sub #zoom {
+    flex: none;
+  }
   .deck {
     padding-bottom: 14px;
   }
@@ -4996,7 +5010,7 @@ dialog[data-mode='pause'] .campaign-head + .menu-col > .big {
   }
 }
 
-/* ---- Phones keep the language in the menu and on the title; the zoom pill has the row to itself ---- */
+/* ---- Phones keep the language in the menu and on the title; weather and zoom share a row in portrait ---- */
 @media (max-width: 740px), (max-height: 560px) and (orientation: landscape) {
   .corner-sub #lang {
     display: none;
