@@ -22,7 +22,7 @@ import { loadStream, saveStream, shownBoard, shownName } from './streamer.js'
 import { activeBrews, BREWS, DRINK_IDS } from './bar.js'
 import { keepBest, loadProgress, openStage, saveProgress, settleStage, startRun } from './progress.js'
 import { signOf } from './specials.js'
-import { dayAfter, dayCode, dayOf, runCode, runStage, trialOf, trialResult } from './trial.js'
+import { dayAfter, dayCode, dayOf, isStageCode, runCode, runStage, stageCode, trialOf, trialResult } from './trial.js'
 import { beginTry, bestOf, dailyText, loadBook, saveBook, settleTry, streakOf, TRIES, triesLeft, triesOf } from './daily.js'
 import { dayKey } from './reality.js'
 import { Sounds } from './audio.js'
@@ -1087,6 +1087,13 @@ function practise() {
   startApart(met.mode)
 }
 const inviteText = () => {
+  if (!apart()) {
+    const code = made?.code || stageCode(game)
+    const name = code ? trialName(code, lang) : game.level.name
+    if (game.ended && game.rating > 0) return tt(lang, 'stageDareWin', { name, acc: game.accuracy })
+    if (game.ended) return tt(lang, 'dareLoss', { name, acc: game.accuracy })
+    return tt(lang, 'stageDarePlay', { name, goal: game.level.goals[0] })
+  }
   const night = nightOf(game)
   if (game.trial)
     return tt(lang, night.won ? 'dareWin' : 'dareLoss', { name: trialName(game.code, lang), score: formatNumber(night.score, lang), acc: night.acc })
@@ -1095,7 +1102,16 @@ const inviteText = () => {
 const madeView = () => ({ state: made.state, invite: inviteText(), canShare: !!navigator.share })
 // One link per turn, made only when asked for.
 async function makeDare(again = false) {
-  if (!apart() || !game.ended || (isCustom(game.code) && !game.rating)) return
+  if (!apart()) {
+    if (game.starter !== undefined) return
+    const code = stageCode(game)
+    if (!code) return
+    made = { game, state: 'ready', code, link: gameLink() + modeQuery(code) }
+    track('stage-dare-made')
+    show('dare')
+    return
+  }
+  if (!game.ended || (isCustom(game.code) && !game.rating)) return
   const fresh = made?.game !== game || again
   if (fresh) made = { game, state: 'making' }
   show('dare')
@@ -1706,7 +1722,8 @@ async function clipAction(name) {
   const { file } = theatre
   if (!file) return
   const { trial, code, moment } = replayed
-  const url = gameLink() + (trial && !isCustom(code) ? modeQuery(code) : '')
+  const shareCode = trial && !isCustom(code) ? code : !trial && !replayed.silent && replayed.starter === undefined ? stageCode(replayed) : ''
+  const url = gameLink() + (shareCode ? modeQuery(shareCode) : '')
   const dare = rt(lang, moment.kind) + ' · ' + rt(lang, 'dare', { url })
   if (name === 'clip-share') {
     if (!(await nativeShare({ files: [file], text: dare }))) shareToast(rt(lang, 'failed'))
@@ -1833,7 +1850,7 @@ function show(mode, keep = false) {
     },
     modes: () => modesDialog(lang, hubView()),
     maker: () => makerCard(building, lang),
-    met: () => metDialog(lang, { ...met, ghost: ghostOn, name: met.mode && met.mode !== NIGHT ? trialName(met.mode, lang) : '' }),
+    met: () => metDialog(lang, { ...met, ghost: ghostOn, name: met.mode && met.mode !== NIGHT ? trialName(met.mode, lang) : '', goal: met.state === 'stage' && game?.trial ? trialGoal(game, lang) : '' }),
     dare: () => dareDialog(lang, madeView()),
     replay: () => replayDialog(lang, { ...theatreView(), kind: replayed.moment.kind }),
     publish: () => publishDialog(proposal && { ...proposal, name: shownName(proposal.name, stream, lang) }, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
@@ -1898,7 +1915,7 @@ function resume() {
     return
   }
   if (currentDialog === 'maker') return show('modes')
-  if (currentDialog === 'replay' && !game.ended) return show('pause')
+  if ((currentDialog === 'replay' || currentDialog === 'dare') && !game.ended) return show('pause')
   if (currentDialog === 'room' && !roomOn()) {
     if (roomView.seconds === undefined) show('modes')
     return
@@ -1936,7 +1953,7 @@ function action(name) {
   if (AUTH_REQUIRED && accountGate?.open) return
   if ((name === 'sign-out' || name === 'delete-account') && !account) return
   if (['result', 'hand', 'room'].includes(currentDialog) && modal.classList.contains('settling') &&
-    ['pass', 'pass-go', 'pass-swap', 'room-ready', 'room-leave', 'next', 'revive', 'newrun', 'ranking', 'leave-silent', 'modes', 'run', 'play:today', ...(game.starter === undefined && !apart() ? [] : ['retry'])].includes(name)) return
+    ['pass', 'pass-go', 'pass-swap', 'room-ready', 'room-leave', 'next', 'revive', 'newrun', 'ranking', 'challenge', 'leave-silent', 'modes', 'run', 'play:today', ...(game.starter === undefined && !apart() ? [] : ['retry'])].includes(name)) return
   audio.play('click')
   if (name.startsWith('lang:')) {
     setLanguage(name.slice(5))
@@ -3107,7 +3124,11 @@ if (invited !== null) {
   openDare()
 } else if (linked) {
   setModeURL(linked)
-  startApart(linked)
+  if (isStageCode(linked)) {
+    startApart(linked, true)
+    met = { state: 'stage', mode: linked }
+    show('met')
+  } else startApart(linked)
 }
 else if (AUTH_REQUIRED) {
   bootGame(true)

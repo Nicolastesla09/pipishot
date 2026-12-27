@@ -5,7 +5,7 @@ export const DARE_MODE = '3am'
 export const DARE_MAX = 24000 // characters of log
 // 3 AM, a day's puzzle, a special, or a challenge somebody built. Whether the code names a real puzzle
 // is for the game to say (trialOf): the server only needs to know its shape.
-const MODE = /^(?:3am|day-\d{4}-\d\d-\d\d|t-[a-z]{2,12}(?:-\d{1,3})?|c-[a-z0-9]{6,60})$/
+const MODE = /^(?:3am|day-\d{4}-\d\d-\d\d|t-[a-z]{2,12}(?:-\d{1,3})?|c-[a-z0-9]{6,60}|s-[1-9]\d?-[a-z0-9]{1,4}-[a-z0-9]{1,7}(?:-\d{8})?)$/
 // Steps since the input before, then what it was: `a45,29` the dials, `t1`/`t0` fire on and off, `x` cut,
 // and outside 3 AM (where the pockets are empty) `d` a drink and `s` an aim support.
 const HANDS = '\\d{1,4}(?:a-?\\d{1,3},\\d{1,3}|t[01]|x'

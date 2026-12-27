@@ -83,6 +83,8 @@ export class Game {
     this.code = silent ? '3am' : trial?.code
     this.silent = silent ? { noise: 0, peak: 0, points: 0, met: false, lit: false, outcome: '', over: 0, at: 0 } : undefined
     this.seed = silent ? SILENT.seed : opts.seed || 0
+    this.orderVersion = opts.orderVersion
+    this.day = opts.day
     this.lang = normalizeLang(opts.lang)
     this.rankPoints = opts.points || 0
     this.evolution = characterLevel(this.rankPoints, this.lang)

@@ -5,7 +5,8 @@ import { formatNumber, LOCALE, normalizeLang, roomName, t } from './i18n.js'
 import { rt } from './replay-i18n.js'
 import { HEARTS } from './progress.js'
 import { BREWS, DRINK_IDS } from './bar.js'
-import { dayCode, dayOf, FREE_COUNT, freeCode, freeRoom, isDareable, runStage, SPECIALS, trialResult } from './trial.js'
+import { dayCode, dayOf, FREE_COUNT, freeCode, freeRoom, isDareable, parseStageCode, runStage, SPECIALS, trialResult } from './trial.js'
+import { levelAt } from './levels.js'
 import { tt } from './trial-i18n.js'
 import { duo } from './duo-i18n.js'
 import { decode, isCustom } from './custom.js'
@@ -16,6 +17,8 @@ export const dayName = (day, lang, month = 'short') =>
   new Date(day + 'T00:00:00Z').toLocaleDateString(LOCALE[normalizeLang(lang)], { day: 'numeric', month, timeZone: 'UTC' })
 export function trialName(code, lang) {
   const day = dayOf(code)
+  const stage = parseStageCode(code)
+  if (stage) return t(lang, 'stage') + ' ' + (stage.index + 1) + ' \u00b7 ' + roomName(levelAt(stage.index, stage.seed, lang, stage.orderVersion, stage.day).room, lang)
   if (isCustom(code)) return duo(lang, 'customName') + ' \u00b7 ' + roomName(decode(code).room, lang)
   if (freeRoom(code)) return tt(lang, 'name_free') + ' \u00b7 ' + tt(lang, 'free' + freeRoom(code))
   return day ? tt(lang, 'dayLabel', { date: dayName(day, lang) }) : tt(lang, 'name_' + code.replace(/^t-/, '').replace(/-\d+$/, ''), { n: runStage(code) })
@@ -23,6 +26,8 @@ export function trialName(code, lang) {
 // The same in a word or two, for the pill at the top.
 export function trialShort(code, lang) {
   const day = dayOf(code)
+  const stage = parseStageCode(code)
+  if (stage) return roomName(levelAt(stage.index, stage.seed, lang, stage.orderVersion, stage.day).room, lang)
   if (isCustom(code)) return duo(lang, 'customName')
   return day ? tt(lang, 'daily') + ' \u00b7 ' + dayName(day, lang) : trialName(code, lang)
 }

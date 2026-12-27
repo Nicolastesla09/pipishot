@@ -243,3 +243,114 @@ test('the replay and challenge words exist in every language, for every moment',
       assert.deepEqual((REPLAY_TEXT[lang][key].match(/\{\w+\}/g) || []).sort(), (REPLAY_TEXT.en[key].match(/\{\w+\}/g) || []).sort(), lang + ' ' + key)
   }
 })
+
+test('campaign and endless stage challenge codes round-trip, reproduce stage types, and support ghost dares', async () => {
+  const { stageCode, parseStageCode, isStageCode } = await import('../src/trial.js')
+  const { levelAt, CLUB_ORDER, TOTAL_LEVELS } = await import('../src/levels.js')
+  const { bowlScale } = await import('../src/physics.js')
+  const { results, pauseMenu, metDialog } = await import('../src/dialogs.js')
+  const { trialName, trialShort } = await import('../src/modes.js')
+  const { TRIAL_TEXT } = await import('../src/trial-i18n.js')
+  const { career } = await import('../src/ranking.js')
+
+  // Round-trip & validation
+  const plain = stageCode({ orderVersion: CLUB_ORDER, index: 5, seed: 145 })
+  assert.ok(isStageCode(plain))
+  assert.deepEqual(parseStageCode(plain), { orderVersion: CLUB_ORDER, index: 5, seed: 145, day: undefined })
+  const dated = stageCode({ orderVersion: CLUB_ORDER, index: 7, seed: 145, day: '2026-01-01', reality: true })
+  assert.deepEqual(parseStageCode(dated), { orderVersion: CLUB_ORDER, index: 7, seed: 145, day: '2026-01-01' })
+  // Non-reality omits day
+  assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: 7, seed: 145, day: '2026-01-01', reality: false }), stageCode({ orderVersion: CLUB_ORDER, index: 7, seed: 145 }))
+  // Rejects bad, non-canonical, or out-of-range codes
+  for (const bad of ['', 's-0-0-1', 's-99-0-1', 's-7-00-1', 's-7-0-1-20260230', 's-7-0--1', 's-7-zzzz-1', 't-bell'])
+    assert.equal(parseStageCode(bad), null, 'bad ' + bad)
+  assert.equal(stageCode({ orderVersion: CLUB_ORDER + 1, index: 0, seed: 1 }), '')
+  assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: -1, seed: 1 }), '')
+  assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: 0, seed: 0x80000000 }), '')
+
+  // Find representative campaign/endless stages: arcade, club, office, boss/urinal, tightrope, horror, reality
+  const found = {}
+  for (let i = 0; i < TOTAL_LEVELS + 30; i++) {
+    const l = levelAt(i, 145, 'en', CLUB_ORDER, '2026-01-01')
+    if (!found.arcade && !l.boss && !l.club && !l.gossip && !l.rope && !l.reality && l.mood !== 'horror') found.arcade = { i, l }
+    if (!found.club && l.club) found.club = { i, l }
+    if (!found.office && l.gossip) found.office = { i, l }
+    if (!found.boss && l.boss && l.urinal) found.boss = { i, l }
+    if (!found.horror && !l.boss && l.fright === 'horror') found.horror = { i, l }
+    if (!found.reality && l.reality && !l.boss) found.reality = { i, l }
+  }
+  for (let i = 0; i < TOTAL_LEVELS; i++) {
+    const l = levelAt(i, 23, 'en', CLUB_ORDER, '2026-01-01')
+    if (!found.rope && l.rope) found.rope = { i, l, seed: 23 }
+  }
+  for (const kind of ['arcade', 'club', 'office', 'boss', 'horror', 'reality', 'rope']) {
+    const { i, l, seed = 145 } = found[kind]
+    const code = stageCode({ orderVersion: CLUB_ORDER, index: i, seed, day: '2026-01-01', reality: l.reality })
+    const spec = trialOf(code)
+    assert.ok(spec, kind)
+    assert.equal(spec.level.room, l.room, kind + ' room')
+    assert.equal(spec.level.fixed, true, kind + ' fixed')
+    assert.equal(spec.level.scale, bowlScale(1, spec.level), kind + ' scale')
+    assert.ok(spec.level.timeLimit > 0, kind + ' timeLimit')
+    assert.equal(spec.level.goals.length, 1, kind + ' single goal')
+    if (kind === 'club') assert.ok(spec.level.club, 'club kept')
+    if (kind === 'office') assert.ok(spec.level.gossip, 'gossip kept')
+    if (kind === 'boss') assert.ok(spec.level.boss && spec.level.urinal, 'boss kept')
+    if (kind === 'horror') assert.equal(spec.level.fright, 'horror', 'horror fright kept')
+    if (kind === 'reality') assert.ok(spec.level.reality, 'reality kept')
+    if (kind === 'rope') assert.ok(spec.level.rope, 'rope kept')
+    const g = new Game(0, false, null, { trial: code, lang: 'en' })
+    assert.equal(g.code, code)
+    assert.equal(g.level.room, l.room)
+  }
+
+  // Full ghost dare round-trip on an s-... stage (worker SQL DB + sealed offline link + aspect independence)
+  const sampleCode = stageCode({ orderVersion: CLUB_ORDER, index: found.arcade.i, seed: 145 })
+  const runTurn = (aspect) => {
+    const g = new Game(0, false, null, { trial: sampleCode, lang: 'en' })
+    g.aspect = aspect
+    for (let k = 0; k < 2000 && !g.ended; k++) {
+      if (k === 10) { g.angle = 52; g.power = 66 }
+      if (k === 20) g.tap(true)
+      g.step()
+    }
+    return g
+  }
+  const upright = runTurn(1.9)
+  const wide = runTurn(0.8)
+  assert.deepEqual(nightOf(upright), nightOf(wide))
+  const dare = dareOf(upright)
+  assert.equal(dare.mode, sampleCode)
+  assert.deepEqual(readDare(dare), dare)
+  const sealed = await sealDare(dare)
+  assert.deepEqual((await fetchDare({ sealed })).night, nightOf(upright))
+  const { db, fetcher } = server()
+  const posted = await publishDare(dare, fetcher)
+  assert.ok(validId(posted.id))
+  const fetched = await fetchDare({ id: posted.id }, fetcher)
+  assert.deepEqual(fetched.night, nightOf(upright))
+  assert.equal(compareNights(nightOf(wide), fetched.night), 0)
+  db.close()
+
+  // Result card, Pause menu, metDialog, and 6-language copy
+  const d = career({ bestScore: 1000 })
+  const camp = new Game(found.club.i, false, null, { seed: 145, orderVersion: CLUB_ORDER, day: '2026-01-01', lang: 'en' })
+  assert.equal(camp.orderVersion, CLUB_ORDER)
+  assert.equal(camp.day, '2026-01-01')
+  assert.match(pauseMenu(camp, true, 'en', d), /data-action="challenge"/)
+  camp.ended = true
+  camp.score = { points: 500, time: 10, runScore: 500, streak: 1, bottles: 3, supports: 3 }
+  camp.hits = 120
+  assert.match(results(camp, d, 'en'), /data-action="challenge"/)
+  assert.match(results(camp, d, 'en'), /Challenge/)
+  const metHtml = metDialog('en', { state: 'stage', name: trialName(sampleCode, 'en'), goal: '58% in the bowl within 30 seconds.' })
+  assert.match(metHtml, /data-action="dare-accept"/)
+  assert.match(metHtml, /data-action="leave-silent"/)
+  assert.match(metHtml, /Stage \d+/)
+  for (const lang of LANGS) {
+    assert.ok(trialName(sampleCode, lang).length > 3, lang + ' trialName')
+    assert.ok(trialShort(sampleCode, lang).length > 1, lang + ' trialShort')
+    for (const k of ['stageDareWin', 'stageDarePlay', 'stageDareAsk']) assert.ok(TRIAL_TEXT[lang][k], lang + ' ' + k)
+  }
+})
+

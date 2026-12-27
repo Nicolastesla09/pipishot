@@ -287,9 +287,15 @@ export function versus(mine, theirs, lang) {
 }
 // What a dare link opens: what there is to beat and how it is judged, one press from playing.
 // `name`: the puzzle it is about, when it is not 3 AM.
-export function metDialog(lang, { state, night, ghost, name }) {
+export function metDialog(lang, { state, night, ghost, name, goal }) {
   const head = title('<span>' + rt(lang, 'metTitle') + '</span>')
   if (state === 'loading') return '<div class="met">' + head + '<p role="status">' + rt(lang, 'metLoading') + '</p></div>'
+  if (state === 'stage')
+    return '<div class="met">' + head +
+      (name ? '<p class="trial-name">' + name + '</p>' : '') +
+      (goal ? '<p class="rules">' + goal + '</p>' : '') +
+      button('dare-accept', icon('play') + '<span class="lbl">' + rt(lang, 'accept') + '</span>', 'big') +
+      button('leave-silent', icon('flag') + '<span>' + tt(lang, 'leave') + '</span>', 'gate-ghost') + '</div>'
   if (state !== 'ready')
     return '<div class="met">' + head + '<p role="alert">' + rt(lang, state) + '</p>' +
       (state === 'offline' ? button('dare-retry', icon('again') + '<span class="lbl">' + rt(lang, 'retry') + '</span>', 'big') : '') +
@@ -411,6 +417,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     button('ranking', icon('trophy') + '<span class="lbl">' + t(lang, 'ranking') + '</span>', 'tile menu-rank') +
     '</div>' +
     '<div class="menu-more">' +
+    (!practice ? button('challenge', '<b>' + rt(lang, 'challenge') + '</b><span>' + tt(lang, 'stageDareAsk') + '</span>', 'menu-3am menu-dare') : '') +
     button('silent', '<b>' + t(lang, 'silentMode') + '</b><span>' + t(lang, 'silentAsk') + '</span>', 'menu-3am') +
     button('modes', '<b>' + tt(lang, 'modes') + '</b><span>' + tt(lang, 'modesAsk') + '</span>', 'menu-3am menu-modes') +
     '</div>' +
@@ -841,15 +848,16 @@ export function results(game, data, lang = game.lang || 'en', view = {}) {
     : ''
   const secondary = (...buttons) => '<div class="secondary">' + buttons.join('') + '</div>'
   const rankBtn = button('ranking', icon('trophy') + '<span>' + t(lang, 'ranking') + '</span>')
+  const dareBtn = button('challenge', icon('ghost') + '<span>' + rt(lang, 'dareStage') + '</span>')
   const newBtn = button('newrun', icon('flag') + '<span>' + t(lang, 'newRun') + '</span>', 'newrun')
   const primary = (action, iconName, label, extra = '') =>
     button(action, icon(iconName) + '<span class="lbl">' + label + '</span>', 'big' + extra)
   // A won card has no New Run, so a fast tap cannot wipe the run.
   const actions = won
-    ? primary('next', 'play', t(lang, 'nextChallenge')) + secondary(rankBtn)
+    ? primary('next', 'play', t(lang, 'nextChallenge')) + secondary(rankBtn, dareBtn)
     : canRevive(data, game)
-      ? primary('revive', 'again', t(lang, 'reviveBtn') + '<small>' + icon('bottle') + t(lang, 'reviveCost') + '</small>', ' revive') + secondary(rankBtn, newBtn)
-      : primary('newrun', 'flag', t(lang, 'newRun')) + secondary(rankBtn)
+      ? primary('revive', 'again', t(lang, 'reviveBtn') + '<small>' + icon('bottle') + t(lang, 'reviveCost') + '</small>', ' revive') + secondary(rankBtn, newBtn, dareBtn)
+      : primary('newrun', 'flag', t(lang, 'newRun')) + secondary(rankBtn, dareBtn)
   return resultCard(won ? 'won' : 'lost',
     title('<span>' + summary + '</span>') + quote,
     '<div class="result-score">' + heroScore + tiles + '</div>' +

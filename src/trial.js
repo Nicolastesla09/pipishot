@@ -3,9 +3,11 @@
 // the code and the inputs. Bump `version` whenever anything here changes what an input script does.
 import { hashUnit } from './hazards.js'
 import { isOldPlace, placesFor } from './places.js'
-import { toiletPool } from './toilets.js'
+import { CLUB_ORDER, levelAt } from './levels.js'
+import { defaultToilet, toiletPool } from './toilets.js'
 import { isDayKey } from './reality.js'
-import { ORIGIN, REAL_M } from './physics.js'
+import { bowlScale, bumperTop, ORIGIN, originOf, REAL_M, standY, WIDTH } from './physics.js'
+import { levelFixture } from './fixtures.js'
 import { CLIMATES, recipe } from './custom.js'
 import { BOSS_LAYOUTS, URINALS, urinalLevel } from './urinal.js'
 
@@ -157,6 +159,76 @@ function customSpec(code, version) {
   return { seed: made.seed, toilet, bottles: ['classic'], supports: 1, level: roomOf(made.x, { ...parts, view: [1.1, made.x + 1.5, view] }, version) }
 }
 
+// ---- A campaign or endless stage shared as a dare --------------------------------------------------
+// s-<orderVersion>-<index36>-<seed36>[-YYYYMMDD] (date included only for Reality Check stages).
+export const isStageCode = (code) => /^s-/.test(code || '')
+export function stageCode(src) {
+  if (!src || typeof src !== 'object') return ''
+  const orderVersion = src.orderVersion ?? src.tape?.setup?.orderVersion ?? 1
+  const index = src.index
+  const seed = src.seed
+  const day = src.day ?? src.tape?.setup?.day
+  const reality = src.level?.reality ?? src.reality
+  if (!Number.isInteger(orderVersion) || orderVersion < 1 || orderVersion > CLUB_ORDER) return ''
+  if (!Number.isInteger(index) || index < 0 || index > 9999) return ''
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) return ''
+  const base = 's-' + orderVersion + '-' + index.toString(36) + '-' + seed.toString(36)
+  return reality && day && isRealDay(day) ? base + '-' + day.replace(/-/g, '') : base
+}
+export function parseStageCode(code) {
+  const m = /^s-([1-9]\d?)-([a-z0-9]{1,4})-([a-z0-9]{1,7})(?:-(\d{8}))?$/.exec(code || '')
+  if (!m) return null
+  const orderVersion = Number(m[1])
+  const index = parseInt(m[2], 36)
+  const seed = parseInt(m[3], 36)
+  const day = m[4] ? m[4].slice(0, 4) + '-' + m[4].slice(4, 6) + '-' + m[4].slice(6, 8) : undefined
+  if (day && !isRealDay(day)) return null
+  if (stageCode({ orderVersion, index, seed, day, reality: !!day }) !== code) return null
+  return { orderVersion, index, seed, day }
+}
+function bumperRight(bm) {
+  if (bm.x2 !== undefined) return Math.max(bm.x1 ?? 0, bm.x2) + (bm.dx || 0)
+  if (bm.cx !== undefined) return bm.cx + (bm.r || 0)
+  if (bm.px !== undefined) return bm.px + (bm.length || 0)
+  if (bm.x !== undefined) return bm.x + (bm.w || 0) * 0.5
+  return 0
+}
+function stageSpec(code, version) {
+  const parsed = parseStageCode(code)
+  if (!parsed) return null
+  const { orderVersion, index, seed, day } = parsed
+  const planned = levelAt(index, seed, 'en', orderVersion, day)
+  const luck = 1 + ((Math.imul(seed ^ Math.imul(index + 1, 2654435761), 2246822519) ^ Math.imul(orderVersion, 374761393)) >>> 0) % 0x7ffffffe
+  const toilet = planned.toiletId || (isOldPlace(planned.room) ? toiletPool(planned.room)[0] : defaultToilet(index))
+  if (planned.boss && planned.urinal) {
+    return {
+      rule: 'boss', toilet, bottles: ['classic'], supports: 1, seed: luck,
+      level: { ...planned, fixed: true, scale: 1, goals: [planned.goals[0]], minBurst: ROOM.minBurst, aim: [40, 45], trialVersion: version },
+    }
+  }
+  const fixture = planned.reality ? null : levelFixture(planned)
+  const left = originOf(planned, 0).x - 1.25
+  let right = Math.max(planned.x + (planned.move || 0) + 1.5, planned.reality ? planned.x + 1.1 : WIDTH - 0.5)
+  let peak = planned.reality ? 2.45 : 3.2
+  if (planned.lift) peak = Math.max(peak, planned.lift + 2.15)
+  if (fixture) peak = Math.max(peak, (planned.lift || 0) + fixture.top + 0.75)
+  if (planned.wall) peak = Math.max(peak, planned.wall[1] + 0.65)
+  if (planned.bumpers) {
+    for (const bm of planned.bumpers) {
+      right = Math.max(right, bumperRight(bm) + 0.3)
+      peak = Math.max(peak, bumperTop(bm) + 0.35)
+    }
+  }
+  if (planned.rope) peak = Math.max(peak, standY(planned) + 2.15)
+  const level = {
+    ...planned, fixed: true, widen: planned.reality ? 1 : widenOf(version),
+    goals: [planned.goals[0]], timeLimit: planned.timeLimit || ROOM.timeLimit,
+    minBurst: ROOM.minBurst, aim: [48, 68], view: [left, right, peak], trialVersion: version,
+  }
+  level.scale = bowlScale(1, level)
+  return { rule: '', toilet, bottles: ['classic'], supports: 1, seed: luck, level }
+}
+
 // ---- Codes -----------------------------------------------------------------------------------------
 // Everything a turn needs, or null for a code that names nothing. `version` is the rules an old dare was
 // played by (1: the wide bowl); a new turn always takes the current ones.
@@ -166,7 +238,7 @@ export function trialOf(code, version = TRIAL.version) {
   const day = dayOf(code),
     stage = runStage(code),
     name = /^t-([a-z]+)$/.exec(code || '')?.[1]
-  const spec = day ? dailySpec(day, version) : stage ? runSpec(stage, version) : freeRoom(code) ? freeSpec(freeRoom(code), version) : /^c-/.test(code || '') ? customSpec(code, version) : name === 'boss' ? bossSpec(0, version) : Object.hasOwn(BUILD, name) ? special(name, 0, version) : null
+  const spec = day ? dailySpec(day, version) : stage ? runSpec(stage, version) : freeRoom(code) ? freeSpec(freeRoom(code), version) : /^c-/.test(code || '') ? customSpec(code, version) : isStageCode(code) ? stageSpec(code, version) : name === 'boss' ? bossSpec(0, version) : Object.hasOwn(BUILD, name) ? special(name, 0, version) : null
   return spec && { code, rule: '', ...spec }
 }
 
