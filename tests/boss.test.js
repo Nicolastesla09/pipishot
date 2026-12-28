@@ -186,9 +186,9 @@ test('nerves shake the aim the same way every time, more while he looks, and the
   assert.ok(Math.abs(Math.atan2(g.drops[0].vy, g.drops[0].vx) - Math.atan2(live.vy, live.vx)) < 1e-9)
 })
 
-test('the run ends at 25 seconds', () => {
+test('the boss clock ends at 10 seconds', () => {
   const g = new Game(BOSS_STAGES[0], false)
-  for (let i = 0; i < 25 / STEP - 1; i++) g.step()
+  for (let i = 0; i < 10 / STEP - 1; i++) g.step()
   assert.equal(g.timeUp, false)
   g.step()
   assert.equal(g.timeUp, true)

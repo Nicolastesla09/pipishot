@@ -52,3 +52,45 @@ test('the campaign warns before a fall in rain and a cough in the ash cloud', as
     }
   }
 })
+
+test('idle heat shows steam and stops consuming water while paused', async () => {
+  const save = { seed: 42, starter: 3, lang: 'en', sound: false, run: { round: 4, orderVersion: WILD_ORDER } }
+  const p = await open('', { opts: sized([360, 640]), save })
+  try {
+    await p.locator('#tank.evaporating .vapor').waitFor()
+    const tank = p.locator('#tank')
+    await p.waitForFunction(() => Number(document.querySelector('#tank').getAttribute('aria-valuenow')) <= 96)
+    await shot(p, 'evaporation')
+    await p.locator('#pause').click()
+    const paused = await tank.getAttribute('aria-valuenow')
+    await p.waitForTimeout(1200)
+    assert.equal(await tank.getAttribute('aria-valuenow'), paused)
+  } finally {
+    await p.context().close()
+  }
+})
+
+test('snow and space hazards announce their direction before taking effect', async () => {
+  for (const [round, text] of [[16, 'Snow gust'], [58, 'Beam lifts']]) {
+    const save = { seed: 42, starter: 3, lang: 'en', sound: false, run: { round, orderVersion: WILD_ORDER } }
+    const p = await open('', { opts: sized([360, 640]), save })
+    try {
+      for (const state of ['warn', 'on'])
+        await p.locator('#sign[data-state=' + state + ']').filter({ hasText: text }).waitFor({ timeout: 10000 })
+      await p.waitForFunction(() => {
+        const sign = document.querySelector('#sign')
+        return !sign.hidden && sign.dataset.state === 'on' && sign.querySelector('em').style.transform !== 'scaleX(1)'
+      })
+      const gap = await p.evaluate(() => {
+        const banner = document.querySelector('#realityBanner')
+        const sign = document.querySelector('#sign')
+        return banner.hidden ? 0 : banner.getBoundingClientRect().top - sign.getBoundingClientRect().bottom
+      })
+      assert.ok(gap >= 0, 'intro covers hazard')
+      await shot(p, 'pulse-' + round)
+      assert.deepEqual(await clash(p), [])
+    } finally {
+      await p.context().close()
+    }
+  }
+})

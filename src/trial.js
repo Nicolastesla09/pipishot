@@ -1,6 +1,7 @@
 // Trials: single turns outside the campaign. A short code names one, and the code alone gives its room,
 // obstacles, goal, pockets and luck, the same for everybody on every screen. Pure, so a link needs only
 // the code and the inputs. Bump `version` whenever anything here changes what an input script does.
+import { shortBoss } from './boss.js'
 import { hashUnit } from './hazards.js'
 import { isOldPlace, placesFor } from './places.js'
 import { baseStage, levelAt } from './levels.js'
@@ -14,7 +15,7 @@ import { BOSS_LAYOUTS, URINALS, urinalLevel } from './urinal.js'
 import { clubOf, isClubPlace } from './club.js'
 import { gossipOf, isOfficePlace } from './office.js'
 
-export const TRIAL = { version: 3 }
+export const TRIAL = { version: 4 }
 const DAY = 86400_000
 
 // A short room seen whole on any screen, at one scale both ways. The bowl keeps its true width; version 1
@@ -208,14 +209,15 @@ function stageSpec(code, version) {
 
 // ---- Codes -----------------------------------------------------------------------------------------
 // Everything a turn needs, or null for a code that names nothing. `version` is the rules an old dare was
-// played by (1: the wide bowl; 2: minBurst 4, no anti-probe); a new turn always takes the current ones.
-export const isTrialVersion = (v) => v === 1 || v === 2 || v === TRIAL.version
+// played by (1: the wide bowl; 2: minBurst 4, no anti-probe, 3: original footing and no evaporation); a new turn always takes the current ones.
+export const isTrialVersion = (v) => v === 1 || v === 2 || v === 3 || v === TRIAL.version
 export function trialOf(code, version = TRIAL.version) {
   if (!isTrialVersion(version)) version = TRIAL.version
   const day = dayOf(code),
     stage = runStage(code),
     name = /^t-([a-z]+)$/.exec(code || '')?.[1]
   const spec = day ? dailySpec(day, version) : stage ? runSpec(stage, version) : freeRoom(code) ? freeSpec(freeRoom(code), version) : /^c-/.test(code || '') ? customSpec(code, version) : isStageCode(code) ? stageSpec(code, version) : name === 'boss' ? bossSpec(0, version) : SPECIAL_RULES.includes(name) ? special(name, 0, version) : null
+  if (spec && version >= 4) shortBoss(spec.level)
   return spec && { code, rule: '', ...spec }
 }
 

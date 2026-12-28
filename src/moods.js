@@ -1,7 +1,7 @@
 // The mood a new-order stage is dealt (level.mood): a grade painted once over the room, a few quiet
 // things moving behind the players, and the words and sounds that go with it. Only the background is
-// touched: the stream, the aim dots, the tag and every obstacle keep their own colours, and no mood
-// changes the physics. Stages without a mood (order versions 1 and 2) look as before.
+// touched: the stream, the aim dots, the tag and every obstacle keep their own colours, and rain
+// on the floor follows the same slip rule as weather-driven rain. Stages without a mood (order versions 1 and 2) look as before.
 
 // The stickman's own remarks in each mood (lines-<lang>.js).
 import { isOldPlace } from './places.js'
@@ -14,6 +14,15 @@ export const MOOD_EVERY = 19
 // Rooms with blossom or leaves about: petals fall there, elsewhere it is thin indoor rain.
 const PETAL_ROOMS = new Set([0, 2, 15, 22, 37, 40, 41, 49, 64, 65])
 export const sadFall = (room) => (PETAL_ROOMS.has(room) ? 'petals' : 'rain')
+// Tokyo, the storm deck, Rainhouse, Cargo Port and Monsoon Roof have rain in the
+// artwork itself. This also covers indoor drizzle, independently of reduced motion.
+const RAIN_SCENES = new Set([1, 16, 29, 31, 85])
+export function rainyScene(level) {
+  if (level.weather === 'rain' || level.weather === 'storm') return true
+  if (!level.urinal && RAIN_SCENES.has(level.room)) return true
+  return level.mood === 'sad' && level.weather !== 'snow' && (!!level.boss || sadFall(level.room) === 'rain')
+}
+
 export const horrorAccent = (room) => (room % 2 ? '#ff3a30' : '#3affa0')
 
 const frac = (x) => x - Math.floor(x)

@@ -19,6 +19,15 @@ export const WARNING_TIME = 0.35 // he starts to turn this long before he can se
 export const CALM_TIME = 0.5 // and takes this long to turn back
 export const ENTRANCE_TIME = 1.7 // seconds to walk from the door to his urinal
 
+// A single person using the next urinal has a short clock. Walk-in visits
+// keep the original clock so dialogue and forced stops can run to completion.
+export const BOSS_SECONDS = 10
+export const BOSS_VOLUME_ML = 170
+export function shortBoss(level) {
+  if (!level.boss || level.boss.kind === 'visit') return
+  level.timeLimit = BOSS_SECONDS
+  level.boss = { ...level.boss, sprint: true }
+}
 const schedules = new Map()
 // Visit stages (level.boss.kind = 'visit'): he walks in, stops behind the stickman and asks one thing.
 export const VISIT_BLOCK = 4 // seconds the stickman cannot fire
@@ -147,19 +156,26 @@ export function nextAsk(boss, time) {
   return starts.find((s) => s > time) ?? Infinity
 }
 
-export function bossSchedule({ variant, level = 1 }) {
-  const key = variant + ':' + level
-  let list = schedules.get(key)
-  if (!list) {
-    const longer = (level - 1) * LONGER
-    list = glances[variant].map(([start, end]) => [start, end + longer])
-    if (level >= 3) list.push(extraGlance[variant])
-    const length = 1 + 0.08 * (level - 1),
-      pause = PAUSE - SHORTER_PAUSE * (level - 1)
-    let start = Math.max(...list.map(([, end]) => end)) + pause
-    for (; start + length <= LAST_TURN; start += length + pause) list.push([start, start + length])
+export function bossSchedule({ variant, level = 1, sprint }) {
+  const key = (sprint ? 'short:' : '') + variant + ':' + level
+  if (schedules.has(key)) return schedules.get(key).map(g => [...g])
+  if (sprint) {
+    const offset = [0, -0.22, 0.24][variant]
+    const duration = 0.72 + 0.07 * (level - 1)
+    const first = glances[variant][0][0]
+    const starts = level >= 3 ? [first, 5.55 + offset, 7.78 + offset] : [first, 7.08 + offset]
+    const list = starts.map(s => [s, s + duration])
     schedules.set(key, list)
+    return list.map(g => [...g])
   }
+  const longer = (level - 1) * LONGER
+  const list = glances[variant].map(([start, end]) => [start, end + longer])
+  if (level >= 3) list.push(extraGlance[variant])
+  const length = 1 + 0.08 * (level - 1),
+    pause = PAUSE - SHORTER_PAUSE * (level - 1)
+  let start = Math.max(...list.map(([, end]) => end)) + pause
+  for (; start + length <= LAST_TURN; start += length + pause) list.push([start, start + length])
+  schedules.set(key, list)
   return list.map((g) => [...g])
 }
 

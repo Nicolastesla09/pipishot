@@ -1,3 +1,4 @@
+import { BEAM_WIDTH, BEAM_X, encounterSign, pulseAt } from './encounters.js'
 import { ashAt } from './wild.js'
 
 const ink = '#121a2b'
@@ -65,7 +66,54 @@ export function headgear(b, p) {
   }
 }
 
-function snowman(b, m, g) {
+// The light and the force use the same game clock and the same footprint.
+function alien(b, m, g, t) {
+  const { c, oval, stroke, fill, radial, linear } = b
+  const x = m.X(BEAM_X), y = m.ground - (2.9 + 0.07 * Math.sin(t * 2)) * m.u
+  const sign = encounterSign(g.level, g.time)
+  const power = sign ? pulseAt(g.time) : 0
+  c.save()
+  c.translate(x, y)
+  c.scale(m.u / 100, m.u / 100)
+  if (sign) {
+    const r = BEAM_WIDTH * 100, bottom = (m.ground - y) * 100 / m.u
+    c.save()
+    c.globalAlpha = sign.state === 'warn' ? 0.2 + sign.fill * 0.35 : 0.55 + power * 0.45
+    if (sign.state === 'warn') c.setLineDash([5, 7])
+    fill('M-40 0 L-' + r + ' ' + bottom + ' H' + r + ' L40 0Z',
+      linear(0, 0, 0, bottom, '#a4fffbb0', '#50ebff36', '#14ecc821'), '#64ffed95', 2)
+    c.setLineDash([])
+    for (let i = 0; i < 3; i++) {
+      const f = frac(i / 3 - t * 0.8)
+      oval(0, 16 + f * (bottom - 16), 40 + (r - 40) * f, 5 + 5 * f, '#85ffe519', 0, '#b0fffe9a', 2)
+    }
+    oval(0, bottom, r, 10, '#81ffe964', 0, '#96fff6', 2)
+    c.restore()
+  }
+  oval(0, 12, 51, 20, '#19203b', 0, ink, 3)
+  oval(0, 22, 34, 7, power ? '#efffff' : '#37eee8')
+  oval(0, 0, 96, 20, linear(0, -20, 0, 20, '#daf7ff', '#6d6aad', '#32284f'), 0, ink, 4)
+  oval(0, -8, 94, 16, linear(-85, -12, 76, 4, '#7163a2', '#ffffff', '#8185bb'), 0, ink, 2)
+  for (const i of [-3, -2, -1, 0, 1, 2, 3])
+    oval(i * 25, 8 - i * i * 0.8, 6, 4, sign ? '#ffdd52' : '#39fffc', 0, ink, 2)
+  fill('M-57 -11 C-57 -120 57 -120 57 -11 Q0 8 -57 -11Z',
+    radial(-30, -68, 3, 0, -38, 61, '#d1faffcb', '#47bec9bd', '#0f314d'), '#9deefe', 3)
+  stroke('M-3 -58 Q-2 -79 11 -78', ink, 4)
+  oval(11, -78, 5, 5, '#ffe14e', 0, ink, 2)
+  fill('M-33 -44 C-35 -82 35 -82 33 -44 Q33 -25 12 -13 Q0 -4 -12 -13 Q-33 -25 -33 -44',
+    radial(-12, -59, 2, 0, -41, 36, '#e4ff95', '#86de68', '#299573'), ink, 3)
+  for (const side of [-1, 1]) {
+    oval(16 * side, -39, 8, 14, ink, side * 0.64)
+    oval(16 * side - 2, -43, 3, 3, 'white')
+    oval(37 * side, -14, 9, 6, '#a4ef83', 0, ink, 2)
+  }
+  stroke('M-6 -23 Q0 -17 6 -23', ink, 2.5)
+  stroke('M-48 -36 Q-44 -63 -26 -73', '#ffffffad', 5)
+  c.restore()
+}
+
+function snowman(b, m, g, t) {
+  const gust = pulseAt(g.time)
   const { c, stroke, fill, oval, box, radial } = b
   c.save()
   c.translate(m.w * 0.57, m.ground - m.u * 0.55)
@@ -78,7 +126,22 @@ function snowman(b, m, g) {
   snow(-90, 33)
   for (const y of [-42,-24]) oval(0, y, 4, 4, ink)
   box(-32, -68, 62, 10, 5, '#cc2c3c', ink, 1.5)
-  box(11, -64, 10, 31, 3, '#cc2c3c', ink, 1)
+  c.save()
+  c.translate(-17, -62)
+  c.rotate(gust * (1.35 + Math.sin(t * 16) * 0.18))
+  box(-6, 0, 12, 42, 3, '#cc2c3c', ink, 1)
+  box(-6, 31, 12, 4, 1, '#ffdb93')
+  c.restore()
+  if (gust) {
+    c.save()
+    c.globalAlpha = gust * 0.8
+    for (let j = 0; j < 42; j++) {
+      const x = 430 - frac(t * 0.72 + j * 0.618) * 980
+      const y = -frac(j * 0.381 + j * j * 0.11) * 265 + 10 * Math.sin(j + t * 5)
+      stroke('M' + x + ' ' + y + 'l' + (12 + j % 6 * 4) + ' -2', '#faffff', 1.5 + j % 3)
+    }
+    c.restore()
+  }
   box(-24, -141, 48, 28, 5, '#13223d')
   box(-24, -122, 48, 8, 1, '#ee4556')
   box(-36, -115, 72, 6, 3, ink)
@@ -101,7 +164,8 @@ export function landscapeFx(b, m, g, t) {
   const seam = Math.round(ground - u * 0.6)
   const k = Math.max(w / 24, seam / 10)
   c.save()
-  if (room === 84) snowman(b, m, g)
+  if (room === 84 || g.level.encounter === 'snowman') snowman(b, m, g, t)
+  if (g.level.encounter === 'alien') alien(b, m, g, t)
   if (room === 87) {
     const { plume } = ashAt(t)
     const y = seam - 4.5 * k
