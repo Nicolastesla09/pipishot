@@ -6,6 +6,8 @@ import { drawNewRoom } from './rooms2.js'
 import { filmGrain } from './materials.js'
 import { picture, pictureRoom } from './scenes.js'
 import { glow, shade, block } from './materials.js'
+import { isOfficePlace } from './office.js'
+import { paintOffice } from './office-view.js'
 
 // Some rooms are pictures (2160 x 1200: the back wall above row 900, the floor below), loaded on
 // demand (pictureRoom in src/scenes.js). Until one arrives, or without the files, a painted room stands
@@ -71,7 +73,8 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
   b.c.fillRect(0, 0, w, h)
   const seam = Math.round(floor - scale * 0.6)
   const scene = pictureRoom(room) ? picture('room-' + room) : null
-  if (scene) paintPicture(c, scene, w, h, seam, room === 82)
+  if (scene && isOfficePlace(room)) paintOffice(b, scene, w, h, floor, scale, room)
+  else if (scene) paintPicture(c, scene, w, h, seam, room === 82)
   else if (room >= 4) drawNewRoom(c, w, h, seam, floor, STAND_INS[room] ?? room)
   else {
     if (!img.naturalWidth) return

@@ -7,7 +7,9 @@ import { OFFICE_PLACES, SNAKE, GOSSIPS, SNAKE_PHASES, HEAR_WARN, HEAR_TIME, snak
   overhear, officeSway, company } from '../src/office.js'
 import { haunts } from '../src/haunt.js'
 import { OFFICE_AIRS, roomMoods } from '../src/places.js'
-import { predict, launch, fly, effectiveShot, STEP } from '../src/physics.js'
+import { predict, launch, fly, effectiveShot, STEP, WIDTH } from '../src/physics.js'
+import { levelFixture } from '../src/fixtures.js'
+import { pose } from '../src/rig.js'
 import { IDEAD } from '../src/boss.js'
 import { OFFICE_LINES } from '../src/officelines.js'
 import { ROOM_NAMES, LANGS } from '../src/i18n.js'
@@ -18,7 +20,7 @@ import { career } from '../src/ranking.js'
 import { Game } from '../src/game.js'
 import { Player, copyTape } from '../src/replay.js'
 import { play, solve } from './bot.js'
-import { gossipSpots } from '../src/officeart.js'
+import { gossipLayout, gossipSpots } from '../src/officeart.js'
 
 const SEEDS = Array.from({ length: 300 }, (_, n) => Math.imul(n + 1, 2654435761) >>> 1)
 const MENS = [...BOSS_STAGES, ...RESTROOM_STAGES].sort((a, b) => a - b)
@@ -157,7 +159,52 @@ test('they stand in the widest open floor before the bowl, two if three do not f
   assert.ok(beyond[0] > 150 && beyond[1] < 300, String(beyond))
   assert.equal(gossipSpots(x, tall, 3, [[160, 340]], 360).length, 2)
   const behind = gossipSpots(x, tall, 3, [[100, 340]], 360)
-  assert.ok(behind.length === 2 && behind[1] < x - 0.25 * tall, String(behind))
+  assert.ok(behind.length === 2 && behind[0] >= 0.13 * tall && behind[1] < x - 0.34 * tall, String(behind))
+})
+
+const officeMetrics = (w, ground) => {
+  const sx = w / (WIDTH + 1.86)
+  const u = 1.58 * sx
+  return { w, sx, u, X: (x) => w / 2 + (x - WIDTH / 2) * sx, Y: (y) => ground - y * u }
+}
+
+test('office coworkers read as adults a step behind the player on narrow screens', () => {
+  const g = new Game(1, false, null, { seed: 3, orderVersion: WILD_ORDER, place: 72 })
+  const p = pose(g, 0, false)
+  for (const width of [320, 360]) {
+    const m = officeMetrics(width, 430)
+    const { h, at, floor } = gossipLayout(m, { ...g.level, scale: m.u / m.sx })
+    const standing = (36 * p.headScale - p.head[1]) * m.u / 100
+    assert.ok(h >= 0.85 * standing && h <= 0.89 * standing)
+    assert.ok(m.Y(0) - floor >= 0.12 * standing && m.Y(0) - floor <= 0.14 * standing)
+    assert.equal(at.length, 3)
+    assert.ok(at.every((x, i) => x > 0 && x < width && (!i || x - at[i - 1] >= 0.45 * h)))
+  }
+})
+
+test('gossip leaves room for a wide fixture at the leftmost point of its shifted sweep', () => {
+  const m = officeMetrics(320, 430)
+  const level = { x: 7.9, scale: m.u / m.sx, fixture: 'cauldron', move: 0.4, gossip: { who: [2, 4, 8] } }
+  const unshifted = gossipLayout(m, level).at
+  level.xShift = -0.2
+  const { h, at, x } = gossipLayout(m, level)
+  const { x0 } = levelFixture(level).sprite
+  const fixtureLeft = m.X(level.x + level.xShift - level.move + x0 * level.scale)
+  assert.equal(at.length, 2)
+  assert.ok(at[0] - 0.25 * h > x)
+  assert.ok(at[1] < unshifted[1])
+  assert.ok(at[1] + 0.25 * h <= fixtureLeft)
+})
+
+test('coworkers on the left stay clear of the player and the screen edge', () => {
+  for (const width of [320, 360]) {
+    const m = officeMetrics(width, 430)
+    const level = { x: 8.9, scale: m.u / m.sx, fixture: 'eggurinal', wall: [6, 2.1], gossip: { who: [10, 8] } }
+    const { h, at, x } = gossipLayout(m, level)
+    assert.equal(at.length, 2)
+    assert.ok(at[0] >= 0.16 * h)
+    assert.ok(at[1] + 0.14 * h < x - 0.42 * h)
+  }
 })
 
 test('the snake comes in five moves', () => {

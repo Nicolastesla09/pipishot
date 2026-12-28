@@ -2,14 +2,15 @@
 // head when he overhears, and the snake boss looking in from the side.
 import { originOf, standY, clamp, dimsOf, bumperSegments } from './physics.js'
 import { levelFixture } from './fixtures.js'
-import { drawPerson, personSize, mouthFrame, blinking } from './people.js'
+import { drawPerson, mouthFrame, blinking } from './people.js'
 import { personSheet, picture } from './scenes.js'
 import { snakeState, overhear, company } from './office.js'
 import { FONT } from './fonts.js'
 import { wrapSpeech } from './wrap.js'
 
-const SIZE = 0.7 // of his height: they stand further back
-const BACK = 0.16 // their feet, this much of his height up the floor
+const STANDING_HEIGHT = 2.06 // The arcade player's upright height in world units.
+const SIZE = 0.87 // Their height relative to his.
+const BACK = 0.13 // How far their feet rise in the picture, as a share of his height.
 const SHADE = 'rgba(8,14,26,0.18)'
 const ease = (k) => k * k * (3 - 2 * k)
 // Skin and sleeve of each who gossips, as dim as he is drawn; a long sleeve reaches the wrist.
@@ -32,23 +33,31 @@ function him(m, g, p) {
 // heights `top` and `bottom`. A moving obstacle takes all it ever sweeps.
 function blocked(m, level, tx, top, bottom) {
   const lift = level.lift || 0
+  const sweep = Math.abs(level.move || 0) + (level.quake ? 0.018 : 0)
   const found = []
   const fixture = levelFixture(level)
-  if (fixture) found.push([m.X(tx + fixture.sprite.x0 * level.scale), m.X(tx + fixture.sprite.x1 * level.scale)])
-  else {
+  if (fixture) {
+    const { x0, x1 } = fixture.sprite
+    found.push([m.X(tx - sweep + x0 * level.scale), m.X(tx + sweep + x1 * level.scale)])
+  } else {
     const d = dimsOf(level)
-    const wide = ((m.Y(lift) - m.Y(lift + d.rim)) / 248) * (m.sx / m.u) * level.scale * (d.kx / d.ky)
-    found.push([m.X(tx) - 170 * wide, m.X(tx) + 380 * wide])
+    // The bowl sprite is 640px wide, with the opening at x=260 and porcelain starting around x=80.
+    const wide = (d.rim * m.sx * level.scale * (d.kx / d.ky)) / 248
+    found.push([m.X(tx - sweep) - 185 * wide, m.X(tx + sweep) + 380 * wide])
   }
-  if (lift) found.push([m.X(tx - 0.73 * level.scale), m.X(tx + 1.05 * level.scale)])
-  if (level.wall) found.push([m.X(level.wall[0] - 0.24), m.X(level.wall[0] + 0.24)])
+  if (lift && m.Y(lift) <= bottom) {
+    found.push([m.X(tx - sweep - 0.73 * level.scale), m.X(tx + sweep + 1.05 * level.scale)])
+  }
+  if (level.wall && m.Y(level.wall[1] + 0.08) <= bottom) {
+    found.push([m.X(level.wall[0] - 0.24) - 1, m.X(level.wall[0] + 0.24) + 1])
+  }
   const segments = []
   for (const bm of level.bumpers || []) {
     let left = Infinity, right = -Infinity
     for (let time = 0; time < 12; time += 0.2) {
       for (const s of bumperSegments(bm, time, segments)) {
         const y1 = m.Y(s.y1), y2 = m.Y(s.y2)
-        if (Math.max(y1, y2) < top || Math.min(y1, y2) > bottom) continue
+        if ((bm.kind !== 'backwall' && Math.max(y1, y2) < top) || Math.min(y1, y2) > bottom) continue
         left = Math.min(left, m.X(s.x1), m.X(s.x2))
         right = Math.max(right, m.X(s.x1), m.X(s.x2))
       }
@@ -62,36 +71,46 @@ function blocked(m, level, tx, top, bottom) {
 // The middle of each of them, left to right: together in the widest open floor between him and the
 // bowl; two if three do not fit; else behind him, far enough out that both faces show.
 export function gossipSpots(x, tall, count, taken, width) {
-  const step = 0.28 * tall
+  const step = 0.43 * tall
+  const edge = 0.24 * tall
   const bowl = Math.min(width, taken[0][0])
-  let from = x + 0.2 * tall
+  let from = Math.max(0, x + edge)
   let best = [0, 0]
   for (const [left, right] of [...taken.filter(([l]) => l < bowl), [bowl, bowl]].sort((a, b) => a[0] - b[0])) {
     if (left - from > best[1] - best[0]) best = [from, left]
     from = Math.max(from, right)
   }
   for (let n = count; n >= 2; n--) {
-    const need = 0.26 * tall + (n - 1) * step
+    const need = 2 * edge + (n - 1) * step
     if (best[1] - best[0] < need) continue
     // Nearer him than the bowl, so that they are clearly about him.
-    const start = best[0] + (best[1] - best[0] - need) * 0.4 + 0.12 * tall
+    const start = best[0] + (best[1] - best[0] - need) * 0.4 + edge
     return Array.from({ length: n }, (_, i) => start + i * step)
   }
-  const right = Math.max(x - 0.34 * tall, 0.12 * tall + step)
-  return [right - step, right]
+  // At his back, leave room for his head and shoulders to lean away from the aim.
+  const backStep = 0.39 * tall
+  const right = clamp(x - 0.52 * tall, 0.14 * tall + backStep, width - edge)
+  return [right - backStep, right]
 }
 
 // Where each of the last frame's gossipers has his head, for the bubble.
 let heads = []
 const layouts = new WeakMap(), jumps = new WeakMap()
-function spots(m, g, tx, x, tall, foot) {
-  const key = [m.w, m.h, Math.round(m.sx), Math.round(m.u), Math.round(x)].join()
-  let found = layouts.get(g.level)
-  if (found?.key !== key) {
-    const taken = blocked(m, g.level, tx - (g.level.xShift || 0), foot - SIZE * tall, foot)
-    layouts.set(g.level, (found = { key, at: gossipSpots(x, tall, g.level.gossip.who.length, taken, m.w) }))
-  }
-  return found.at
+export function gossipLayout(m, level) {
+  const x = m.X(originOf(level).x)
+  const tall = STANDING_HEIGHT * m.u
+  const floor = m.Y(0) - BACK * tall
+  const tx = level.x + (level.xShift || 0)
+  const count = level.gossip.who.length
+  const key = [m.w, m.sx, m.u, x, floor, tx, level.scale, count].join()
+  const cached = layouts.get(level)
+  if (cached?.key === key) return cached
+  const h = SIZE * tall
+  const taken = blocked(m, level, tx, floor - h - 0.12 * tall, floor)
+  const at = gossipSpots(x, tall, count, taken, m.w)
+  const layout = { key, x, tall, floor, h, at }
+  layouts.set(level, layout)
+  return layout
 }
 // A start whenever his stream finds the bowl again: seconds since, or a long time.
 function startled(g) {
@@ -129,14 +148,12 @@ function arm(c, [skin, sleeve, long], h, shoulder, elbow, hand) {
   c.stroke()
 }
 
-export function drawGossipers(b, m, g, p, tx) {
+export function drawGossipers(b, m, g) {
   heads = []
   const gossip = company(g.level)
   if (!gossip) return
   const { c, oval, radial, box } = b
-  const { x, tall } = him(m, g, p)
-  const floor = m.Y(0) - BACK * tall
-  const at = spots(m, g, tx, x, tall, floor)
+  const { x, tall, floor, h, at } = gossipLayout(m, g.level)
   const busy = !!snakeState(g.level, g.time)
   const hearing = !!overhear(g.level, g.time)
   const start = busy ? 9 : startled(g)
@@ -146,8 +163,8 @@ export function drawGossipers(b, m, g, p, tx) {
     const who = gossip.who[i]
     const own = personSheet(who)
     if (!own) continue
-    const h = SIZE * tall
-    const k = h / personSize(own.atlas, own.img).top
+    const rest = own.atlas.frames.get('talk-rest')
+    const k = (h * own.atlas.ppm) / rest.ay
     const speaking = !busy && g.whisper && g.talk < g.whisper.until && g.whisper.by % n === i
     // Heads together: each half faces the other. Now and then all look round at him, who is to their left.
     const side = i < (n - 1) / 2 ? 1 : -1
@@ -155,21 +172,21 @@ export function drawGossipers(b, m, g, p, tx) {
     const jumping = start < 0.55
     let face = jumping ? 1 : glance ? -1 : side
     if (at[n - 1] < x) face = jumping || glance ? 1 : side // behind him, he is to their right
-    let lean = 0.09 * (i - (n - 1) / 2 < 0 ? 1 : i - (n - 1) / 2 > 0 ? -1 : 0) + (g.motion ? 0.03 * Math.sin(t * 2.3 + i * 2) : 0)
+    let lean = 0.04 * Math.sign((n - 1) / 2 - i) + (g.motion ? 0.015 * Math.sin(t * 2.3 + i * 2) : 0)
     let name = speaking ? (g.motion ? mouthFrame(g.whisper.text, g.talk - g.whisper.started) : 'talk-small')
       : g.motion && blinking(g.time, who) ? 'talk-blink' : 'talk-rest'
     if (jumping) {
       name = 'talk-oh'
       lean = -0.05
     }
-    // While the snake is in: a step apart, heads down over their phones.
+    // While the snake is in, they look down at their phones.
     if (busy) {
       face = side
-      lean = 0.09 * side
+      lean = 0.05 * side
     }
     const hop = jumping && g.motion ? Math.sin((start / 0.55) * Math.PI) * 0.1 * tall : 0
     const y = floor - 0.015 * tall * (i % 2)
-    oval(at[i], y, 0.14 * tall, 0.025 * tall, radial(at[i], y, 0, at[i], y, 0.14 * tall, 'rgba(6,8,12,0.6)', 'rgba(6,8,12,0)'))
+    oval(at[i], y, 0.19 * h, 0.032 * h, radial(at[i], y, 0, at[i], y, 0.19 * h, 'rgba(6,8,12,0.6)', 'rgba(6,8,12,0)'))
     c.save()
     c.translate(at[i], y - hop)
     c.rotate(lean)
@@ -180,14 +197,13 @@ export function drawGossipers(b, m, g, p, tx) {
       box(0.13 * h * face - 0.035 * h, -0.75 * h, 0.07 * h, 0.11 * h, 0.012 * h, '#10151c', '#000', 1)
       box(0.13 * h * face - 0.026 * h, -0.74 * h, 0.052 * h, 0.085 * h, 0.006 * h, '#9fe6ff')
       oval(0.11 * h * face, -0.82 * h, 0.09 * h, 0.09 * h, radial(0.11 * h * face, -0.82 * h, 0, 0.11 * h * face, -0.82 * h, 0.09 * h, 'rgba(150,225,255,0.4)', 'rgba(150,225,255,0)'))
-    } else if (colors && speaking) {
+    } else if (colors && speaking && !jumping) {
       // A hand beside the mouth: not for his ears.
-      arm(c, colors, h, [0.02 * h * face, -0.74 * h], [0.16 * h * face, -0.68 * h], [0.095 * h * face, -(who === 2 ? 0.815 : 0.845) * h])
-    } else if (colors && jumping) {
-      arm(c, colors, h, [0.02 * h * face, -0.76 * h], [0.15 * h * face, -0.8 * h], [0.17 * h * face, -0.96 * h])
+      arm(c, colors, h, [0.02 * h * face, -0.74 * h], [0.14 * h * face, -0.68 * h], [0.095 * h * face, -(who === 2 ? 0.815 : 0.845) * h])
     }
     c.restore()
-    heads[i] = { x: at[i], y: y - hop - h }
+    const headHeight = h * (own.atlas.frames.get(name) || rest).ay / rest.ay
+    heads[i] = { x: at[i] + Math.sin(lean) * headHeight, y: y - hop - Math.cos(lean) * headHeight }
   }
 }
 
