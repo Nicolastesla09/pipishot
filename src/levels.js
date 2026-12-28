@@ -17,7 +17,7 @@ import { stageLuck, WILD_ORDER, adaptive, directorIndex, ADAPTIVE_ORDER, ENDLESS
 
 export { WILD_ORDER, adaptive, directorIndex, ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial }
 
-// Boss stages are life size and give 25 s to finish; dog stages have their own (see DOG_TIME_LIMIT).
+// The original clock is part of saved layouts and visitClock. shortBoss sets the live urinal limit.
 export const BOSS_TIME_LIMIT = 25
 
 /* =================================================================================================

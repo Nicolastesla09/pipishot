@@ -14,12 +14,17 @@ const STAND_INS = { 43: 11, 44: 21, 45: 33, 46: 22, 47: 27, 48: 35, 49: 40, 50: 
   55: 15, 56: 14, 57: 32, 58: 22, 59: 4, 60: 23, 61: 40, 62: 22, 63: 41, 64: 40, 65: 41, 66: 15, 67: 4, 68: 23,
   69: 26, 70: 25, 71: 20, 72: 25, 73: 12, 74: 20, 75: 12, 76: 26, 77: 25, 78: 20, 79: 17, 80: 9, 81: 11,
   82: 4, 83: 22, 84: 24, 85: 11, 86: 15, 87: 7, 88: 9, 89: 28, 90: 32, 91: 36 }
-function paintPicture(c, img, w, h, seam) {
+function paintPicture(c, img, w, h, seam, desert) {
   // The wall keeps its proportions and covers the screen above the seam; the floor fills the rest.
-  const k = Math.max(w / 2160, seam / 900)
+  const k = Math.max(w / 2160, (desert ? 0.65 : 1) * seam / 900)
   const wide = 2160 * k,
     left = (w - wide) / 2
-  c.drawImage(img, 0, 0, 2160, 900, left, seam - 900 * k, wide, 900 * k + 1)
+  // Extend only the empty sky on tall screens so both saguaros stay in shot.
+  const sky = seam - 820 * k
+  if (desert && sky > 0) {
+    c.drawImage(img, 0, 0, 2160, 80, left, 0, wide, sky + 1)
+    c.drawImage(img, 0, 80, 2160, 820, left, sky, wide, 820 * k + 1)
+  } else c.drawImage(img, 0, 0, 2160, 900, left, seam - 900 * k, wide, 900 * k + 1)
   c.drawImage(img, 0, 900, 2160, 300, left, seam, wide, h - seam)
 }
 
@@ -66,7 +71,7 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
   b.c.fillRect(0, 0, w, h)
   const seam = Math.round(floor - scale * 0.6)
   const scene = pictureRoom(room) ? picture('room-' + room) : null
-  if (scene) paintPicture(c, scene, w, h, seam)
+  if (scene) paintPicture(c, scene, w, h, seam, room === 82)
   else if (room >= 4) drawNewRoom(c, w, h, seam, floor, STAND_INS[room] ?? room)
   else {
     if (!img.naturalWidth) return
@@ -216,7 +221,7 @@ export function sunlight(b, m, t, room, level) {
     }
     b.c.fill()
     b.c.save()
-    b.c.strokeStyle = '#ffd29a24'
+    b.c.strokeStyle = '#ffd29a14'
     b.c.lineWidth = 2.5
     for (let i = 0; i < 7; i++) {
       const y0 = ground * (0.28 + i * 0.095)

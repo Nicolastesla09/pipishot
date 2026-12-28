@@ -1,4 +1,4 @@
-// Bake the ten landscapes offline. Run with node tools/wild-scenes.cjs [82 83 ...].
+// Bake rooms 83–91 offline. Saguaro Sunset (82) uses a separate illustrated background.
 // Camera units are 90 source pixels. The playable floor begins at row 900.
 const { chromium } = require('playwright')
 const { build } = require('esbuild')
@@ -16,7 +16,8 @@ async function render() {
     })
     await p.addScriptTag({ content: outputFiles[0].text })
     const ids = process.argv.slice(2).map(Number)
-    for (const id of ids.length ? ids : Array.from({ length: 10 }, (_, n) => 82 + n)) {
+    for (const id of ids.length ? ids : Array.from({ length: 9 }, (_, n) => 83 + n)) {
+      if (id === 82) continue
       if (!Number.isInteger(id) || id < 82 || id > 91) throw Error('Expected room 82–91')
       const data = await p.evaluate(id => window.landscape(id), id)
       const file = 'art/scenes/room-' + id + '.webp'

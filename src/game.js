@@ -14,8 +14,9 @@ import { spill, stepLiquid, readPuddles } from './liquid.js'
 import { adaptive, baseStage, campaignLength, endlessCardAt, levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
 import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime } from './character.js'
-import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
-import { bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, talkOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP,
+import { rainyScene, MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
+import { encounterOf } from './encounters.js'
+import { shortBoss, BOSS_VOLUME_ML, bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, talkOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP,
   SLEEPER, KIND, ELDER, CONFIDENT_SWAY, CONFIDENT_WIND } from './boss.js'
 import { SNAKE, company, gossipOf, isOfficePlace, overhear, snakeState, snakeGone } from './office.js'
 import { clubOf, isClubPlace, CLUB_AIRS } from './club.js'
@@ -29,6 +30,9 @@ import { normalizeLang, roomName, t } from './i18n.js'
 import { BREWS, brewFactors, freshBrew, markDrop, pour, stepBrew } from './bar.js'
 import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
 
+// Evaporate one tank unit at a time so the last shot, burst lock and cooldown
+// keep the same integer accounting as a normal tank. One percent per game second.
+const EVAPORATION_TICKS = Math.round(100 / (TANK * STEP))
 export const BOOST = 35
 export const ML_PER_UNIT = CAPACITY_ML / TANK // one tank unit on a Reality Check stage
 export const SLOWMO = 0.35 // game speed during a near miss at the rim (Reality Check)
@@ -133,6 +137,21 @@ export class Game {
       }
       if (opts.snake) this.level.snake ??= { seed: this.level.gossip?.seed ?? 1 }
     }
+    // Resolve after all room overrides, for campaign, custom stages and shared turns.
+    // Older challenge logs retain the original rain threshold and full tank.
+    if (!trial || this.level.trialVersion >= 4) {
+      if (rainyScene(this.level)) {
+        this.level.wetGround = true
+        this.level.outfit ??= 'rain'
+      }
+      this.evaporates = this.level.weather === 'heat'
+      const encounter = encounterOf(this.level)
+      if (encounter) {
+        this.level.encounter = encounter
+        this.level.outfit ??= encounter === 'alien' ? 'space' : 'winter'
+      }
+    }
+    if (trial && !tape) this.tape.setup.trialVersion = this.level.trialVersion
     // The acts a horror stage was dealt (haunt.js); none on old tapes.
     this.cast = opts.cast?.slice()
     if (this.cast?.[0] === '@') this.level.mood = 'horror'
@@ -162,6 +181,7 @@ export class Game {
       }
     }
     if (this.level.boss?.kind === 'visit') this.level.timeLimit = visitClock(this.level.boss, this.level.timeLimit)
+    else if (!trial) shortBoss(this.level)
     this.forceFamily = opts.family
     // An arcade stage can stand on a fixture instead: it has no lid and it does not slide about.
     const fixture = this.level.reality ? null : fixtureOf(opts.fixture || this.level.fixture)
@@ -220,6 +240,7 @@ export class Game {
     this.time = 0
     this.ticks = 0
     this.spent = 0
+    this.evaporated = 0
     this.hits = 0
     this.parcels = 0
     if (adaptive(this.orderVersion) && index >= campaignLength(this.orderVersion))
@@ -376,6 +397,18 @@ export class Game {
     this.releasing = false
     this.burstLock = 0
     if (this.supportFired) this.supportActive = this.supportFired = false
+  }
+  get evaporating() {
+    return this.evaporates && !this.mop && !this.ended && !this.cleared && !this.timeUp && this.spent < TANK
+  }
+  evaporate() {
+    const loss = Math.min(1, TANK - this.spent)
+    this.spent = Math.min(TANK, this.spent + loss)
+    this.evaporated += loss
+    if (this.spent === TANK) {
+      this.interruptStream()
+      this.supportActive = false
+    }
   }
   get timeLeft() {
     return this.level.timeLimit ? Math.max(0, this.level.timeLimit - this.time) : null
@@ -804,7 +837,10 @@ export class Game {
     if (this.level.reality) {
       // Q = v * A over the 2 ticks until the next parcel, never more than is left.
       this.exitMps = Math.hypot(drop.vx, drop.vy) * REAL_M // what the velocity chip shows
-      vol = Math.min(TANK - this.spent, (flowMlPerS(this.exitMps) * 2 * STEP) / ML_PER_UNIT)
+      // The short boss round starts with a smaller voided volume. Keep the
+      // same pressure curve, outlet, speed cap and physical flow in mL/s.
+      const mlPerUnit = this.level.boss?.sprint ? BOSS_VOLUME_ML / TANK : ML_PER_UNIT
+      vol = Math.min(TANK - this.spent, (flowMlPerS(this.exitMps) * 2 * STEP) / mlPerUnit)
       drop.vol = vol
     }
     this.drops.push({ ...drop, id: this.parcels++, launchAngle: this.angle, pressure })
@@ -818,7 +854,7 @@ export class Game {
       if (this.angle >= -5 && this.angle <= 28) stats.low++
       stats.longest = Math.max(stats.longest, this.parcels - stats.from)
     }
-    if (this.spent === 0 && !(this.bar && this.began !== undefined)) this.began = this.time
+    if (this.parcels === 1 || (this.spent === 0 && !this.bar)) this.began = this.time
     this.lastShot = this.time
     this.spent = this.spent + vol > TANK - 1e-6 ? TANK : this.spent + vol
     if (this.burstLock > 0) this.burstLock--
@@ -1562,6 +1598,7 @@ export class Game {
     else this.stepEvents()
     if (this.cooldown > 0) this.cooldown--
     if (this.firing) this.emit()
+    if ((this.ticks + 1) % EVAPORATION_TICKS === 0 && this.evaporating) this.evaporate()
     stepLiquid(this)
     let collider = null
     const player = this.drops.length || this.spray.length

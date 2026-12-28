@@ -6,7 +6,6 @@ renderer.setSize(2160, 1200)
 const camera = new T.OrthographicCamera(-12, 12, 10, -10 / 3, 0.1, 100)
 camera.position.z = 32
 const palettes = [
-  ['282453', 'e95850', 'ffcb68', 'ac4128', '552638', 'a2452c'],
   ['293647', 'd28f58', 'ffdd93', '84584a', '352f40', '614337'],
   ['193467', '6dd5f5', 'fffde7', '9bbbe3', '395384', 'b5d9ed'],
   ['140f35', '773265', 'e89091', '52275c', '181a40', '17304d'],
@@ -89,11 +88,11 @@ function sky(id) {
     for (let i = 0; i < 2100; i++) glow(r(0, 2160), r(0, 930), r(1, 3), 'aaffff70')
   } else {
     for (let i = 0; i < (id === 91 ? 4400 : 440); i++) glow(r(0, 2160), r(0, id === 91 ? 900 : 340), r(0.6, 2.8), 'd0faffab')
-    if ([82, 83, 84, 86, 90].includes(id)) {
+    if ([83, 84, 86, 90].includes(id)) {
       glow(1180, 410, 320, 'ffbc6677')
       c.fillStyle = '#ffe8ac'
       c.beginPath()
-      c.arc(1180, 410, id === 82 ? 99 : 54, 0, 7)
+      c.arc(1180, 410, 54, 0, 7)
       c.fill()
     }
     if (id !== 91)
@@ -138,38 +137,6 @@ function pine(x, y, z, h, tint) {
   rod([x, y, z], [x, y + h, z], 0.05 * h, tint, 0.01)
   for (let i = 0; i < 4; i++)
     rod([x, y + h * (0.12 + 0.16 * i), z], [x, y + h * (0.55 + 0.15 * i), z], h * (0.26 - 0.04 * i), tint, 0, 8)
-}
-function cactus(x, y, z, h) {
-  const green = '267565',
-    radius = 0.063 * h
-  const branch = (a, b, s) => rod([a, b, z], [a, s, z], radius, green, radius * 0.88, 18)
-  branch(x, y, y + h)
-  for (let d of [-1, 0, 1]) {
-    const k = x + d * h * 0.22,
-      start = y + h * (0.28 + (d + 1) * 0.09),
-      top = d ? start + 0.31 * h : y + h
-    if (d) {
-      rod([x, start, z], [k, start + 0.12 * h, z], radius * 0.84, green)
-      branch(k, start + 0.12 * h, top)
-    }
-    ball(k, top, z, radius, radius, green)
-    for (let i = 0; i < 4; i++)
-      rod(
-        [k + (i - 1.5) * radius * 0.45, d ? start + 0.12 * h : y, z + radius * 0.77],
-        [k + (i - 1.5) * radius * 0.42, top, z + radius * 0.77],
-        radius * 0.08,
-        '76a952',
-      )
-    for (let i = 0; i < 5; i++)
-      ball(
-        k + Math.sin(i * 2.51) * radius * 0.51,
-        top + radius,
-        z + Math.cos(i * 2.51) * radius * 0.5,
-        radius * 0.36,
-        radius * 0.55,
-        'ff4159',
-      )
-  }
 }
 function city(id) {
   for (let i = 0; i < 46; i++) {
@@ -312,7 +279,7 @@ window.landscape = id => {
   let state = 321 + id
   rand = () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
   scene = new T.Scene()
-  pal = palettes[id - 82]
+  pal = palettes[id - 83]
   sky(id)
   scene.fog = new T.FogExp2(color(pal[1]), id === 91 ? 0.003 : 0.014)
   const sun = new T.DirectionalLight(0xffeed7, 2.6)
@@ -323,7 +290,6 @@ window.landscape = id => {
   else {
     ridge(-16, 4.1, 1.85, pal[3], id === 84 || id === 90)
     ridge(-12, 2.5, 1.5, pal[4], id === 84)
-    if (id === 82) for (const x of [-9, -5.3, -2.3, 2.6, 6, 9]) cactus(x, 0, 3, r(2.7, 4.1))
     if (id === 83) ruins()
     if (id === 86) falls()
     if (id === 87) lava()

@@ -8,6 +8,7 @@
 //   level.bidet   = { first, period, warn, lasts, need }  a nozzle that comes up and squirts back
 //   level.float   = { drag, drift, fall, pull, reach, life, merge, cap }  weightless drops
 //   a bumper { kind: 'bag', x, y, w, h, period, phase }  luggage that falls out of its locker
+import { encounterSign } from './encounters.js'
 import { ashAt } from './wild.js'
 import { hashUnit } from './hazards.js'
 import { brewAngle, brewSign } from './bar.js'
@@ -134,8 +135,12 @@ export const aimLean = angle => Math.max(-1, Math.min(1, (angle - 44) / 38)) - M
 export function wetFooting(level, time, dt, firing, tilt) {
   if (eventAt(level, time)) return
   const lean = aimLean(tilt)
-  const load = firing ? Math.max(0, lean - 0.46) : 0
-  level.skid = Math.max(0, (level.skid || 0) + dt * (load ? 0.68 + load * 1.8 : -3))
+  // A sustained shot at 48° skids after ~2.2 s. A steep lean needs under
+  // a second. Brief bursts or staying low let him keep his balance.
+  const legacy = level.trialVersion < 4
+  const risk = legacy ? (lean > 0.46 ? 0.68 + (lean - 0.46) * 1.8 : 0)
+    : lean > -0.16 ? 0.33 + lean * 1.12 : 0
+  level.skid = Math.max(0, (level.skid || 0) + dt * (firing && risk ? risk : -3))
   if (level.skid >= 1) {
     note(level, 'slip', -1, time, 0.1, 0.86)
     level.skid = 0
@@ -234,7 +239,7 @@ export function signOf(level, time) {
     const on = time >= event.from
     return { key: event.act + (on ? 'On' : 'Soon'), icon: { blow: 'wind', spray: 'rain' }[event.act] || event.act, state: on ? 'on' : 'warn', fill: on ? 1 : (time - event.hit) / (event.from - event.hit) }
   }
-  if (level.wetGround && level.skid > 0.08)
+  if (level.wetGround && level.skid > 0.2)
     return { key: 'footing', icon: 'slip', state: 'warn', fill: level.skid }
   if (level.ash) {
     const { warning, cough, plume } = ashAt(time)
@@ -255,6 +260,8 @@ export function signOf(level, time) {
     const n = urge(level)
     return { key: 'urge' + n, icon: 'drop', state: ['calm', 'warn', 'on', 'on'][n], fill: n === 3 ? 1 : Math.min(1, (level.hold || 0) / SHAKE.burst) }
   }
+  const encounter = encounterSign(level, time)
+  if (encounter) return encounter
   if (level.slick) return { key: 'puddle', icon: 'slip', state: level.puddle > level.slick.need * 0.6 ? 'warn' : 'calm', fill: (level.puddle || 0) / level.slick.need }
   const bag = level.bumpers?.filter((b) => b.kind === 'bag').map((b) => bagState(b, time)).find((s) => s.phase === 'warn' || s.phase === 'fall')
   if (bag) return { key: 'bag' + (bag.phase === 'fall' ? 'On' : 'Soon'), icon: 'bag', state: bag.phase === 'fall' ? 'on' : 'warn', fill: bag.k }

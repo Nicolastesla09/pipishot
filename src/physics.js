@@ -1,4 +1,5 @@
 // World coordinates in metres, with positive Y pointing up from the floor.
+import { pulseAt, liftAt, hasBeam } from './encounters.js'
 import { ashAt } from './wild.js'
 import { quakeAccel, quakeJiggle, lidClosed, frightOf } from './hazards.js'
 import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
@@ -181,6 +182,8 @@ export function windAt(level, time = 0, windScale = 1) {
       Math.sin(time * (level?.gustRate || 1.7) + phase)
   // Thunderstorm squalls: a second, faster gust train that exists on every storm stage.
   if (w.gustAdd) base += w.gustAdd * Math.sin(time * 2.9 + phase * 1.7 + 0.8)
+  // Snow squalls are part of the same wind used for drag, the guide and the HUD.
+  if (level?.encounter === 'snowman') base -= 5.2 * pulseAt(time) * (level.reality ? 0.3 : 1)
   return base * windScale
 }
 
@@ -257,6 +260,8 @@ export function effectiveShot(
   if (cough) speed *= 1 - 0.27 * Math.abs(cough)
   // Counterpressure consumes part of the available head. Low power only dribbles.
   if (level?.submerged) speed = Math.sqrt(Math.max(0.36, speed * speed - 5.9 ** 2))
+  // Tremor and startle modifiers also have to respect the life-size speed limit.
+  if (level?.reality && !(level.trialVersion < 4)) speed = Math.min(V_MAX / REAL_M, speed)
   return { angle: effAngle, speed, sway }
 }
 
@@ -322,6 +327,7 @@ export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale =
       down -= pushY(windOrLevel, d, time)
     }
   }
+  if (hasBeam(windOrLevel)) down -= liftAt(d.x, time)
   return {
     ax: (wind - d.vx) * drag + shake,
     ay: -down + thermal - d.vy * drag,

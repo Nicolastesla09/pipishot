@@ -332,7 +332,7 @@ for (const orderVersion of [1, FULL_CAMPAIGN_ORDER]) {
       for (const seed of [1, 4, 23, 145]) {
         const stage = levelAt(index, seed, 'en', orderVersion)
         // Whatever goal a seed deals is within the cap, and the cap (with room to spare on the first
-        // boss) is within reach before the 25 seconds are up.
+        // boss) is within reach before the clock runs out.
         const ask = tierCap(index, stage) + (ordinal ? 0 : 15)
         assert.ok(stage.boss && stage.goals[0] <= tierCap(index, stage), `seed ${seed}: goal ${stage.goals[0]}`)
         const g = solve(index, seed, orderVersion, ask)

@@ -381,6 +381,7 @@ function soundButton() {
 
 function updateHUD() {
   updateStageHUD()
+  $('tank').classList.toggle('evaporating', !!game.evaporating)
   if (game.spent !== lastSpent) {
     const water = (100 * (TANK - game.spent)) / TANK
     const tankEl = $('tank')
@@ -668,10 +669,13 @@ function updateEnvHUD(force = false) {
   const now = performance.now()
   if (!force && now - lastWindAt < 75) return
   lastWindAt = now
-  const weather = game.level.weather || 'calm'
+  // Ambient rain adds slippery ground but does not change the wind physics.
+  const climate = game.level.weather || 'calm'
+  const weather = game.level.wetGround && (climate === 'calm' || climate === 'wind') ? 'rain' : climate
   const wMeta = weatherMeta(weather, lang)
   const wSpeed = windAt(game.level, game.time, game.activeWindShield ?? 1)
   const hasWind =
+    game.level.encounter === 'snowman' ||
     Math.abs(game.level.wind || 0) > 0 ||
     Math.abs(game.level.gust || 0) > 0 ||
     Math.abs(game.level.windShift || 0) > 0
@@ -763,6 +767,13 @@ const RULE_MS = 6000
 let ruleWords = null
 // Where the signs at the top end, the webcam's corner among them when it is up there.
 const hudBottom = () => Math.max(...['header', '#env-hud'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom || 0))
+// A hazard may appear after the intro and wrap to a new row on a phone.
+new ResizeObserver(() => {
+  const banner = $('realityBanner')
+  if (!banner.hidden && !banner.classList.contains('beside'))
+    banner.style.top = Math.round(hudBottom() + 4) + 'px'
+}).observe($('env-hud'))
+
 function sayRule() {
   const [text, title] = ruleWords()
   $('realityBanner').querySelector('b').textContent = title
@@ -817,7 +828,7 @@ function realityBanner() {
 
 let lastSign = ''
 function updateSign() {
-  const s = (game.level.wild || game.level.wetGround || game.level.specialRule || game.trial?.rule) && !game.mop && !game.ended && !game.cleared
+  const s = (game.level.encounter || game.level.wild || game.level.wetGround || game.level.specialRule || game.trial?.rule) && !game.mop && !game.ended && !game.cleared
     ? signOf(game.level, game.time) : null
   const key = s ? [s.key, s.state, Math.round(s.fill * 20), lang].join() : ''
   if (key === lastSign) return
@@ -1397,7 +1408,7 @@ function leaveApart() {
 // A go counts from its first drop, and is settled once, on the puzzle's own day.
 function countGo() {
   const day = game.trial && !pass && !roomOn() && dayOf(game.code)
-  if (!day || go || !game.spent) return
+  if (!day || go || !game.parcels) return
   go = { day, n: beginTry(book, day) }
   if (go.n >= 0) saveBook(book)
 }
@@ -1448,7 +1459,7 @@ function goalHints() {
     const keys = !matchMedia('(pointer: coarse)').matches
     note = t(lang, ['starterCoach1' + (keys ? 'Keys' : ''), 'starterCoach2', 'starterCoach3'][game.starter], { goal })
     seconds = COACH_SECONDS
-  } else if (!game.goalTold && (game.level.specialRule || game.level.wild || game.level.wetGround) && !game.trial) {
+  } else if (!game.goalTold && (game.level.specialRule || game.level.wild || game.level.wetGround || game.evaporates) && !game.trial) {
     game.goalTold = true
     return ruleBanner(() => [trialGoal(game, lang), game.level.name])
   } else if (!game.goalTold && game.trial) {
@@ -1825,7 +1836,7 @@ function show(mode, keep = false) {
   currentDialog = mode
   const screen = {
     pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, {
-      rule: game.level.specialRule || game.level.wild || game.level.wetGround ? trialGoal(game, lang) : null,
+      rule: game.level.specialRule || game.level.wild || game.level.wetGround || game.evaporates ? trialGoal(game, lang) : null,
       board: pauseBoard, cache: rankCache(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
@@ -2589,7 +2600,7 @@ function syncActiveRun(now) {
   if (game.ended || game.mop || game.cleared || game.starter !== undefined || apart()) return
   let dirty = false
   if (!run.active) {
-    if (game.spent <= 0 && !game.supportActive && !game.level.timeLimit) return
+    if (!game.parcels && !game.supportActive && !game.level.timeLimit && game.bottles === run.bottles) return
     run.active = true
     dirty = true
   } else if (run.bottles !== game.bottles || run.supports !== game.supports) dirty = true
