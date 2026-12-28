@@ -7,11 +7,11 @@ import { bodyCollider, stepPose } from './rig.js'
 import { starterLevel, COACH_SECONDS } from './starter.js'
 import { trialOf } from './trial.js'
 import { tt } from './trial-i18n.js'
-import { SHAKE, bidetState, crosses, gather, setOff, staggerState, wet as soakFloor } from './specials.js'
+import { wetFooting, SHAKE, bidetState, crosses, gather, setOff, staggerState, wet as soakFloor } from './specials.js'
 import { SILENT, NINJA, silentLevel, zoneOf, addNoise, calmDown, outcomeOf, seeded } from './silent.js'
 import { momentOf, better } from './moments.js'
 import { spill, stepLiquid, readPuddles } from './liquid.js'
-import { ADAPTIVE_ORDER, baseStage, campaignLength, endlessCardAt, levelAt } from './levels.js'
+import { adaptive, baseStage, campaignLength, endlessCardAt, levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
 import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime } from './character.js'
 import { MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
@@ -98,8 +98,8 @@ export class Game {
         ? levelAt(index, this.seed, this.lang, opts.orderVersion, opts.day, this.card)
         : starterLevel(opts.starter, this.lang)
     this.level = { ...planned, windShift: 0, xShift: 0 }
-    // Numbered specials give a shared stage the same rim luck and anti-probe jumps.
-    if (!tape && this.level.specialRule) this.tape.luck = this.luck = this.level.specialLuck
+    // Numbered specials and landscapes give a shared stage the same rim luck and anti-probe jumps.
+    if (!tape && this.level.specialLuck !== undefined) this.tape.luck = this.luck = this.level.specialLuck
     // opts.place and opts.snake (tests, localhost): an arcade stage in that place, with the snake's visit.
     if (!this.level.boss && (opts.place !== undefined || opts.snake)) {
       const room = opts.place ?? (isOfficePlace(this.level.room) ? this.level.room : 69)
@@ -139,7 +139,7 @@ export class Game {
     this.resetWatch()
     const { devices, slick } = this.level
     if (this.bar) this.level.brew = freshBrew(this.luck)
-    if (devices || slick) this.level.events = []
+    if (devices || slick || this.level.wetGround) this.level.events = []
     if (devices?.some((it) => it.act === 'dog')) this.level.dog = { calls: this.level.events }
     // Special rules: until when he is soaked, until when he has lost control, and what happened.
     this.soaked = this.accident = 0
@@ -222,7 +222,7 @@ export class Game {
     this.spent = 0
     this.hits = 0
     this.parcels = 0
-    if (this.orderVersion === ADAPTIVE_ORDER && index >= campaignLength(this.orderVersion))
+    if (adaptive(this.orderVersion) && index >= campaignLength(this.orderVersion))
       this.shotStats = { low: 0, volume: 0, longest: 0, burst: 0, from: 0 }
     this.nearUntil = -NEAR_MISS_GAP
     this.nearMiss = null
@@ -826,6 +826,7 @@ export class Game {
     this.cooldown = this.level.reality
       ? fill >= 0.09 ? 2 : 2 + (this.parcels % 3 === 0 ? 2 : 0)
       : fill >= 0.22 ? 2 : fill >= 0.09 ? 3 : 4 + (this.spent % 3 === 0 ? 3 : 0)
+    if (this.level.submerged) this.cooldown *= 2
     if (this.bar) this.cooldown *= this.brews.slow
     if (this.spent >= TANK) {
       this.firing = false
@@ -1452,7 +1453,8 @@ export class Game {
   // Dog, clock and chatter, once per step while the stage is live.
   stepEvents() {
     if (this.cleared) return
-    if (this.level.specialRule || this.trial?.rule) this.stepSpecials()
+    if (this.level.wetGround) wetFooting(this.level, this.time, STEP, this.firing && !this.shotBlock, this.tilt)
+    if (this.level.wetGround || this.level.specialRule || this.trial?.rule) this.stepSpecials()
     if (this.level.boss?.kind === 'visit') this.stepVisit()
     else if (this.level.boss) {
       // Every time he turns round he asks about work, unless his last question is still up.

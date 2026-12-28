@@ -1,3 +1,4 @@
+import { headgear, jacket } from './wildart.js'
 // Minimalist deadpan ("no-feeling face") sticker-man renderer.
 // Every evolution tier keeps a clean, recognizable silhouette in restrained matte tones —
 // crisp ink lines on a matte white head, no neon auras or flashy cartoon clutter.
@@ -614,6 +615,7 @@ function head(b, p, t) {
       stroke('M10 16.4 H22', ink, 2.4)
     }
   }
+  if (p.outfit) headgear(b, p)
   c.restore()
 }
 
@@ -796,6 +798,7 @@ export function runner(b, pose, t) {
   }
   c.restore()
 
+  if (p.outfit) jacket(b, p)
   limb(b, shoulders, p.head, 6.2 * Math.min(1.18 * thick, bulk))
   limb(b, shoulders, elbow, 5.95 * bulk)
   limb(b, elbow, grip, 5.65 * bulk)

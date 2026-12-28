@@ -1,7 +1,7 @@
 // Order version 7: bar/club stages, curved urinals, horror trembling, boosted dogs/pests, guaranteed Mr. Sleep.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, CLUB_ORDER, ADAPTIVE_ORDER, OFFICE_ORDER, TOTAL_LEVELS, URINAL_FIXTURES, BOSS_STAGES, RESTROOM_STAGES, HAUNTED_ROOM } from '../src/levels.js'
+import { levelAt, CLUB_ORDER, WILD_ORDER, OFFICE_ORDER, TOTAL_LEVELS, URINAL_FIXTURES, BOSS_STAGES, RESTROOM_STAGES, HAUNTED_ROOM } from '../src/levels.js'
 import { CLUB_PLACES, CLUB_AIRS, clubDizzy } from '../src/club.js'
 import { CLUB_DOG_ROOMS } from '../src/dog.js'
 import { CLUB_PEST_ROOMS } from '../src/pests.js'
@@ -23,7 +23,7 @@ const stages = (seed, v = CLUB_ORDER) => Array.from({ length: TOTAL_LEVELS }, (_
 
 test('new runs default to version 9 and versions 1–6 predate clubs', () => {
   assert.equal(CLUB_ORDER, 7)
-  assert.equal(career({}).run.orderVersion, ADAPTIVE_ORDER)
+  assert.equal(career({}).run.orderVersion, WILD_ORDER)
   for (const seed of SEEDS.slice(0, 20)) {
     for (let v = 1; v <= OFFICE_ORDER; v++) {
       for (const l of stages(seed, v)) {

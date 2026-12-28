@@ -817,7 +817,7 @@ function realityBanner() {
 
 let lastSign = ''
 function updateSign() {
-  const s = (game.level.specialRule || game.trial?.rule) && !game.mop && !game.ended && !game.cleared
+  const s = (game.level.wild || game.level.wetGround || game.level.specialRule || game.trial?.rule) && !game.mop && !game.ended && !game.cleared
     ? signOf(game.level, game.time) : null
   const key = s ? [s.key, s.state, Math.round(s.fill * 20), lang].join() : ''
   if (key === lastSign) return
@@ -1448,7 +1448,7 @@ function goalHints() {
     const keys = !matchMedia('(pointer: coarse)').matches
     note = t(lang, ['starterCoach1' + (keys ? 'Keys' : ''), 'starterCoach2', 'starterCoach3'][game.starter], { goal })
     seconds = COACH_SECONDS
-  } else if (!game.goalTold && game.level.specialRule && !game.trial) {
+  } else if (!game.goalTold && (game.level.specialRule || game.level.wild || game.level.wetGround) && !game.trial) {
     game.goalTold = true
     return ruleBanner(() => [trialGoal(game, lang), game.level.name])
   } else if (!game.goalTold && game.trial) {
@@ -1825,7 +1825,7 @@ function show(mode, keep = false) {
   currentDialog = mode
   const screen = {
     pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, {
-      rule: game.level.specialRule ? trialGoal(game, lang) : null,
+      rule: game.level.specialRule || game.level.wild || game.level.wetGround ? trialGoal(game, lang) : null,
       board: pauseBoard, cache: rankCache(),
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,

@@ -10,7 +10,8 @@
   },
   "devDependencies": {
     "@fontsource/plus-jakarta-sans": "6.0.0",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "three": "0.180.0"
   },
   "dependencies": {
     "jose": "6.3.1"

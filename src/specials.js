@@ -8,6 +8,7 @@
 //   level.bidet   = { first, period, warn, lasts, need }  a nozzle that comes up and squirts back
 //   level.float   = { drag, drift, fall, pull, reach, life, merge, cap }  weightless drops
 //   a bumper { kind: 'bag', x, y, w, h, period, phase }  luggage that falls out of its locker
+import { ashAt } from './wild.js'
 import { hashUnit } from './hazards.js'
 import { brewAngle, brewSign } from './bar.js'
 import { targetX } from './physics.js'
@@ -49,7 +50,7 @@ export function specialAngle(level, time = 0, aim = 0) {
     const [amp, rate] = SHAKES[urge(level)]
     if (amp) angle += amp * Math.sin(rate * time)
   }
-  if (level?.slick) angle += 34 * acting(level, 'slip', time)
+  if (level?.slick || level?.wetGround) angle += 34 * acting(level, 'slip', time)
   return angle
 }
 
@@ -126,6 +127,19 @@ export const crosses = (it, x0, y0, x1, y1) => {
 export function flapState(level, time) {
   const open = acting(level, 'lid', time)
   return { closed: open < 0.5, warn: false, shut: 1 - open }
+}
+
+// Use the same lean the pose follows. Release or straighten during the warning to regain grip.
+export const aimLean = angle => Math.max(-1, Math.min(1, (angle - 44) / 38)) - Math.max(0, Math.min(1, (angle - 92) / 82))
+export function wetFooting(level, time, dt, firing, tilt) {
+  if (eventAt(level, time)) return
+  const lean = aimLean(tilt)
+  const load = firing ? Math.max(0, lean - 0.46) : 0
+  level.skid = Math.max(0, (level.skid || 0) + dt * (load ? 0.68 + load * 1.8 : -3))
+  if (level.skid >= 1) {
+    note(level, 'slip', -1, time, 0.1, 0.86)
+    level.skid = 0
+  }
 }
 
 // ---- The puddle ------------------------------------------------------------------------------------
@@ -220,6 +234,13 @@ export function signOf(level, time) {
     const on = time >= event.from
     return { key: event.act + (on ? 'On' : 'Soon'), icon: { blow: 'wind', spray: 'rain' }[event.act] || event.act, state: on ? 'on' : 'warn', fill: on ? 1 : (time - event.hit) / (event.from - event.hit) }
   }
+  if (level.wetGround && level.skid > 0.08)
+    return { key: 'footing', icon: 'slip', state: 'warn', fill: level.skid }
+  if (level.ash) {
+    const { warning, cough, plume } = ashAt(time)
+    if (warning || plume > 0.65) return { key: warning ? 'ash' : 'cough', icon: 'heat', state: warning ? 'warn' : 'on', fill: Math.abs(cough) || plume }
+  }
+  if (level.submerged) return { key: 'depth', icon: 'drop', state: 'calm', fill: 0 }
   if (level.bidet) {
     const { phase, k } = bidetState(level, time)
     return phase === 'calm' ? { key: 'bidetCalm', icon: 'spray', state: 'calm', fill: 0 }

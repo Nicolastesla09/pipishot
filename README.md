@@ -15,13 +15,12 @@ The page is taken from the network first and from the last copy when there is no
 
 ## Features
 
-- **54-stage campaign**. Each new run keeps the 43 original stages in their seeded order and adds 11 challenges. Stage 10 is the first challenge. One follows every three original stages through stage 50. Each challenge appears once, shuffled within its difficulty group. Retry, revive and reload keep the same route. Runs saved under orders 1–8 keep their original progression until **New Run**.
-  - Stages 10–22 introduce the stagger, the urge to fire, the fan and the bell.
-  - Stages 26–38 add a slippery floor, the flush button, the shower sensor and Toilet Revenge.
-  - Stages 42–50 test falling luggage, double bank shots and zero gravity.
-  - All eleven use the campaign's inventory, stars, score and retries. The last original stage finishes the campaign at 54.
-- **Endless** begins at stage 55. After every six ordinary stages, a challenge appears, starting at stage 61. Each set of eleven challenges includes every rule once.
-  - **Adaptive order** starts with new runs on version 9. A Physarum-inspired director watches for repeated two- or three-star clears in Endless. It tracks low angles, held shots, timing, unaided accuracy and bank shots. For example, a player who consistently holds the fire button may encounter Toilet Revenge or Motion Sensor sooner.
+- **64-stage campaign**. Order 10 preserves the seeded route of 43 original stages and 11 challenges, with ten new landscapes along the way. Retry, revive and reload keep that route. Saves and links for orders 1–9 keep their previous rules. Choose **New Run** to switch.
+  - Stages 5, 11, 17, 23 and 29 rotate through a cactus desert, earthquake ruins, a snowy summit, a rainy roof and a waterfall. On wet ground, release the fire button or lower the angle when the slip warning appears.
+  - Stage 35 brings volcanic ash. Pause as the ash arrives to avoid coughing mid-shot. At stage 41, high pressure and drag shorten the underwater stream and halve its flow. The final three landscapes add an aftershock, a swaying cliff crossing and a moving portal in low gravity.
+  - The eleven challenges appear once each, shuffled by difficulty. Stages 12–26 introduce the stagger, the urge to fire, the fan and the bell. Stages 31–45 add a slippery floor, the flush button, the shower sensor and Toilet Revenge. Stages 50–60 test falling luggage, double bank shots and zero gravity.
+- **Endless** begins at stage 65. Every seven stages include one landscape and one adaptive challenge, starting at stages 67 and 71 respectively. The landscapes cycle through all ten settings and each challenge deck includes all eleven rules.
+  - **Adaptive order** applies to versions 9 and 10. A Physarum-inspired director watches for repeated two- or three-star clears in Endless. It tracks low angles, held shots, timing, unaided accuracy and bank shots. For example, a player who consistently holds the fire button may encounter Toilet Revenge or Motion Sensor sooner.
   - The director considers only the next three unused challenges. It moves one forward when the corresponding weight exceeds 0.5. Each attempt fades the weights by 20%. Strong clears add 0.25 to the styles used, while weaker results subtract 0.25. The director leaves the layout, physics, goals and inventory alone.
   - The weights, deck position and current choice stay in the local save. **New Run** clears them. Shared Endless challenges include the selected card and can include the result. The weights stay private. For example, `/?play=s-9-1o-41-r2` opens stage 61 for seed 145 with the third card of its original deck. The suffix ranges from `-r0` to `-ra`.
 - **Reality Check stages**: one original stage in every five (never stages 1–6; men's-room stages have their own life-size restroom) is played life size: a 1.75 m stickman, a 0.40 m rim, a 0.36 m bowl opening with a marked area that counts, and a toilet 0.7–2.4 m away. The UTC date picks the stages, so everybody playing that day gets the same ones; a saved run keeps the date it started with. They score ×1.75, have their own title (5, 15 and 30 cleared), and slow down on a near miss at the rim.
@@ -128,7 +127,7 @@ node --test tests/daily-browser.cjs      # also: specials, bar, lang, duel, pass
 ## Architecture
 
 - `src/physics.js` — 2D ballistic model (`g = 9.81 m/s²`, `1/120 s` fixed step), weather physics (`drag`, `speedScale`, `sway`, `thermal`, `staminaRate`), gusting wind, swept ceramic/wall/bumper collisions, billiards reflections, `predict()`, and `telemetry()`.
-- `src/levels.js` — versioned campaign routing, 43 original stages, 11 additional challenges, endless generator that re-rolls proven layouts into new rooms and climates, seeded full-campaign shuffling plus legacy save compatibility, level data reference, and monotonic preview/goal scaling.
+- `src/levels.js` — versioned campaign routing, 43 original stages, 11 challenges, 10 landscapes, endless generator that re-rolls proven layouts into new rooms and climates, seeded full-campaign shuffling plus legacy save compatibility, level data reference, and monotonic preview/goal scaling.
 - `src/director.js` — local Endless selection and save recovery. `src/special-levels.js` builds the shared layouts and `src/stage-codes.js` validates their links in the browser and Worker.
 - `src/places.js`, `src/scenes.js` — which room and mood each stage of a new career is dealt, and the pictures loaded on demand.
 - `src/game.js` — Stage state, 200-unit water tank, stamina/bottle mechanics, bounce tracking, random win/lose moods, and the end-of-stage quote.
@@ -173,6 +172,7 @@ node --test tests/daily-browser.cjs      # also: specials, bar, lang, duel, pass
 - The rendered people (`art/scenes/man-*.webp`, made by `tools/people.py`) are characters built from MakeHuman's CC0 assets; its `LICENSE.md` (sections C and D) claims nothing over renderings.
 
 
+- `src/wild.js` and `src/wildart.js` define the ten landscapes, outfits and animated effects. Three.js renders rooms 82–91 offline. With Playwright and Chromium available, run `node tools/wild-scenes.cjs`, then `node tools/challenge-scenes.cjs 82 83 84 85 86 87 88 89 90 91` and `npm run build`. The browser loads a WebP for the active room and draws live effects on Canvas. Test with `node --test tests/wild.test.js tests/wild-browser.cjs`.
 - `art/scenes/room-43.webp` to `room-54.webp` (2160 x 1200: wall above row 900, floor below) and `room-12.webp` (Subway Station, rendered by `tools/realrooms.py`), `room-55.webp` to `room-68.webp` (the old places) with their nine seats in `art/toilets/ID.webp` (640 x 640, transparent), `room-69.webp` to `room-78.webp` (the office places), `wc-3.webp` to `wc-13.webp` (laid out like `wc-room0.webp`) are copied to `dist/scenes/` by `npm run build`.
 - `art/fixtures/<id>-back.webp` and `<id>-front.webp` (rendered by `tools/fixtures.py`, each covering the fixture's `sprite` box of `src/fixtures.js`) are copied to `dist/scenes/` too; until both are loaded the fixture is drawn in code.
 

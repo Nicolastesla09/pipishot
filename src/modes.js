@@ -35,7 +35,10 @@ export function trialGoal(game, lang) {
   const vars = { goal: game.level.goals[0], s: game.level.timeLimit }
   const rule = game.level.specialRule || game.trial?.rule
   if (rule) return tt(lang, 'rule_' + rule, vars)
-  return tt(lang, game.level.bank ? 'goalBank' : 'goal', vars)
+  const hazard = game.level.wetGround ? 'footing' : game.level.ash ? 'ash' : game.level.submerged ? 'depth'
+    : game.level.wild && game.level.rope ? 'cliff' : game.level.wild && game.level.quake ? 'quake' : null
+  const goal = vars.s ? tt(lang, game.level.bank ? 'goalBank' : 'goal', vars) : vars.goal + '%'
+  return hazard ? tt(lang, 'sg_' + hazard) + ' · ' + goal : goal
 }
 
 const settings = (lang, soundOn, hapticsOn) =>

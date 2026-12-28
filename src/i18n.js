@@ -1,3 +1,4 @@
+import { wildNames } from './wild.js'
 import { PACKS, part } from './lang/index.js'
 
 export const LANGS = ['en', 'es', 'zh', ...Object.keys(PACKS)]
@@ -1521,6 +1522,8 @@ for (const [table, name] of [
   [ROOM_NAMES, 'rooms'], [WEATHER_I18N, 'weather'], [TOILET_NAMES, 'toilets'], [FIXTURE_NAMES, 'fixtures'], [EVOLUTION_NAMES, 'evolutions'],
   [DRINK_NAMES, 'drinks'], [DRINK_EFFECTS, 'drinkEffects'], [MATERIAL_NAMES, 'materials'], [LOCALE, 'locale'], [UI, 'ui'],
 ]) Object.assign(table, part(name))
+
+for (const [lang, names] of Object.entries(wildNames)) ROOM_NAMES[lang] = ROOM_NAMES[lang].concat(names)
 
 export function t(lang, key, vars = {}) {
   const code = normalizeLang(lang)

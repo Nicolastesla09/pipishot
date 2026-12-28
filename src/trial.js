@@ -6,7 +6,7 @@ import { isOldPlace, placesFor } from './places.js'
 import { baseStage, levelAt } from './levels.js'
 import { ROOM, SPECIAL_RULES, compactRoom, specialLayout } from './special-levels.js'
 import { defaultToilet, toiletPool } from './toilets.js'
-import { isRealDay, isStageCode, parseStageCode } from './stage-codes.js'
+import { stageLuck, isRealDay, isStageCode, parseStageCode } from './stage-codes.js'
 import { bowlScale, bumperTop, ORIGIN, originOf, REAL_M, standY, WIDTH } from './physics.js'
 import { levelFixture } from './fixtures.js'
 import { CLIMATES, recipe } from './custom.js'
@@ -159,11 +159,11 @@ function stageSpec(code, version) {
   if (!parsed) return null
   const { orderVersion, index, seed, day, card } = parsed
   const planned = levelAt(index, seed, 'en', orderVersion, day, card)
-  const luck = 1 + ((Math.imul(seed ^ Math.imul(index + 1, 2654435761), 2246822519) ^ Math.imul(orderVersion, 374761393)) >>> 0) % 0x7ffffffe
+  const luck = stageLuck(seed, index, orderVersion)
   const toilet = planned.toiletId || (isOldPlace(planned.room) ? toiletPool(planned.room)[0] : defaultToilet(baseStage(index, orderVersion) ?? index))
-  if (planned.specialRule) {
+  if (planned.specialRule || planned.wild) {
     return {
-      rule: planned.specialRule, toilet, bottles: ['classic'], supports: 1, seed: planned.specialLuck,
+      rule: planned.specialRule || '', toilet, bottles: ['classic'], supports: 1, seed: planned.specialLuck ?? luck,
       level: { ...planned, trialVersion: version },
     }
   }
