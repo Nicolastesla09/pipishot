@@ -3830,24 +3830,32 @@ body.on-title #env-hud {
   background: rgba(6, 9, 12, 0.78);
 }
 #accountGate[data-mode='title']::backdrop {
-  background: linear-gradient(#030b10b3, transparent 26%);
+  background:
+    radial-gradient(ellipse at 50% 0%, #082b27a6, transparent 64%),
+    linear-gradient(#0a30286b, transparent 32%);
   backdrop-filter: none;
 }
 #accountGate:focus {
   outline: none;
 }
 #accountGate[data-mode='title'][open] {
+  --title-cream: #fff4d9;
+  --title-gold: #ffda79;
+  --title-ink: #271703;
+  --title-top: max(12px, env(safe-area-inset-top));
+  --title-right: max(16px, env(safe-area-inset-right));
+  --title-left: max(16px, env(safe-area-inset-left));
+  --title-bottom: max(12px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 16px;
   width: 100%;
   max-width: 100%;
-  height: 100%;
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
-  padding: max(12px, env(safe-area-inset-top)) 0 0;
+  padding: 0;
   overflow-x: hidden;
   border: 0;
   border-radius: 0;
@@ -3856,188 +3864,344 @@ body.on-title #env-hud {
 }
 .gate-top {
   flex: none;
+  padding: calc(var(--title-top) + clamp(8px, 2.6dvh, 24px)) var(--title-right) 0 var(--title-left);
 }
 #accountGate[data-mode='title'] .gate-logo {
-  width: min(300px, 76%);
+  width: min(80vw, 320px);
   margin-bottom: 0;
+  filter: drop-shadow(0 5px 10px #07261d99);
 }
 #accountGate[data-mode='title'] .gate-sub {
-  color: #fff;
-  text-shadow:
-    0 1px 3px #000,
-    0 0 8px #000c;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1.3;
+  color: var(--title-cream);
+  text-shadow: 0 1px 3px #051911, 0 0 10px #051911;
+}
+#accountGate[data-mode='title'] .gate-sub::before,
+#accountGate[data-mode='title'] .gate-sub::after {
+  content: '';
+  width: clamp(15px, 5vw, 28px);
+  height: 6px;
+  background: conic-gradient(from 45deg, var(--title-gold) 90deg, transparent 0) right center / 6px 6px no-repeat,
+    linear-gradient(90deg, transparent, var(--title-gold)) center / 100% 1px no-repeat;
+}
+#accountGate[data-mode='title'] .gate-sub::after {
+  transform: scaleX(-1);
+}
+#accountGate[data-mode='title'] .gate-lang {
+  position: absolute;
+  top: var(--title-top);
+  right: var(--title-right);
+  margin: 0;
+}
+#accountGate[data-mode='title'] .lang-btn {
+  height: 44px;
+  padding: 0 10px;
+  gap: 5px;
+  border-color: #fae8ae6b;
+  background: #133a32eb;
+  color: var(--title-cream);
+  box-shadow: 0 2px 6px #081e1980, inset 0 1px 0 #fff4d926;
+  font-size: 12px;
+}
+#accountGate[data-mode='title'] .open .lang-btn {
+  border-color: var(--title-gold);
+}
+#accountGate[data-mode='title'] .lang-btn svg:first-child {
+  width: 16px;
+  height: 16px;
+  color: var(--title-gold);
+}
+#accountGate[data-mode='title'] .lang-btn svg:last-child {
+  width: 10px;
+  height: 10px;
+  color: var(--title-cream);
+}
+#accountGate[data-mode='title'] .lang-btn::after,
+#accountGate[data-mode='title'] .lang-name {
+  display: none;
+}
+#accountGate[data-mode='title'] .lang-code {
+  display: inline;
+}
+#accountGate[data-mode='title'] .lang-list {
+  max-height: calc(100dvh - var(--title-top) - 50px - var(--title-bottom));
+  background: linear-gradient(160deg, #20473d, #102822);
+  scroll-margin-block: var(--title-bottom);
 }
 .gate-sheet {
   flex: none;
+  display: grid;
+  grid-template-areas: 'play' 'tiles' 'auth';
+  gap: 12px;
   width: 100%;
-  padding: 16px max(16px, 50% - 220px) max(12px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, #06141ad9 30%, #040d12f2);
+  padding: 20px max(var(--title-right), calc(50% - 220px)) var(--title-bottom)
+    max(var(--title-left), calc(50% - 220px));
+  background: linear-gradient(transparent, #0b3028ab 20%, #061c19f5 82%, #051713);
 }
-@media (prefers-reduced-motion: no-preference) {
-  #accountGate[data-mode='title'] .gate-logo {
-    animation: logo-in 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
-  }
-  @keyframes logo-in {
-    from {
-      opacity: 0;
-      transform: scale(1.35) translateY(-10px);
-    }
-  }
+#accountGate[data-mode='title'] :is(.gate-play, .gate-tiles button, .gate-retry, .lang-btn):focus-visible {
+  outline: 3px solid var(--title-cream);
+  outline-offset: 3px;
+}
+.gate-play {
+  grid-area: play;
+  position: relative;
+  isolation: isolate;
+  min-height: 60px;
+  gap: 8px;
+  margin: 0 0 5px;
+  padding: 8px 14px;
+  border: 1px solid #ffeaba;
+  border-radius: 16px;
+  background:
+    linear-gradient(113deg, #fff5c440, transparent 30%, transparent 68%, #fff2a521 68%, transparent 84%),
+    linear-gradient(180deg, #ffe9a6, #ffd367 54%, #ec9d27);
+  box-shadow:
+    inset 0 2px 0 #fff9d7,
+    inset 0 -2px 0 #ca7f18,
+    0 5px 0 #935013,
+    0 7px 0 #281907,
+    0 8px 18px #03161199;
+  color: var(--title-ink);
+  font-size: clamp(22px, 6.4vw, 27px);
+  font-weight: 900;
+  letter-spacing: 0.025em;
+  line-height: 1.08;
+  text-shadow: 0 1px 0 #fff1bb98;
+  text-transform: uppercase;
+}
+.gate-play svg {
+  width: 1em;
+  height: 1em;
+}
+.gate-play:not(:disabled):active {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 2px 0 #fff9d7,
+    inset 0 -2px 0 #ca7f18,
+    0 1px 0 #935013,
+    0 3px 0 #281907;
 }
 .gate-tiles {
+  --tile-art-height: clamp(82px, 24vw, 109px);
+  grid-area: tiles;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-  margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 .gate-tiles button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 112px;
-  padding: 8px;
+  position: relative;
+  isolation: isolate;
+  align-items: start;
+  justify-content: start;
+  min-height: clamp(123px, 33.5vw, 145px);
+  padding: calc(var(--tile-art-height) - 20px) 9px 9px;
+  overflow: hidden;
+  border: 1px solid var(--tile-edge);
   border-radius: 16px;
-  border: 2px solid #160e02;
-  box-shadow:
-    inset 0 2px 0 #ffffff33,
-    0 4px 0 #05090f;
-  color: #fff;
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-align: center;
+  background: var(--tile-shadow);
+  box-shadow: 0 3px 0 #041914, 0 6px 12px #04191473;
+  color: var(--title-cream);
+  text-align: left;
 }
-.gate-tiles button:active {
-  transform: translateY(3px);
+.gate-tiles img,
+.gate-tiles button::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
 }
-.gate-tiles b {
-  display: block;
-  font-size: 15px;
-  font-weight: 900;
+.gate-tiles img {
+  height: var(--tile-art-height);
+  object-fit: cover;
+  object-position: left top;
 }
+.gate-tiles button::before {
+  content: '';
+  z-index: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 30%,
+    var(--tile-fade) calc(var(--tile-art-height) - 12px),
+    var(--tile-shadow) var(--tile-art-height)
+  );
+  box-shadow: inset 0 1px 0 #fff3;
+  pointer-events: none;
+}
+.gate-tiles button > span {
+  position: relative;
+  text-shadow: 0 1px 3px var(--tile-shadow), 0 0 6px var(--tile-shadow);
+}
+.gate-tiles b,
 .gate-tiles small {
   display: block;
-  font-size: 11px;
-  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.gate-tiles b {
+  font-size: clamp(13px, 4.2vw, 17px);
+  font-weight: 900;
+  line-height: 1.14;
+}
+.gate-tiles small {
+  min-block-size: 2lh;
+  margin-top: 4px;
+  color: #fff4d9eb;
+  font-size: clamp(11px, 3.33vw, 12px);
+  font-weight: 700;
+  line-height: 1.23;
 }
 .gate-3am {
-  background: linear-gradient(#2b3670, #121842);
-}
-.gate-3am b {
-  color: #6dffb0;
-}
-.gate-3am img {
-  width: 100%;
-  height: 58px;
-  object-fit: cover;
-  object-position: 50% 62%;
-  border-radius: 8px;
+  --tile-edge: #a2cedb;
+  --tile-fade: #101e41b8;
+  --tile-shadow: #0b172f;
 }
 .gate-modes {
-  background: linear-gradient(#2c6a75, #163d47);
+  --tile-edge: #ffc09e;
+  --tile-fade: #391c3bbe;
+  --tile-shadow: #251328;
 }
-.gate-modes svg {
-  width: 40px;
-  height: 40px;
-  color: #ffd45c;
+.gate-modes img {
+  object-position: 25% top;
+}
+.gate-auth {
+  grid-area: auth;
+  min-width: 0;
 }
 .gate-fail {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  margin-top: 8px;
 }
 .gate-fail:not(:has(> :not([hidden]):not(:empty))) {
   display: none;
 }
 .gate-fail .auth-error {
-  flex: 1;
   margin: 0;
   padding: 6px 10px;
   font-size: 12px;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 .gate-fail .gate-retry {
   flex: none;
   margin: 0;
-  padding: 6px 14px;
-  border: 1px solid #ffffff3a;
+  padding: 6px 12px;
 }
-/* The button that will not load leaves its place to the language. */
-.gate-sheet:has(.gate-retry:not([hidden])) .google-slot {
+.gate-auth:has(.gate-retry:not([hidden])) :is(.google-slot, .gate-save) {
   display: none;
 }
-.gate-save {
-  margin: 14px 0 0;
-  font-size: 11.5px;
-  font-weight: 600;
+.gate-auth .gate-save {
+  margin: 0;
+  color: var(--title-cream);
+  font-size: 12px;
+  font-weight: 700;
   line-height: 1.3;
-  color: #c3d5d9;
+  text-shadow: 0 1px 3px #08241a;
 }
-.gate-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  column-gap: 8px;
-}
-.gate-line .google-slot {
-  flex: 1 1 220px;
+.gate-auth .google-slot {
   margin: 4px 0 0;
 }
-.gate-line .gate-lang {
-  margin: 4px 0 0;
+.gate-auth .google-loading {
+  min-width: min(236px, 100%);
+  font-size: 12px;
 }
-.gate-line .google-loading {
-  min-width: 220px;
+@media (max-width: 500px) and (orientation: portrait) {
+  .gate-top {
+    padding-top: calc(var(--title-top) + 44px);
+  }
 }
-/* A phone held sideways: the two tiles beside Play, so the room stays in view above. */
-@media (max-height: 560px) and (orientation: landscape) {
-  #accountGate[data-mode='title'][open] {
-    padding-top: max(4px, env(safe-area-inset-top));
+/* Share the top row with the language button when the hero has little vertical room. */
+@media (max-height: 550px) and (orientation: portrait) {
+  .gate-top {
+    padding: var(--title-top) calc(var(--title-right) + 86px) 0 var(--title-left);
   }
   #accountGate[data-mode='title'] .gate-logo {
-    width: 150px;
+    width: min(100%, 248px);
+    margin-inline: 0;
   }
   #accountGate[data-mode='title'] .gate-sub {
     display: none;
   }
   .gate-sheet {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    column-gap: 12px;
-    align-items: center;
-    padding: 6px max(16px, 50% - 360px) max(4px, env(safe-area-inset-bottom));
+    gap: 9px;
+    padding-top: 10px;
   }
-  .gate-sheet > .gate-play {
-    margin: 0 0 5px;
+  .gate-play {
+    min-height: 52px;
   }
   .gate-tiles {
-    margin: 0;
+    --tile-art-height: 72px;
   }
   .gate-tiles button {
-    min-height: 62px;
-    padding: 4px 6px;
-    gap: 1px;
+    min-height: 110px;
   }
-  .gate-tiles img,
-  .gate-tiles svg,
-  .gate-tiles small,
-  .gate-save {
-    display: none;
+}
+/* On a sideways phone, keep the controls in one short band beneath the room. */
+@media (max-height: 560px) and (orientation: landscape) {
+  #accountGate[data-mode='title'][open] {
+    --title-top: max(6px, env(safe-area-inset-top));
+    --title-bottom: max(8px, env(safe-area-inset-bottom));
   }
-  .gate-3am img {
-    display: block;
-    height: 30px;
+  .gate-top {
+    padding-top: var(--title-top);
   }
-  .gate-fail,
-  .gate-line {
-    grid-column: 1 / -1;
+  #accountGate[data-mode='title'] .gate-logo {
+    width: min(210px, 38vw);
   }
-  .gate-line .google-slot {
-    flex: 0 0 260px;
+  #accountGate[data-mode='title'] .gate-sub {
+    font-size: 11px;
+  }
+  .gate-sheet {
+    grid-template-areas: 'play tiles' 'auth tiles';
+    grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.1fr);
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 12px max(var(--title-right), calc(50% - 362px)) var(--title-bottom)
+      max(var(--title-left), calc(50% - 362px));
+  }
+  .gate-play {
+    min-height: 52px;
+    font-size: 21px;
+  }
+  .gate-tiles {
+    --tile-art-height: 84px;
+    gap: 10px;
+  }
+  .gate-tiles button {
+    min-height: 115px;
+    padding-inline: 8px;
+  }
+  .gate-tiles b {
+    font-size: 14px;
+  }
+  .gate-tiles small {
+    font-size: 11px;
+  }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  #accountGate[data-mode='title'] .lang-list li {
+    min-height: 40px;
+  }
+}
+@media (hover: hover) {
+  .gate-play:not(:disabled):hover {
+    filter: brightness(1.07);
+  }
+  .gate-tiles button:not(:disabled):hover {
+    filter: brightness(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #accountGate[data-mode='title'] button {
+    transition: none;
   }
 }
 .gate-logo {
@@ -4086,11 +4250,6 @@ body.on-title #env-hud {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-#accountGate .big.gate-play {
-  width: 100%;
-  min-height: 72px;
-  font-size: clamp(24px, 7.5vw, 30px);
 }
 .gate-context {
   margin: 0 0 12px;
@@ -4252,10 +4411,6 @@ dialog .big.guest-cta {
   .gate-sub {
     font-size: 12px;
     margin-bottom: 4px;
-  }
-  #accountGate .big.gate-play {
-    min-height: 56px;
-    font-size: 21px;
   }
 }
 

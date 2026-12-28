@@ -84,6 +84,7 @@ let safeTop = 0
 let ceiling = 0
 const toast = document.querySelector('#realityBanner')
 let lastGame
+let attract = null
 // While a replay is on, the stage is not the screen but a small upright film set (see openStudio).
 let studio = null
 export function getZoom() {
@@ -110,9 +111,9 @@ export function setZoom(action) {
   return getZoom()
 }
 let paintedMood
-function changeRoom(index, level = lastGame?.level) {
+function changeRoom(index, level = lastGame?.level, titleFrame) {
   paintedRoom = ''
-  paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, ground, baseY, index)
+  paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, titleFrame?.ground ?? ground, titleFrame?.sy ?? baseY, index)
   // Rain, snow, storm and humidity darken or veil the room once, on the static layer.
   if (!level?.space) weatherTint(background, w, h, level?.weather)
   gradeMood(background, w, h, level?.mood, level?.room)
@@ -155,8 +156,13 @@ function resize(repaint = false) {
     background.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
   proportions()
-  if (sized || regrounded || repaint) changeRoom(lastGame?.level.room || 0)
-  if (lastGame) draw(lastGame)
+  const shown = attract?.game || lastGame
+  const before = attract?.frame
+  if (attract) attract.frame = measureAttract()
+  const frame = attract?.frame
+  if (sized || repaint || (frame ? frame.ground !== before?.ground || frame.sy !== before?.sy : regrounded))
+    changeRoom(shown?.level.room || 0, shown?.level, frame)
+  if (shown) draw(shown)
 }
 function proportions() {
   const portrait = clamp((ground / w - 0.57) / 0.67, 0, 1)
@@ -184,6 +190,47 @@ function scheduleResize(repaint = false) {
 }
 const observer = new ResizeObserver(() => scheduleResize())
 for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
+
+const attractObserver = new ResizeObserver(() => scheduleResize())
+function measureAttract() {
+  const { game, top, play } = attract
+  const fieldTop = canvas.closest('#field').getBoundingClientRect().top
+  const playTop = play.getBoundingClientRect().top - fieldTop
+  const clearTop = top.getBoundingClientRect().bottom - fieldTop + clamp(h * 0.014, 6, 12)
+  const floor = Math.round(clamp(playTop - clamp(h * 0.035, 12, 24), 1, h))
+  const runnerX = originOf(game.level).x
+  const gap = game.level.x - runnerX
+  const wide = (w * 0.86) / (gap + 2.65)
+  const sy = Math.min(Math.max(1, floor - clearTop) / 3.08, wide * 2.05)
+  // The runner and his ribbon scale uniformly with sy. The classic bowl extends
+  // 1.1 scaled units right of its opening, with width capped by bowlScale.
+  const runnerOverhang = sy * 1.2
+  const bowlOverhang = 1.1
+  const side = Math.min(w * 0.045, 32)
+  const sx = Math.min(wide, sy / 0.84, (w - 2 * side - runnerOverhang) / (gap + bowlOverhang * MAX_TARGET_SCALE))
+  game.level.scale = bowlScale(sy / sx, game.level)
+  const span = runnerOverhang + (gap + bowlOverhang * game.level.scale) * sx
+  const anchor = (w - span) / 2 + runnerOverhang
+  const X = (x) => anchor + (x - runnerX) * sx,
+    Y = (y) => floor - y * sy
+  return { w, h, ground: floor, sx, sy, u: sy, X, Y }
+}
+export function openAttractStage(game) {
+  const gate = document.querySelector('#accountGate')
+  const top = gate.querySelector('.gate-top')
+  const play = gate.querySelector('.gate-play')
+  attract = { game, top, play, previous: lastGame }
+  lastGame = game
+  for (const el of [gate, top, play, play.closest('.gate-sheet')]) if (el) attractObserver.observe(el)
+  resize(true)
+}
+export function closeAttractStage() {
+  attractObserver.disconnect()
+  lastGame = attract.previous
+  attract = null
+  resize(true)
+}
+
 // The controls lying over the scene, in canvas pixels: no bubble goes under them. They are read from
 // layout only when the stage resizes or one of them comes, goes or changes size.
 let controls = []
@@ -1045,19 +1092,20 @@ export function setQuiet(on) {
 }
 export function draw(g) {
   if (!baseX) return
+  const titleFrame = attract?.game === g ? attract.frame : null
   const moved = !!lastGame?.level.urinal !== !!g.level.urinal
   if (moved) backdrop.style.transformOrigin = backdrop.style.transform = ''
-  if (moved || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather || paintedMood !== g.level.mood)
-    changeRoom(g.level.room, g.level)
-  if (!studio) {
+  if (moved || (attract && (attract.game === g) !== (attract.game === lastGame)) || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather || paintedMood !== g.level.mood)
+    changeRoom(g.level.room, g.level, titleFrame)
+  if (!studio && !titleFrame) {
     g.aspect = g.level.silent || g.level.fixed ? 1 : baseY / baseX
     g.level.scale = bowlScale(g.aspect, g.level)
-  } else if (studio.aspect !== g.aspect) {
+  } else if (studio && studio.aspect !== g.aspect) {
     studio.aspect = g.aspect
     proportions()
     changeRoom(g.level.room, g.level)
   }
-  const m = metrics(g)
+  const m = titleFrame || metrics(g)
   lastGame = g
   const level = g.level,
     tx = targetX(level, g.time),
@@ -1193,7 +1241,7 @@ export function draw(g) {
   if (!g.mop) drawSnake(b, m, g, p)
   drawActor(m, g, t, p, actorTime, shadowGone(level, g.time, g.motion, g.cast))
   mopSparkle(b, m, p, t)
-  if (!studio) {
+  if (!studio && !titleFrame) {
     const stand = m.Y(standY(level))
     figure = { top: stand + ((p.head[1] - 36 * p.headScale) * m.u) / 100, bottom: Math.max(stand, m.Y(lift)) }
   }
@@ -1208,7 +1256,7 @@ export function draw(g) {
     else drawBowl(m, g, t, tx, lift)
   }
   if (g.silent) drawSilentFront(b, m, g)
-  ceiling = toast && !toast.hidden && !studio ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
+  ceiling = toast && !toast.hidden && !studio && !titleFrame ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
   // Under the aim arc and the stream, so it never hides them.
   // 3 AM has its clock there, and the goal in the pill above.
   if (!g.silent && !g.demo) drawGoalTag(m, g, tx)

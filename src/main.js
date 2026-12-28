@@ -2750,24 +2750,12 @@ modal.addEventListener('scroll', fadeResult, true)
 modal.addEventListener('toggle', fadeResult, true)
 // After the stage has measured itself again.
 window.addEventListener('resize', () => setTimeout(liftStage, 120))
-// The stage is painted for the title: its ground stands just above the buttons, whatever they take.
-const sheetSize = AUTH_REQUIRED && new ResizeObserver(() => {
-  const deck = document.querySelector('.deck')
-  const play = accountGate.querySelector('.gate-play')
-  if (!play || !document.body.classList.contains('on-title')) return
-  deck.style.minHeight = Math.max(0, deck.getBoundingClientRect().bottom - play.getBoundingClientRect().top + 8) + 'px'
-})
 function openTitle() {
-  // The sheet grows when a sign-in button or an error arrives.
-  sheetSize.disconnect()
-  sheetSize.observe(accountGate.querySelector('.gate-sheet'))
   startAttract(lang)
 }
 // His own stage goes back up as it was.
 function closeTitle() {
   if (!stopAttract()) return
-  sheetSize.disconnect()
-  document.querySelector('.deck').style.minHeight = ''
   if (game) draw(game)
 }
 modal.addEventListener('close', () => {
@@ -2798,19 +2786,21 @@ function showAccountGate(mode, error = false) {
     : ''
   const content = {
     title:
-      '<div class="gate-top"><img class="gate-logo" src="' + logo + '" alt="PipiShot">' +
+      '<div class="gate-top"><img class="gate-logo" src="' + logo + '" alt="">' +
       '<h2 id="authTitle" class="gate-title-hidden">PipiShot</h2>' +
       '<p class="gate-sub">' + t(lang, 'titleTagline') + '</p></div>' +
+      langSlot +
       '<div class="gate-sheet">' +
-      '<button type="button" class="stepped big gate-play" data-auth="play">' + t(lang, 'playNow') + '</button>' +
+      '<button type="button" class="gate-play" data-auth="play">' + icon('play') + '<span>' + t(lang, 'playNow') + '</span></button>' +
       '<div class="gate-tiles">' +
       '<button type="button" class="gate-3am" data-auth="silent"><img src="' + ($('silentShot')?.src || '') + '" alt="">' +
       '<span><b>' + t(lang, 'silentMode') + '</b><small>' + t(lang, 'silentAsk') + '</small></span></button>' +
-      '<button type="button" class="gate-modes" data-auth="modes">' + icon('target') + '<span><b>' + tt(lang, 'modes') + '</b></span></button>' +
+      '<button type="button" class="gate-modes" data-auth="modes"><img src="' + ($('modesShot')?.src || '') + '" alt="">' +
+      '<span><b>' + tt(lang, 'allModes') + '</b><small>' + tt(lang, 'modesAsk') + '</small></span></button>' +
       '</div>' +
-      '<div class="gate-fail">' + errorText + retryBtn + '</div>' +
+      '<div class="gate-auth"><div class="gate-fail">' + errorText + retryBtn + '</div>' +
       '<p class="gate-save">' + t(lang, 'orSaveRank') + '</p>' +
-      '<div class="gate-line">' + googleSlot + langSlot + '</div></div>',
+      googleSlot + '</div></div>',
     checking:
       '<h2 id="authTitle">' + authText('checking') + '</h2>' + errorText,
     unavailable:
@@ -2862,7 +2852,7 @@ function showAccountGate(mode, error = false) {
       setLanguage(code)
       showAccountGate(accountMode)
       return accountGate.querySelector('.lang-btn')
-    }, { align: mode === 'title' ? 'end' : 'center' }).sync(lang)
+    }).sync(lang)
   }
   syncModalClasses()
   if (mode === 'title') openTitle()
