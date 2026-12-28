@@ -19,7 +19,7 @@ import { badgeOf, faceSVG } from './badges.js'
 import { tt } from './trial-i18n.js'
 import { compareNights } from './nights.js'
 import { scoreLink, shareTargets, shareText } from './share.js'
-import { stageImage, stageResultText } from './stage-result.js'
+import { stageResultText } from './stage-result.js'
 
 export const button = (action, contents, style = '') =>
   '<button class="stepped ' + style + '" data-action="' + action + '">' + contents + '</button>'
@@ -278,15 +278,17 @@ export function versus(mine, theirs, lang) {
   const key = verdict > 0 ? 'beat' : verdict < 0 ? 'lost' : 'tie'
   return '<p class="duel ' + key + '">' + rt(lang, key) + '</p>' + nightTable([mine, theirs], [rt(lang, 'yours'), rt(lang, 'theirs')], lang)
 }
+const scenePreview = (image) => image
+  ? '<img class="stage-scene" alt="" width="1200" height="630" src="' + image + '">' : ''
 // What a dare link opens: what there is to beat and how it is judged, one press from playing.
 // `name`: the puzzle it is about, when it is not 3 AM.
-export function metDialog(lang, { state, night, ghost, name, goal, room, result }) {
+export function metDialog(lang, { state, night, ghost, name, goal, image, result }) {
   const head = title('<span>' + rt(lang, 'metTitle') + '</span>')
   if (state === 'loading') return '<div class="met">' + head + '<p role="status">' + rt(lang, 'metLoading') + '</p></div>'
   if (state === 'stage')
     return '<div class="met">' + head +
       (name ? '<p class="trial-name">' + name + '</p>' : '') +
-      (Number.isInteger(room) ? '<img class="stage-scene" alt="" src="' + stageImage(room) + '">' : '') +
+      scenePreview(image) +
       (result ? '<p class="stage-target">' + rt(lang, 'theirs') + '<strong>' + stageResultText(result, lang) + '</strong></p>' : '') +
       (goal ? '<p class="rules">' + goal + '</p>' : '') +
       button('dare-accept', icon('play') + '<span class="lbl">' + rt(lang, 'accept') + '</span>', 'big') +
@@ -296,17 +298,17 @@ export function metDialog(lang, { state, night, ghost, name, goal, room, result 
       (state === 'offline' ? button('dare-retry', icon('again') + '<span class="lbl">' + rt(lang, 'retry') + '</span>', 'big') : '') +
       button('dare-practice', name ? tt(lang, 'practiseThis') : rt(lang, 'practice'), state === 'offline' ? 'gate-ghost' : 'big') + '</div>'
   return '<div class="met">' + head + (name ? '<p>' + tt(lang, 'metRun', { name }) + '</p>' : '') +
-    nightTable([night], [rt(lang, 'theirs')], lang) +
+    scenePreview(image) + nightTable([night], [rt(lang, 'theirs')], lang) +
     '<p class="rules">' + (name ? tt(lang, 'dareRules') : rt(lang, 'rules')) + '</p>' +
     button('dare-accept', icon('play') + '<span class="lbl">' + rt(lang, 'accept') + '</span>', 'big') +
     '<button class="stepped gate-ghost" data-action="dare-ghost" aria-pressed="' + ghost + '">' + icon(ghost ? 'check' : 'close') + '<span>' + rt(lang, 'ghostShow') + '</span></button></div>'
 }
-export function dareDialog(lang, { state, invite, canShare }) {
+export function dareDialog(lang, { state, invite, canShare, image }) {
   const body = state === 'making'
     ? '<p role="status">' + rt(lang, 'making') + '</p>'
     : state === 'none'
       ? '<p role="alert">' + rt(lang, 'noLink') + '</p>' + button('dare-again', icon('again') + '<span class="lbl">' + rt(lang, 'retry') + '</span>', 'big')
-      : '<p class="invite">' + invite + '</p>' + (state === 'sealed' ? '<p class="rules">' + rt(lang, 'offlineLink') + '</p>' : '') +
+      : scenePreview(image) + '<p class="invite">' + invite + '</p>' + (state === 'sealed' ? '<p class="rules">' + rt(lang, 'offlineLink') + '</p>' : '') +
         button('dare-copy', icon('link') + '<span class="lbl">' + rt(lang, 'copyLink') + '</span>', 'big') +
         (canShare ? '<div class="secondary">' + button('dare-share', icon('more') + '<span>' + rt(lang, 'shareLink') + '</span>') + '</div>' : '')
   return '<div class="met">' + title('<span>' + rt(lang, state === 'making' ? 'challenge' : state === 'none' ? 'challenge' : 'dareTitle') + '</span>') + body +

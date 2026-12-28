@@ -22,6 +22,7 @@ import { activeBrews, BREWS, DRINK_IDS } from './bar.js'
 import { keepBest, loadProgress, saveProgress } from './progress.js'
 import { signOf } from './specials.js'
 import { dayAfter, dayCode, dayOf, isStageCode, stageCode, trialOf, trialResult } from './trial.js'
+import { stageImage } from './challenge-scenes.js'
 import { readStageResult, stagePointsText, stageResultOf, stageResultQuery, stageResultText, writeStageResult } from './stage-result.js'
 import { beginTry, bestOf, dailyText, loadBook, saveBook, settleTry, streakOf, TRIES, triesLeft, triesOf } from './daily.js'
 import { dayKey } from './reality.js'
@@ -1040,7 +1041,7 @@ function setModeURL(code) {
   try {
     const url = new URL(location.href)
     const result = readStageResult(url.searchParams, code)
-    for (const key of ['mode', 'play', 'c', 'room']) url.searchParams.delete(key)
+    for (const key of ['mode', 'play', 'c', 'room', 'scene']) url.searchParams.delete(key)
     if (url.hash.startsWith('#c=')) url.hash = ''
     // In a room, a reload leads back to it.
     if (room?.id) {
@@ -1117,7 +1118,19 @@ const inviteText = () => {
     return tt(lang, night.won ? 'dareWin' : 'dareLoss', { name: trialName(game.code, lang), score: formatNumber(night.score, lang), acc: night.acc })
   return rt(lang, night.won ? 'dareWin' : night.outcome === 'alarm' ? 'dareLoss' : 'dareShort', { n: night.peak, acc: night.acc })
 }
-const madeView = () => ({ state: made.state, invite: inviteText(), canShare: !!navigator.share })
+const dareImage = (game) => game.silent || !game.trial || isStageCode(game.code) ? stageImage(game.level) : ''
+const madeView = () => ({ state: made.state, invite: inviteText(), canShare: !!navigator.share, image: dareImage(made.game) })
+
+// Prepare the attachment while publishing, so opening the share sheet keeps the user's activation.
+async function prepareDarePhoto(mine) {
+  if (!navigator.canShare || !mine.game.silent) return
+  try {
+    const response = await fetch(dareImage(mine.game))
+    if (!response.ok) return
+    const blob = await response.blob()
+    if (blob.type === 'image/jpeg') mine.photo = new File([blob], 'pipishot-0317.jpg', { type: blob.type })
+  } catch {} // Link sharing still works when the image is unavailable.
+}
 // One link per turn, made only when asked for.
 async function makeDare(again = false) {
   if (!apart()) {
@@ -1125,7 +1138,7 @@ async function makeDare(again = false) {
     const code = stageCode(game)
     if (!code) return
     const result = stageResultOf(game)
-    made = { game, state: 'ready', code, result, link: gameLink() + stageResultQuery(code, result) }
+    made = { game, state: 'ready', code, result, link: gameLink() + stageResultQuery(code, result, game.level) }
     track('stage-dare-made')
     show('dare')
     return
@@ -1136,8 +1149,10 @@ async function makeDare(again = false) {
   show('dare')
   if (!fresh) return
   const mine = made
-  const link = await publishDare(dareOf(game))
-  Object.assign(mine, link ? { state: link.id ? 'ready' : 'sealed', link: dareLink(gameLink(), link) } : { state: 'none' })
+  prepareDarePhoto(mine)
+  const link = await publishDare(dareOf(mine.game))
+  mine.state = !link ? 'none' : link.id ? 'ready' : 'sealed'
+  if (link) mine.link = dareLink(gameLink(), link, mine.game.code, nightOf(mine.game))
   if (link) track(dare ? 'dare-back' : 'dare-made')
   if (currentDialog === 'dare' && made === mine) show('dare', true)
 }
@@ -1146,6 +1161,8 @@ async function dareAction(name) {
   const url = made.link,
     text = inviteText()
   if (name === 'dare-share') {
+    const photo = made.photo && { files: [made.photo], text: text + '\n' + url }
+    if (photo && navigator.canShare(photo) && await nativeShare(photo)) return
     if (!(await nativeShare({ title: 'PipiShot', text, url }))) shareToast(rt(lang, 'failed'))
   } else shareToast((await copyText(text + '\n' + url)) ? rt(lang, 'copied') : rt(lang, 'copyFailed', { url }))
 }
@@ -1705,7 +1722,7 @@ async function clipAction(name) {
   const { trial, code, moment } = replayed
   const shareCode = trial && !isCustom(code) ? code : !trial && !replayed.silent && replayed.starter === undefined ? stageCode(replayed) : ''
   const result = shareCode && stageResultOf(replayed)
-  const query = result ? stageResultQuery(shareCode, result) : shareCode ? modeQuery(shareCode) : ''
+  const query = result ? stageResultQuery(shareCode, result, replayed.level) : shareCode ? modeQuery(shareCode) : ''
   const url = gameLink() + query
   const dare = rt(lang, moment.kind) + ' · ' +
     (result ? stageResultText(result, lang) + ' · ' : '') + rt(lang, 'dare', { url })
@@ -1822,20 +1839,26 @@ function show(mode, keep = false) {
       if (roomOver()) return roomResult(room, game, lang, { day: dayKey() })
       if (pass) return passResult(pass, game, lang)
       const duel = dare && apart() ? { mine: nightOf(game), theirs: dare.night } : null
-      return game.trial ? trialCard(game, lang, { dare: duel, day: goView(), best: progress.best[game.code], edit: ownStage() }) : results(game, data, lang, {
+      if (game.trial) return trialCard(game, lang, {
+        dare: duel, target: readStageResult(new URLSearchParams(location.search), game.code),
+        day: goView(), best: progress.best[game.code], edit: ownStage(),
+      })
+      return results(game, data, lang, {
         guestOffer: AUTH_REQUIRED && !account ? guestOffer : null,
         dare: duel,
       })
     },
     modes: () => modesDialog(lang, hubView()),
     maker: () => makerCard(building, lang),
-    met: () => metDialog(lang, { ...met, ghost: ghostOn, name: met.mode && met.mode !== NIGHT ? trialName(met.mode, lang) : '', goal: met.state === 'stage' && game?.trial ? trialGoal(game, lang) : '' }),
+    met: () => metDialog(lang, { ...met, image: dareImage(game), ghost: ghostOn, name: met.mode && met.mode !== NIGHT ? trialName(met.mode, lang) : '', goal: met.state === 'stage' && game?.trial ? trialGoal(game, lang) : '' }),
     dare: () => dareDialog(lang, madeView()),
     replay: () => replayDialog(lang, { ...theatreView(), kind: replayed.moment.kind }),
     publish: () => publishDialog(proposal && { ...proposal, name: shownName(proposal.name, stream, lang) }, publishing, lang, { link: gameLink(), canShare: !!navigator.share }),
   }
   const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
+  const preview = $('panel').querySelector('.stage-scene')
+  if (preview) preview.onerror = () => preview.remove()
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
   // The hub looks like the pause menu.
   modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room', 'maker', 'hold'].includes(mode) ? 'met' : mode
@@ -3104,7 +3127,7 @@ if (invited !== null) {
   setModeURL(linked)
   if (isStageCode(linked)) {
     startApart(linked, true)
-    met = { state: 'stage', mode: linked, room: game.level.room, result: readStageResult(new URLSearchParams(location.search), linked) }
+    met = { state: 'stage', mode: linked, result: readStageResult(new URLSearchParams(location.search), linked) }
     show('met')
   } else startApart(linked)
 }

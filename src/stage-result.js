@@ -1,7 +1,6 @@
 import { formatNumber, t } from './i18n.js'
+import { placeKey } from './places.js'
 import { parseStageCode } from './stage-codes.js'
-
-export const stageImage = (room) => '/challenge-scenes/' + room + '.jpg'
 
 // Stage links carry a display-only result. It never becomes part of trials or the career.
 const MAX_POINTS = 999_999
@@ -15,6 +14,10 @@ function queryNumber(params, key, max) {
 
 export function readStageResult(params, code = params.get('play')) {
   if (params.get('play') !== code || !parseStageCode(code)) return null
+  return readDisplayResult(params)
+}
+
+export function readDisplayResult(params) {
   const hit = queryNumber(params, 'hit', 100)
   if (hit === null) return null
   const points = queryNumber(params, 'pts', MAX_POINTS)
@@ -31,7 +34,13 @@ export function writeStageResult(params, result) {
   return params
 }
 
-export const stageResultQuery = (code, result) => '?' + writeStageResult(new URLSearchParams({ play: code }), result)
+export function stageResultQuery(code, result, level) {
+  const params = writeStageResult(new URLSearchParams({ play: code }), result)
+  // Refresh chat previews that already cached the office's generic room image.
+  // Only the stage code determines what actually renders.
+  if (level?.boss && level.urinal) params.set('scene', placeKey(level))
+  return '?' + params
+}
 
 export function stageResultOf(game) {
   if (!game.ended || game.trial || game.silent || game.starter !== undefined) return null

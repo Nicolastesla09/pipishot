@@ -1,7 +1,7 @@
 import { readFileSync, mkdirSync, writeFileSync, readdirSync, copyFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
-import { ROOM_COUNT } from './src/levels.js'
+import { sceneKeys } from './src/challenge-scenes.js'
 import { shareCardPng } from './src/share-card.js'
 import { CARD_PATH, PREVIEW_CARD_PATH } from './src/scorelink.js'
 const out = process.env.OUT_DIR || 'dist'
@@ -90,7 +90,7 @@ for (const dir of ['icons', 'screenshots']) {
 for (const name of readdirSync('art/icons')) files.static['/icons/' + name] = short(readFileSync('art/icons/' + name))
 // Keep previews out of the offline preload. A new room needs a matching share image.
 mkdirSync(out + '/challenge-scenes', { recursive: true })
-for (let room = 0; room < ROOM_COUNT; room++)
+for (const room of sceneKeys)
   copyFileSync('art/challenge-scenes/' + room + '.jpg', out + '/challenge-scenes/' + room + '.jpg')
 copyFileSync('src/manifest.json', out + '/manifest.webmanifest')
 files.static['/manifest.webmanifest'] = short(readFileSync('src/manifest.json'))

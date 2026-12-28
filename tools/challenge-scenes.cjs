@@ -1,6 +1,6 @@
 /* Regenerate the share previews with esbuild, Playwright and Chromium:
  *   node tools/challenge-scenes.cjs         # all rooms
- *   node tools/challenge-scenes.cjs 31 49   # selected rooms
+ *   node tools/challenge-scenes.cjs 31 w4 silent  # selected rooms
  * Set CHROMIUM_PATH to use a system browser and SCENE_OUT to preview work in a separate directory.
  */
 const { existsSync } = require('node:fs')
@@ -74,15 +74,24 @@ const entry = `
     const brand = document.querySelector('#logo')
     brand.src = logo
     await Promise.all([...document.images].map((image) => image.decode()))
-    const toilet = brightToilet[room] || toiletPool(room)[0]
-    const game = new Game(0, true, toilet, { starter: 0, place: room, seed: room + 1, luck: 1, lang: 'en' })
+    let game
+    if (room === 'silent') game = new Game(0, true, null, { silent: true, lang: 'en' })
+    else if (room.startsWith('w')) {
+      game = new Game(0, true, null, { trial: 't-boss', lang: 'en' })
+      game.level.boss.look = Number(room.slice(1))
+      game.level.boss.who = 3
+    } else {
+      room = Number(room)
+      game = new Game(0, true, brightToilet[room] || toiletPool(room)[0], { starter: 0, place: room, seed: room + 1, luck: 1, lang: 'en' })
+      const { level } = game
+      level.weather = roomWeather(room, SPACE_ROOMS.has(room) ? 'lowgrav' : weather[room] || 'calm')
+      level.space = SPACE_ROOMS.has(room)
+      level.mood = room === 42 ? 'horror' : 'calm'
+    }
     const { level } = game
-    level.weather = roomWeather(room, SPACE_ROOMS.has(room) ? 'lowgrav' : weather[room] || 'calm')
-    level.space = SPACE_ROOMS.has(room)
-    level.mood = room === 42 ? 'horror' : 'calm'
     game.demo = true
     game.say = () => false
-    setZoom({ factor: 1.23 })
+    setZoom({ factor: game.silent ? 0.94 : level.urinal ? 1 : 1.23 })
 
     const assets = sceneNames(level)
     assets.forEach(preload)
@@ -103,11 +112,10 @@ const entry = `
 `
 
 async function main() {
-  const { ROOM_COUNT } = await import(pathToFileURL(path.join(root, 'src/levels.js')).href)
+  const { sceneKeys } = await import(pathToFileURL(path.join(root, 'src/challenge-scenes.js')).href)
   const args = process.argv.slice(2)
-  const rooms = args.length ? args.map(Number) : Array.from({ length: ROOM_COUNT }, (_, room) => room)
-  if (rooms.some((room) => !Number.isInteger(room) || room < 0 || room >= ROOM_COUNT))
-    throw new Error('Room numbers must be between 0 and ' + (ROOM_COUNT - 1))
+  const rooms = args.length ? args : sceneKeys
+  if (rooms.some((room) => !sceneKeys.includes(room))) throw new Error('Unknown challenge scene')
 
   const result = await build({
     stdin: { contents: entry, resolveDir: path.join(root, 'src') },

@@ -66,6 +66,14 @@ const field = (p) => p.evaluate(() => {
 })
 const dial = async (p) => [Number(await p.locator('#angle').inputValue()), Number(await p.locator('#power').inputValue())]
 
+async function compactTitle(p) {
+  const fits = await p.locator('#dialog-title').evaluate(el => {
+    const style = getComputedStyle(el)
+    return parseFloat(style.fontSize) <= 19 && el.offsetHeight <= parseFloat(style.lineHeight) + 1
+  })
+  assert.ok(fits, 'English 3 AM alarm fits on one line')
+}
+
 async function lose(p) {
   const size = p.viewportSize().width + 'x' + p.viewportSize().height
   // Times the alarm and the card in the page, and holds the frame as the light comes on so the
@@ -118,6 +126,7 @@ async function lose(p) {
   const gap = await p.evaluate(() => window.seen.card - window.seen.alarm)
   assert.ok(gap >= 1200, 'the family is seen before the card: ' + gap + ' ms')
   assert.match(await p.locator('#dialog-title').innerText(), /WHOLE HOUSE IS UP/i)
+  await compactTitle(p)
   assert.match(await result(p).innerText(), /100/)
 }
 
@@ -351,10 +360,11 @@ async function sizes(browser) {
           return r.width && g.x < r.right && g.x + g.width > r.left && g.y < r.bottom && g.y + g.height > r.top
         }), g)
       assert.deepEqual(under, [], name)
-      if (lang !== 'en') {
+      if (lang !== 'en' || width === 320) {
         await p.keyboard.down('Space')
         await result(p).waitFor()
         await p.keyboard.up('Space')
+        if (lang === 'en') await compactTitle(p)
         await shot(p, 'loss-' + lang + '-' + width + 'x' + height)
         const clipped = await p.evaluate(() => [...document.querySelectorAll('#panel button, #panel h2, #panel dd, #panel dt')]
           .filter((el) => {

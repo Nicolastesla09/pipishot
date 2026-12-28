@@ -10,10 +10,65 @@ import { REPLAY_TEXT } from '../src/replay-i18n.js'
 import { LANGS } from '../src/i18n.js'
 import { MOMENTS } from '../src/moments.js'
 import { isDareable, TRIAL, trialOf } from '../src/trial.js'
+import { trialCard } from '../src/modes.js'
+import { playMeta } from '../src/playmeta.js'
+import { stageImage, sceneKeys } from '../src/challenge-scenes.js'
 import { metDialog } from '../src/dialogs.js'
 import { readStageResult, stageResultOf, stageResultQuery, writeStageResult } from '../src/stage-result.js'
 import worker from '../worker/index.js'
 import { KEEP_MS, PER_HOUR } from '../worker/challenge.js'
+
+test('a stage win over a friend is distinct from clearing the stage', () => {
+  const game = new Game(0, false, null, { trial: 's-9-2-fveb79-20261227' })
+  game.ended = true
+  game.time = 26.3
+  game.hits = 98
+  const target = { hit: 46 }
+  const card = trialCard(game, 'en', { target })
+  assert.match(card, /You beat your friend!/)
+  assert.match(card, /49% vs 46% .*Goal 56%/)
+  assert.match(card, /Einstein/)
+  assert.doesNotMatch(card, /Not this time|Puzzle cleared/)
+  for (const lang of LANGS) {
+    const html = trialCard(game, lang, { target })
+    for (const value of ['46%', '49%', '56%']) assert.ok(html.includes(value))
+    assert.doesNotMatch(html, /\{(friend|acc|goal)\}/)
+  }
+  for (const hit of [49, 50, undefined]) assert.match(trialCard(game, 'en', { target: { hit } }), /Not this time/)
+  assert.match(trialCard(game, 'en'), /Not this time/)
+  const mine = nightOf(game)
+  const dare = { mine, theirs: { ...mine, acc: 52, score: 52 } }
+  assert.doesNotMatch(trialCard(game, 'en', { target, dare }), /You beat your friend!/)
+  dare.theirs = { ...mine, acc: 45, score: 45 }
+  assert.match(trialCard(game, 'en', { dare }), /49% vs 45% .*Goal 56%/)
+  game.hits = 112
+  assert.match(trialCard(game, 'en', { target }), /Puzzle cleared/)
+})
+
+test('the card and challenge back share the rendered room including all boss looks', () => {
+  const home = 'https://pew.example/'
+  const id = 'abcdefghijkl'
+  const code = 's-9-2-fveb79-20261227'
+  const { level } = trialOf(code)
+  assert.equal(level.room, 25)
+  assert.equal(stageImage(level), '/challenge-scenes/w4.jpg')
+  const query = stageResultQuery(code, { hit: 46 }, level)
+  assert.equal(query, '?play=' + code + '&hit=46&scene=w4')
+  assert.equal(playMeta(new URLSearchParams(query.replace('w4', 'w2')), home).url, home + query)
+  const url = new URL(dareLink(home, { id }, code, { acc: 49 }))
+  assert.deepEqual(dareRef(url), { id })
+  const meta = playMeta(url.searchParams, url.origin)
+  assert.equal(meta.url, url.href)
+  assert.equal(meta.image, url.origin + stageImage(level))
+  for (const key of sceneKeys) {
+    const img = readFileSync(new URL('../art/challenge-scenes/' + key + '.jpg', import.meta.url))
+    assert.equal(img.readUInt16BE(0), 0xffd8)
+    if (key.startsWith('w')) {
+      const scene = { ...level, boss: { ...level.boss, look: Number(key.slice(1)) } }
+      assert.equal(stageImage(scene), '/challenge-scenes/' + key + '.jpg')
+    }
+  }
+})
 
 test('a shared campaign stage carries its own result and opens with the performance to beat', () => {
   const code = 's-7-0-1k7mav'
