@@ -1,3 +1,4 @@
+import { landscapeFx } from './wildart.js'
 import { wrapSpeech } from './wrap.js'
 import { t } from './i18n.js'
 import { TANK, WIDTH, ORIGIN, REAL_M, MAX_TARGET_SCALE, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving, dimsOf } from './physics.js'
@@ -1074,6 +1075,7 @@ export function draw(g) {
       !level.rope &&
       !level.drunk &&
       !level.quake &&
+      !level.ash && !level.wetGround &&
       !level.stagger &&
       !level.shake &&
       !level.brew &&
@@ -1160,6 +1162,7 @@ export function draw(g) {
   if (!g.silent) sunlight(b, m, t, level.room, level)
   if (level.cabin) drawCabin(b, m)
   floorWater(b, m, g)
+  if (level.wild) landscapeFx(b, m, g, t)
   if (g.silent) drawSilentRoom(b, m, g, family)
   // On elevated rooms the final fade cuts back to the wire under cover.
   const returning = g.mop?.done === MOP_PASSES

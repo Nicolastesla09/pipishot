@@ -1,7 +1,7 @@
 import { dayKey, isDayKey, REALITY_BONUS } from './reality.js'
 import { realityTitle } from './titles.js'
 import { settledPuddles } from './liquid.js'
-import { ADAPTIVE_ORDER, campaignLength, isFullCampaign } from './levels.js'
+import { WILD_ORDER, adaptive, directorIndex, campaignLength, isFullCampaign } from './levels.js'
 import { finishTurn, readDirector } from './director.js'
 import { freshSeed, openRun, readSeen, remember, sight } from './fresh.js'
 import { TANK } from './physics.js'
@@ -154,7 +154,7 @@ export function allEvolutions(lang = 'en') {
 function defaultRun() {
   return {
     round: 0,
-    orderVersion: ADAPTIVE_ORDER,
+    orderVersion: WILD_ORDER,
     score: 0,
     streak: 0,
     bottles: START_ITEMS,
@@ -226,7 +226,7 @@ export function retryRun(data, game, used = 0) {
 export function reloadPenalty(data) {
   const run = data.run
   if (!run?.active) return null
-  if (run.orderVersion === ADAPTIVE_ORDER && run.round >= campaignLength(run.orderVersion)) {
+  if (adaptive(run.orderVersion) && run.round >= campaignLength(run.orderVersion)) {
     const attempt = data.attempt
     finishTurn(run, data.seed, { index: run.round, accuracy: attempt?.acc ?? 0 }, attempt?.used ?? 0)
   }
@@ -293,8 +293,8 @@ export function career(stored) {
             typeof rawRun.cleaning.toilet === 'string' ? { ...rawRun.cleaning } : null,
         }
       : defaultRun()
-  if (run.orderVersion === ADAPTIVE_ORDER && run.round >= campaignLength(run.orderVersion))
-    run.director = readDirector(rawRun?.director, run.round, seed)
+  if (adaptive(run.orderVersion) && run.round >= campaignLength(run.orderVersion))
+    run.director = readDirector(rawRun?.director, directorIndex(run.round, run.orderVersion), seed)
   const bestScore = Math.max(
     Number.isSafeInteger(stored?.bestScore) ? stored.bestScore : 0,
     run.score,

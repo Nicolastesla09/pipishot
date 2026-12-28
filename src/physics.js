@@ -1,4 +1,5 @@
 // World coordinates in metres, with positive Y pointing up from the floor.
+import { ashAt } from './wild.js'
 import { quakeAccel, quakeJiggle, lidClosed, frightOf } from './hazards.js'
 import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
 import { bossTremble, nerveShot, CONFIDENT_SWAY, CONFIDENT_WIND } from './boss.js'
@@ -235,7 +236,8 @@ export function effectiveShot(
   const fright = frightOf(level, time)
   const flutter = nerveShot(level, time)
   const dizzy = clubDizzy(level, time)
-  const effAngle = angle + sway + rope + nerves + drunkSway(level, time) + specialAngle(level, time, angle) + fright.angle + flutter.angle + office + dizzy.angle + spread * (w.spread || 1) * 0.53
+  const cough = level?.ash ? ashAt(time).cough : 0
+  const effAngle = angle + 23 * cough + sway + rope + nerves + drunkSway(level, time) + specialAngle(level, time, angle) + fright.angle + flutter.angle + office + dizzy.angle + spread * (w.spread || 1) * 0.53
   let speed
   if (level?.reality) {
     // Climate, drink and physique act on the driving pressure; speed goes with its square root.
@@ -252,6 +254,9 @@ export function effectiveShot(
   speed *= 1 + fright.speed
   speed *= 1 + flutter.speed
   speed *= 1 + dizzy.speed
+  if (cough) speed *= 1 - 0.27 * Math.abs(cough)
+  // Counterpressure consumes part of the available head. Low power only dribbles.
+  if (level?.submerged) speed = Math.sqrt(Math.max(0.36, speed * speed - 5.9 ** 2))
   return { angle: effAngle, speed, sway }
 }
 
@@ -308,7 +313,7 @@ export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale =
   else {
     const w = weatherOf(windOrLevel)
     wind = windAt(windOrLevel, time, windScale)
-    drag = dragOverride ?? w.drag
+    drag = dragOverride ?? (windOrLevel.submerged ? 0.63 : w.drag)
     thermal = w.thermal
     down = G * (w.gravity || 1) + (w.push || 0)
     shake = quakeAccel(windOrLevel, time)

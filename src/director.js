@@ -1,5 +1,5 @@
 import {
-  ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST,
+  ADAPTIVE_ORDER, adaptive, directorIndex, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST,
   campaignLength, endlessCardRule, isEndlessCard, isEndlessSpecial, lastCampaignSpecial,
 } from './levels.js'
 
@@ -72,8 +72,8 @@ export function readDirector(raw, round, seed) {
 // A preview can ask for a draft without fixing it. Entering the current stage fixes its card in
 // the save so its rule, room, and luck survive an interrupted attempt.
 export function cardFor(run, seed, index = run?.round) {
-  if (run?.orderVersion !== ADAPTIVE_ORDER || !isEndlessSpecial(index)) return undefined
-  const state = readDirector(run.director, index, seed)
+  if (!adaptive(run?.orderVersion) || !isEndlessSpecial(directorIndex(index, run.orderVersion))) return undefined
+  const state = readDirector(run.director, directorIndex(index, run.orderVersion), seed)
   state.locked ??= pickCard(options(state, seed), state, seed)
   if (index === run.round) run.director = state
   return state.locked
@@ -96,12 +96,13 @@ function usedStyles(game, supportsUsed) {
 // A retry or interrupted attempt changes the weights but keeps its pending card. A win advances
 // the deck before the caller advances run.round.
 export function finishTurn(run, seed, game, used = 0) {
-  if (run?.orderVersion !== ADAPTIVE_ORDER || !game || game.index !== run.round ||
-      game.index < campaignLength(ADAPTIVE_ORDER) ||
+  if (!adaptive(run?.orderVersion) || !game || game.index !== run.round ||
+      game.index < campaignLength(run.orderVersion) ||
       game.trial || game.silent || game.mop || game.starter !== undefined || settled.has(game)) return
   settled.add(game)
-  const special = isEndlessSpecial(game.index)
-  const state = readDirector(run.director, game.index, seed)
+  const index = directorIndex(game.index, run.orderVersion)
+  const special = isEndlessSpecial(index)
+  const state = readDirector(run.director, index, seed)
   if (special && state.locked === null) {
     const choices = options(state, seed)
     state.locked = choices.includes(game.card) ? game.card : pickCard(choices, state, seed)

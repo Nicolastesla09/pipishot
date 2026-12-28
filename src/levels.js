@@ -12,9 +12,10 @@ import { SPACE_ROOMS, PLACES, ERA_PLACES, OLD_PLACES, isOldPlace, ROPE_PLACES, L
 import { TOILETS, toiletPool } from './toilets.js'
 import { compactRoom, specialLayout } from './special-levels.js'
 import { tt } from './trial-i18n.js'
-import { ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial } from './stage-codes.js'
+import { WILD_FIRST, WILD_SLOTS, wildLevel } from './wild.js'
+import { stageLuck, WILD_ORDER, adaptive, directorIndex, ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial } from './stage-codes.js'
 
-export { ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial }
+export { WILD_ORDER, adaptive, directorIndex, ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial }
 
 // Boss stages are life size and give 25 s to finish; dog stages have their own (see DOG_TIME_LIMIT).
 export const BOSS_TIME_LIMIT = 25
@@ -126,10 +127,23 @@ const CAMPAIGN_SPECIALS = [
 const ENDLESS_SPECIALS = CAMPAIGN_SPECIALS.flat()
 // Display stages 10, 14, ... are inserted into the original 43-stage order.
 const SPECIAL_SLOTS = ENDLESS_SPECIALS.map((_, i) => 9 + 4 * i)
-const hasSpecials = (orderVersion) => orderVersion === SPECIAL_ORDER || orderVersion === ADAPTIVE_ORDER
-export const campaignLength = (orderVersion) => TOTAL_LEVELS + (hasSpecials(orderVersion) ? SPECIAL_SLOTS.length : 0)
+const hasSpecials = (orderVersion) => orderVersion === SPECIAL_ORDER || adaptive(orderVersion)
+export const campaignLength = (orderVersion) => TOTAL_LEVELS + (hasSpecials(orderVersion) ? SPECIAL_SLOTS.length : 0) +
+  (orderVersion === WILD_ORDER ? WILD_SLOTS.length : 0)
+
+function expedition(index, seed) {
+  const offset = index - campaignLength(WILD_ORDER)
+  // Rotate the introductory five so a new run can avoid the previous opening.
+  // Keep the harder encounters later, and maintain the spacing across the Endless boundary.
+  const position = offset < 0 ? WILD_SLOTS.indexOf(index)
+    : offset % ENDLESS_SPECIAL_CYCLE === 2 ? Math.floor(offset / ENDLESS_SPECIAL_CYCLE) % WILD_SLOTS.length : -1
+  return position >= 0 && position < 5 ? (position + (seed >>> 2)) % 5 : position
+}
+const priorIndex = index => index - WILD_SLOTS.filter(slot => slot < index).length
 // The index in the original order, or undefined for an inserted stage.
 export function baseStage(index, orderVersion) {
+  if (orderVersion === WILD_ORDER)
+    return expedition(index, 0) >= 0 ? undefined : baseStage(priorIndex(index), ADAPTIVE_ORDER)
   if (!hasSpecials(orderVersion)) return index
   const offset = index - campaignLength(orderVersion)
   if (offset < 0) {
@@ -140,7 +154,8 @@ export function baseStage(index, orderVersion) {
   return TOTAL_LEVELS + offset - Math.floor(offset / ENDLESS_SPECIAL_CYCLE)
 }
 export function endlessCardAt(index, orderVersion, card) {
-  if (orderVersion !== ADAPTIVE_ORDER || !isEndlessSpecial(index)) return undefined
+  index = directorIndex(index, orderVersion)
+  if (!adaptive(orderVersion) || !isEndlessSpecial(index)) return undefined
   return isEndlessCard(card) ? card : ((index - ENDLESS_SPECIAL_FIRST) / ENDLESS_SPECIAL_CYCLE) % ENDLESS_CARD_COUNT
 }
 export const URINAL_FIXTURES = ['eggurinal', 'tallurinal', 'hoodurinal']
@@ -1207,7 +1222,7 @@ export function openingDeal(seed, count = 8, orderVersion = CLUB_ORDER) {
   const deals = Array.from({ length: campaignLength(orderVersion) }, (_, i) => i).slice(0, count).map((index) => {
     const base = baseStage(index, orderVersion)
     return base === undefined
-      ? specialLevel(campaignSpecial(SPECIAL_SLOTS.indexOf(index), seed), index, seed, 'en')
+      ? levelAt(index, seed, 'en', orderVersion)
       : original[base]
   })
   const arcade = deals.filter((d) => d.look === undefined)
@@ -1624,6 +1639,16 @@ function specialLevel(rule, index, seed, lang) {
 // Boss stages are always life size (urinal.js). With `day` (a UTC date) that day's Reality Check stages
 // are served life size too.
 export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = null, card) {
+  if (orderVersion === WILD_ORDER) {
+    const n = expedition(index, seed)
+    if (n >= 0) return { ...wildLevel(n, roomName(WILD_FIRST + n, lang), seed), specialLuck: stageLuck(seed, index, orderVersion) }
+    const level = levelAt(priorIndex(index), seed, lang, ADAPTIVE_ORDER, day, card)
+    if (level.weather === 'rain' || level.weather === 'storm') {
+      level.wetGround = true
+      level.outfit = 'rain'
+    }
+    return level
+  }
   if (hasSpecials(orderVersion)) {
     const base = baseStage(index, orderVersion)
     if (base === undefined) {

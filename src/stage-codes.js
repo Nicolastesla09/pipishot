@@ -1,6 +1,10 @@
 import { isDayKey } from './reality.js'
+import { WILD_SLOTS } from './wild.js'
 
 export const ADAPTIVE_ORDER = 9
+export const WILD_ORDER = 10
+export const adaptive = version => version === ADAPTIVE_ORDER || version === WILD_ORDER
+export const directorIndex = (index, version) => version === WILD_ORDER ? index - WILD_SLOTS.length : index
 export const ENDLESS_SPECIAL_FIRST = 60
 export const ENDLESS_SPECIAL_CYCLE = 7
 export const ENDLESS_CARD_COUNT = 11
@@ -10,16 +14,18 @@ export const isEndlessCard = (card) => Number.isInteger(card) && card >= 0 && ca
 export const isRealDay = (s) => isDayKey(s) && Number.isFinite(Date.parse(s)) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s
 export const isStageCode = (code) => /^s-/.test(code || '')
 
-// s-<orderVersion>-<index36>-<seed36> with a UTC date for Reality Check or a card for v9 endless specials.
+export const stageLuck = (seed, index, orderVersion) => 1 + ((Math.imul(seed ^ Math.imul(index + 1, 2654435761), 2246822519) ^ Math.imul(orderVersion, 374761393)) >>> 0) % 0x7ffffffe
+
+// s-<orderVersion>-<index36>-<seed36> with a UTC date for Reality Check or a card for v9+ endless specials.
 export function stageCode(src) {
   if (!src || typeof src !== 'object') return ''
   const orderVersion = src.orderVersion ?? src.tape?.setup?.orderVersion ?? 1
   const { index, seed } = src
-  if (!Number.isInteger(orderVersion) || orderVersion < 1 || orderVersion > ADAPTIVE_ORDER) return ''
+  if (!Number.isInteger(orderVersion) || orderVersion < 1 || orderVersion > WILD_ORDER) return ''
   if (!Number.isInteger(index) || index < 0 || index > 9999) return ''
   if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) return ''
   const base = 's-' + orderVersion + '-' + index.toString(36) + '-' + seed.toString(36)
-  if (orderVersion === ADAPTIVE_ORDER && isEndlessSpecial(index)) {
+  if (adaptive(orderVersion) && isEndlessSpecial(directorIndex(index, orderVersion))) {
     const card = src.card ?? src.tape?.setup?.card
     return isEndlessCard(card) ? base + '-r' + card.toString(36) : ''
   }

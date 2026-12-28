@@ -4,7 +4,8 @@ import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } f
 import { mopPose } from './mop.js'
 import { bossTurn, nerveLevel, eavesdrop, visitSchedule, personOf, supportive } from './boss.js'
 import { activeBrews } from './bar.js'
-import { acting, eventAt, staggerState, urge } from './specials.js'
+import { ashAt } from './wild.js'
+import { aimLean, acting, eventAt, staggerState, urge } from './specials.js'
 import { ghostAlpha, isHaunted } from './hazards.js'
 import { hauntAt } from './haunt.js'
 
@@ -42,7 +43,8 @@ const farShoulderOf = (shoulders) => [shoulders[0] + 2, shoulders[1] + 0.5]
 // `motion` off gives the steady figure that 3 AM collides with, whatever the display settings.
 // `look` off leaves out what is only seen: the fright of her showing herself must not move what a drop hits.
 export function pose(g, t, motion = g.motion, look = true) {
-  const aim = clamp((g.tilt - 44) / 38, -1, 1) - clamp((g.tilt - 92) / 82, 0, 1)
+  const aim = aimLean(g.tilt)
+  const cough = motion && g.level.ash ? Math.abs(ashAt(t).cough) : 0
   const zone = g.reaction > 0 ? g.zone : ''
   const weather = g.level.weather || 'calm'
   const brews = g.level.brew ? activeBrews(g.level, t).map((it) => it.id) : []
@@ -110,10 +112,11 @@ export function pose(g, t, motion = g.motion, look = true) {
   const lurch = motion && g.level.stagger ? staggerState(g.level, t) : null
   const tip = lurch ? -lurch.side * (lurch.phase === 'warn' ? 0.1 * lurch.k : 0.26 * lurch.env) : 0
   const slip = motion ? acting(g.level, 'slip', t) : 0
+  const fall = g.level.wetGround ? slip : 0
   const skid = motion && eventAt(g.level, t)?.act === 'slip' && !slip ? Math.sin(t * 30) * 2.5 : 0
   const hip = [
     -14 - aim * 2 + panic * wiggle * 5.5 + tremor * 0.5 + quiver,
-    body.hip + 3 * recoil + aim - panic * (7 + 9 * hopA) - hop * 5 + slip * 16,
+    body.hip + 3 * recoil + aim - panic * (7 + 9 * hopA) - hop * 5 + slip * 16 + fall * 14,
   ]
   const lean = clamp(
     0.29 +
@@ -127,7 +130,7 @@ export function pose(g, t, motion = g.motion, look = true) {
       (motion ? eye * 0.05 : 0) +
       (ear ? ear.k * (ear.big ? 0.24 : 0.12) : 0) +
       windSway +
-      reel + tip - slip * 0.5 +
+      reel + tip - slip * 0.5 + fall * 0.81 - cough * 0.62 +
       balance * 0.13 -
       pestFear * 0.14 +
       (g.confident ? -0.09 : 0) + // standing tall, chest out
@@ -186,6 +189,12 @@ export function pose(g, t, motion = g.motion, look = true) {
     const k = panic * (1 - drinking)
     farHand = [farHand[0] + (flailHand[0] - farHand[0]) * k, farHand[1] + (flailHand[1] - farHand[1]) * k]
   }
+  if (cough || fall) {
+    // He covers his mouth in the ash, or throws his free arm out to catch himself.
+    const hand = cough ? mouthTarget : [shoulders[0] + 34, shoulders[1] - 43]
+    const k = (cough || fall) * (1 - drinking)
+    farHand = [farHand[0] + (hand[0] - farHand[0]) * k, farHand[1] + (hand[1] - farHand[1]) * k]
+  }
   const elbow = joint(shoulders, grip, ...body.arm, -1)
   const backKnee = joint(hip, backFoot, body.thigh, body.shin, 1),
     frontKnee = joint(hip, frontFoot, body.thigh, body.shin + 0.5 * body.odd, 1)
@@ -197,7 +206,7 @@ export function pose(g, t, motion = g.motion, look = true) {
   else if (g.endMood) mood = g.endMood
   else if (ear) mood = 'eavesdrop'
   else if (g.time < g.soaked || slip) mood = 'shocked'
-  else if (urge(g.level) >= 2) mood = 'strained'
+  else if (cough || urge(g.level) >= 2) mood = 'strained'
   else if (g.silent && !g.silent.outcome && (g.silent.lit || !g.firing)) mood = g.silent.lit ? 'shocked' : 'holding'
   else if (holding) mood = 'holding'
   else if (g.bossState?.looking || g.pestBlocked || eye > 0.5 || racing > 0.65 || haunt?.phase === 'lunge' || (horrorMood && ['face', 'near'].includes(haunt?.phase))) mood = 'shocked'
@@ -219,7 +228,8 @@ export function pose(g, t, motion = g.motion, look = true) {
   else if (weather === 'fog') mood = 'peering'
   else if (weather === 'wind' || weather === 'storm') mood = 'bracing'
   return {
-    shotAngle: g.level.drunk || g.level.brew || g.level.fright || g.level.club || officeSway(g.level, t) ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
+    outfit: g.level.outfit, cough,
+    shotAngle: g.level.ash || g.level.wetGround || g.level.drunk || g.level.brew || g.level.fright || g.level.club || officeSway(g.level, t) ? effectiveShot(g.angle, g.power, g.stamina, g.level, t, 0, g.activeSwayScale).angle : null,
     hip,
     shoulders,
     head,
