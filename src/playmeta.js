@@ -4,7 +4,8 @@ import { PREVIEW_CARD_PATH } from './scorelink.js'
 import { validId } from './dare.js'
 import { parseStageCode, trialOf } from './trial.js'
 import { trialName } from './modes.js'
-import { readStageResult, stageImage, stageResultQuery, stageResultText } from './stage-result.js'
+import { stageImage } from './challenge-scenes.js'
+import { readStageResult, readDisplayResult, stageResultQuery, stageResultText, writeStageResult } from './stage-result.js'
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
@@ -15,6 +16,7 @@ export function playMeta(params, origin) {
   const challenge = params.get('c')
   const mode = params.get('mode')
 
+  const ghost = validId(challenge) ? '&c=' + challenge : ''
   const spec = play && trialOf(play)
   if (spec) {
     let title = trialName(play, 'en')
@@ -29,8 +31,8 @@ export function playMeta(params, origin) {
       return {
         title: performance ? title + ' · ' + performance : title,
         description: performance ? performance + ' in the bowl. Same stage, same aim. Your turn.' : 'Same stage, same aim. Your turn.',
-        url: safeOrigin + '/' + stageResultQuery(play, result),
-        image: safeOrigin + stageImage(spec.level.room),
+        url: safeOrigin + '/' + stageResultQuery(play, result, params.has('scene') ? spec.level : null) + ghost,
+        image: safeOrigin + stageImage(spec.level),
         imageType: 'image/jpeg',
       }
     }
@@ -42,19 +44,21 @@ export function playMeta(params, origin) {
       image,
     }
   }
-  if (challenge && validId(challenge)) {
+  if (mode === 'silent' || mode === '3am') {
+    const result = readDisplayResult(params)
+    return {
+      title: result ? '3 AM · ' + stageResultText(result, 'en') : '3 AM Mode',
+      description: 'Hit the bowl without waking the house.',
+      url: safeOrigin + '/?' + writeStageResult(new URLSearchParams({ mode }), result) + ghost,
+      image: safeOrigin + stageImage({ silent: true }),
+      imageType: 'image/jpeg',
+    }
+  }
+  if (ghost) {
     return {
       title: 'PipiShot Challenge',
       description: 'Beat this run — same room, same water.',
       url: safeOrigin + '/?c=' + encodeURIComponent(challenge),
-      image,
-    }
-  }
-  if (mode === 'silent' || mode === '3am') {
-    return {
-      title: '3 AM Mode',
-      description: 'Hit the bowl without waking the house.',
-      url: safeOrigin + '/?mode=' + encodeURIComponent(mode),
       image,
     }
   }

@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ROOM_COUNT } from './src/levels.js'
+import { sceneKeys } from './src/challenge-scenes.js'
 import { CARD_PATH, PREVIEW_CARD_PATH, SHARE_PATH, SCORE_IMAGE, scoreResponse } from './src/scorelink.js'
 import { onRequest as gamePage } from './functions/index.js'
 import { onRequest as scoreImage } from './functions/score-card.js'
@@ -16,6 +16,7 @@ const APP = new Map([
   ...['icon-192', 'icon-512', 'maskable-512', 'apple-touch-icon'].map((name) => ['/icons/' + name + '.png', 'image/png']),
   ...['portrait-1', 'portrait-2', 'landscape-1'].map((name) => ['/screenshots/' + name + '.webp', 'image/webp']),
 ])
+const challengeScenes = new Set(sceneKeys.map((key) => '/challenge-scenes/' + key + '.jpg'))
 createServer(async (req, res) => {
   const path = req.url.split('?')[0]
   if (path === SHARE_PATH || path === SCORE_IMAGE) {
@@ -31,8 +32,7 @@ createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff' }).end(image)
     })
   }
-  const challengeScene = path.match(/^\/challenge-scenes\/(0|[1-9][0-9]*)\.jpg$/)
-  if (challengeScene && Number(challengeScene[1]) < ROOM_COUNT) {
+  if (challengeScenes.has(path)) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
     return readFile(new URL('.' + path, dist), (err, image) => {
       if (err) return res.writeHead(404).end()

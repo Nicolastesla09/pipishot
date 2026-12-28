@@ -70,11 +70,17 @@ const tile = (label, value) => '<div><dt>' + label + '</dt><dd>' + value + '</dd
 export const seconds = (n, lang) => tt(lang, 'secs', { n: n.toLocaleString(LOCALE[normalizeLang(lang)], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
 
 // `day`: { today, n, left, best, streak } for a daily puzzle, n < 0 in practice. `dare`: both sides of a duel.
-export function trialCard(game, lang, { dare, day, best, edit } = {}) {
+export function trialCard(game, lang, { dare, target, day, best, edit } = {}) {
   const custom = isCustom(game.code)
   const r = trialResult(game)
   const need = { acc: r.acc, goal: game.level.goals[0] }
-  const quote = game.endQuote ? '<p class="quote">\u201c' + game.endQuote + '\u201d</p>' : ''
+  // A verified ghost outranks any display-only percentage in the URL.
+  const friend = dare ? dare.theirs.acc : target?.hit
+  const consolation = Number.isInteger(friend) && !r.won && r.acc < need.goal && r.acc > friend && !dare?.theirs.won
+  const line = consolation ? tt(lang, 'roast' + (r.acc - friend) % 3) : game.endQuote
+  const quote = line ? '<p class="quote">“' + line + '”</p>' : ''
+  const heading = consolation ? 'beatFriend' : r.won ? 'clearedT' : 'failedT'
+  const reason = consolation ? 'missedGoal' : game.timeUp ? 'whyTime' : 'why'
   const status = day
     ? '<p class="day-row">' + (day.n >= 0 ? tt(lang, 'counted', { n: day.n + 1, of: day.of }) : tt(lang, 'practice')) +
       (day.best ? ' \u00b7 ' + tt(lang, 'bestOfDay', { n: formatNumber(day.best, lang) }) : '') +
@@ -85,10 +91,10 @@ export function trialCard(game, lang, { dare, day, best, edit } = {}) {
         ? '<p class="day-row">' + duo(lang, r.won ? 'makeProven' : 'makeProve') + '</p>'
         : ''
   const again = day && day.today && day.left <= 0 ? 'practise' : 'tryAgain'
-  return resultCard('silent-card trial-card ' + (r.won ? 'won' : 'lost'),
-    title('<span>' + tt(lang, r.won ? 'clearedT' : 'failedT') + '</span>') +
+  return resultCard('silent-card trial-card ' + (consolation ? 'consolation' : r.won ? 'won' : 'lost'),
+    title('<span>' + tt(lang, heading) + '</span>') +
     '<p class="trial-name">' + trialName(game.code, lang) + '</p>' + quote +
-    (r.won ? '' : '<p class="need">' + tt(lang, game.timeUp ? 'whyTime' : 'why', need) + '</p>') + status,
+    (r.won ? '' : '<p class="need">' + tt(lang, reason, { ...need, friend }) + '</p>') + status,
     (dare
       ? versus(dare.mine, dare.theirs, lang)
       : '<dl class="result-tiles">' + (game.bar

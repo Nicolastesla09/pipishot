@@ -57,3 +57,17 @@ test('the invite displays a shared result without applying it to the receiving p
   assert.equal(own.run.score, save.run.score)
   await p.context().close()
 })
+
+test('the shared office uses the same red-tiled room as the playable stage', async () => {
+  const p = await open('?play=s-9-2-fveb79-20261227&hit=46', { opts: sized([384, 700]), save })
+  const scene = p.locator('.met .stage-scene')
+  await scene.evaluate(img => img.decode())
+  assert.equal(await scene.getAttribute('src'), '/challenge-scenes/w4.jpg')
+  assert.equal(await p.locator('.stage-target strong').innerText(), '46%')
+  assert.deepEqual(await spill(p), [])
+  await shot(p, 'office-invite')
+  await press(p, 'dare-accept')
+  await p.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/scenes/wc-4.webp')))
+  await shot(p, 'office-stage')
+  await p.context().close()
+})

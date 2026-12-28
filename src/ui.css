@@ -4637,9 +4637,6 @@ dialog p.silent-how {
 .result.silent-card .result-tiles {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-dialog[data-mode='result'] .result.silent-card h2 {
-  font-size: clamp(21px, 6.4vw, 30px);
-}
 
 /* ---- Replay and clip ------------------------------------------------------------------------ */
 /* The stage is busy drawing the replay on a set of its own size: only the clip shows it. */
@@ -4828,13 +4825,50 @@ dialog .met p.rules {
 .met .stage-scene {
   display: block;
   width: 100%;
+  height: auto;
   max-width: min(360px, 46vh);
   margin: auto;
   border-radius: 12px;
 }
-@media (max-height: 539px) {
+.met:has(.stage-scene) :is(.big, .secondary, .gate-ghost) {
+  margin-top: 0;
+}
+@media (max-height: 670px) {
+  dialog:has(.stage-scene) #panel {
+    padding: 12px;
+  }
+  .met:has(.stage-scene) .nights :is(th, td) {
+    padding-block: 3px;
+  }
+  .met:has(.stage-scene) {
+    gap: 6px;
+  }
   .met .stage-scene {
-    display: none;
+    max-width: min(260px, 38vh);
+  }
+  .met .invite {
+    padding: 7px;
+  }
+}
+@media (min-width: 540px) and (max-height: 540px) {
+  dialog:has(.stage-scene) {
+    width: min(94vw, 760px);
+  }
+  .met:has(.stage-scene) {
+    grid-template-columns: 42% 1fr;
+    column-gap: 14px;
+    align-items: center;
+  }
+  .met:has(.stage-scene) > :not(.stage-scene) {
+    grid-column: 2;
+  }
+  .met .stage-scene {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    max-width: none;
+  }
+  .met:has(.stage-scene) h2 {
+    font-size: 18px;
   }
 }
 dialog .met .stage-target {
@@ -5110,11 +5144,20 @@ dialog[data-mode='result'] .stars svg.lit {
 .result-main {
   gap: 4px;
 }
-dialog[data-mode='result'] h2,
-dialog[data-mode='result'] .result.silent-card h2 {
+dialog[data-mode='result'] h2 {
   margin: 0;
   font-size: clamp(22px, 7.6vw, 28px);
   line-height: 1.15;
+}
+dialog[data-mode='result'] .consolation h2 {
+  color: #ffe07a;
+  font-size: clamp(16px, 5.3vw, 22px);
+  text-wrap: balance;
+}
+/* 3 AM titles are full sentences. Keep the short campaign and trial headings larger. */
+body.silent dialog[data-mode='result'] h2 {
+  font-size: clamp(16px, 5vw, 19px);
+  text-wrap: balance;
 }
 dialog[data-mode='result'] .won h2 span {
   color: #ffdf6e;

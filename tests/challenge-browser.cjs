@@ -44,6 +44,10 @@ async function open(browser, { path = '', opts = UPRIGHT, save = null, down = fa
   await p.addInitScript(([key, value]) => {
     if (value && !localStorage.getItem(key)) localStorage.setItem(key, value)
     // What was copied, without needing the clipboard permission.
+    navigator.canShare = ({ files }) => !!files?.length
+    navigator.share = async ({ files, text, url }) => {
+      window.shared = { file: files?.[0]?.type, text, url }
+    }
     navigator.clipboard.writeText = async (text) => void (window.copied = text)
   }, [SAVE, save && JSON.stringify(save)])
   await p.goto(url + path)
@@ -90,9 +94,16 @@ async function duel(browser) {
   await hold(a)
   await shot(a, 'a-card')
   const invite = await copyLink(a)
+  await a.locator('.stage-scene').evaluate(img => img.decode())
+  assert.equal(await a.locator('.stage-scene').getAttribute('src'), '/challenge-scenes/silent.jpg')
   await shot(a, 'a-dare')
+  await press(a, 'dare-share')
+  assert.deepEqual(await a.evaluate(() => [shared.file, shared.text]), ['image/jpeg', invite])
+  await a.evaluate(() => { navigator.canShare = () => false })
+  await press(a, 'dare-share')
+  assert.equal(await a.evaluate(() => shared.url), url + pathOf(invite))
   assert.match(invite, /03:17: \d+% · woke the house/)
-  assert.match(pathOf(invite), /^\?c=[a-z2-7]{12}$/)
+  assert.match(pathOf(invite), /^\?mode=3am&pts=\d+&hit=\d+&c=[a-z2-9]{12}$/)
   // Asking again gives the same link, not another row.
   await press(a, 'replay-close')
   assert.equal(await copyLink(a), invite)
@@ -102,6 +113,7 @@ async function duel(browser) {
   const career = { seed: 145, starter: 3, sr: 1200, attempt: { acc: 12 }, run: { orderVersion: 2, round: 3, score: 700, streak: 2, active: true } }
   const b = await open(browser, { path: pathOf(invite), opts: WIDE, save: career })
   await b.locator('dialog[open] [data-action=dare-accept]').waitFor()
+  assert.equal(await b.locator('.stage-scene').getAttribute('src'), '/challenge-scenes/silent.jpg')
   await shot(b, 'b-met')
   const theirs = (await table(b)).map(([cell]) => cell)
   assert.equal(theirs[0], 'House awake')
@@ -160,7 +172,7 @@ async function trouble(browser) {
   const a = await open(browser, { path: '?mode=3am', down: true })
   await hold(a, 29)
   const invite = await copyLink(a)
-  assert.match(pathOf(invite), /^#c=z/)
+  assert.match(pathOf(invite), /^\?mode=3am&pts=\d+&hit=\d+#c=z/)
   assert.match(await a.locator('dialog[open]').innerText(), /longer link/)
   await shot(a, 'offline-link')
   const b = await open(browser, { path: pathOf(invite), opts: WIDE, down: true })
@@ -204,6 +216,10 @@ async function sizes(browser) {
       save: { seed: 145, starter: 3, lang, run: { orderVersion: 2 } } })
     const name = lang + '-' + width + 'x' + height
     await p.locator('dialog[open] [data-action=dare-accept]').waitFor()
+    await p.locator('.stage-scene').evaluate(img => img.decode())
+    assert.ok(await p.locator('.stage-scene').isVisible())
+    assert.ok(await p.locator('[data-action=dare-accept]').evaluate(button =>
+      button.getBoundingClientRect().bottom <= button.closest('dialog').getBoundingClientRect().bottom), name)
     await shot(p, 'met-' + name)
     const spill = () => p.evaluate(() => {
       const box = document.querySelector('dialog[open]').getBoundingClientRect()

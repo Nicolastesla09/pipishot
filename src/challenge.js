@@ -6,6 +6,8 @@ import { Player } from './replay.js'
 import { DARE_MODE, packLog, unpackLog, readDare, sealDare, openDare, validId } from './dare.js'
 import { isDareable, isTrialVersion, TRIAL, trialOf, trialResult } from './trial.js'
 import { isCustom } from './custom.js'
+import { isStageCode } from './stage-codes.js'
+import { stageResultQuery, writeStageResult } from './stage-result.js'
 import { API } from './world.js'
 
 const TIMEOUT = 8000
@@ -52,7 +54,14 @@ export async function publishDare(dare, fetcher = fetch) {
   const sealed = await sealDare(dare)
   return sealed ? { sealed } : null
 }
-export const dareLink = (home, { id, sealed }) => home + (id ? '?c=' + id : '#c=' + sealed)
+// Bots cannot read the sealed fragment. Public hints select art only, never the ghost or verdict.
+export function dareLink(home, { id, sealed }, mode, night) {
+  let query = ''
+  if (mode === DARE_MODE)
+    query = '?' + writeStageResult(new URLSearchParams({ mode }), night && { hit: night.acc, points: night.points })
+  else if (isStageCode(mode)) query = stageResultQuery(mode, night && { hit: night.acc })
+  return home + query + (id ? (query ? '&' : '?') + 'c=' + id : '#c=' + sealed)
+}
 
 // What a link asks for, or null.
 export function dareRef(loc) {
