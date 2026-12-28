@@ -50,9 +50,10 @@ const html = read('src/index.html')
   .replace('BOWL_DATA', url('art/porcelain.webp', 'image/webp'))
   .replace('FAMILY_DATA', url('art/silent-family.webp', 'image/webp'))
   .replace('<!-- WC_SHEETS -->', sheets)
-  // A captured moment of 3 AM, shown on the title gate, which only the sign-in build has.
+  // The title's two captured game scenes, embedded for offline use in the sign-in build.
   .replace('<!-- TITLE_ART -->', process.env.AUTH_REQUIRED === 'true'
-    ? '<img id="silentShot" hidden src="' + url('art/silent-title.webp', 'image/webp') + '" alt="">'
+    ? ['silent', 'modes'].map(name => '<img id="' + name + 'Shot" hidden src="' +
+      url('art/' + name + '-title.webp', 'image/webp') + '" alt="">').join('\n')
     : '')
   .replace('/* STYLES */', () => fonts + read('src/ui.css') + read('src/modes.css') + read('src/duel.css') + read('src/stream.css'))
   .replace('/* CODE */', () => result.outputFiles[0].text)
