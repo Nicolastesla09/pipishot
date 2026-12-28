@@ -45,6 +45,7 @@ const entry = `
   import { logo } from './icons.js'
   import { predict, STEP } from './physics.js'
   import { loaded, preload, sceneNames } from './scenes.js'
+  import { isOfficePlace } from './office.js'
   import { roomWeather, SPACE_ROOMS } from './places.js'
   import { toiletPool } from './toilets.js'
 
@@ -57,13 +58,14 @@ const entry = `
 
   function aim(game) {
     const { level, stamina, time } = game
+    const preferredAngle = isOfficePlace(level.room) ? 46 : 37
     let best = Infinity
     for (const angle of [37, 34, 40, 31, 43, 28, 46, 25, 49]) {
       for (let power = 20; power <= 100; power++) {
         const shot = predict(level, time, angle, power, stamina)
         const end = shot.path.at(-1)
         const target = shot.type === 'water' || shot.hit
-        const cost = (target ? 0 : 20) + Math.abs(level.x - end.x) + Math.abs(angle - 37) * 0.03
+        const cost = (target ? 0 : 20) + Math.abs(level.x - end.x) + Math.abs(angle - preferredAngle) * 0.03
         if (cost >= best) continue
         best = cost
         game.angle = angle

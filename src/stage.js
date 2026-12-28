@@ -21,6 +21,7 @@ import { onPicture, sceneNames, picture } from './scenes.js'
 import { scene, urinalOf } from './urinal.js'
 import { drawDog } from './dogart.js'
 import { drawGossipers, drawWhisper, drawPerk, drawSnake, drawSnakeLine } from './officeart.js'
+import { isOfficePlace } from './office.js'
 import { clubDizzy } from './club.js'
 import { drawClubBack, drawClubFront } from './clubart.js'
 import { gradeMood, drawMood, shadeAlpha } from './moods.js'
@@ -110,10 +111,11 @@ export function setZoom(action) {
   }
   return getZoom()
 }
-let paintedMood
-function changeRoom(index, level = lastGame?.level, titleFrame) {
+let paintedRoom = '', paintedMood, paintedOfficeScale
+function changeRoom(index, level = lastGame?.level, titleFrame, officeScale) {
   paintedRoom = ''
-  paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, titleFrame?.ground ?? ground, titleFrame?.sy ?? baseY, index)
+  paintedOfficeScale = officeScale
+  paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, titleFrame?.ground ?? ground, officeScale ?? titleFrame?.sy ?? baseY, index)
   // Rain, snow, storm and humidity darken or veil the room once, on the static layer.
   if (!level?.space) weatherTint(background, w, h, level?.weather)
   gradeMood(background, w, h, level?.mood, level?.room)
@@ -160,9 +162,9 @@ function resize(repaint = false) {
   const before = attract?.frame
   if (attract) attract.frame = measureAttract()
   const frame = attract?.frame
-  if (sized || repaint || (frame ? frame.ground !== before?.ground || frame.sy !== before?.sy : regrounded))
-    changeRoom(shown?.level.room || 0, shown?.level, frame)
-  if (shown) draw(shown)
+  const repaintRoom = sized || repaint || (frame ? frame.ground !== before?.ground || frame.sy !== before?.sy : regrounded)
+  if (shown) draw(shown, repaintRoom)
+  else if (repaintRoom) changeRoom(0)
 }
 function proportions() {
   const portrait = clamp((ground / w - 0.57) / 0.67, 0, 1)
@@ -320,7 +322,6 @@ function urinalMetrics(g) {
 }
 
 // The men's room is painted once on the static layer; a near-miss push-in just scales that layer.
-let paintedRoom = ''
 function restroom(m, g) {
   const { rest } = m
   const key = [g.level.boss.variant, g.level.boss.look, g.level.urinal, g.level.x, g.level.drain, g.level.scale, g.level.mood, w, h, dpr, ground, rest.sx, rest.sy].join()
@@ -382,7 +383,7 @@ function metrics(g) {
     sy = baseY * zoom
   const X = (x) => w * 0.5 + (x - WIDTH * 0.5) * sx,
     Y = (y) => ground - y * sy
-  return { w, h, ground, sx, sy, u: sy, X, Y }
+  return { w, h, ground, sx, sy, u: sy, targetU: baseY * targetZoom, X, Y }
 }
 
 // The floor is satin stone. Reflections lose definition with distance.
@@ -1090,22 +1091,30 @@ export function setQuiet(on) {
   quiet = on
   if (lastGame && !studio) draw(lastGame)
 }
-export function draw(g) {
+export function draw(g, repaintRoom = false) {
   if (!baseX) return
   const titleFrame = attract?.game === g ? attract.frame : null
   const moved = !!lastGame?.level.urinal !== !!g.level.urinal
   if (moved) backdrop.style.transformOrigin = backdrop.style.transform = ''
-  if (moved || (attract && (attract.game === g) !== (attract.game === lastGame)) || lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather || paintedMood !== g.level.mood)
-    changeRoom(g.level.room, g.level, titleFrame)
   if (!studio && !titleFrame) {
     g.aspect = g.level.silent || g.level.fixed ? 1 : baseY / baseX
     g.level.scale = bowlScale(g.aspect, g.level)
   } else if (studio && studio.aspect !== g.aspect) {
     studio.aspect = g.aspect
     proportions()
-    changeRoom(g.level.room, g.level)
+    repaintRoom = true
   }
   const m = titleFrame || metrics(g)
+  const officeScale = !g.level.urinal && isOfficePlace(g.level.room) ? Math.min(m.u, m.targetU ?? m.u) : undefined
+  // While zoom eases in, magnify the cached plate. On a zoom out, paint at the new scale first
+  // so the easing stays inside the image. Repaint at rest to keep the full-size plate sharp.
+  const officeRefit = officeScale !== paintedOfficeScale && (
+    !paintedOfficeScale || officeScale < paintedOfficeScale || m.u === (m.targetU ?? m.u)
+  )
+  if (repaintRoom || moved || (attract && (attract.game === g) !== (attract.game === lastGame)) ||
+    lastGame?.level.room !== g.level.room || lastGame?.level.weather !== g.level.weather || paintedMood !== g.level.mood || officeRefit) {
+    changeRoom(g.level.room, g.level, titleFrame, officeScale)
+  }
   lastGame = g
   const level = g.level,
     tx = targetX(level, g.time),
@@ -1177,9 +1186,18 @@ export function draw(g) {
       ? `translate(${dizzy.dx.toFixed(2)}px, ${dizzy.dy.toFixed(2)}px) rotate(${dizzy.roll.toFixed(2)}deg) scale(1.06)`
       : ''
   if (level.urinal) restroom(m, g)
-  else if (backdrop.style.transform !== shake) {
-    backdrop.style.transformOrigin = dizzy ? '50% 50%' : ''
-    backdrop.style.transform = gloom.style.transform = shake
+  else {
+    let transform = shake
+    let origin = dizzy ? '50% 50%' : ''
+    const stretch = paintedOfficeScale ? m.u / paintedOfficeScale : 1
+    if (stretch > 1) {
+      const centredShake = shake ? `translate(${w / 2}px, ${h / 2}px) ${shake} translate(${-w / 2}px, ${-h / 2}px) ` : ''
+      transform = `${centredShake}matrix(${stretch}, 0, 0, ${stretch}, ${w / 2 * (1 - stretch)}, ${m.ground * (1 - stretch)})`
+      origin = '0 0'
+    }
+    if (backdrop.style.transform !== transform) backdrop.style.transform = transform
+    if (backdrop.style.transformOrigin !== origin) backdrop.style.transformOrigin = origin
+    if (gloom.style.transform !== shake) gloom.style.transform = shake
   }
   if (level.ghost && !smiling) gloom.style.opacity = gloomAlpha(g.time, !g.motion).toFixed(2)
   if (smiling && stopped?.game === g && stopped.from === act.from && stopped.el.width === canvas.width && stopped.el.height === canvas.height) {
@@ -1224,7 +1242,7 @@ export function draw(g) {
   drawGhostBehind(c, m, g, p, safeTop)
   // Behind him and every obstacle.
   if (level.club && !g.mop) drawClubBack(b, m, g, p, tx, t)
-  if (!g.mop) drawGossipers(b, m, g, p, tx)
+  if (!g.mop) drawGossipers(b, m, g)
   if (level.rope) drawRope(b, m, g, t, p.mop?.y)
   drawBumpers(b, m, level, g, t)
   if (level.wall) obstruction(b, m, level.wall[0], 0.48, level.wall[1], true, level.room)
