@@ -5746,6 +5746,71 @@ dialog.settling .result-actions {
     margin-top: 0;
   }
 }
+/* A wide window can still have a narrow card when Streamer reserves a camera slot.
+   Size the action row against the space the card actually received. */
+@media (min-width: 960px) and (min-height: 561px) {
+  dialog[data-mode='result'] {
+    width: min(94vw, 900px);
+  }
+  .result {
+    container: result / inline-size;
+  }
+}
+@container result (min-width: 720px) {
+  .result-scroll {
+    padding: 22px 22px 18px;
+  }
+  .result-stars + .result-scroll {
+    padding-top: 32px;
+  }
+  .result-tiles > div {
+    padding-block: 9px;
+  }
+  .result-tiles dt {
+    font-size: 13px;
+  }
+  .result-tiles dd {
+    font-size: 21px;
+  }
+  dialog[data-mode='result'] .quote {
+    font-size: 14px;
+  }
+  .result-actions {
+    justify-content: center;
+    gap: 10px;
+    padding: 16px 22px 20px;
+  }
+  dialog[data-mode='result'] .result-actions .big {
+    flex: 1.4 1 0;
+    min-width: 210px;
+    max-width: 300px;
+    min-height: 60px;
+    margin: 0;
+  }
+  dialog[data-mode='result'] .result-actions .secondary button {
+    flex-direction: row;
+    max-width: 210px;
+    min-height: 60px;
+    margin: 0;
+    gap: 7px;
+    padding: 8px;
+    font-size: 14px;
+    font-weight: 800;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  /* Daily, maker and revive cards can have four or five secondary actions. */
+  dialog[data-mode='result'] .result-actions:has(.secondary:nth-of-type(3), .secondary button:nth-child(3)) .secondary button {
+    flex-direction: column;
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  dialog[data-mode='result'] .result-actions .secondary button svg {
+    flex: none;
+    width: 21px;
+    height: 21px;
+  }
+}
 /* A phone on its side: the rows on the left, the buttons beside them. */
 @media (max-height: 560px) and (orientation: landscape) {
   .result {
