@@ -1,3 +1,5 @@
+import { groupTile, lobbyControls, versusCard, streamerCard } from './lobby.js'
+import { Party, lastParty, partyAvailable, partyCard } from './party.js'
 import { AUTH_REQUIRED, disableGoogleAutoSelect, googleButton, logout, preloadGoogle, session, setNickname } from './auth.js'
 import { pauseMenu, holdCard, silentPause, replayDialog, metDialog, dareDialog, results, ranking, publishDialog, pauseWorldRank, srText } from './dialogs.js'
 import { cleanName, fetchRank, submitScore, shouldOfferScore } from './world.js'
@@ -979,6 +981,7 @@ async function leaveStarterIfRanked() {
   const dialog = currentDialog
   leaveStarter(paused)
   if (dialog) show(dialog)
+  else if (accountGate.open && accountMode === 'title') showAccountGate('title')
 }
 
 function start(index, keepToilet = false, mop = false, startPaused = false, starter = undefined) {
@@ -1075,7 +1078,7 @@ function setModeURL(code) {
   try {
     const url = new URL(location.href)
     const result = readStageResult(url.searchParams, code)
-    for (const key of ['mode', 'play', 'c', 'room', 'scene']) url.searchParams.delete(key)
+    for (const key of ['mode', 'play', 'c', 'room', 'scene', 'party']) url.searchParams.delete(key)
     if (url.hash.startsWith('#c=')) url.hash = ''
     // In a room, a reload leads back to it.
     if (room?.id) {
@@ -1100,7 +1103,7 @@ function startApart(code, startPaused = false, keep = false) {
     if (modal.open) modal.close()
     document.activeElement?.blur()
   }
-  const how = code === NIGHT ? { silent: true, silentVersion: dare?.dare.v, lang } : { trial: code, trialVersion: dare?.dare.mode === code ? dare.dare.v : undefined, lang }
+  const how = code === NIGHT ? { silent: true, silentVersion: dare?.dare.v, lang } : { trial: code, trialVersion: party?.playing ? party.data.v : dare?.dare.mode === code ? dare.dare.v : undefined, lang }
   game = new Game(0, !matchMedia('(prefers-reduced-motion: reduce)').matches, null, how)
   game.feedback = (event) => audio.play(event)
   for (const name of sceneNames(game.level)) preload(name)
@@ -1203,6 +1206,94 @@ async function dareAction(name) {
 // For development: #log on localhost prints what a counter would count. Nothing is ever sent.
 const logging = ['localhost', '127.0.0.1'].includes(location.hostname) && location.hash === '#log'
 const track = (name) => logging && console.info('[pipi]', name)
+// Social screens are opened over the suspended career. Only Play resumes its clock.
+let lobbyFrom = null
+let party = null
+let partyReady = false
+let partyCheck = null
+function lobbyBack() {
+  const from = lobbyFrom
+  lobbyFrom = currentDialog = null
+  modal.close()
+  showAccountGate('title')
+  accountGate.querySelector('[data-auth="' + from + '"]')?.focus({ preventScroll: true })
+}
+function openParty(id = '') {
+  party = new Party(id)
+  if (id) return updateParty(party.pending ? 'finish' : 'view')
+  party.name = stream.on ? '' : ownName()
+  show('party')
+}
+async function updateParty(op) {
+  const p = party
+  if (!p || p.busy) return
+  const request = p.request(op)
+  show('party')
+  await request
+  if (p !== party || currentDialog !== 'party') return
+  if (!p.error) {
+    history.replaceState(history.state, '', p.query)
+    if (op === 'start') {
+      if (!apart()) {
+        flushAttempt()
+        home = { game, stage, lastToilet }
+      }
+      dare = pass = null
+      p.playing = true
+      startApart(p.data.mode)
+      if (document.hidden) show('pause')
+      return
+    }
+  }
+  show('party', true)
+}
+function exitParty() {
+  party = null
+  setModeURL(null)
+  if (apart()) return leaveApart()
+  lobbyBack()
+}
+async function partyAction(name) {
+  if (!party || party.busy) return
+  if (name === 'party-new') {
+    setModeURL(null)
+    return openParty()
+  }
+  if (name === 'party-last') return openParty(lastParty())
+  if (name === 'party-play') return updateParty('start')
+  if (name === 'party-refresh') return updateParty('view')
+  if (name === 'party-retry') {
+    if (!party.id) return openParty()
+    if (party.turn && !party.pending && party.error === 'offline') return updateParty('start')
+    if (party.error === 'invalid') {
+      party.pending = party.turn = null
+      party.remember()
+    }
+    return updateParty(party.pending ? 'finish' : 'view')
+  }
+  const url = gameLink() + party.query
+  const text = trialName(party.data.mode, lang) + ' · ' + duo(lang, 'partyInvite')
+  if (name === 'party-share' && await nativeShare({ title: 'PipiShot', text, url })) return
+  shareToast(await copyText(text + '\n' + url) ? rt(lang, 'copied') : rt(lang, 'failed'))
+}
+window.addEventListener('online', () => {
+  if (party?.pending && currentDialog === 'party') updateParty('finish')
+  if (accountGate.open && accountMode === 'title') checkParty()
+})
+async function checkParty() {
+  if (partyCheck) return
+  partyCheck = partyAvailable()
+  const ready = await partyCheck
+  partyCheck = null
+  if (ready === partyReady) return
+  partyReady = ready
+  if (!accountGate.open || accountMode !== 'title') return
+  const tile = accountGate.querySelector('.gate-tiles button:last-child')
+  const focus = tile === document.activeElement
+  tile.outerHTML = groupTile(lang, ready)
+  if (focus) accountGate.querySelector('.gate-tiles button:last-child').focus({ preventScroll: true })
+}
+
 function enterApart(code) {
   if (!apart()) {
     flushAttempt()
@@ -1220,7 +1311,7 @@ function playDuel() {
   openDuel({
     lang, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     sounds: { play: (name) => audio.play(name), flow: (power) => audio.flow(power), toggle: () => (audio.toggle(), save(), soundButton()), get on() { return audio.on } },
-    onClose: () => show('modes', true),
+    onClose: () => show(currentDialog === 'versus' ? 'versus' : 'modes', true),
   })
 }
 // Taking turns on one device. Nothing of it counts for the daily puzzle or the best scores: two people
@@ -1345,7 +1436,8 @@ async function roomAction(name) {
     quitRoom()
     if (apart()) return leaveApart()
     setModeURL(null)
-    return show('modes')
+    if (lobbyFrom === 'room') return lobbyBack()
+    return show(lobbyFrom === 'versus' ? 'versus' : 'modes')
   }
   if (!room?.id) return
   if (name === 'room-ready') return room.ready()
@@ -1403,7 +1495,7 @@ function streamAction(name) {
   else stream.cam = name.slice(11)
   saveStream(stream)
   applyStream()
-  show('modes', true)
+  show(currentDialog === 'broadcast' ? 'broadcast' : 'modes', true)
 }
 function settleSpecial() {
   if (keepBest(progress, game.code, trialResult(game).score)) saveProgress(progress)
@@ -1418,12 +1510,17 @@ function leaveApart() {
   if (modal.open) modal.close()
   setModeURL(null)
   $('notice').textContent = ''
-  if (!home) return bootGame()
+  if (!home) {
+    if (!lobbyFrom) return bootGame()
+    bootGame(true)
+    return lobbyBack()
+  }
   ;({ game, stage, lastToilet } = home)
   home = null
   game.setLang(lang)
   game.noticeEnd = undefined
   present(true)
+  if (lobbyFrom) return lobbyBack()
   show(game.ended ? 'result' : 'pause')
 }
 
@@ -1510,7 +1607,7 @@ function goalHints() {
 
 // Retry the current stage: same stage and toilet, inventory as it is now, streak lost.
 function retryStage() {
-  if (pass || roomOn()) return // a turn is a turn
+  if (pass || roomOn() || party?.playing) return // a turn is a turn
   // 3 AM or a trial: the same room again, at once.
   if (apart()) return startApart(game.code)
   // A Starter step is simply played again.
@@ -1858,14 +1955,17 @@ function show(mode, keep = false) {
   audio.ambientWeather('calm', 0)
   currentDialog = mode
   const screen = {
-    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, {
+    pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, party?.playing ? { who: duo(lang, 'party'), party: true } : roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, {
       rule: game.level.specialRule || game.level.wild || game.level.wetGround || game.evaporates ? trialGoal(game, lang) : null,
-      board: pauseBoard, cache: rankCache(),
+      board: pauseBoard, cache: rankCache(), party: partyReady,
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
     hold: () => holdCard(lang, roomOn() && duo(lang, 'roomPause')),
     ranking: () => ranking(displayData(), canSave, lang, shownBoard(world, stream, lang), rankView(false)),
+    versus: () => versusCard(lang),
+    broadcast: () => streamerCard(stream, lang),
+    party: () => partyCard(party, lang, stream.on),
     pass: () => passPick(lang, dayKey()),
     hand: () => handCard(pass, lang, { rule: ruleOf(pass.code), ghost: ghostOn }),
     room: () => roomCard(room, lang, { ...roomView, canShare: !!navigator.share, sent: roomOn() && !room.state.over && (game.ended || room.state.me.done > 0), day: dayKey() }),
@@ -1895,7 +1995,7 @@ function show(mode, keep = false) {
   if (preview) preview.onerror = () => preview.remove()
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
   // The hub looks like the pause menu.
-  modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room', 'maker', 'hold'].includes(mode) ? 'met' : mode
+  modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room', 'maker', 'hold', 'party', 'versus', 'broadcast'].includes(mode) ? 'met' : mode
   modal.dataset.screen = mode
   if (mode === 'replay') theatre.show(replayed, $('clip'))
   if (!modal.open) modal.showModal()
@@ -1946,6 +2046,19 @@ function closeNameEditor() {
 }
 
 function resume() {
+  if (currentDialog === 'party') return exitParty()
+  if (lobbyFrom && !apart()) {
+    if (['versus', 'broadcast', 'modes'].includes(currentDialog)) return lobbyBack()
+    if (currentDialog === 'room' && !room?.id) {
+      quitRoom()
+      if (lobbyFrom === 'room') return lobbyBack()
+      return show(lobbyFrom === 'versus' ? 'versus' : 'modes')
+    }
+    if (currentDialog === 'pass' || (currentDialog === 'hand' && !pass?.turns.length)) {
+      pass = null
+      return show(lobbyFrom === 'versus' ? 'versus' : 'modes')
+    }
+  }
   if (currentDialog === 'publish') {
     closeOffer()
     return
@@ -1986,7 +2099,7 @@ function resume() {
 }
 
 function action(name) {
-  if (AUTH_REQUIRED && accountGate?.open) return
+  if (accountGate.open) return
   if ((name === 'sign-out' || name === 'delete-account') && !account) return
   if (['result', 'hand', 'room'].includes(currentDialog) && modal.classList.contains('settling') &&
     ['pass', 'pass-go', 'pass-swap', 'room-ready', 'room-leave', 'next', 'revive', 'newrun', 'ranking', 'challenge', 'leave-silent', 'modes', 'play:today', ...(game.starter === undefined && !apart() ? [] : ['retry'])].includes(name)) return
@@ -2005,6 +2118,7 @@ function action(name) {
     if (trialOf(code)) enterApart(code)
     return
   }
+  if (name.startsWith('party-')) return partyAction(name)
   if (/^pass\b/.test(name)) return passAction(name)
   if (/^room\b/.test(name)) return roomAction(name)
   if (/^maker\b/.test(name)) return makerAction(name)
@@ -2037,10 +2151,24 @@ function action(name) {
     case 'silent':
       enterApart(NIGHT)
       break
+    case 'lobby':
+      modal.close()
+      currentDialog = null
+      showAccountGate('title')
+      break
     case 'leave-silent':
+      if (party?.playing) {
+        party.playing = false
+        party.turn = null
+        return updateParty('view')
+      }
       leaveApart()
       break
     case 'modes':
+      if (lobbyFrom && !apart()) {
+        lobbyFrom = 'modes'
+        if (pass && !pass.on) pass = null
+      }
       show('modes')
       break
     case 'duel':
@@ -2180,7 +2308,7 @@ function action(name) {
       break
     case 'next':
       // A guest who has just cleared the last step is asked to sign in, with stage 1 waiting.
-      if (accountGate && !account && game.starter === STARTER_STAGES - 1 && game.rating) {
+      if (AUTH_REQUIRED && !account && game.starter === STARTER_STAGES - 1 && game.rating) {
         start(data.run.round, false, false, true)
         showAccountGate('starter')
       } else startNext()
@@ -2257,6 +2385,17 @@ modal.addEventListener('cancel', (e) => {
   else resume()
 })
 modal.addEventListener('submit', async (e) => {
+  if (e.target.id === 'partyForm') {
+    e.preventDefault()
+    party.name = cleanName($('partyName').value)
+    if (party.name.length < 2) {
+      const input = $('partyName')
+      input.setCustomValidity(t(lang, 'worldNameHint'))
+      input.oninput = () => input.setCustomValidity('')
+      return input.reportValidity()
+    }
+    return updateParty(party.id ? 'join' : 'create')
+  }
   if (e.target.id === 'roomForm') {
     e.preventDefault()
     roomView.code = cleanRoom($('roomCode').value)
@@ -2551,6 +2690,12 @@ function finish() {
       return roomScreen()
     }
     audio.play(game.rating ? 'win' : 'lose')
+    if (party?.playing) {
+      party.playing = false
+      party.pending = { turn: party.turn, log: dareOf(game).log }
+      party.remember()
+      return updateParty('finish')
+    }
     if (pass) return show(takeTurn(pass, { dare: dareOf(game), night: nightOf(game) }) ? 'result' : 'hand')
     settleGo()
     settleSpecial()
@@ -2660,13 +2805,11 @@ function frame(now) {
   } else accumulator = 0
   scheduleFrame()
 }
-const accountGate = AUTH_REQUIRED ? document.createElement('dialog') : null
-if (accountGate) {
-  accountGate.id = 'accountGate'
-  accountGate.tabIndex = -1
-  accountGate.setAttribute('aria-labelledby', 'authTitle')
-  document.body.append(accountGate)
-}
+const accountGate = document.createElement('dialog')
+accountGate.id = 'accountGate'
+accountGate.tabIndex = -1
+accountGate.setAttribute('aria-labelledby', 'authTitle')
+document.body.append(accountGate)
 const accountCopy = {
   en: {
     login: 'Sign in to PipiShot', name: 'Name your stickman', retry: 'Retry',
@@ -2761,7 +2904,6 @@ modal.addEventListener('close', () => {
 accountGate?.addEventListener('close', syncModalClasses)
 
 function showAccountGate(mode, error = false) {
-  if (!accountGate) return
   accountMode = mode
   accountGate.dataset.mode = mode
   paused = true
@@ -2786,17 +2928,9 @@ function showAccountGate(mode, error = false) {
       '<h2 id="authTitle" class="gate-title-hidden">PipiShot</h2>' +
       '<p class="gate-sub">' + t(lang, 'titleTagline') + '</p></div>' +
       langSlot +
-      '<div class="gate-sheet">' +
-      '<button type="button" class="gate-play" data-auth="play">' + icon('play') + '<span>' + t(lang, 'playNow') + '</span></button>' +
-      '<div class="gate-tiles">' +
-      '<button type="button" class="gate-3am" data-auth="silent"><img src="' + ($('silentShot')?.src || '') + '" alt="">' +
-      '<span><b>' + t(lang, 'silentMode') + '</b><small>' + t(lang, 'silentAsk') + '</small></span></button>' +
-      '<button type="button" class="gate-modes" data-auth="modes"><img src="' + ($('modesShot')?.src || '') + '" alt="">' +
-      '<span><b>' + tt(lang, 'allModes') + '</b><small>' + tt(lang, 'modesAsk') + '</small></span></button>' +
-      '</div>' +
-      '<div class="gate-auth"><div class="gate-fail">' + errorText + retryBtn + '</div>' +
-      '<p class="gate-save">' + t(lang, 'orSaveRank') + '</p>' +
-      googleSlot + '</div></div>',
+      lobbyControls(lang, stream, partyReady, data.run.round > 0 || game?.time > 0 || data.starter > 0,
+        account || !AUTH_REQUIRED || stream.on ? '' :
+        '<div class="gate-fail">' + errorText + retryBtn + '</div><p class="gate-save">' + t(lang, 'orSaveRank') + '</p>' + googleSlot),
     checking:
       '<h2 id="authTitle">' + authText('checking') + '</h2>' + errorText,
     unavailable:
@@ -2841,7 +2975,10 @@ function showAccountGate(mode, error = false) {
   accountGate.innerHTML = content[mode] || content.login
   if (!accountGate.open) accountGate.showModal()
   // A finger gets no focus ring on Play before it has touched anything.
-  if (mode === 'title' && matchMedia('(pointer: coarse)').matches) accountGate.focus({ preventScroll: true })
+  if (mode === 'title') {
+    const focus = matchMedia('(pointer: coarse)').matches ? accountGate : accountGate.querySelector('.gate-play')
+    focus.focus({ preventScroll: true })
+  }
   const gateLang = accountGate.querySelector('.gate-lang')
   if (gateLang) {
     langMenu(gateLang, (code) => {
@@ -2851,9 +2988,13 @@ function showAccountGate(mode, error = false) {
     }).sync(lang)
   }
   syncModalClasses()
-  if (mode === 'title') openTitle()
+  if (mode === 'title') {
+    openTitle()
+    if (!partyReady) checkParty()
+  }
   if (mode === 'title' || mode === 'login' || mode === 'starter' || mode === 'verify-delete') {
     const purpose = mode === 'verify-delete' ? account?.id : undefined
+    if (!$('googleButton')) return
     googleButton($('googleButton'), lang, result => {
       if (result.error !== undefined) {
         const errEl = $('authError')
@@ -2870,9 +3011,8 @@ function showAccountGate(mode, error = false) {
 }
 
 function dismissAccountGate() {
-  if (!accountGate) return
   const mode = accountMode
-  if (mode === 'name') return
+  if (mode === 'name' || mode === 'title') return
   const back = gateReturnDialog
   const isDelete = mode === 'confirm-delete' || mode === 'verify-delete'
   gateReturnDialog = null
@@ -2937,7 +3077,7 @@ function enterAccount(next, { silent = false } = {}) {
     showAccountGate('name')
     return
   }
-  const wasTitle = accountGate?.open && accountMode === 'title'
+  if (accountGate.open && accountMode === 'title') return showAccountGate('title')
   const blocked = accountGate?.open
   const shouldClaim = pendingClaim
   const returnTo = gateReturnDialog
@@ -2973,16 +3113,12 @@ function enterAccount(next, { silent = false } = {}) {
     if (returnTo === 'ranking') refreshWorld()
     return
   }
-  if (wasTitle || blocked) {
+  if (blocked) {
     paused = false
     last = performance.now()
     accumulator = 0
     scheduleFrame()
     updateEnvHUD(true)
-    if (wasTitle && account.name && !stream.on) {
-      $('notice').textContent = t(lang, 'welcomeBack', { name: account.name })
-      game.noticeEnd = game.time + 3.0
-    }
   } else if (changed) {
     show('pause')
   }
@@ -3037,6 +3173,11 @@ accountGate?.addEventListener('click', e => {
   const authAction = e.target.closest('[data-auth]')?.dataset.auth
   if (!authAction) return
   if (authAction === 'play') {
+    if (game?.ended) {
+      accountGate.close()
+      syncModalClasses()
+      return show('result')
+    }
     gateReturnDialog = null
     pendingClaim = false
     accountGate.close()
@@ -3048,12 +3189,16 @@ accountGate?.addEventListener('click', e => {
     updateEnvHUD(true)
     return
   }
-  if (authAction === 'silent' || authAction === 'modes') {
+  if (['silent', 'modes', 'versus', 'broadcast', 'party', 'room'].includes(authAction)) {
+    lobbyFrom = authAction
     gateReturnDialog = null
     pendingClaim = false
     accountGate.close()
     syncModalClasses()
-    return authAction === 'modes' ? show('modes') : enterApart(NIGHT)
+    if (authAction === 'party') return openParty()
+    if (authAction === 'room') return roomScreen()
+    if (authAction === 'silent') return enterApart(NIGHT)
+    return show(authAction)
   }
   if (authAction === 'cancel') dismissAccountGate()
   if (authAction === 'verify') showAccountGate('verify-delete')
@@ -3112,7 +3257,12 @@ if (AUTH_REQUIRED) preloadGoogle()
 // A link to 3 AM or a puzzle opens straight into the room: no title gate, no Starter, nothing settled.
 dareFrom = dareRef(location) || (unproven ? { id: '' } : null)
 const invited = roomRef(location)
-if (invited !== null) {
+const partyId = new URLSearchParams(location.search).get('party')
+if (partyId !== null) {
+  lobbyFrom = 'party'
+  startApart(NIGHT, true)
+  openParty(partyId || 'invalid')
+} else if (invited !== null) {
   startApart('t-boss', true)
   const seat = Room.kept()
   roomView.code = invited
@@ -3128,7 +3278,7 @@ if (invited !== null) {
     show('met')
   } else startApart(linked)
 }
-else if (AUTH_REQUIRED) {
+else if (AUTH_REQUIRED || !__PIPI_DIRECT__ || new URLSearchParams(location.search).has('lobby')) {
   bootGame(true)
   showAccountGate('title')
 } else bootGame()

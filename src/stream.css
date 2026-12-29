@@ -235,11 +235,11 @@ body.streaming.studio #cam {
     max-width: 100%;
     padding-inline: clamp(12px, 1.8vw, 32px);
   }
-  body.streaming[data-cam='left'] dialog:not(#duel, [data-screen='maker']) {
+  body.streaming[data-cam='left'] dialog:not(#duel, [data-screen='maker'], [data-mode='title']) {
     left: calc(var(--cam-w) + var(--cam-gap) * 2);
     max-width: calc(100vw - var(--cam-w) - var(--cam-gap) * 3);
   }
-  body.streaming[data-cam='right'] dialog:not(#duel, [data-screen='maker']) {
+  body.streaming[data-cam='right'] dialog:not(#duel, [data-screen='maker'], [data-mode='title']) {
     right: calc(var(--cam-w) + var(--cam-gap) * 2);
     max-width: calc(100vw - var(--cam-w) - var(--cam-gap) * 3);
   }
@@ -272,7 +272,7 @@ body.streaming.studio #cam {
   body.streaming[data-cam='right'] #env-hud {
     right: calc(var(--cam-w) + 16px);
   }
-  body.streaming:not([data-cam='none']) dialog:not(#duel, [data-screen='maker']) {
+  body.streaming:not([data-cam='none']) dialog:not(#duel, [data-screen='maker'], [data-mode='title']) {
     top: calc(var(--env-top) + var(--cam-h) + 6px);
     max-height: calc(100dvh - var(--env-top) - var(--cam-h) - 14px);
   }

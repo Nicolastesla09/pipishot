@@ -19,6 +19,14 @@ const APP = new Map([
 const challengeScenes = new Set(sceneKeys.map((key) => '/challenge-scenes/' + key + '.jpg'))
 createServer(async (req, res) => {
   const path = req.url.split('?')[0]
+  if (/^\/api\/(party|room)(?:\/|$)/.test(path)) {
+    try {
+      const { socialAPI } = await import('./worker/local.js')
+      return await socialAPI(req, res)
+    } catch {
+      return res.writeHead(503).end()
+    }
+  }
   if (path === SHARE_PATH || path === SCORE_IMAGE) {
     const request = new Request('http://' + req.headers.host + req.url, { method: req.method })
     const preview = path === SCORE_IMAGE ? await scoreImage({ request }) : scoreResponse(request)

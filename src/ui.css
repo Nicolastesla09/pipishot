@@ -3833,6 +3833,7 @@ dialog[data-mode='publish'] .gate-ghost {
   }
 }
 /* ---- Title screen, Sign-In modal & Guest World Rank UI ---- */
+body.on-title #cam,
 body.on-title header,
 body.on-title .deck,
 body.on-title #env-hud {
@@ -3965,14 +3966,14 @@ body.on-title #env-hud {
 .gate-sheet {
   flex: none;
   display: grid;
-  grid-template-areas: 'play' 'tiles' 'auth';
+  grid-template-areas: 'play' 'tiles' 'links' 'auth';
   gap: 12px;
   width: 100%;
   padding: 20px max(var(--title-right), calc(50% - 220px)) var(--title-bottom)
     max(var(--title-left), calc(50% - 220px));
   background: linear-gradient(transparent, #0b3028ab 20%, #061c19f5 82%, #051713);
 }
-#accountGate[data-mode='title'] :is(.gate-play, .gate-tiles button, .gate-retry, .lang-btn):focus-visible {
+#accountGate[data-mode='title'] button:focus-visible {
   outline: 3px solid var(--title-cream);
   outline-offset: 3px;
 }
@@ -4015,87 +4016,142 @@ body.on-title #env-hud {
     0 1px 0 #935013,
     0 3px 0 #281907;
 }
-.gate-tiles {
-  --tile-art-height: clamp(82px, 24vw, 109px);
-  grid-area: tiles;
+.gate-stream {
+  position: absolute;
+  top: var(--title-top);
+  left: var(--title-left);
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 800;
+  border: 1px solid #fae8ae6b;
+  border-radius: 24px;
+  background: #133a32eb;
+  color: var(--title-cream);
+  box-shadow: 0 2px 6px #081e1980, inset 0 1px 0 #fff4d926;
+}
+.gate-stream svg, .gate-links svg { width: 19px; height: 19px; color: var(--title-gold) }
+.gate-stream[data-on=true] { background: #074232; border-color: #6df6ad }
+.gate-stream[data-on=true] svg { color: #6df6ad }
+.gate-tiles, .gate-links {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0,1fr));
   gap: 12px;
 }
+.gate-tiles { grid-area: tiles }
+.gate-links { grid-area: links }
+.gate-links button {
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 14px;
+  color: #fffbef;
+  font-size: 15px;
+  background: linear-gradient(#1b4140,#0f302e);
+  border: 1px solid #95d4cb66;
+  box-shadow: inset 0 1px #fff1,0 3px 0 #061714;
+}
+.gate-links button:first-child { background: linear-gradient(#263654,#15283d); border-color:#849ac38a }
+.gate-links button:last-child svg { color: #9dedd2 }
 .gate-tiles button {
   position: relative;
   isolation: isolate;
-  align-items: start;
-  justify-content: start;
-  min-height: clamp(123px, 33.5vw, 145px);
-  padding: calc(var(--tile-art-height) - 20px) 9px 9px;
+  align-items: flex-end;
+  min-height: clamp(88px, min(27vw,16dvh),126px);
+  padding: 0 4px 8px;
   overflow: hidden;
-  border: 1px solid var(--tile-edge);
+  border: 1px solid #ffac8c;
   border-radius: 16px;
-  background: var(--tile-shadow);
+  background: #241328;
   box-shadow: 0 3px 0 #041914, 0 6px 12px #04191473;
-  color: var(--title-cream);
-  text-align: left;
+  color: white;
 }
-.gate-tiles img,
-.gate-tiles button::before {
+.gate-tiles button:last-child { border-color: #d4a6ff }
+.gate-tiles img, .gate-tiles button::before {
   position: absolute;
-  z-index: -1;
+  z-index: -2;
   inset: 0;
   width: 100%;
-}
-.gate-tiles img {
-  height: var(--tile-art-height);
+  height: 100%;
   object-fit: cover;
-  object-position: left top;
+  object-position: center 34%;
 }
 .gate-tiles button::before {
   content: '';
-  z-index: 0;
-  background: linear-gradient(
-    180deg,
-    transparent 30%,
-    var(--tile-fade) calc(var(--tile-art-height) - 12px),
-    var(--tile-shadow) var(--tile-art-height)
-  );
+  z-index: -1;
+  background: linear-gradient(transparent 38%, #130d2beb 85%);
   box-shadow: inset 0 1px 0 #fff3;
-  pointer-events: none;
-}
-.gate-tiles button > span {
-  position: relative;
-  text-shadow: 0 1px 3px var(--tile-shadow), 0 0 6px var(--tile-shadow);
-}
-.gate-tiles b,
-.gate-tiles small {
-  display: block;
-  overflow-wrap: anywhere;
 }
 .gate-tiles b {
-  font-size: clamp(13px, 4.2vw, 17px);
+  font-size: clamp(17px, 5vw, 23px);
   font-weight: 900;
-  line-height: 1.14;
+  line-height: 1.12;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 2px #0d0628, 0 0 6px #0d0628;
 }
-.gate-tiles small {
-  min-block-size: 2lh;
-  margin-top: 4px;
-  color: #fff4d9eb;
-  font-size: clamp(11px, 3.33vw, 12px);
-  font-weight: 700;
-  line-height: 1.23;
+#accountGate[data-mode=title] button {
+  cursor: pointer;
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
 }
-.gate-3am {
-  --tile-edge: #a2cedb;
-  --tile-fade: #101e41b8;
-  --tile-shadow: #0b172f;
+#accountGate[data-mode=title] :is(.gate-tiles,.gate-links) button:active { transform: translateY(2px) }
+.gate-auth:empty { display:none }
+.menu-more .lobby-link {
+  min-height:44px;
+  gap:8px;
+  padding:8px;
+  border:1px solid #cca4ff;
+  border-radius:14px;
+  background:linear-gradient(135deg,#4d3b80,#18284c);
+  box-shadow:0 3px #11163c;
+  color:#fff;
+  font-size:14px;
 }
-.gate-modes {
-  --tile-edge: #ffc09e;
-  --tile-fade: #391c3bbe;
-  --tile-shadow: #251328;
+.lobby-link svg { width:16px; height:16px; color:#ffdc83 }
+.lobby-pick .stepped:not(.tool) { justify-content:flex-start; padding:14px;
+  border-radius:14px; background:linear-gradient(120deg,#194452,#0b2835); border:1px solid #46737f;
+  box-shadow:inset 0 1px #ffffff24, 0 3px #071821; text-align:left; gap:16px }
+.lobby-pick small { display:block; color:#cae8ec; font-size:13px; margin-top:4px }
+.lobby-pick .stepped:not(.tool) svg { color:#ffd165 }
+.lobby-cam .hub-stream h3 { display:none }
+.lobby-cam .hub-stream .opt span { position:static; clip-path:none; width:auto; height:auto; font-size:15px }
+.lobby-cam .opt { flex-direction:row; align-items:center; justify-content:center; gap:8px; color:white }
+.lobby-cam .opt svg { width:20px; height:20px }
+.lobby-pick button:not(.tool):active { transform:translateY(2px) }
+.lobby-pick [data-action=duel]:not(.tool) { background:linear-gradient(115deg,#713946,#152947); border-color:#b97a79 }
+.lobby-pick [data-action=pass]:not(.tool) { background:linear-gradient(115deg,#45336d,#1e2343); border-color:#7867a3 }
+.lobby-cam .hub-stream button[data-action=stream] { width:100% }
+#partyForm { display:grid; gap:10px }
+#partyName {
+  min-width:0; min-height:46px; color:white; background:#031319;
+  border:1px solid #87babb; border-radius:12px; padding:8px 12px; font-size:16px
 }
-.gate-modes img {
-  object-position: 25% top;
+.party-actions { display:flex; gap:8px }
+.party-actions button { flex:1; min-height:44px; padding:8px; font-size:14px }
+.party-board { list-style:none; padding:0; margin:0; display:grid; gap:4px }
+.party-board li {
+  display:grid; grid-template-columns:46px 1fr auto auto; align-items:center; gap:8px;
+  padding:10px 8px; border-radius:10px; background:#00101c; font-variant-numeric:tabular-nums
 }
+.party-board li span { text-align:left; overflow-wrap:anywhere }
+.party-board .mine { background:#2f2259; outline:1px solid #c3a2ff }
+.party-board [data-rank="1"] b, .party-card .party-quip { color:#ffda73 }
+.party-board [data-rank="2"] b { color:#d1eaff }
+.party-board [data-rank="3"] b { color:#ffb58e }
+.party-board b { display:flex; gap:3px; align-items:center; white-space:nowrap; font-size:14px }
+.party-board b svg { width:15px; height:15px }
+dialog .party-card .party-quip { color:#ffda73; font-size:14px; line-height:1.35 }
+.party-card .share-toast:empty { display:none }
+.party-card .party-actions .gate-ghost { color:#edfcff; background:#10333e; border:1px solid #427080; border-radius:12px }
+.party-card h2 { padding-inline:36px }
+dialog[data-screen=party] .tool, dialog[data-screen=broadcast] .tool, dialog[data-screen=versus] .tool { min-width:44px; min-height:44px }
+dialog[data-screen=party] .party-card .stage-scene { max-width:min(76%,280px); max-height:17dvh; object-fit:contain }
+@media (max-height:670px) and (orientation:portrait) {
+  dialog[data-screen=party] .party-card .stage-scene { max-height:14dvh }
+  .party-card h2 { min-height:40px; line-height:40px }
+}
+.party-card .stage-scene { max-height:clamp(70px,19dvh,142px); object-fit:cover; width:100%; border-radius:12px }
+.party-card .rules { margin:0; font-size:13px }
 .gate-auth {
   grid-area: auth;
   min-width: 0;
@@ -4139,78 +4195,48 @@ body.on-title #env-hud {
   min-width: min(236px, 100%);
   font-size: 12px;
 }
-@media (max-width: 500px) and (orientation: portrait) {
-  .gate-top {
-    padding-top: calc(var(--title-top) + 44px);
-  }
+@media (max-width: 640px) and (orientation: portrait) {
+  .gate-top { padding-top: calc(var(--title-top) + 46px) }
 }
-/* Share the top row with the language button when the hero has little vertical room. */
-@media (max-height: 550px) and (orientation: portrait) {
-  .gate-top {
-    padding: var(--title-top) calc(var(--title-right) + 86px) 0 var(--title-left);
-  }
-  #accountGate[data-mode='title'] .gate-logo {
-    width: min(100%, 248px);
-    margin-inline: 0;
-  }
-  #accountGate[data-mode='title'] .gate-sub {
-    display: none;
-  }
-  .gate-sheet {
-    gap: 9px;
-    padding-top: 10px;
-  }
-  .gate-play {
-    min-height: 52px;
-  }
-  .gate-tiles {
-    --tile-art-height: 72px;
-  }
-  .gate-tiles button {
-    min-height: 110px;
-  }
+@media (max-height: 530px) and (orientation: portrait) {
+  .gate-top { padding: var(--title-top) calc(var(--title-right) + 84px) 0 calc(var(--title-left) + 66px) }
+  #accountGate[data-mode='title'] .gate-logo { width:min(100%,230px); min-height:44px; object-fit:contain }
+  #accountGate[data-mode='title'] .gate-sub, .gate-stream span, .gate-auth .gate-save { display:none }
+  .gate-stream { padding:0 8px; min-width:44px }
+  .gate-sheet { gap:8px; padding-top:10px }
+  .gate-play { min-height:50px }
+  .gate-tiles button { min-height:74px; padding-bottom:5px }
+  .gate-tiles b { font-size:16px }
 }
-/* On a sideways phone, keep the controls in one short band beneath the room. */
 @media (max-height: 560px) and (orientation: landscape) {
   #accountGate[data-mode='title'][open] {
     --title-top: max(6px, env(safe-area-inset-top));
     --title-bottom: max(8px, env(safe-area-inset-bottom));
   }
-  .gate-top {
-    padding-top: var(--title-top);
-  }
-  #accountGate[data-mode='title'] .gate-logo {
-    width: min(210px, 38vw);
-  }
-  #accountGate[data-mode='title'] .gate-sub {
-    font-size: 11px;
-  }
+  .gate-top { padding-top:var(--title-top) }
+  #accountGate[data-mode='title'] .gate-logo { width:min(210px,36vw) }
+  #accountGate[data-mode='title'] .gate-sub { font-size:11px }
   .gate-sheet {
-    grid-template-areas: 'play tiles' 'auth tiles';
-    grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.1fr);
-    column-gap: 12px;
-    row-gap: 8px;
-    padding: 12px max(var(--title-right), calc(50% - 362px)) var(--title-bottom)
+    grid-template-areas:'play tiles' 'auth links';
+    grid-template-columns:minmax(210px,.9fr) minmax(0,1.1fr);
+    align-items:center;
+    gap:8px;
+    padding:8px max(var(--title-right), calc(50% - 362px)) var(--title-bottom)
       max(var(--title-left), calc(50% - 362px));
   }
-  .gate-play {
-    min-height: 52px;
-    font-size: 21px;
-  }
-  .gate-tiles {
-    --tile-art-height: 84px;
-    gap: 10px;
-  }
-  .gate-tiles button {
-    min-height: 115px;
-    padding-inline: 8px;
-  }
-  .gate-tiles b {
-    font-size: 14px;
-  }
-  .gate-tiles small {
-    font-size: 11px;
-  }
+  .gate-play { min-height:54px; font-size:21px }
+  .gate-tiles, .gate-links { gap:8px }
+  .gate-tiles button { min-height:clamp(68px,20dvh,92px); padding-bottom:5px }
+  .gate-tiles b { font-size:16px }
+  .gate-auth .gate-save { display:none }
+  .gate-links button { padding:4px }
+  .gate-auth:empty { display:block }
+  .gate-sheet:has(.gate-auth:empty) .gate-play { grid-row:1 / span 2 }
+}
+@media (max-width:520px) and (orientation:landscape) {
+  .gate-stream span, .gate-links svg { display:none }
+  .gate-sheet { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
+  .gate-tiles b { font-size:13px; letter-spacing:0 }
 }
 @media (max-height: 340px) and (orientation: landscape) {
   #accountGate[data-mode='title'] .lang-list li {

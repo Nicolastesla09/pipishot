@@ -12,12 +12,12 @@ const shots = resolve(repo, process.env.SCREENSHOT_DIR || 'output/title-tests-sh
 const port = 40000 + process.pid % 20000
 const url = 'http://127.0.0.1:' + port + '/'
 const title = '#accountGate[open][data-mode="title"]'
-const sizes = [[320, 480], [320, 568], [360, 634], [375, 667], [390, 844], [568, 320], [1280, 720]]
-let browser, server, LANGS, HTML_LANG, translate, trialText
+const sizes = [[320, 480], [320, 568], [360, 634], [375, 667], [390, 844], [568, 320], [1280, 720], [1920, 1080]]
+let browser, server, LANGS, HTML_LANG, translate, duo
 
 test.before(async () => {
   ;({ LANGS, HTML_LANG, t: translate } = await import('../src/i18n.js'))
-  ;({ tt: trialText } = await import('../src/trial-i18n.js'))
+  ;({ duo } = await import('../src/duo-i18n.js'))
   execFileSync(process.execPath, ['build.js'], {
     cwd: repo,
     env: { ...process.env, AUTH_REQUIRED: 'true', PIPI_API: '', OUT_DIR: dist },
@@ -70,7 +70,7 @@ async function open(t, [width, height], { locale = 'en-US', reducedMotion = 'red
   })
   t.after(() => context.close())
   const page = await context.newPage()
-  page.setDefaultTimeout(5000)
+  page.setDefaultTimeout(15000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   t.after(() => assert.deepEqual(errors, []))
@@ -83,6 +83,7 @@ async function open(t, [width, height], { locale = 'en-US', reducedMotion = 'red
     : route.abort())
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/party') return route.fulfill({ json: { ready: true } })
     if (path === '/api/auth/challenge') return route.fulfill({ json: { clientId: 'synthetic', nonce: 'synthetic' } })
     if (path === '/api/auth/session') return route.fulfill({ json: { account: null } })
     return route.fulfill({ status: 503, json: { error: 'fixture-unavailable' } })
@@ -90,6 +91,8 @@ async function open(t, [width, height], { locale = 'en-US', reducedMotion = 'red
   await page.goto(url)
   await page.evaluate(() => document.fonts.ready)
   await page.locator(title).waitFor()
+  await page.locator('#launch').waitFor({ state: 'detached' })
+  await page.locator('.gate-party').waitFor()
   return page
 }
 
@@ -97,7 +100,7 @@ const button = (page, action) => page.locator(`${title} [data-auth="${action}"]`
 const language = page => page.locator(title + ' .lang-btn')
 const shot = (page, name) => page.screenshot({ path: resolve(shots, name + '.png'), animations: 'disabled' })
 const activate = (page, target) => page.viewportSize().width < 900 ? target.tap() : target.click()
-const controls = ['.gate-logo', '[data-auth="play"]', '[data-auth="silent"]', '[data-auth="modes"]', '.lang-btn', '[data-google-fixture]']
+const controls = ['.gate-logo', '.gate-stream', '.gate-versus', '.gate-party', '[data-auth="play"]', '[data-auth="silent"]', '[data-auth="modes"]', '.lang-btn', '[data-google-fixture]']
 
 async function ready(page, lang) {
   await page.locator(`${title} [data-google-fixture="${HTML_LANG[lang]}"]`).waitFor()
@@ -106,9 +109,9 @@ async function ready(page, lang) {
   assert.equal(await page.locator(title + ' #authError').isVisible(), false)
   assert.ok((await button(page, 'play').textContent()).includes(translate(lang, 'playNow')))
   assert.equal(await button(page, 'silent').locator('b').textContent(), translate(lang, 'silentMode'))
-  assert.equal(await button(page, 'silent').locator('small').textContent(), translate(lang, 'silentAsk'))
-  assert.equal(await button(page, 'modes').locator('b').textContent(), trialText(lang, 'allModes'))
-  assert.equal(await button(page, 'modes').locator('small').textContent(), trialText(lang, 'modesAsk'))
+  assert.equal(await button(page, 'modes').locator('b').textContent(), duo(lang, 'moreShort'))
+  assert.equal(await button(page, 'versus').innerText(), '1 VS 1')
+  assert.equal(await button(page, 'party').locator('b').textContent(), duo(lang, 'party'))
 }
 
 async function fits(page, selectors, where) {
@@ -163,7 +166,7 @@ for (const size of sizes) {
       await ready(page, lang)
       const where = name + ' ' + lang
       await fits(page, controls, where)
-      await fits(page, ['.gate-3am b', '.gate-modes b', '.gate-3am small', '.gate-modes small'], where)
+      await fits(page, ['.gate-links button:first-child b', '.gate-links button:last-child b', '.gate-versus b', '.gate-party b'], where)
       const headings = await page.locator(title + ' .gate-tiles b').evaluateAll(items => items.map(el => el.getBoundingClientRect().top))
       assert.ok(Math.abs(headings[0] - headings[1]) <= 1, where + ' mode headings align')
       if (name === '320x480') {

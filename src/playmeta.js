@@ -1,3 +1,4 @@
+import { validPid } from './world.js'
 // Server-side Open Graph metadata for shared challenge links (?play=, ?c=, ?mode=silent / 3am).
 // Returns null for plain `/` so normal visits pass through untouched.
 import { PREVIEW_CARD_PATH } from './scorelink.js'
@@ -24,6 +25,14 @@ export function playMeta(params, origin) {
     if (stage && title.length > 32) {
       const parts = title.split(/\s*[\u00b7\u2022]\s*/)
       if (parts.length > 2) title = parts.slice(0, 2).join(' \u00b7 ')
+    }
+    const party = params.get('party')
+    if (stage && validPid(party)) return {
+      title: 'PipiShot Party · ' + title,
+      description: 'One stage. Three tries. Beat us!',
+      url: safeOrigin + '/?party=' + party + '&play=' + play,
+      image: safeOrigin + stageImage(spec.level),
+      imageType: 'image/jpeg',
     }
     if (stage) {
       const result = readStageResult(params, play)

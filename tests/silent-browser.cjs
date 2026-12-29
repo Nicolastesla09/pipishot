@@ -384,17 +384,17 @@ async function sizes(browser) {
 
 async function auth(browser) {
   const p = await open(browser)
-  const button = p.locator('#accountGate .gate-3am')
+  const button = p.locator('#accountGate [data-auth=silent]')
   await button.waitFor()
-  assert.match(await button.innerText(), /without waking the house/i)
-  assert.ok(await button.locator('img').evaluate((img) => img.naturalWidth > 0))
+  assert.match(await button.innerText(), /3 AM/i)
+  assert.ok(await button.locator('svg').isVisible())
   await shot(p, 'title-gate-390x844')
   for (const [width, height] of SIZES) {
     await p.setViewportSize({ width, height })
     await p.waitForTimeout(250)
     await p.locator('#accountGate').evaluate((gate) => (gate.scrollTop = 0))
     await shot(p, 'title-gate-' + width + 'x' + height)
-    // The question and its picture are on the first screen, no scrolling.
+    // The label and moon icon are on the first screen, no scrolling.
     const [top, bottom] = await button.evaluate((el) => [el.getBoundingClientRect().top, el.getBoundingClientRect().bottom])
     assert.ok(top >= 0 && bottom <= height, width + 'x' + height + ': ' + top + '-' + bottom)
   }

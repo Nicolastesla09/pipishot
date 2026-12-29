@@ -4,7 +4,7 @@
 // CHROME_BIN picks a browser; without it Playwright's own is used.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const { DatabaseSync } = require('node:sqlite')
+const { localDB } = require('../worker/local.js')
 const { chromium } = require('playwright')
 const PORT = 20000 + (process.pid % 20000)
 const url = 'http://127.0.0.1:' + PORT + '/'
@@ -15,18 +15,8 @@ exports.UPRIGHT = { viewport: { width: 390, height: 844 }, hasTouch: true, isMob
 exports.WIDE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }
 exports.sized = ([width, height]) => ({ viewport: { width, height }, ...(width < 900 && { hasTouch: true, isMobile: true }) })
 
-const db = new DatabaseSync(':memory:')
-db.exec(fs.readFileSync('worker/schema.sql', 'utf8'))
-for (const file of fs.readdirSync('worker/migrations').sort()) if (!/0001/.test(file)) db.exec(fs.readFileSync('worker/migrations/' + file, 'utf8'))
-const DB = { prepare(sql) {
-  const stmt = db.prepare(sql)
-  let args = []
-  const query = {
-    bind(...values) { args = values; return query },
-    first: () => stmt.get(...args), all: () => ({ results: stmt.all(...args) }), run: () => ({ meta: stmt.run(...args) }),
-  }
-  return query
-} }
+const { db, DB } = localDB(['schema.sql', ...fs.readdirSync('worker/migrations').sort()
+  .filter(file => !/0001/.test(file)).map(file => 'migrations/' + file)])
 exports.db = db
 
 const errors = []
@@ -74,6 +64,10 @@ exports.open = async (path = '', { opts = exports.UPRIGHT, save, at, down = fals
     }
   }, [save && JSON.stringify(save), at])
   await p.goto(url + path)
+  if (!new URL(p.url()).searchParams.has('lobby')) {
+    const play = p.locator('#accountGate[open][data-mode=title] [data-auth=play]')
+    if (await play.isVisible()) await play.click()
+  }
   await p.evaluate(() => document.fonts.ready)
   return p
 }
