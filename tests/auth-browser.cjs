@@ -38,6 +38,7 @@ async function exercise(browser, touch) {
     let json
     let status = 200
     switch (path) {
+      case '/api/party': json = { ready: true }; break
       case '/api/auth/session': json = { account: current }; break
       case '/api/auth/challenge': json = { clientId: 'synthetic', nonce: 'synthetic' }; break
       case '/api/auth/google':
@@ -158,6 +159,7 @@ async function exercise(browser, touch) {
     localStorage.setItem('pipi-duck-1', JSON.stringify(saved))
   })
   await page.reload()
+  await action(gate.locator('[data-auth=play]'))
   await action(page.locator('#runBadge'))
   await action(page.locator('[data-action="offer-score"]'))
   await action(page.locator('[data-action="cancel-score"]'))
@@ -168,6 +170,7 @@ async function exercise(browser, touch) {
   await page.locator('.world-profile').waitFor()
   assert.equal(scorePosted, 1)
   await page.reload()
+  await action(gate.locator('[data-auth=play]'))
   await action(page.locator('#pause'))
   await action(page.locator('[data-action="sign-out"]'))
   await gate.locator('#googleButton button').waitFor()
@@ -294,8 +297,10 @@ async function starterEnd(browser) {
     if (way === 'sign-in') assert.equal((await saved(page)).runOwner, 'fixture-b')
     await page.close()
   }
-  // Signed in already: no card.
+  // Signed in already: the lobby opens, with no sign-in prompt after Starter.
   let page = await fresh({ signedIn: true })
+  assert.equal(await mode(page), 'title')
+  await gate(page).locator('[data-auth=play]').click()
   await gate(page).waitFor({ state: 'hidden' })
   await page.clock.runFor(300)
   await clearLast(page)
@@ -305,6 +310,7 @@ async function starterEnd(browser) {
   page = await fresh({ starter: 0, signedIn: true, myScore: 500 })
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('pipi-duck-1')).starter === 3)
   await page.clock.runFor(300)
+  await gate(page).locator('[data-auth=play]').click()
   await onStageOne(page, 3)
   await page.close()
   // Skipping shows no card.

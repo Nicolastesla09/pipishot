@@ -15,6 +15,10 @@ The page is taken from the network first and from the last copy when there is no
 
 ## Features
 
+- **Lobby**. Play Now or Continue opens the campaign. 1 VS 1 offers simultaneous split controls, alternating turns or a private online room. Streamer keeps the player's name private on-screen and reserves space for a camera. It never starts a broadcast. Invitations bypass the lobby. Regenerate the two baked illustrations with `CHROME_BIN=/path/to/chromium node tools/lobby-art.cjs`.
+- **Party**. Create a private link for up to 16 people including the host. Each browser gets three starts in 24 hours. The server draws a stage from the first six campaign positions, fixes its seed and rules, and replays each input log to compute the score. Best turn wins, ties share a rank. A failed turn shows the hit percentage. Refresh to see new entries. Party results stay separate from campaign progress and world ranking. Guest seats are browser-local, so a new browser can claim another seat. Anyone with the link can view the board and nicknames.
+- **Party availability**. The lobby shows Party after the API confirms storage is available. Otherwise Online Duel remains accessible. The Node development server uses in-memory SQLite for parties and rooms (Node 24). Restarting it clears both. Cloudflare uses D1. Pending submissions and seat secrets stay in browser storage so a reload can retry without charging another start.
+
 - **Adaptive view**. Fit keeps the playing area centered up to 16:9 and extends the scenery on wider displays. Warning chips can change without rescaling the stage. On slower devices, the renderer reduces decorative effects and the live canvas resolution. Simulation steps, controls, landing predictions and clip export keep their original rules.
 
 - **Launch screen**. The embedded PipiShot logo and “by LSN” credit appear once on launch. Tap or press a key to skip. The local simulation waits for dismissal.
@@ -97,7 +101,9 @@ npm start
 
 Open `http://localhost:3000` (override with `PORT=3001 npm start`). `server.js` serves `dist/index.html` with `Cache-Control: no-store`, and the pictures in `dist/scenes/`. Rebuild with `npm run build` after editing files under `src/`.
 
-To run the optional browser test suite with Playwright and Chromium:
+For lobby tests, build normally and run `CHROME_BIN=/path/to/chromium node --test tests/title-browser.cjs tests/party-browser.cjs`. The title suite builds the account-enabled variant in its own output directory.
+
+To run the optional gameplay suites that expect a direct campaign start, build with `DIRECT_PLAY=true npm run build`. Use `?lobby` to open the lobby in that build. Rebuild normally before deploying.
 
 ```sh
 npm install --no-save playwright
@@ -109,7 +115,7 @@ Available suites: `layout`, `touch`, `desktop`, `offline`, and `savedLevels`.
 3 AM has its own suite (rules are in `tests/silent.test.js`, part of `npm test`):
 
 ```sh
-npm run build && npm start
+DIRECT_PLAY=true npm run build && npm start
 CHROME_BIN=/path/to/chromium node tests/silent-browser.cjs
 # title screen: AUTH_REQUIRED=true npm run build, then add the argument `auth`
 ```
@@ -195,6 +201,7 @@ The game works offline; the world rank needs a tiny API in the same Pages projec
 3. `npx wrangler d1 execute pipishot --remote --file worker/schema.sql`
    Then `npx wrangler d1 execute pipishot --remote --file worker/migrations/0002_challenges.sql`, also on a database that already exists. It only adds the table for ghost challenges; until it is applied, the game makes the longer links that need no server.
    Then `npx wrangler d1 execute pipishot --remote --file worker/migrations/0003_rooms.sql`, which only adds the table for private rooms. Until it is applied, opening a room says that the server cannot be reached.
+   Apply `npx wrangler d1 execute pipishot --remote --file worker/migrations/0004_parties.sql` for Party. The migration adds three tables and indexes and can be run again. Confirm that `GET /api/party` returns `{"ready":true}` after deploying the Functions.
 4. `npm run build` then `npx wrangler pages deploy dist --project-name pipishot` (the `functions/` folder is picked up automatically).
    If the project is connected to Git instead, set build command `npm run build`, output `dist`, and bind D1 as `DB` in Pages > Settings > Bindings.
 
@@ -234,11 +241,12 @@ npx wrangler d1 execute pipishot --local --file worker/schema.sql
 npx wrangler d1 execute pipishot --local --file worker/migrations/0001_accounts.sql
 npx wrangler d1 execute pipishot --local --file worker/migrations/0002_challenges.sql
 npx wrangler d1 execute pipishot --local --file worker/migrations/0003_rooms.sql
+npx wrangler d1 execute pipishot --local --file worker/migrations/0004_parties.sql
 AUTH_REQUIRED=true npm run build
 npx wrangler pages dev dist --binding AUTH_REQUIRED=true --binding APP_ORIGIN=https://localhost:8788 --binding GOOGLE_CLIENT_ID=YOUR_WEB_CLIENT_ID --local-protocol=https
 ```
 
-The browser fixture uses synthetic Google and API responses. Run `AUTH_REQUIRED=true npm run build`, `PORT=3104 npm start`, then `CHROME_BIN=/path/to/chromium node tests/auth-browser.cjs`. For normal gameplay regression tests, rebuild with `npm run build` to restore the default gate-off bundle. `npm test` includes signed synthetic tokens and SQLite fixtures.
+The browser fixture uses synthetic Google and API responses. Run `AUTH_REQUIRED=true npm run build`, `PORT=3104 npm start`, then `CHROME_BIN=/path/to/chromium node tests/auth-browser.cjs`. For normal gameplay regression tests, use `DIRECT_PLAY=true npm run build` to bypass the lobby. `npm test` includes signed synthetic tokens and SQLite fixtures.
 
 Account scores share the leaderboard with legacy rows. Legacy rows stay separate from account ownership. Only completed sessions of play associated with the current account can be offered for posting. An unfinished run from another account stays playable locally and needs a New Run to qualify for posting. Career, settings and inventory stay on the device. Authenticated score posting remains opt-in, and scores remain client-reported.
 

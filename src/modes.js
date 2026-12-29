@@ -57,8 +57,8 @@ export function trialPause(game, lang, soundOn, hapticsOn, match, edit) {
       ? match.again ? button(match.again, icon('again') + '<span class="lbl">' + duo(lang, 'startOver') + '</span>', 'tile') : ''
       : button('retry', icon('again') + '<span class="lbl">' + tt(lang, 'tryAgain') + '</span>', 'tile')) +
     (edit ? button('maker', icon('pencil') + '<span class="lbl">' + duo(lang, 'makeEdit') + '</span>', 'tile') : '') +
-    button('modes', icon('menu') + '<span class="lbl">' + tt(lang, 'allModes') + '</span>', 'tile') +
-    button('leave-silent', icon('flag') + '<span class="lbl">' + tt(lang, 'leave') + '</span>', 'tile') +
+    (match?.party ? '' : button('modes', icon('menu') + '<span class="lbl">' + tt(lang, 'allModes') + '</span>', 'tile')) +
+    button('leave-silent', icon('flag') + '<span class="lbl">' + (match?.party ? duo(lang, 'party') : tt(lang, 'leave')) + '</span>', 'tile') +
     '</div></div><div class="menu-col">' + settings(lang, soundOn, hapticsOn) +
     (match?.note ? '<p class="silent-how"><b>' + match.note + '</b></p>' : '') +
     '<p class="silent-how">' + trialGoal(game, lang) + '</p>' + (game.bar ? drinkList(lang) : '') + '</div>'

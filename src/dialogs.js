@@ -1,3 +1,4 @@
+import { duo } from './duo-i18n.js'
 import { STARTER_STAGES } from './starter.js'
 import { TANK } from './physics.js'
 import { icon, starsRow, emblem } from './icons.js'
@@ -408,6 +409,7 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
     '<div class="menu-more">' +
     (practice ? '' : playChoice('challenge', 'target', rt(lang, 'challenge'), tt(lang, 'stageDareAsk'), 'dare-choice')) +
     playChoice('silent', 'ghost', t(lang, 'silentMode'), t(lang, 'silentAsk'), 'night-choice') +
+    button('lobby', icon('play') + '<span>1 VS 1 · ' + (view.party ? duo(lang, 'party') + ' · ' : '') + duo(lang, 'streamShort') + '</span>', 'lobby-link') +
     playChoice('modes', 'grid', tt(lang, 'modes'), tt(lang, 'modesAsk'), 'modes-choice') +
     '</div>' +
     '</div><div class="menu-col">' +

@@ -1,3 +1,4 @@
+import { partyRequest } from './party.js'
 import { accountSession, authRequired, authRoute, privateJson, sameOriginJson } from './auth.js'
 import { loadChallenge, saveChallenge } from './challenge.js'
 import { openRoom, useRoom } from './room.js'
@@ -96,6 +97,13 @@ export default {
         if (dare[1] !== undefined) return respond(...(await loadChallenge(dare[1], env.DB)))
         if (enabled && !sameOriginJson(req, env)) return respond({ error: 'origin' }, 403)
         return respond(...(await saveChallenge(req, env.DB)))
+      }
+      const party = url.pathname.match(/^\/api\/party(?:\/([^/]+))?$/)
+      if (party) {
+        const respond = enabled ? privateJson : json
+        if (!env?.DB) return respond({ error: 'unavailable' }, 503)
+        if (req.method === 'POST' && enabled && !sameOriginJson(req, env)) return respond({ error: 'origin' }, 403)
+        return respond(...(await partyRequest(req, env.DB, party[1])))
       }
       const room = req.method === 'POST' && url.pathname.match(/^\/api\/room(?:\/([^/]*))?$/)
       if (room) {
