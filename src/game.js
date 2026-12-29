@@ -10,7 +10,7 @@ import { tt } from './trial-i18n.js'
 import { wetFooting, SHAKE, bidetState, crosses, gather, setOff, staggerState, wet as soakFloor } from './specials.js'
 import { SILENT, NINJA, silentLevel, zoneOf, addNoise, calmDown, outcomeOf, seeded } from './silent.js'
 import { momentOf, better } from './moments.js'
-import { spill, stepLiquid, readPuddles } from './liquid.js'
+import { spill, stepLiquid, stepParticles, readPuddles } from './liquid.js'
 import { adaptive, baseStage, campaignLength, endlessCardAt, levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
 import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime } from './character.js'
@@ -1606,7 +1606,7 @@ export class Game {
       : null
     const windScale = this.activeWindShield
     const beams = this.level.devices?.filter((it) => it.beam)
-    this.drops = this.drops.filter((d) => {
+    if (this.drops.length) this.drops = this.drops.filter((d) => {
       const { x, y } = d
       const hit = fly(d, this.level, this.time, player, windScale)
       if (beams) for (const it of beams) if (crosses(it, x, y, d.x, d.y)) this.press(this.level.devices.indexOf(it))
@@ -1626,14 +1626,7 @@ export class Game {
         return false
       })
     if (this.films.length) stepFilms(this.films, STEP)
-    const gravity = G * (weatherOf(this.level).gravity || 1)
-    this.fx = this.fx.filter((d) => {
-      d.x += d.vx * STEP
-      d.y += d.vy * STEP
-      d.vy -= gravity * STEP
-      d.life -= STEP
-      return d.life > 0 && d.y > (d.surface || 0)
-    })
+    if (this.fx.length) stepParticles(this.fx, STEP, G * (weatherOf(this.level).gravity || 1), this.level, this.time)
     this.time = ++this.ticks * STEP
     this.stepWatch()
     if (this.slowmo && this.motion) this.lag += STEP / SLOWMO - STEP

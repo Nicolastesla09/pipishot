@@ -17,7 +17,7 @@ import {
 import { results, pauseMenu, ranking, publishDialog } from '../src/dialogs.js'
 import { WIN_MOODS, LOSE_MOODS, SPEECH, CHATTER, pickSpeech } from '../src/character.js'
 import { TOILETS, TOILET_MATERIALS, toiletMaterial, pickRandomToilet, toiletName } from '../src/toilets.js'
-import { levelAt, WILD_ORDER } from '../src/levels.js'
+import { levelAt, MOTION_ORDER } from '../src/levels.js'
 import { t, roomName, materialName, LANGS, UI } from '../src/i18n.js'
 
 function advance(g, frames) {
@@ -617,7 +617,7 @@ test('reloadPenalty: a reload mid-stage is a retry, a reload after a retry loses
   assert.equal(reloadPenalty(mid), 'lost')
   assert.deepEqual(mid.run, {
     round: 0,
-    orderVersion: WILD_ORDER,
+    orderVersion: MOTION_ORDER,
     score: 0,
     streak: 0,
     bottles: 3,

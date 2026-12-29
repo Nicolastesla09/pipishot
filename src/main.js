@@ -57,7 +57,8 @@ import { quakeState } from './hazards.js'
 import { hauntAt, haunts, schedule, dealCast, countStage, meet, standIn, picturesOf, forcedCast } from './haunt.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
-import { draw, setGhost, worldScale, setZoom, getZoom, setQualityCap, resizedAt, figureSpan, setQuiet } from './stage.js'
+import { draw, setGhost, worldScale, setZoom, getZoom, setRenderQuality, resizedAt, figureSpan, setQuiet } from './stage.js'
+import { renderGovernor } from './render-quality.js'
 import { pickChatter } from './character.js'
 import { langMenu } from './langmenu.js'
 import { preload, sceneNames, picture } from './scenes.js'
@@ -70,6 +71,8 @@ import { rasterise } from './plates.js'
 import { startAttract, stopAttract } from './attract.js'
 
 const $ = (id) => document.getElementById(id)
+const launch = $('launch')
+let launching = true
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
 $('logo').src = logo
 // Shared gradients for the skill-rank emblems (referenced by url(#srg-...) from every emblem).
@@ -157,7 +160,6 @@ let attemptDirty = false,
   lastAttemptSave = 0
 let lastToilet = null
 let lastWindAt = 0
-let lastWindText = ''
 
 function save() {
   try {
@@ -332,7 +334,6 @@ function setLanguage(next) {
     lastBottles = -1
     lastSupports = -1
     lastSupportActive = false
-    lastRating = -1
     $('tip').querySelector('span').dataset.dirty = '1'
     updateEnvHUD(true)
     lastClock = null
@@ -371,24 +372,36 @@ let drag,
   lastBottles = -1,
   lastSupports = -1,
   lastSupportActive = false,
-  lastSpent = -1,
-  lastRating = -1
+  lastSpent = -1
+
+const tankEl = $('tank')
+const tankValue = tankEl.querySelector('span')
+const tankFill = tankEl.querySelector('.liquid div')
+
+function setIcon(el, name) {
+  if (el.dataset.icon === name) return
+  el.dataset.icon = name
+  el.innerHTML = icon(name)
+}
 
 function soundButton() {
-  $('sound').innerHTML = icon(audio.on ? 'sound' : 'mute')
+  setIcon($('sound'), audio.on ? 'sound' : 'mute')
   $('sound').setAttribute('aria-pressed', audio.on)
 }
 
 function updateHUD() {
   updateStageHUD()
-  $('tank').classList.toggle('evaporating', !!game.evaporating)
+  tankEl.classList.toggle('evaporating', !!game.evaporating)
   if (game.spent !== lastSpent) {
     const water = (100 * (TANK - game.spent)) / TANK
-    const tankEl = $('tank')
+    const percent = String(Math.ceil(water))
+    const fill = Math.round(water * 10) / 10 + '%'
     const p = game.stamina
-    tankEl.querySelector('span').textContent = Math.ceil(water) + '%'
-    tankEl.setAttribute('aria-valuenow', Math.ceil(water))
-    tankEl.querySelector('.liquid div').style.width = water + '%'
+    if (tankEl.getAttribute('aria-valuenow') !== percent) {
+      tankValue.textContent = percent + '%'
+      tankEl.setAttribute('aria-valuenow', percent)
+    }
+    if (tankFill.style.width !== fill) tankFill.style.width = fill
     tankEl.classList.toggle('low-pressure', p < 60 && p >= 28)
     tankEl.classList.toggle('sputter', p < 28)
     if (game.spent >= TANK) stop()
@@ -449,21 +462,22 @@ function updateHUD() {
     $('notice').textContent = ''
     game.noticeEnd = undefined
   }
-  if (game.rating !== lastRating) {
-    lastRating = game.rating
-  }
 }
 
 // The noise meter of 3 AM, with its mark where the hallway light comes on.
 function updateNoise() {
   const el = $('noise')
   const n = Math.round(game.silent.noise)
-  if (el.getAttribute('aria-valuenow') === String(n) && el.dataset.lang === lang) return
-  el.dataset.lang = lang
-  el.setAttribute('aria-valuenow', n)
-  el.setAttribute('aria-label', t(lang, 'noiseAria', { n }))
-  el.querySelector('b').textContent = n
-  el.querySelector('.fill').style.width = n + '%'
+  const changed = el.getAttribute('aria-valuenow') !== String(n)
+  if (changed) {
+    el.setAttribute('aria-valuenow', n)
+    el.querySelector('b').textContent = n
+    el.querySelector('.fill').style.width = n + '%'
+  }
+  if (changed || el.dataset.lang !== lang) {
+    el.dataset.lang = lang
+    el.setAttribute('aria-label', t(lang, 'noiseAria', { n }))
+  }
   el.classList.toggle('lit', game.silent.lit)
 }
 // The ghost's own noise: a number on its button and a mark on the meter. In a trial, its percentage.
@@ -520,7 +534,7 @@ function updateStageHUD() {
     fire.classList.toggle('waiting', fireKey !== 'fire')
     if (fireKey !== 'fire') fire.setAttribute('aria-disabled', 'true')
     else fire.removeAttribute('aria-disabled')
-    fire.querySelector('i').innerHTML = icon(waiting ? 'lock' : 'spray')
+    setIcon(fire.querySelector('i'), waiting ? 'lock' : 'spray')
     lastFire = fireLabel
   }
   const left = game.mop ? null : game.timeLeft
@@ -531,7 +545,11 @@ function updateStageHUD() {
   if (wcKey !== lastWc) {
     sign.hidden = left === null
     sign.dataset.state = state
-    $('wcIcon').innerHTML = state === 'clear' ? '✓' : icon('lock')
+    const glyph = $('wcIcon')
+    if (state === 'clear') {
+      if (glyph.textContent !== '✓') glyph.textContent = '✓'
+      delete glyph.dataset.icon
+    } else setIcon(glyph, 'lock')
     const status = $('wcStatus')
     status.textContent = state === 'inactive' ? '' : signText
     status.title = state === 'wait' ? (block === 'soakWait' ? tt(lang, block) : t(lang, block)) : ''
@@ -620,7 +638,8 @@ function updateBar() {
     const left = it ? (it.until - game.time) / (it.until - it.from) : 0
     button.classList.toggle('on', !!it)
     button.classList.toggle('ending', !!it && it.until - game.time < 1.5)
-    button.firstChild.style.transform = 'scaleX(' + left.toFixed(3) + ')'
+    const fill = 'scaleX(' + Number(left.toFixed(3)) + ')'
+    if (button.firstChild.style.transform !== fill) button.firstChild.style.transform = fill
   }
 }
 function serve(id) {
@@ -664,6 +683,12 @@ function drink() {
   draw(game)
 }
 
+const windEl = $('wind')
+const windIcon = windEl.querySelector('i')
+const windVane = windEl.querySelector('.wind-dir')
+const windText = windEl.querySelector('span')
+const windBars = windEl.querySelector('.wind-bars')
+
 function updateEnvHUD(force = false) {
   updatePhysicsHUD(force)
   const now = performance.now()
@@ -672,7 +697,6 @@ function updateEnvHUD(force = false) {
   // Ambient rain adds slippery ground but does not change the wind physics.
   const climate = game.level.weather || 'calm'
   const weather = game.level.wetGround && (climate === 'calm' || climate === 'wind') ? 'rain' : climate
-  const wMeta = weatherMeta(weather, lang)
   const wSpeed = windAt(game.level, game.time, game.activeWindShield ?? 1)
   const hasWind =
     game.level.encounter === 'snowman' ||
@@ -680,36 +704,32 @@ function updateEnvHUD(force = false) {
     Math.abs(game.level.gust || 0) > 0 ||
     Math.abs(game.level.windShift || 0) > 0
   const showEnv = hasWind || weather !== 'calm'
-  const windEl = $('wind')
-  windEl.hidden = !showEnv
-  windEl.classList.toggle('grav-only', weather === 'lowgrav' && !hasWind)
+  windEl.toggleAttribute('hidden', !showEnv)
   if (showEnv) {
+    const wMeta = weatherMeta(weather, lang)
     const absW = Math.abs(wSpeed)
     const dir = wSpeed >= 0 ? 'right' : 'left'
-    const lvl = absW >= 4 ? 3 : absW >= 2 ? 2 : absW >= 0.4 ? 1 : 0
-    windEl.classList.toggle('wind-mild', hasWind && lvl === 1)
-    windEl.classList.toggle('wind-strong', hasWind && lvl === 2)
-    windEl.classList.toggle('wind-gale', hasWind && lvl === 3)
+    const lvl = !hasWind ? 0 : absW >= 4 ? 3 : absW >= 2 ? 2 : absW >= 0.4 ? 1 : 0
+    windEl.classList.toggle('grav-only', weather === 'lowgrav' && !hasWind)
+    windEl.classList.toggle('wind-mild', lvl === 1)
+    windEl.classList.toggle('wind-strong', lvl === 2)
+    windEl.classList.toggle('wind-gale', lvl === 3)
+    windVane.toggleAttribute('hidden', !lvl)
+    windBars.toggleAttribute('hidden', !lvl)
+    if (lvl) {
+      if (windVane.dataset.dir !== dir) windVane.dataset.dir = dir
+      if (windBars.dataset.lvl !== String(lvl)) windBars.dataset.lvl = lvl
+    }
+    setIcon(windIcon, wMeta.icon)
     const text = hasWind
       ? (weather === 'calm' || weather === 'wind' || weather === 'lowgrav' ? '' : wMeta.label + ' · ') +
         t(lang, 'windLabel') + ' ' + decimal(toMps(absW)) + THIN + 'm/s'
       : wMeta.label
-    const key = `${text}|${hasWind && lvl ? dir : ''}|${lvl}`
-    if (force || key !== lastWindText) {
-      const vane = hasWind && lvl
-        ? '<svg class="wind-dir" data-dir="' + dir + '" viewBox="0 0 16 12" aria-hidden="true">' +
-          '<path d="M1 6h12M9 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-        : ''
-      const bars = hasWind && lvl
-        ? '<span class="wind-bars" data-lvl="' + lvl + '" aria-hidden="true"><i></i><i></i><i></i></span>'
-        : ''
-      windEl.innerHTML = '<i>' + icon(wMeta.icon) + '</i>' + vane + '<span>' + text + '</span>' + bars
+    if (windEl.title !== text) {
+      windText.textContent = text
       windEl.title = text
       windEl.setAttribute('aria-label', text)
-      lastWindText = key
     }
-  } else {
-    windEl.classList.remove('wind-mild', 'wind-strong', 'wind-gale')
   }
   audio.ambientWeather(paused ? 'calm' : weather, wSpeed)
   updateQuakeHUD()
@@ -719,13 +739,6 @@ function updateEnvHUD(force = false) {
 // Numbers on screen are SI, from the single unit system in units.js.
 const THIN = '\u2009'
 const decimal = (n) => oneDecimal(n, lang)
-function chip(id, html, label) {
-  const el = $(id)
-  if (el.innerHTML === html && el.title === label) return
-  el.innerHTML = html
-  el.title = label
-  el.setAttribute('aria-label', label)
-}
 let lastPhysAt = 0
 let lastPhys = ''
 // Called every frame; the DOM is written at about 15 Hz and only when the text changes. The velocity
@@ -735,8 +748,9 @@ function updatePhysicsHUD(force = false) {
   if (!force && now - lastPhysAt < 64) return
   lastPhysAt = now
   const el = $('speed')
-  el.hidden = !game.level.reality || !!game.mop
-  const live = !el.hidden && game.firing && game.exitMps > 0
+  const showSpeed = !!game.level.reality && !game.mop
+  el.toggleAttribute('hidden', !showSpeed)
+  const live = showSpeed && game.firing && game.exitMps > 0
   // Kept in the layout while nothing flows, so the row does not jump.
   el.classList.toggle('idle', !live)
   if (live) {
@@ -753,10 +767,16 @@ function updatePhysicsHUD(force = false) {
     }
   }
   const low = game.level.weather === 'lowgrav'
-  $('grav').hidden = !low
+  const grav = $('grav')
+  grav.toggleAttribute('hidden', !low)
   if (low) {
     const g = decimal(gravityMps2(game.level)) + THIN + 'm/s\u00b2'
-    chip('grav', '<span>g ' + g + '</span>', t(lang, 'gravityLabel') + ' ' + g)
+    const label = t(lang, 'gravityLabel') + ' ' + g
+    if (grav.title !== label) {
+      grav.querySelector('span').textContent = 'g ' + g
+      grav.title = label
+      grav.setAttribute('aria-label', label)
+    }
   }
 }
 
@@ -826,22 +846,25 @@ function realityBanner() {
   bannerTimer = setTimeout(() => (el.hidden = true), 2800)
 }
 
+const signEl = $('sign')
+const signIcon = signEl.querySelector('i')
+const signFill = signEl.querySelector('em')
+const signText = signEl.querySelector('span')
 let lastSign = ''
 function updateSign() {
   const s = (game.level.encounter || game.level.wild || game.level.wetGround || game.level.specialRule || game.trial?.rule) && !game.mop && !game.ended && !game.cleared
     ? signOf(game.level, game.time) : null
-  const key = s ? [s.key, s.state, Math.round(s.fill * 20), lang].join() : ''
-  if (key === lastSign) return
-  lastSign = key
-  const el = $('sign')
-  el.hidden = !s
+  signEl.toggleAttribute('hidden', !s)
   if (!s) return
-  if (el.dataset.key !== s.key + lang) {
-    el.dataset.key = s.key + lang
-    el.innerHTML = '<em aria-hidden="true"></em><i>' + icon(s.icon) + '</i><span>' + tt(lang, 'sg_' + s.key) + '</span>'
+  const key = s.key + ':' + lang
+  if (key !== lastSign) {
+    signText.textContent = tt(lang, 'sg_' + s.key)
+    lastSign = key
   }
-  el.dataset.state = s.state
-  el.querySelector('em').style.transform = 'scaleX(' + Math.round(s.fill * 20) / 20 + ')'
+  setIcon(signIcon, s.icon)
+  if (signEl.dataset.state !== s.state) signEl.dataset.state = s.state
+  const fill = 'scaleX(' + Math.round(s.fill * 20) / 20 + ')'
+  if (signFill.style.transform !== fill) signFill.style.transform = fill
 }
 // A shudder in the hand when something comes at the screen, once for each time. An act is met once it
 // has begun; one whose pictures have not come by then gives way to another.
@@ -899,7 +922,7 @@ function updateQuakeHUD() {
   const label = t(lang, state.phase === 'burst' ? 'quakeNow' : state.phase === 'warn' ? 'quakeWarn' : 'quakeCalm')
   el.title = label
   el.setAttribute('aria-label', label)
-  el.innerHTML = '<i>' + icon('quake') + '</i><span>' + label + '</span>'
+  el.querySelector('span').textContent = label
 }
 
 // Local testing only: #fixture=trough puts every arcade stage on that fixture.
@@ -1027,7 +1050,7 @@ function present(startPaused) {
   if (paused) audio.mood('')
   drag = null
   currentDialog = null
-  lastBottles = lastSupports = lastSpent = lastRating = -1
+  lastBottles = lastSupports = lastSpent = -1
   lastSupportActive = false
   lastClock = lastDrunk = lastMop = lastWc = lastFire = null
   $('noise').removeAttribute('aria-valuenow')
@@ -2561,37 +2584,10 @@ function finish() {
     offerFinishedRun(game)
   }
 }
-// Frame-time governor: if the device cannot hold ~45 fps, step the canvas pixel density
-// down (2 -> 1.5 -> 1.25 -> 1). It never steps back up, which avoids oscillation.
-const QUALITY_STEPS = [1.5, 1.25, 1]
-let quality = 2,
-  govFrom = performance.now() + 1000,
-  govSum = 0,
-  govCount = 0,
-  govSlow = 0,
-  govWindow = 0
-function govern(now, dt) {
-  if (document.hidden || paused || dt > 250 || now < govFrom || resizedAt() + 1000 > now) {
-    // Warm-up, pause, tab switch or a recent resize: restart the measurement window.
-    govSum = govCount = govSlow = govWindow = 0
-    return
-  }
-  if (!govWindow) govWindow = now
-  govSum += dt
-  govCount++
-  if (dt > 40) govSlow++
-  if (now - govWindow < 1000) return
-  const average = govSum / govCount,
-    slowShare = govSlow / govCount
-  govSum = govCount = govSlow = govWindow = 0
-  // A steady 30 Hz cadence (battery saver) is smooth, not overloaded: require real drops.
-  if (average <= 22 || slowShare < 0.1) return
-  const effective = Math.min(window.devicePixelRatio, quality)
-  const next = QUALITY_STEPS.find((step) => step < effective - 0.01)
-  if (!next) return
-  quality = next
-  govFrom = now + 1000
-  setQualityCap(next)
+const governor = renderGovernor()
+function govern(now) {
+  const tier = governor.sample(now, last, document.hidden || paused || resizedAt() >= last)
+  if (tier !== undefined) setRenderQuality(tier)
 }
 // Persist "this stage is in progress" as soon as it is really played (water fired or an aim support
 // used) and keep the saved inventory current, so a reload cannot be used as a free retry.
@@ -2622,11 +2618,11 @@ function syncActiveRun(now) {
 }
 let raf = 0
 function scheduleFrame() {
-  if (!raf && !paused && !document.hidden) raf = requestAnimationFrame(frame)
+  if (!launching && !raf && !paused && !document.hidden) raf = requestAnimationFrame(frame)
 }
 function frame(now) {
   raf = 0
-  govern(now, now - last)
+  govern(now)
   // A near miss at the rim on a Reality Check stage plays in slow motion.
   accumulator += Math.min(0.1, (now - last) / 1000) * (game.slowmo && game.motion ? SLOWMO : 1)
   last = now
@@ -2643,7 +2639,7 @@ function frame(now) {
     updateHUD()
     goalHints()
     updateEnvHUD(false)
-    if (!game.firing) fire.classList.remove('held')
+    if (!game.firing && fire.classList.contains('held')) fire.classList.remove('held')
     audio.flow(game.firing ? Math.round(game.activePower) : 0)
     audio.stage(game)
     draw(game)
@@ -3137,3 +3133,25 @@ else if (AUTH_REQUIRED) {
   showAccountGate('title')
 } else bootGame()
 if (AUTH_REQUIRED) checkSession(true)
+
+// Keep the launch mark above modal title and invite screens. A tap or key
+// dismisses it immediately and still reaches the intended control.
+function finishLaunch() {
+  if (!launching) return
+  launching = false
+  document.removeEventListener('pointerdown', finishLaunch, true)
+  document.removeEventListener('keydown', finishLaunch, true)
+  launch.remove()
+  // No gameplay time, pressure or water lost behind the launch mark.
+  last = performance.now()
+  if (game) scheduleFrame()
+}
+if (launch.showPopover) {
+  launch.popover = 'manual'
+  launch.showPopover()
+}
+document.addEventListener('pointerdown', finishLaunch, true)
+document.addEventListener('keydown', finishLaunch, true)
+setTimeout(finishLaunch, 1200)
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  launch.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 1000, duration: 200, fill: 'forwards' })

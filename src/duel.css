@@ -173,6 +173,8 @@ body.dueling main {
   left: max(10px, env(safe-area-inset-left));
   right: max(10px, env(safe-area-inset-right));
   bottom: max(8px, env(safe-area-inset-bottom));
+  max-width: 960px;
+  margin-inline: auto;
   display: flex;
   justify-content: space-between;
   gap: 8px;

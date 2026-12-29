@@ -38,8 +38,8 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 <div class="deck"></div>`
 
 const entry = `
-  import { WILD_FIRST, WILD_SLOTS } from './wild.js'
-  import { WILD_ORDER } from './stage-codes.js'
+  import { WILD_FIRST, MOTION_SLOTS } from './wild.js'
+  import { MOTION_ORDER } from './stage-codes.js'
   import { Game } from './game.js'
   import { draw, setZoom } from './stage.js'
   import { logo } from './icons.js'
@@ -84,8 +84,8 @@ const entry = `
       game = new Game(0, true, null, { trial: 't-boss', lang: 'en' })
       game.level.boss.look = Number(room.slice(1))
       game.level.boss.who = 3
-    } else if (WILD_SLOTS[room - WILD_FIRST] !== undefined) {
-      game = new Game(WILD_SLOTS[room - WILD_FIRST], true, null, { orderVersion: WILD_ORDER, seed: 42, lang: 'en' })
+    } else if (MOTION_SLOTS[room - WILD_FIRST] !== undefined) {
+      game = new Game(MOTION_SLOTS[room - WILD_FIRST], true, null, { orderVersion: MOTION_ORDER, seed: 42, lang: 'en' })
     } else {
       room = Number(room)
       game = new Game(0, true, brightToilet[room] || toiletPool(room)[0], { starter: 0, place: room, seed: room + 1, luck: 1, lang: 'en' })
@@ -109,7 +109,7 @@ const entry = `
 
     draw(game) // Measure the target at the same scale used by physics.
     if (level.wild) {
-      const shots = [[42,50], [30,65], [46,72], [34,70], [50,67], [46,51], [58,88], [38,60], [46,57], [38,36]]
+      const shots = [[42,50], [30,65], [46,72], [34,70], [50,67], [46,51], [58,88], [38,60], [46,57], [38,36], [40,58], [32,64], [50,66]]
       ;[game.angle, game.power] = shots[level.room - WILD_FIRST]
     } else aim(game)
     game.tilt = game.angle

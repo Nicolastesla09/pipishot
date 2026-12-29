@@ -1,4 +1,4 @@
-import { STEP, G, RIM, targetX, clamp, weatherOf, dimsOf } from './physics.js'
+import { STEP, G, RIM, acceleration, targetX, clamp, weatherOf, dimsOf } from './physics.js'
 import { impact, toiletSurface } from './fixtures.js'
 import { tintOf } from './bar.js'
 
@@ -175,11 +175,17 @@ function runOff(g, d) {
   }
 }
 export function stepLiquid(g) {
-  g.beads = g.beads.filter((d) => {
+  if (!g.beads.length) return
+  let keep = 0
+  for (const d of g.beads) {
     d.age += STEP
     if (d.state === 'slide') runOff(g, d)
     if (d.state === 'air') {
-      d.vy -= G * (weatherOf(g.level).gravity || 1) * STEP
+      if (g.level.inertia) {
+        const { ax, ay } = acceleration(d, g.level, g.time)
+        d.vx += ax * STEP
+        d.vy += ay * STEP
+      } else d.vy -= G * (weatherOf(g.level).gravity || 1) * STEP
       d.x += d.vx * STEP
       d.y += d.vy * STEP
       if (d.y <= 0.012) bounce(d)
@@ -188,13 +194,34 @@ export function stepLiquid(g) {
       d.x += d.vx * STEP
       if (Math.abs(d.vx) < 0.065 || d.age > 4) {
         pool(g, d)
-        return false
+        continue
       }
     }
     if (Math.floor(d.age / STEP) % 3 === 0) {
-      d.trace.push([d.x, d.y])
-      if (d.trace.length > 5) d.trace.shift()
+      // Reuse the oldest point once the five-sample trail is full.
+      const point = d.trace.length === 5 ? d.trace.shift() : [0, 0]
+      point[0] = d.x
+      point[1] = d.y
+      d.trace.push(point)
     }
-    return true
-  })
+    g.beads[keep++] = d
+  }
+  g.beads.length = keep
+}
+
+// Both renderers preserve the drawing order of surviving splash particles.
+export function stepParticles(fx, dt, gravity, level, time) {
+  let keep = 0
+  for (const d of fx) {
+    d.x += d.vx * dt
+    d.y += d.vy * dt
+    if (level?.inertia) {
+      const { ax, ay } = acceleration(d, level, time)
+      d.vx += ax * dt
+      d.vy += ay * dt
+    } else d.vy -= gravity * dt
+    d.life -= dt
+    if (d.life > 0 && d.y > (d.surface || 0)) fx[keep++] = d
+  }
+  fx.length = keep
 }

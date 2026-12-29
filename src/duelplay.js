@@ -238,6 +238,7 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
   }
   function frame(now) {
     raf = 0
+    if (phase === 'play') view.sampleFrame(now, last)
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
     if (phase === 'count') {

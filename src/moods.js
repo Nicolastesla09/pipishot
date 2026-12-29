@@ -4,6 +4,7 @@
 // on the floor follows the same slip rule as weather-driven rain. Stages without a mood (order versions 1 and 2) look as before.
 
 // The stickman's own remarks in each mood (lines-<lang>.js).
+import { arenaWidth } from './camera.js'
 import { isOldPlace } from './places.js'
 import { omensAt } from './haunt.js'
 
@@ -218,7 +219,7 @@ function pigeon(c, s, blink) {
 }
 
 // Drawn first on the scene canvas, so everything else in the scene stands in front of it.
-export function drawMood(c, m, g, hush = false) {
+export function drawMood(c, m, g, hush = false, density = 1) {
   const mood = g.level.mood
   if (!mood) return
   const { w, ground, u } = m
@@ -252,7 +253,7 @@ export function drawMood(c, m, g, hush = false) {
     c.drawImage(beam(), w * (0.3 + 0.12 * Math.sin(t * 0.09)) - u * 0.4, ground - u * 2.3, u * 0.8, u * 2.3)
     c.fillStyle = '#fff2c850'
     c.beginPath()
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < Math.round(16 * density); i++) {
       const x = w * frac(i * 0.618 + 0.01 * Math.sin(t * 0.2 + i)) + Math.sin(t * 0.3 + i) * 9,
         y = ground - u * 2.3 * frac(i * 0.414 - t * 0.012)
       c.moveTo(x + 1.3, y)
@@ -261,7 +262,8 @@ export function drawMood(c, m, g, hush = false) {
     c.fill()
   } else if (mood === 'sad') {
     // A wall lamp on its bracket, the only warm thing left.
-    const x = Math.max(v * 0.24, w * 0.07),
+    const span = arenaWidth(w, m.h)
+    const x = (w - span) / 2 + Math.max(v * 0.24, span * 0.07),
       y = ground - v * 1.75
     c.globalAlpha = lampAlpha(t, moving)
     c.drawImage(lampGlow(), x - v * 0.55, y - v * 0.45, v * 1.1, v * 1.1)
@@ -286,7 +288,7 @@ export function drawMood(c, m, g, hush = false) {
     if (!moving || ['rain', 'storm', 'snow'].includes(g.level.weather)) return c.restore()
     const petals = sadFall(g.level.room) === 'petals' && !g.level.boss
     c.beginPath()
-    for (let i = 0; i < (petals ? 20 : 46); i++) {
+    for (let i = 0; i < Math.round((petals ? 20 : 46) * density); i++) {
       const fall = frac(i * 0.381966 + t * (petals ? 0.05 : 0.17) * (0.8 + 0.4 * noise(i)))
       const px = w * frac(i * 0.618034) + (petals ? Math.sin(t * 0.8 + i) * 16 : -fall * 12),
         py = fall * ground

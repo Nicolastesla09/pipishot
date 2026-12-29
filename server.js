@@ -44,7 +44,7 @@ createServer(async (req, res) => {
     })
   }
   // Only the exact names of the on-demand pictures.
-  const scene = path.match(/^\/scenes\/((?:room-(?:5|6|8|12|14|16|19|37|40|4[3-9]|5[0-9]|6[0-9]|7[0-9]|8[0-9]|9[01])|toilet-(?:eggshell|bonepit|limestone|brick|kawaya|bamboo|lacquer|glyph|closestool|stone|roman|medieval|outhouse|victorian)|wc-(?:[3-9]|1[0-3])|man-(?:[0-9]|1[0-5])|dancer-[0-2]|snake-peek|roach-close|ghost-(?:far|near|lunge[23]?)|scare-(?:crawl2?|tall2?|dummy2?|rocker2?|doll2?|hand|arm|door2?)|(?:cornucopia|nautilus|trough|waterfall|gramophone|ice|tyre|haybale|gargoyle|well|treetrunk|cauldron|eggurinal|tallurinal|hoodurinal)-(?:back|front))\.webp)$/)
+  const scene = path.match(/^\/scenes\/((?:room-(?:5|6|8|12|14|16|19|37|40|4[3-9]|5[0-9]|6[0-9]|7[0-9]|8[0-9]|9[0-4])|toilet-(?:eggshell|bonepit|limestone|brick|kawaya|bamboo|lacquer|glyph|closestool|stone|roman|medieval|outhouse|victorian)|wc-(?:[3-9]|1[0-3])|man-(?:[0-9]|1[0-5])|dancer-[0-2]|snake-peek|roach-close|ghost-(?:far|near|lunge[23]?)|scare-(?:crawl2?|tall2?|dummy2?|rocker2?|doll2?|hand|arm|door2?)|(?:cornucopia|nautilus|trough|waterfall|gramophone|ice|tyre|haybale|gargoyle|well|treetrunk|cauldron|eggurinal|tallurinal|hoodurinal)-(?:back|front))\.webp)$/)
   if (scene) {
     readFile(new URL('scenes/' + scene[1], dist), (e, webp) => {
       if (e) return res.writeHead(404).end()

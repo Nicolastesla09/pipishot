@@ -336,7 +336,7 @@ test('the replay and challenge words exist in every language, for every moment',
 
 test('campaign and endless stage challenge codes round-trip, reproduce stage types, and support ghost dares', async () => {
   const { stageCode, parseStageCode, isStageCode } = await import('../src/trial.js')
-  const { WILD_ORDER, levelAt, CLUB_ORDER, SPECIAL_ORDER, TOTAL_LEVELS } = await import('../src/levels.js')
+  const { MOTION_ORDER, levelAt, CLUB_ORDER, SPECIAL_ORDER, TOTAL_LEVELS } = await import('../src/levels.js')
   const { bowlScale } = await import('../src/physics.js')
   const { results, pauseMenu, metDialog } = await import('../src/dialogs.js')
   const { trialName, trialShort } = await import('../src/modes.js')
@@ -354,9 +354,9 @@ test('campaign and endless stage challenge codes round-trip, reproduce stage typ
   // Non-reality omits day
   assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: 7, seed: 145, day: '2026-01-01', reality: false }), stageCode({ orderVersion: CLUB_ORDER, index: 7, seed: 145 }))
   // Rejects bad, non-canonical, or out-of-range codes
-  for (const bad of ['', 's-0-0-1', 's-11-0-1', 's-99-0-1', 's-7-00-1', 's-7-0-1-20260230', 's-7-0--1', 's-7-zzzz-1', 't-bell'])
+  for (const bad of ['', 's-0-0-1', 's-12-0-1', 's-99-0-1', 's-7-00-1', 's-7-0-1-20260230', 's-7-0--1', 's-7-zzzz-1', 't-bell'])
     assert.equal(parseStageCode(bad), null, 'bad ' + bad)
-  assert.equal(stageCode({ orderVersion: WILD_ORDER + 1, index: 0, seed: 1 }), '')
+  assert.equal(stageCode({ orderVersion: MOTION_ORDER + 1, index: 0, seed: 1 }), '')
   assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: -1, seed: 1 }), '')
   assert.equal(stageCode({ orderVersion: CLUB_ORDER, index: 0, seed: 0x80000000 }), '')
 

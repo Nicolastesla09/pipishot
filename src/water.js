@@ -6,6 +6,8 @@ import { FONT } from './fonts.js'
 
 const CASING = 'rgba(28, 14, 2, 0.88)' // dark edge round everything that shows where the pee goes
 let goldDotSprite, mintDotSprite
+const LAUNCH_DOTS = [[16, 3.6], [32, 3], [48, 2.4]]
+const NEAR_DOTS = [[8, 3.6], [17, 2.8], [25, 2]]
 function dotSprites() {
   if (goldDotSprite && mintDotSprite) return
   // A bright bead in a dark ring: one of the two stands out on any wall, pale or dark.
@@ -34,7 +36,7 @@ function dotSprites() {
 
 // Sample guide dots at equal screen distances so the portrait projection stays legible.
 export function aim(b, m, game, forecast, t, shotAngle) {
-  const { c, oval, stroke, linear, radial } = b
+  const { c, oval } = b
   const { X, Y, u } = m
   // At 3 AM give away only the angle. A shorter cue also fits between glove and torso
   // when aiming backwards in other modes.
@@ -49,7 +51,7 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     const factor = Math.max(0.56, u / 100)
     c.scale(factor, factor)
     dotSprites()
-    const dots = game.silent ? [[16, 3.6], [32, 3], [48, 2.4]] : [[8, 3.6], [17, 2.8], [25, 2]]
+    const dots = game.silent ? LAUNCH_DOTS : NEAR_DOTS
     for (const [x, r] of dots) c.drawImage(goldDotSprite, x - r * 3, -r * 3, r * 6, r * 6)
     c.restore()
     if (game.silent) return
@@ -119,11 +121,19 @@ export function aim(b, m, game, forecast, t, shotAngle) {
     const col = onTarget ? '#5ef0bd' : '#ffd21c'
     oval(ex, ey, ringR, ringR, null, 0, CASING, 5)
     oval(ex, ey, ringR, ringR, onTarget ? '#5ec9a828' : '#d9b44a20', 0, col, 2)
-    stroke(
-      `M${ex - ringR * 1.45} ${ey} H${ex - ringR * 0.55} M${ex + ringR * 0.55} ${ey} H${ex + ringR * 1.45} M${ex} ${ey - ringR * 1.45} V${ey - ringR * 0.55} M${ex} ${ey + ringR * 0.55} V${ey + ringR * 1.45}`,
-      col,
-      2,
-    )
+    const outer = ringR * 1.45, inner = ringR * 0.55
+    c.beginPath()
+    c.moveTo(ex - outer, ey)
+    c.lineTo(ex - inner, ey)
+    c.moveTo(ex + inner, ey)
+    c.lineTo(ex + outer, ey)
+    c.moveTo(ex, ey - outer)
+    c.lineTo(ex, ey - inner)
+    c.moveTo(ex, ey + inner)
+    c.lineTo(ex, ey + outer)
+    c.strokeStyle = col
+    c.lineWidth = 2
+    c.stroke()
     oval(ex, ey, 2.6, 2.6, '#fff')
     if (forecast.bounces > 0 || onTarget) {
       const label = forecast.bounces > 0
@@ -269,7 +279,12 @@ const dot = (path, x, y, rx, ry, angle) => {
 
 // Volume flux through each section is constant. Slower water near the apex widens.
 // `front` draws whatever stands in front of the stream; the stray drops and spray go over it.
-export function stream(b, m, g, front) {
+export function stream(b, m, g, front, density = 1) {
+  const dt = g.time - g.impact
+  if (!g.drops.length && !g.spray.length && !g.beads.length && !g.fx.length && !(dt < 0.55 && g.motion)) {
+    front?.()
+    return
+  }
   const { X, Y } = m,
     { c, fill, oval } = b,
     u = m.jet || m.u // the size of the water, which the men's room keeps smaller than its scale
@@ -530,7 +545,7 @@ export function stream(b, m, g, front) {
     }
   }
   if (front) front()
-  drawRunOff()
+  if (g.beads.length) drawRunOff()
   for (const d of g.beads) {
     if (d.runoff === 1) continue
     const x = X(d.x),
@@ -556,7 +571,8 @@ export function stream(b, m, g, front) {
     oval(x, y, radius * stretch * (fine ? 1.4 : 1), radius * h, tint ? main : '#ffc023e8', angle, fine ? SOFT_CASING : CASING, fine ? 0.8 : 1.2)
     oval(x - radius * 0.21, y - radius * 0.36, radius * 0.48, radius * 0.26, '#ffffe5', angle)
   }
-  for (const p of g.fx) {
+  for (let i = 0, count = Math.round(g.fx.length * density); i < count; i++) {
+    const p = g.fx[i]
     const x = X(p.x),
       y = Y(p.y),
       r = (p.confetti ? m.u : u) * p.size * 0.011 * clamp(p.life * 7, 0, 1)
@@ -572,7 +588,6 @@ export function stream(b, m, g, front) {
       oval(x - r * 0.3, y - r * 0.22, r * 0.41, r * 0.24, '#ffffffce', a)
     }
   }
-  const dt = g.time - g.impact
   // Ripples need water to run on: on a fixture only the pots have it.
   if (dt < 0.55 && g.motion && (!fixture || fixture.pool)) {
     const dims = dimsOf(g.level)

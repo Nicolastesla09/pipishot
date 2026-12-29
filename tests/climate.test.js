@@ -7,9 +7,12 @@ import { dareOf, nightOf, settleDare } from '../src/challenge.js'
 import { encode } from '../src/custom.js'
 import { BEAM_X, BEAM_WIDTH, encounterOf, encounterSign } from '../src/encounters.js'
 import { rainyScene } from '../src/moods.js'
+import { LANGS } from '../src/i18n.js'
+import { trialGoal } from '../src/modes.js'
 import { acceleration, STEP, TANK, windAt } from '../src/physics.js'
 import { signOf } from '../src/specials.js'
 import { trialOf } from '../src/trial.js'
+import { tt } from '../src/trial-i18n.js'
 
 const trial = (trial, trialVersion) => new Game(0, false, null, { trial, trialVersion })
 function advance(g, seconds) {
@@ -56,7 +59,7 @@ test('refills, last fraction and idle-time ghost replays obey tank limits', () =
   assert.equal(last.evaporating, false)
 })
 
-test('the rainy cargo port warns at 48 degrees, recovers on release and slips under sustained load', () => {
+test('the rainy cargo port recovers on release and slips under sustained load at 48 degrees', () => {
   for (const release of [true, false]) {
     const g = trial('s-7-0-1k7mav')
     assert.equal(g.level.room, 31)
@@ -64,7 +67,8 @@ test('the rainy cargo port warns at 48 degrees, recovers on release and slips un
     Object.assign(g, { angle: 48, power: 68 })
     g.tap(true)
     advance(g, 1)
-    assert.equal(signOf(g.level, g.time).key, 'footing')
+    assert.ok(g.level.skid > 0.2)
+    assert.equal(signOf(g.level, g.time), null)
     if (release) g.tap(false)
     advance(g, 1.6)
     assert.equal(g.feats.slips, release ? 0 : 1)
@@ -75,6 +79,23 @@ test('the rainy cargo port warns at 48 degrees, recovers on release and slips un
   assert.ok(rainyScene({ room: 9, mood: 'sad' }))
   assert.equal(rainyScene({ room: 0, mood: 'sad' }), false)
   assert.equal(rainyScene({ room: 9, mood: 'sad', weather: 'snow' }), false)
+})
+
+test('wet footing does not add trial instructions or interrupt a snow gust sign', () => {
+  for (const g of [trial('s-7-0-1k7mav'), trial(encode({ weather: 3 }))]) {
+    assert.ok(g.level.wetGround)
+    const { goals, timeLimit } = g.level
+    for (const lang of LANGS) {
+      g.setLang(lang)
+      assert.equal(trialGoal(g, lang), tt(lang, 'goal', { goal: goals[0], s: timeLimit }))
+    }
+  }
+  const snowy = trial('s-10-g-16').level
+  const wet = { ...snowy, wetGround: true, skid: 0.9 }
+  for (const time of [2, 3.2]) {
+    assert.ok(encounterSign(snowy, time))
+    assert.deepEqual(signOf(wet, time), encounterSign(snowy, time))
+  }
 })
 
 test('an adjacent boss gives 10 s and meters actual flow, walk-in conversations retain their time', () => {

@@ -7,6 +7,9 @@ import { pose, stepPose } from './rig.js'
 import { paintRoom } from './room.js'
 import { runner } from './runner.js'
 import { STEP, clamp, integrate } from './physics.js'
+import { stepParticles } from './liquid.js'
+import { arenaWidth } from './camera.js'
+import { renderDpr, renderGovernor, RENDER_QUALITY } from './render-quality.js'
 
 export const INK = [
   {
@@ -98,6 +101,8 @@ export class DuelView {
     this.body = document.createElement('canvas').getContext('2d')
     this.bodyBrush = brushes(this.body)
     this.actors = [actor(0), actor(1)]
+    this.governor = renderGovernor()
+    this.quality = RENDER_QUALITY[0]
     this.reset()
   }
   reset() {
@@ -115,23 +120,36 @@ export class DuelView {
   resize(foot = 0) {
     const { clientWidth: w, clientHeight: h } = this.canvas
     if (!w || !h) return
-    const dpr = Math.min(devicePixelRatio || 1, 2)
+    const device = devicePixelRatio || 1
     const ground = Math.round(Math.min(h * 0.86, h - foot - 8))
-    if (this.w === w && this.h === h && this.dpr === dpr && this.ground === ground) return
-    Object.assign(this, { w, h, dpr, ground })
-    for (const cv of [this.canvas, this.back]) {
-      cv.width = Math.round(w * dpr)
-      cv.height = Math.round(h * dpr)
-    }
-    this.sx = Math.min(w / 10.6, ground / 4.2)
+    if (this.w === w && this.h === h && this.device === device && this.ground === ground) return
+    Object.assign(this, { w, h, device, ground })
+    this.sx = Math.min(arenaWidth(w, h) / 10.6, ground / 4.2)
     this.sy = this.sx
-    // The body is drawn at the size it is shown, and no larger.
-    this.fine = Math.min(2.5, (this.sy / 100) * dpr)
+    this.sizeScene()
+    const plateDpr = renderDpr(w, h, device, 2, 3_000_000)
+    this.back.width = Math.round(w * plateDpr)
+    this.back.height = Math.round(h * plateDpr)
+    const back = this.back.getContext('2d')
+    back.setTransform(plateDpr, 0, 0, plateDpr, 0, 0)
+    paintRoom(back, null, w, h, ground, this.sy, ROOM)
+  }
+  // A quality change only resizes the animated layer, never the static room or the playfield.
+  sizeScene() {
+    const { w, h, quality, device } = this
+    this.dpr = renderDpr(w, h, device, quality.dpr, quality.pixels)
+    this.canvas.width = Math.round(w * this.dpr)
+    this.canvas.height = Math.round(h * this.dpr)
+    this.fine = Math.min(2.5, (this.sy / 100) * this.dpr)
     this.body.canvas.width = Math.ceil(248 * this.fine)
     this.body.canvas.height = Math.ceil(240 * this.fine)
-    const back = this.back.getContext('2d')
-    back.setTransform(dpr, 0, 0, dpr, 0, 0)
-    paintRoom(back, null, w, h, ground, this.sy, ROOM)
+  }
+  sampleFrame(now, last) {
+    const tier = this.governor.sample(now, last, document.hidden)
+    if (tier === undefined) return
+    this.quality = RENDER_QUALITY[tier]
+    const { w, h, device, quality } = this
+    if (w && renderDpr(w, h, device, quality.dpr, quality.pixels) !== this.dpr) this.sizeScene()
   }
   X(x) {
     return this.w / 2 + x * this.sx
@@ -571,16 +589,10 @@ export class DuelView {
     this.sparks = this.sparks.filter((s) => time - s.at < 0.28 && time >= s.at)
     this.ripples = this.ripples.filter((r) => time - r.at < 0.55 && time >= r.at)
     if (!motion) return
-    const step = clamp(dt, 0, 0.05)
-    this.fx = this.fx.filter((d) => {
-      d.x += d.vx * step
-      d.y += d.vy * step
-      d.vy -= g * step
-      d.life -= step
-      return d.life > 0 && d.y > (d.surface || 0)
-    })
+    stepParticles(this.fx, clamp(dt, 0, 0.05), g)
     const u = this.sy
-    for (const d of this.fx) {
+    for (let i = 0, n = Math.round(this.fx.length * this.quality.particles); i < n; i++) {
+      const d = this.fx[i]
       const r = u * d.size * 0.011 * clamp(d.life * 7, 0, 1)
       const a = Math.atan2(-d.vy, d.vx)
       b.oval(this.X(d.x), this.Y(d.y), r * 1.25, r * 0.72, d.color, a)
