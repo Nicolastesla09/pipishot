@@ -2403,6 +2403,60 @@ async function aimSupport(browser) {
   await p.close()
   console.log('Aim support locks on and the game keeps running OK')
 }
+async function wideResults(browser) {
+  const p = await browser.newPage({ viewport: { width: 1920, height: 945 }, reducedMotion: 'reduce' })
+  p.on('pageerror', e => errors.push(e.message))
+  await p.goto(url + '?mode=3am')
+  await p.evaluate(() => document.fonts.ready)
+  await p.keyboard.down('Space')
+  await p.locator('dialog[data-mode=result][open]:not(.settling)').waitFor()
+  await p.keyboard.up('Space')
+  const check = async (label, count) => {
+    const boxes = await p.locator('.result-actions button').evaluateAll(buttons => buttons.map(button => {
+      const { x, y, width, height } = button.getBoundingClientRect()
+      return { x, y, width, height, clipped: button.scrollWidth > button.clientWidth + 1 ||
+        button.scrollHeight > button.clientHeight + 1, font: parseFloat(getComputedStyle(button).fontSize) }
+    }))
+    assert.equal(boxes.length, count, label)
+    const [primary] = boxes
+    assert.ok(primary.width <= 300 && primary.width >= 200, label)
+    boxes.forEach((box, i) => {
+      assert.ok(Math.abs(box.y - primary.y) < 1 && box.height >= 54 && box.font >= 14 && !box.clipped, label + JSON.stringify(box))
+      if (i) assert.ok(box.x > boxes[i - 1].x + boxes[i - 1].width, label)
+    })
+  }
+  await check('3 AM', 4)
+  await capture(p, 'result_3am_desktop')
+  await p.setViewportSize({ width: 390, height: 844 })
+  const retry = await p.locator('.result-actions .big').boundingBox()
+  assert.ok(retry.width > 340 && (await p.locator('.result-actions .secondary button').first().boundingBox()).y > retry.y + retry.height)
+  await capture(p, 'result_3am_phone')
+  const { Game } = await import('../src/game.js')
+  const { results } = await import('../src/dialogs.js')
+  const { trialCard } = await import('../src/modes.js')
+  const g = new Game(3, false, 'smart')
+  const { dayCode } = await import('../src/trial.js')
+  const trial = new Game(0, false, null, { trial: dayCode(DAY) })
+  await p.evaluate(() => document.body.classList.remove('silent'))
+  for (const game of [g, trial]) Object.assign(game, { ended: true, moment: { kind: 'clean' } })
+  for (const [width, height] of [[960, 600], [1366, 768], [2560, 1080]]) {
+    await p.setViewportSize({ width, height })
+    for (const lang of ['en', 'es', 'zh', 'ja', 'pt', 'id']) {
+      const cases = [
+        [results(g, { run: { bottles: 3 } }, lang), 5],
+        [trialCard(trial, lang, { day: { n: -1, today: false } }), 6],
+      ]
+      for (const [html, count] of cases) {
+        await p.locator('#panel').evaluate((el, html) => { el.innerHTML = html }, html)
+        await check(width + ' ' + lang + ' ' + count, count)
+        if (width === 960 && lang === 'es') await capture(p, 'result_dense_' + count)
+      }
+    }
+  }
+  await p.close()
+  console.log('Desktop result actions, six languages and phone resize OK')
+}
+
 // A result on an upright phone is a sheet along the bottom: every control whole, the rows without
 // scrolling, the stage above it with his head in view. A guest's place is offered only by the sign-in
 // build, so that one is made here and served in place of the page.
@@ -2493,7 +2547,7 @@ async function resultSheet(browser) {
     executablePath: process.env.CHROME_BIN || ['/usr/bin/chromium'].find(require('node:fs').existsSync),
   })
   try {
-    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, weatherRow, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter, pauseButton, resultSheet }
+    const checks = { layout, touch, pinch, wheel, desktop, offline, savedLevels, reviveAndTimer, scrubFrames, shuffledSway, weatherRow, compactHUD, runnerLook, bottleRewardsAndPauseRank, globalRank, hazards, publishShare, realityCheck, langMenu, bossRestroom, goalHints, newRunSafety, scenes, visitor, aimSupport, starter, pauseButton, resultSheet, wideResults }
     for (const check of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(checks))
       await checks[check](browser)
     assert.deepEqual(errors, [])
