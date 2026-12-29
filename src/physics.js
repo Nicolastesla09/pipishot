@@ -1,5 +1,6 @@
 // World coordinates in metres, with positive Y pointing up from the floor.
 import { pulseAt, liftAt, hasBeam } from './encounters.js'
+import { cabinG, RING_RADIUS, RING_RATE } from './inertia.js'
 import { ashAt } from './wild.js'
 import { quakeAccel, quakeJiggle, lidClosed, frightOf } from './hazards.js'
 import { drivingPressure, exitVelocity, V_MAX } from './bio.js'
@@ -322,6 +323,15 @@ export function acceleration(d, windOrLevel, time = 0, dragOverride, windScale =
     thermal = w.thermal
     down = G * (w.gravity || 1) + (w.push || 0)
     shake = quakeAccel(windOrLevel, time)
+    const kind = windOrLevel.inertia
+    if (kind === 'train') shake -= G * cabinG(kind, time)
+    else if (kind === 'lift') down += G * cabinG(kind, time)
+    else if (kind === 'ring') {
+      // Rotating deck in orbit. Centrifugal acceleration is radial and the
+      // Coriolis term acts perpendicular to velocity relative to the deck.
+      shake += RING_RATE ** 2 * (d.x - WIDTH / 2) + 2 * RING_RATE * d.vy
+      down = RING_RATE ** 2 * (RING_RADIUS - d.y) + 2 * RING_RATE * d.vx
+    }
     if (windOrLevel.events?.length) {
       shake += pushX(windOrLevel, d, time)
       down -= pushY(windOrLevel, d, time)

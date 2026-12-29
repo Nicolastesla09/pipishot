@@ -1,10 +1,12 @@
 import { isDayKey } from './reality.js'
-import { WILD_SLOTS } from './wild.js'
+import { WILD_SLOTS, MOTION_SLOTS } from './wild.js'
 
 export const ADAPTIVE_ORDER = 9
 export const WILD_ORDER = 10
-export const adaptive = version => version === ADAPTIVE_ORDER || version === WILD_ORDER
-export const directorIndex = (index, version) => version === WILD_ORDER ? index - WILD_SLOTS.length : index
+export const MOTION_ORDER = 11
+export const slotsFor = version => version === MOTION_ORDER ? MOTION_SLOTS : version === WILD_ORDER ? WILD_SLOTS : null
+export const adaptive = version => version === ADAPTIVE_ORDER || !!slotsFor(version)
+export const directorIndex = (index, version) => index - (slotsFor(version)?.length || 0)
 export const ENDLESS_SPECIAL_FIRST = 60
 export const ENDLESS_SPECIAL_CYCLE = 7
 export const ENDLESS_CARD_COUNT = 11
@@ -21,7 +23,7 @@ export function stageCode(src) {
   if (!src || typeof src !== 'object') return ''
   const orderVersion = src.orderVersion ?? src.tape?.setup?.orderVersion ?? 1
   const { index, seed } = src
-  if (!Number.isInteger(orderVersion) || orderVersion < 1 || orderVersion > WILD_ORDER) return ''
+  if (!Number.isInteger(orderVersion) || orderVersion < 1 || orderVersion > MOTION_ORDER) return ''
   if (!Number.isInteger(index) || index < 0 || index > 9999) return ''
   if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) return ''
   const base = 's-' + orderVersion + '-' + index.toString(36) + '-' + seed.toString(36)

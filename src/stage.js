@@ -1,4 +1,4 @@
-import { landscapeFx } from './wildart.js'
+import { landscapeFx, cabinFx } from './wildart.js'
 import { wrapSpeech } from './wrap.js'
 import { t } from './i18n.js'
 import { TANK, WIDTH, ORIGIN, REAL_M, MAX_TARGET_SCALE, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, dimsOf } from './physics.js'
@@ -1243,6 +1243,7 @@ export function draw(g, repaintRoom = false) {
   if (!g.silent) sunlight(b, m, t, level.room, level, quality.particles)
   if (level.cabin) drawCabin(b, m)
   floorWater(b, m, g)
+  if (level.inertia && picture('room-' + level.room)) cabinFx(c, m, level.inertia, t, baseY)
   if (level.wild || level.encounter) landscapeFx(b, m, g, t, quality.particles)
   if (g.silent) drawSilentRoom(b, m, g, family)
   // On elevated rooms the final fade cuts back to the wire under cover.

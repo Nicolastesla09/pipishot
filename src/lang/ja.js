@@ -151,6 +151,7 @@ export default {
     d_water: '水', e_water: '35%補充。小細工なし、問題なし。', d_coffee: 'アイスコーヒー', e_coffee: '勢いも距離もアップ。手が震える。', d_beer: '生ビール', e_beer: '効いている間はタンク200%まで。体は揺れ、上下は逆になる。', d_energy: 'エナジー', e_energy: '風にも動じない速いネオン水流。反動があり、押すほど上を向く。', d_beet: 'ビーツ', e_beet: '紫色。外すたびに目印が残る。補充は20%だけ。', d_tea: '緑茶', e_tea: 'どんな震えも止まる。勢いは弱め。',
     d_chilli: 'チリソース', e_chilli: 'ものすごい力。離しても止まらない。', d_ice: '氷水', e_ice: '熱気で狙いが曲がらない。体は震える。', d_milk: '牛乳', e_milk: '泡立って速さは半分。タンクが長持ち。少し弱い。', d_mystery: '謎のボトル', e_mystery: 'ほかのどれか。飲めばわかる。', itWas: '正体は{name}！', kickback: 'コーヒーとエナジーで後ろに押される。', pushedOut: '{name}は終了。', sg_flipSoon: 'もうすぐ上下が逆', sg_flipOn: '上下が逆！',
     sg_evap: '毎秒 −1%', sg_beam: '光線で浮き上がる', sg_flurry: '吹雪 ←',
+    sg_train: '急停止に注意', sg_braking: '制動中 →', sg_speedUp: '加速中 ←', sg_lift: '落下に注意', sg_freefall: '自由落下', sg_catchLift: '安全ブレーキ', sg_rotor: '3.8 回転/分', sg_ring: '回転中・高く狙え',
     sg_ash: '火山灰！一旦止めよう', sg_cough: 'ゴホッ！', sg_depth: '水圧に負けない強さで', sg_cliff: '揺れを見極めよう', sg_quake: '揺れが収まるまで待とう',
     beatFriend: '友達には勝った！', missedGoal: '{acc}% 対 {friend}% · 目標{goal}%に届かず失敗。',
     roast0: 'アインシュタインは正しかった。勝利は相対的だ。', roast1: 'カエサル、来た、見た、外した。', roast2: 'ピュロスから電話だ。その勝利を返せって。',

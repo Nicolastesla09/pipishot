@@ -1,4 +1,4 @@
-import { STEP, G, RIM, targetX, clamp, weatherOf, dimsOf } from './physics.js'
+import { STEP, G, RIM, acceleration, targetX, clamp, weatherOf, dimsOf } from './physics.js'
 import { impact, toiletSurface } from './fixtures.js'
 import { tintOf } from './bar.js'
 
@@ -181,7 +181,11 @@ export function stepLiquid(g) {
     d.age += STEP
     if (d.state === 'slide') runOff(g, d)
     if (d.state === 'air') {
-      d.vy -= G * (weatherOf(g.level).gravity || 1) * STEP
+      if (g.level.inertia) {
+        const { ax, ay } = acceleration(d, g.level, g.time)
+        d.vx += ax * STEP
+        d.vy += ay * STEP
+      } else d.vy -= G * (weatherOf(g.level).gravity || 1) * STEP
       d.x += d.vx * STEP
       d.y += d.vy * STEP
       if (d.y <= 0.012) bounce(d)
@@ -206,12 +210,16 @@ export function stepLiquid(g) {
 }
 
 // Both renderers preserve the drawing order of surviving splash particles.
-export function stepParticles(fx, dt, gravity) {
+export function stepParticles(fx, dt, gravity, level, time) {
   let keep = 0
   for (const d of fx) {
     d.x += d.vx * dt
     d.y += d.vy * dt
-    d.vy -= gravity * dt
+    if (level?.inertia) {
+      const { ax, ay } = acceleration(d, level, time)
+      d.vx += ax * dt
+      d.vy += ay * dt
+    } else d.vy -= gravity * dt
     d.life -= dt
     if (d.life > 0 && d.y > (d.surface || 0)) fx[keep++] = d
   }

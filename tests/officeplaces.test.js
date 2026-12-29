@@ -1,8 +1,8 @@
 // Order version 6: version 5 with office places in six of the men's-room stages, gossip and the snake boss.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, openingDeal, WILD_ORDER, ADAPTIVE_ORDER, OFFICE_ORDER, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
-import { WILD_FIRST, WILD_SLOTS } from '../src/wild.js'
+import { levelAt, openingDeal, MOTION_ORDER, ADAPTIVE_ORDER, OFFICE_ORDER, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
+import { WILD_FIRST, MOTION_SLOTS } from '../src/wild.js'
 import { OFFICE_PLACES, SNAKE, GOSSIPS, SNAKE_PHASES, HEAR_WARN, HEAR_TIME, snakeState, snakeAt, hearMoments,
   overhear, officeSway, company } from '../src/office.js'
 import { haunts } from '../src/haunt.js'
@@ -30,7 +30,7 @@ const firstOffice = (seed, snake = false) => stages(seed).findIndex((l) => l.gos
 const until = (g, time) => { while (g.time < time && !g.ended) g.step() }
 
 test('version 6 deals six office places in men\'s-room stages, one of them early', () => {
-  assert.equal(career({}).run.orderVersion, WILD_ORDER)
+  assert.equal(career({}).run.orderVersion, MOTION_ORDER)
   const met = new Set()
   for (const seed of SEEDS) {
     const levels = stages(seed)
@@ -78,7 +78,7 @@ test('older versions have no office place, gossip or snake', () => {
 })
 
 test('the places have six names and can be built, and the pictures are asked for', () => {
-  for (const lang of LANGS) assert.equal(ROOM_NAMES[lang].length, WILD_FIRST + WILD_SLOTS.length, lang)
+  for (const lang of LANGS) assert.equal(ROOM_NAMES[lang].length, WILD_FIRST + MOTION_SLOTS.length, lang)
   for (const room of OFFICE_PLACES) {
     assert.ok(roomsFor(DEFAULT.weather).includes(room) || roomsFor('calm').includes(room), `room ${room}`)
   }
@@ -169,7 +169,7 @@ const officeMetrics = (w, ground) => {
 }
 
 test('office coworkers read as adults a step behind the player on narrow screens', () => {
-  const g = new Game(1, false, null, { seed: 3, orderVersion: WILD_ORDER, place: 72 })
+  const g = new Game(1, false, null, { seed: 3, orderVersion: MOTION_ORDER, place: 72 })
   const p = pose(g, 0, false)
   for (const width of [320, 360]) {
     const m = officeMetrics(width, 430)

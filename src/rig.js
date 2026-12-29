@@ -4,6 +4,7 @@ import { effectiveShot, clamp, windAt, originOf, standY, ropeBalance, dimsOf } f
 import { mopPose } from './mop.js'
 import { bossTurn, nerveLevel, eavesdrop, visitSchedule, personOf, supportive } from './boss.js'
 import { activeBrews } from './bar.js'
+import { cabinG } from './inertia.js'
 import { ashAt } from './wild.js'
 import { aimLean, acting, eventAt, staggerState, urge } from './specials.js'
 import { ghostAlpha, isHaunted } from './hazards.js'
@@ -116,9 +117,11 @@ export function pose(g, t, motion = g.motion, look = true) {
   const skid = motion && eventAt(g.level, t)?.act === 'slip' && !slip ? Math.sin(t * 30) * 2.5 : 0
   // As the wet floor loses its grip, his front foot creeps forward and he leans back.
   const footing = look && motion && g.level.wetGround && !slip ? (g.level.skid || 0) : 0
+  const cabin = look && motion && g.level.inertia
+  const brace = cabin === 'lift' ? Math.max(0, cabinG(cabin, t)) : 0
   const hip = [
     -14 - aim * 2 + panic * wiggle * 5.5 + tremor * 0.5 + quiver,
-    body.hip + 3 * recoil + aim - panic * (7 + 9 * hopA) - hop * 5 + slip * 16 + fall * 14,
+    body.hip + 8 * brace + 3 * recoil + aim - panic * (7 + 9 * hopA) - hop * 5 + slip * 16 + fall * 14,
   ]
   const lean = clamp(
     0.29 +
@@ -133,6 +136,7 @@ export function pose(g, t, motion = g.motion, look = true) {
       (ear ? ear.k * (ear.big ? 0.24 : 0.12) : 0) +
       windSway +
       reel + tip - slip * 0.5 + fall * 0.81 - cough * 0.62 +
+      (cabin === 'train' ? cabinG(cabin, t) * 0.64 : 0) +
       footing * 0.075 +
       balance * 0.13 -
       pestFear * 0.14 +

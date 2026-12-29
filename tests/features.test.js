@@ -7,7 +7,7 @@ import { STEP, TANK, predict, targetX, effectiveShot, drunkSway, launch, fly, RI
 import { bodyCollider, cleaningPose, pose } from '../src/rig.js'
 import { career, canRevive, reviveRun, resetRun, REVIVE_COST } from '../src/ranking.js'
 import { results } from '../src/dialogs.js'
-import { RESTROOM_STAGES, levelAt, BOSS_TIME_LIMIT, TOTAL_LEVELS, WILD_ORDER } from '../src/levels.js'
+import { RESTROOM_STAGES, levelAt, BOSS_TIME_LIMIT, TOTAL_LEVELS, MOTION_ORDER } from '../src/levels.js'
 import { hasDog, dogPosition, dogBlocks, DOG_TIME_LIMIT, DOG_ROOMS, drunkOf, DOG_SHARE } from '../src/dog.js'
 import { CHATTER, CHATTER_CATEGORIES, pickChatter } from '../src/character.js'
 import { materialOfRoom } from '../src/bumpers.js'
@@ -689,7 +689,7 @@ test('legacy and fully shuffled runs retain their stage across retry, scrub and 
   assert.equal(levelAt(0, data.seed, 'en', data.run.orderVersion).room, 0)
   const priorSeed = data.seed
   resetRun(data)
-  assert.equal(data.run.orderVersion, WILD_ORDER)
+  assert.equal(data.run.orderVersion, MOTION_ORDER)
   assert.notEqual(data.seed, priorSeed)
   data.seed = 23
   const stage = (save) => new Game(save.run.round, false, null, {

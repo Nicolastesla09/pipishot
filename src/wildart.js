@@ -1,3 +1,5 @@
+import { cabinG, liftTravel, RING_RATE } from './inertia.js'
+import { arenaWidth } from './camera.js'
 import { BEAM_WIDTH, BEAM_X, encounterSign, pulseAt } from './encounters.js'
 import { ashAt } from './wild.js'
 
@@ -224,6 +226,77 @@ export function landscapeFx(b, m, g, t, density = 1) {
       const f = frac(t * 0.16 + i * 0.26)
       const x = w * f, y = seam * (0.26 + 0.43 * f + i * 0.063)
       stroke('M' + x + ' ' + y + 'l-36 -15', b.linear(x, y, x - 36, y - 15, '#bbffff', '#ffffff00'), 1.5)
+    }
+  }
+  c.restore()
+}
+
+// Match the static plate's crop, including its pinned floor when the player zooms.
+export function cabinFx(c, m, kind, t, scale) {
+  const width = arenaWidth(m.w, m.h)
+  const seam = Math.round(m.ground - 0.6 * scale)
+  const k = Math.max(width / 2160, seam / 900)
+  c.save()
+  c.beginPath()
+  c.rect((m.w - width) / 2, 0, width, seam)
+  c.clip()
+  c.translate(m.w / 2, seam - 900 * k)
+  c.scale(k, k)
+  if (kind === 'train') {
+    // A strap aligns with the apparent vertical in the braking carriage.
+    const swing = Math.atan(cabinG(kind, t))
+    for (let x = -1063; x < 1080; x += 420) {
+      c.save()
+      c.translate(x, 298)
+      c.rotate(swing)
+      c.fillStyle = '#201e26'
+      c.fillRect(-5, 0, 10, 117)
+      c.strokeStyle = '#ffb55b'
+      c.lineWidth = 10
+      c.beginPath()
+      c.roundRect(-29, 109, 58, 46, 19)
+      c.stroke()
+      c.restore()
+    }
+    for (let i = 0; i < 5; i++) {
+      c.save()
+      c.beginPath()
+      c.roundRect(-1000 + i * 420, 327, 320, 415, 84)
+      c.clip()
+      c.fillStyle = '#fff1d374'
+      for (let n = 0; n < 5; n++) {
+        const x = -680 + i * 420 - 440 * frac(t * 1.45 + n * 0.38 + i * 0.23)
+        c.fillRect(x, 670 + n * 13, 97, 3)
+      }
+      c.restore()
+    }
+  } else if (kind === 'lift') {
+    const rise = liftTravel(t) * 150
+    for (const centre of [-1080, 0, 1080]) {
+      c.fillStyle = cabinG(kind, t) < 0 ? '#ff422b' : '#ffe18b'
+      for (const side of [-1, 1]) {
+        const x = centre + side * 148
+        c.save()
+        c.beginPath()
+        c.roundRect(x - 94, 390, 188, 150, 20)
+        c.clip()
+        c.fillStyle = '#ffb05177'
+        for (let i = 0; i < 5; i++) c.fillRect(x - 95, 415 + 50 * i - rise, 190, 10)
+        c.restore()
+        c.fillRect(centre + side * 87 - 7, 172, 14, 32)
+      }
+    }
+  } else {
+    // Running lights follow the spin around each porthole.
+    c.lineWidth = 7
+    c.strokeStyle = '#ffffffee'
+    for (const x of [-1080, 0, 1080]) {
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 - RING_RATE * t
+        c.beginPath()
+        c.arc(x, 532, 470, a, a + 0.14)
+        c.stroke()
+      }
     }
   }
   c.restore()

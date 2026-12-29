@@ -5829,3 +5829,43 @@ dialog.more #panel::after {
 dialog[data-mode='pause'].more #panel::after {
   margin-top: -10px;
 }
+
+/* Inline logo paints before the much larger scenery and game bundle arrive. */
+#launch {
+  position: fixed;
+  z-index: 2147483647;
+  inset: 0;
+  margin: 0;
+  border: none;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background:
+    radial-gradient(ellipse 58% 44% at 50% 48%, #16405080, transparent),
+    linear-gradient(165deg, #0a1c28, #060f18 65%, #050b11);
+}
+#launch img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(74vw, 94vh, 490px);
+  filter: drop-shadow(0 6px 12px #0008);
+}
+#launch span {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(18px, 5vh, 48px));
+  text-align: center;
+  font-size: clamp(14px, 1.8vh, 19px);
+  font-weight: 500;
+  color: #b3c7d4;
+}
+#launch strong {
+  color: #f3c95e;
+  letter-spacing: 0.14em;
+  font-weight: 800;
+}

@@ -21,8 +21,8 @@ function advance(game, seconds) {
   for (let i = 0; i < Math.round(seconds / STEP); i++) game.step()
 }
 
-test('new careers add ten landscapes without displacing the earlier 54 stages or changing old saves', () => {
-  assert.equal(career().run.orderVersion, WILD_ORDER)
+test('order 10 adds ten landscapes without displacing the earlier 54 stages or changing old saves', () => {
+  assert.equal(career({ seed, run: { round: 4, orderVersion: WILD_ORDER } }).run.orderVersion, WILD_ORDER)
   assert.equal(campaignLength(WILD_ORDER), 64)
   assert.equal(career({ seed, run: { round: 4, orderVersion: ADAPTIVE_ORDER } }).run.orderVersion, ADAPTIVE_ORDER)
   const rooms = []

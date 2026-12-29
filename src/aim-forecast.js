@@ -3,7 +3,7 @@ import { bodyCollider } from './rig.js'
 
 function steady(level) {
   const weather = weatherOf(level)
-  return !level.move && !level.gust && !weather.swayAmp && !weather.gustAdd &&
+  return !level.inertia && !level.move && !level.gust && !weather.swayAmp && !weather.gustAdd &&
     !level.rope && !level.drunk && !level.quake && !level.ash && !level.wetGround &&
     !level.slick && !level.encounter && !level.stagger && !level.shake && !level.brew &&
     !level.events && !level.devices && !level.bidet && !level.lid && !level.fright &&

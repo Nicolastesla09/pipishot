@@ -71,6 +71,8 @@ import { rasterise } from './plates.js'
 import { startAttract, stopAttract } from './attract.js'
 
 const $ = (id) => document.getElementById(id)
+const launch = $('launch')
+let launching = true
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
 $('logo').src = logo
 // Shared gradients for the skill-rank emblems (referenced by url(#srg-...) from every emblem).
@@ -2616,7 +2618,7 @@ function syncActiveRun(now) {
 }
 let raf = 0
 function scheduleFrame() {
-  if (!raf && !paused && !document.hidden) raf = requestAnimationFrame(frame)
+  if (!launching && !raf && !paused && !document.hidden) raf = requestAnimationFrame(frame)
 }
 function frame(now) {
   raf = 0
@@ -3131,3 +3133,25 @@ else if (AUTH_REQUIRED) {
   showAccountGate('title')
 } else bootGame()
 if (AUTH_REQUIRED) checkSession(true)
+
+// Keep the launch mark above modal title and invite screens. A tap or key
+// dismisses it immediately and still reaches the intended control.
+function finishLaunch() {
+  if (!launching) return
+  launching = false
+  document.removeEventListener('pointerdown', finishLaunch, true)
+  document.removeEventListener('keydown', finishLaunch, true)
+  launch.remove()
+  // No gameplay time, pressure or water lost behind the launch mark.
+  last = performance.now()
+  if (game) scheduleFrame()
+}
+if (launch.showPopover) {
+  launch.popover = 'manual'
+  launch.showPopover()
+}
+document.addEventListener('pointerdown', finishLaunch, true)
+document.addEventListener('keydown', finishLaunch, true)
+setTimeout(finishLaunch, 1200)
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  launch.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 1000, duration: 200, fill: 'forwards' })

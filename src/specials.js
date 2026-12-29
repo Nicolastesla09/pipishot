@@ -9,6 +9,7 @@
 //   level.float   = { drag, drift, fall, pull, reach, life, merge, cap }  weightless drops
 //   a bumper { kind: 'bag', x, y, w, h, period, phase }  luggage that falls out of its locker
 import { encounterSign } from './encounters.js'
+import { cabinSign } from './inertia.js'
 import { ashAt } from './wild.js'
 import { hashUnit } from './hazards.js'
 import { brewAngle, brewSign } from './bar.js'
@@ -233,6 +234,7 @@ export function gather(drops, { merge, cap }) {
 // The one sign at the top: { key, icon, state: 'calm' | 'warn' | 'on', fill }, or null.
 export function signOf(level, time) {
   if (!level) return null
+  if (level.inertia) return cabinSign(level.inertia, time)
   if (level.brew) return brewSign(level, time)
   const event = eventAt(level, time)
   if (event) {

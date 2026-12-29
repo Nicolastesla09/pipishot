@@ -1,3 +1,4 @@
+import { logo } from './src/icons.js'
 import { readFileSync, mkdirSync, writeFileSync, readdirSync, copyFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
@@ -44,6 +45,7 @@ const html = read('src/index.html')
   .replaceAll('SHARE_CARD_PATH', PREVIEW_CARD_PATH)
   // The tab icon, Pipi the flying drop, inside the page like every other picture, so it shows offline too.
   .replace('FAVICON_DATA', url('art/favicon.svg', 'image/svg+xml'))
+  .replace('LAUNCH_LOGO', logo)
   .replace('ROOMS_DATA', url('art/rooms.webp', 'image/webp'))
   .replace('SKY_DATA', url('art/bath.webp', 'image/webp'))
   .replace('PORTRAIT_DATA', url('art/portrait.webp', 'image/webp'))

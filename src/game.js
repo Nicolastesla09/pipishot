@@ -1626,7 +1626,7 @@ export class Game {
         return false
       })
     if (this.films.length) stepFilms(this.films, STEP)
-    if (this.fx.length) stepParticles(this.fx, STEP, G * (weatherOf(this.level).gravity || 1))
+    if (this.fx.length) stepParticles(this.fx, STEP, G * (weatherOf(this.level).gravity || 1), this.level, this.time)
     this.time = ++this.ticks * STEP
     this.stepWatch()
     if (this.slowmo && this.motion) this.lag += STEP / SLOWMO - STEP

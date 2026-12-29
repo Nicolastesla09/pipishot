@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/game.js'
-import { WILD_ORDER, baseStage, campaignLength, campaignSlot, CLUB_ORDER, levelAt, openingDeal, SPECIAL_ORDER, TOTAL_LEVELS } from '../src/levels.js'
+import { WILD_ORDER, MOTION_ORDER, baseStage, campaignLength, campaignSlot, CLUB_ORDER, levelAt, openingDeal, SPECIAL_ORDER, TOTAL_LEVELS } from '../src/levels.js'
 import { dimsOf, predict, TANK, targetX } from '../src/physics.js'
 import { career, recordWin, reloadPenalty, resetRun, retryRun } from '../src/ranking.js'
 import { Player } from '../src/replay.js'
@@ -119,10 +119,10 @@ test('a numbered special and its link use the same luck for aim shifts and rim l
   assert.deepEqual(liveLeaks, Array.from({ length: 60 }, () => linked.rimLeak(drop, hit)))
 })
 
-test('career reloads and retries follow the saved order and protect all 64 campaign stages', () => {
+test('career reloads and retries follow the saved order and protect all 67 campaign stages', () => {
   const data = career()
-  assert.equal(data.run.orderVersion, WILD_ORDER)
-  const game = new Game(20, false, null, { seed, orderVersion: data.run.orderVersion, bottles: 1, supports: 0 })
+  assert.equal(data.run.orderVersion, MOTION_ORDER)
+  const game = new Game(21, false, null, { seed, orderVersion: data.run.orderVersion, bottles: 1, supports: 0 })
   data.run.round = game.index
   assert.deepEqual(retryRun(data, game), { ok: true, index: game.index })
   assert.equal(game.trial, undefined)
@@ -136,14 +136,14 @@ test('career reloads and retries follow the saved order and protect all 64 campa
   game.setLang('es')
   assert.equal(game.level.name, tt('es', 'name_shake'))
 
-  for (const [version, index, penalty] of [[CLUB_ORDER, 42, 'retry'], [CLUB_ORDER, 43, 'lost'], [SPECIAL_ORDER, 53, 'retry'], [SPECIAL_ORDER, 54, 'lost'], [WILD_ORDER, 63, 'retry'], [WILD_ORDER, 64, 'lost']]) {
+  for (const [version, index, penalty] of [[CLUB_ORDER, 42, 'retry'], [CLUB_ORDER, 43, 'lost'], [SPECIAL_ORDER, 53, 'retry'], [SPECIAL_ORDER, 54, 'lost'], [WILD_ORDER, 63, 'retry'], [WILD_ORDER, 64, 'lost'], [MOTION_ORDER, 66, 'retry'], [MOTION_ORDER, 67, 'lost']]) {
     const stored = career({ seed, run: { orderVersion: version, round: index, active: true, retried: true, day } })
     assert.equal(stored.run.orderVersion, version)
     assert.equal(stored.run.day, day)
     assert.equal(reloadPenalty(stored), penalty)
     assert.equal(stored.run.round, penalty === 'retry' ? index : 0)
   }
-  assert.equal(resetRun(data).orderVersion, WILD_ORDER)
+  assert.equal(resetRun(data).orderVersion, MOTION_ORDER)
 })
 
 // These aims clear every campaign special on one seed. Use the normal guide's prediction to
