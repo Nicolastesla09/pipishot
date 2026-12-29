@@ -175,7 +175,9 @@ function runOff(g, d) {
   }
 }
 export function stepLiquid(g) {
-  g.beads = g.beads.filter((d) => {
+  if (!g.beads.length) return
+  let keep = 0
+  for (const d of g.beads) {
     d.age += STEP
     if (d.state === 'slide') runOff(g, d)
     if (d.state === 'air') {
@@ -188,13 +190,30 @@ export function stepLiquid(g) {
       d.x += d.vx * STEP
       if (Math.abs(d.vx) < 0.065 || d.age > 4) {
         pool(g, d)
-        return false
+        continue
       }
     }
     if (Math.floor(d.age / STEP) % 3 === 0) {
-      d.trace.push([d.x, d.y])
-      if (d.trace.length > 5) d.trace.shift()
+      // Reuse the oldest point once the five-sample trail is full.
+      const point = d.trace.length === 5 ? d.trace.shift() : [0, 0]
+      point[0] = d.x
+      point[1] = d.y
+      d.trace.push(point)
     }
-    return true
-  })
+    g.beads[keep++] = d
+  }
+  g.beads.length = keep
+}
+
+// Both renderers preserve the drawing order of surviving splash particles.
+export function stepParticles(fx, dt, gravity) {
+  let keep = 0
+  for (const d of fx) {
+    d.x += d.vx * dt
+    d.y += d.vy * dt
+    d.vy -= gravity * dt
+    d.life -= dt
+    if (d.life > 0 && d.y > (d.surface || 0)) fx[keep++] = d
+  }
+  fx.length = keep
 }

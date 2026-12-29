@@ -130,7 +130,7 @@ export function flapState(level, time) {
   return { closed: open < 0.5, warn: false, shut: 1 - open }
 }
 
-// Use the same lean the pose follows. Release or straighten during the warning to regain grip.
+// Use the same lean the pose follows. Release or straighten to regain grip.
 export const aimLean = angle => Math.max(-1, Math.min(1, (angle - 44) / 38)) - Math.max(0, Math.min(1, (angle - 92) / 82))
 export function wetFooting(level, time, dt, firing, tilt) {
   if (eventAt(level, time)) return
@@ -239,8 +239,6 @@ export function signOf(level, time) {
     const on = time >= event.from
     return { key: event.act + (on ? 'On' : 'Soon'), icon: { blow: 'wind', spray: 'rain' }[event.act] || event.act, state: on ? 'on' : 'warn', fill: on ? 1 : (time - event.hit) / (event.from - event.hit) }
   }
-  if (level.wetGround && level.skid > 0.2)
-    return { key: 'footing', icon: 'slip', state: 'warn', fill: level.skid }
   if (level.ash) {
     const { warning, cough, plume } = ashAt(time)
     if (warning || plume > 0.65) return { key: warning ? 'ash' : 'cough', icon: 'heat', state: warning ? 'warn' : 'on', fill: Math.abs(cough) || plume }

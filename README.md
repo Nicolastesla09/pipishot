@@ -15,8 +15,10 @@ The page is taken from the network first and from the last copy when there is no
 
 ## Features
 
+- **Adaptive view**. Fit keeps the playing area centered up to 16:9 and extends the scenery on wider displays. Warning chips can change without rescaling the stage. On slower devices, the renderer reduces decorative effects and the live canvas resolution. Simulation steps, controls, landing predictions and clip export keep their original rules.
+
 - **64-stage campaign**. Order 10 preserves the seeded route of 43 original stages and 11 challenges, with ten new landscapes along the way. Retry, revive and reload keep that route. Saves and links for orders 1–9 keep their previous rules. Choose **New Run** to switch.
-  - Stages 5, 11, 17, 23 and 29 rotate through a cactus desert, earthquake ruins, a snowy summit, a rainy roof and a waterfall. On wet ground, release the fire button or lower the angle when the slip warning appears.
+  - Stages 5, 11, 17, 23 and 29 rotate through a cactus desert, earthquake ruins, a snowy summit, a rainy roof and a waterfall. On wet ground, the front foot slides and the stickman leans back as traction drops. Release the fire button or lower the angle to recover. Reduced motion keeps the same traction rules.
   - Heatwave drains 1% of the tank per second of active game time, even before the first shot. Steam marks the loss. This is an arcade rule. Body heat does not evaporate urine inside the bladder. Ambient rain, including Storm Cargo Port under the wind label, makes sustained high-angle shots slippery.
   - Snowmen signal a crosswind that changes drag. In space a fictional tractor beam lifts drops within its footprint. Both use a 0.9 s warning and a 1.15 s pulse every 6.5 s. The free-floating challenge and life-size stages have no tractor beam. Life-size stages use the same 30% wind scale for snow gusts as for other indoor gusts.
   - Stage 35 brings volcanic ash. Pause as the ash arrives to avoid coughing mid-shot. At stage 41, high pressure and drag shorten the underwater stream and halve its flow. The final three landscapes add an aftershock, a swaying cliff crossing and a moving portal in low gravity.
@@ -121,6 +123,9 @@ The newer modes each have a suite that starts its own server and runs the real A
 
 ```sh
 npm run build
+node --test tests/camera-browser.cjs tests/office-browser.cjs
+node tests/fit-perf.cjs                # frame timings during a sustained shot, three viewport sizes
+SOAK_SECONDS=1800 node tests/fit-perf.cjs  # active rendering, heap and DOM samples on the ice stage
 node --test tests/daily-browser.cjs      # also: specials, bar, lang, duel, pass, room, custom
 ```
 

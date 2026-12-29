@@ -157,7 +157,7 @@ function snowman(b, m, g, t) {
 }
 
 // The artwork is cropped to the same seam as paintPicture.
-export function landscapeFx(b, m, g, t) {
+export function landscapeFx(b, m, g, t, density = 1) {
   const { room } = g.level
   const { w, ground, u } = m
   const { c, oval, stroke, radial } = b
@@ -170,11 +170,11 @@ export function landscapeFx(b, m, g, t) {
     const { plume } = ashAt(t)
     const y = seam - 4.5 * k
     oval(w / 2, y, k * 2, k * 2, radial(w / 2, y, 0, w / 2, y, k * 2, '#ffeb9a', '#ff520466', '#ff310000'))
-    for (let i = 0; i < 52; i++) {
+    for (let i = 0; i < Math.round(52 * density); i++) {
       const f = frac(t * 0.73 + i * 0.617)
       oval(w / 2 + Math.sin(16 * i) * f * 4 * k, y + k * f * (7 * f - 6 - 3 * plume), 1 + i % 3, 2, i % 3 ? '#ff9129' : '#ffde67')
     }
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < Math.round(14 * density); i++) {
       const f = frac(t * 0.42 + i / 14), s = k * (0.55 + f * 1.2)
       const x = w / 2 + (m.X(2.2) - w / 2) * f + Math.sin(i * 4) * k * 0.64, cy = y + f * (ground - 1.8 * u - y)
       c.globalAlpha = plume * Math.sin(f * Math.PI)
@@ -182,7 +182,7 @@ export function landscapeFx(b, m, g, t) {
     }
   }
   if (room === 88) {
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i < Math.round(55 * density); i++) {
       const f = frac(t * (0.12 + i % 5 * 0.027) + i * 0.716)
       const x = (i < 10 ? m.X(2.55) : w * frac(i * 0.348)) + Math.sin(i + t * 2) * 8
       const y = (i < 10 ? ground - 1.65 * u : ground) * (1 - f)
@@ -192,7 +192,7 @@ export function landscapeFx(b, m, g, t) {
     }
   }
   if (room === 86) {
-    for (let i = 0; i < 86; i++) {
+    for (let i = 0; i < Math.round(86 * density); i++) {
       const lane = i % 3 - 1
       const x = w / 2 + (lane * 3.2 + Math.sin(i * 2.4)) * k
       const y = seam - (4.8 + Math.abs(lane) * 1.45) * k * (1 - frac(i * 0.7 + t * 0.93) ** 2)
@@ -214,13 +214,13 @@ export function landscapeFx(b, m, g, t) {
       }
     }
     b.fill(path, b.linear(0, seam, 0, ground + u, '#db9f9b', '#887495', '#282238'))
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < Math.round(8 * density); i++) {
       const x = left + (right - left) * frac(i * 0.61 + t * 0.06)
       oval(x, seam + i * 0.16 * u, u * 0.6, u * 0.07, '#fff9ea45')
     }
   }
   if (room === 91) {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < Math.round(4 * density); i++) {
       const f = frac(t * 0.16 + i * 0.26)
       const x = w * f, y = seam * (0.26 + 0.43 * f + i * 0.063)
       stroke('M' + x + ' ' + y + 'l-36 -15', b.linear(x, y, x - 36, y - 15, '#bbffff', '#ffffff00'), 1.5)

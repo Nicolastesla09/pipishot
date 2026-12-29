@@ -4,6 +4,7 @@
 import { contact, prng, stamp } from './paint.js'
 import { OBSTACLE_KINDS, drawObstacle } from './obstacles.js'
 import { pictureRoom } from './scenes.js'
+import { arenaWidth } from './camera.js'
 
 const BASE_TILE = {
   wall: { hi: '#d3f0ec', mid: '#97d2cb', lo: '#62aaa6', grout: '#3e6e70' },
@@ -454,7 +455,7 @@ function cap(b, x, y, w, h, light = false) {
 
 // Soffit / bulkhead slab above the segment: plaster body, wood-panelled lower face whose bottom
 // edge sits exactly on the collider, a recessed LED strip and a soft AO + light spill below.
-// Joined to a back wall it runs on to the canvas edge; otherwise it ends in clean slab edges.
+// Joined to a back wall it runs to the edge of the set; otherwise it ends in clean slab edges.
 function ceilingArt(bm, sx, sy, reach, seed, ctx) {
   const u = sy
   const len = Math.abs(bm.x2 - bm.x1) * sx
@@ -692,7 +693,7 @@ function cushionArt(bm, sx, sy, reach, seed, ctx) {
 }
 
 // Stall partition: the collider is its left (water) face. The body runs from the segment to the
-// canvas edge, floor to top, with a lighter front edge, a large tiled face, coping and skirting.
+// edge of the set, floor to top, with a lighter front edge, a large tiled face, coping and skirting.
 function backwallArt(bm, _sx, sy, _reach, seed, ctx) {
   const u = sy
   const topRel = -(Math.max(bm.y1, bm.y2) - bm.y1) * sy
@@ -810,6 +811,9 @@ export function drawBumpers(b, m, level, g) {
   const { c } = b
   const dpr = c.getTransform().a
   const list = level.bumpers
+  // A stall partition ends at the edge of the set, not the far end of a panoramic display.
+  // The beam above it shares this edge. Both retain their original collision faces.
+  const arenaEdge = (m.w + arenaWidth(m.w, m.h)) / 2
   for (let i = 0; i < list.length; i++) {
     const bm = list[i]
     if (bm.kind === 'bag') continue // trialart.js
@@ -824,7 +828,7 @@ export function drawBumpers(b, m, level, g) {
       dy = Y(bm.y2) - y1
     // Bodies that run to the canvas edge / rods that rise to the top repaint only when more reach is needed.
     const rev = Math.ceil((y1 + 8) / 48)
-    const right = Math.ceil((m.w - x1 + 4) / 48) * 48
+    const right = Math.max(0, Math.ceil((arenaEdge - x1 + 4) / 48) * 48)
     const top = Math.max(bm.y1, bm.y2)
     const join =
       bm.kind === 'ceiling' &&
@@ -839,7 +843,9 @@ export function drawBumpers(b, m, level, g) {
       const o = list.find((q) => q.kind === 'ceiling' && q.x1 <= lo + 0.3 && q.x2 >= hi - 0.3 && q.y1 >= Math.max(bm.y1, bm.y2) - 0.01)
       if (o) hangTo = Y(o.y1) - y1
     }
-    const ctx = { right, join, capped, hangTo, hung }
+    const reach = bm.kind === 'backwall' ? Math.max(right, sy * 0.45)
+      : join ? Math.max(right, dx + sy * 0.45) : right
+    const ctx = { right: reach, join, capped, hangTo, hung }
     const seed = Math.round(bm.x1 * 97 + bm.y1 * 31 + bm.x2 * 13 + bm.y2 * 7 + i * 101)
     stamp(c, bm, `${TH.id}|${hung}|${bm.kind}|${right}|${join}|${capped}|${hangTo === null ? '' : Math.round(hangTo / 4)}`, rev, x1, y1, dpr, sx, sy, (ssx, ssy) =>
       art(bm, ssx, ssy, rev * 48, seed, ctx),

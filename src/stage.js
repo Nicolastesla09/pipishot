@@ -1,12 +1,13 @@
 import { landscapeFx } from './wildart.js'
 import { wrapSpeech } from './wrap.js'
 import { t } from './i18n.js'
-import { TANK, WIDTH, ORIGIN, REAL_M, MAX_TARGET_SCALE, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, weatherOf, isMoving, dimsOf } from './physics.js'
+import { TANK, WIDTH, ORIGIN, REAL_M, MAX_TARGET_SCALE, targetX, predict, clamp, bowlScale, originOf, standY, bumperTop, dimsOf } from './physics.js'
 import { MOP_RETURN_TIME, MOP_PASSES } from './mop.js'
 import { brushes, stops } from './paint.js'
 import { runner } from './runner.js'
 import { clampZoom } from './zoom.js'
-import { pose, cleaningPose, bodyCollider } from './rig.js'
+import { arcadeProjection, arenaWidth } from './camera.js'
+import { pose, cleaningPose } from './rig.js'
 import { paintRoom, sunlight, foregroundWeather, contact, weatherTint } from './room.js'
 import { drawBumpers, obstruction } from './bumpers.js'
 import { drawRope } from './circus.js'
@@ -34,6 +35,8 @@ import { shakeOffset, drawLid, drawGhost, drawQuakeProps, paintGloom } from './h
 import { drawCabin, drawSpecialsBack, drawSpecialsFront } from './trialart.js'
 import { drawSilentRoom, drawSilentFront, drawSilentBowl, drawGuide, silentSpan, SILENT_HEIGHT } from './silentart.js'
 import { FONT } from './fonts.js'
+import { RENDER_QUALITY, renderDpr } from './render-quality.js'
+import { aimForecaster } from './aim-forecast.js'
 
 const canvas = document.querySelector('#scene')
 const atlas = document.querySelector('#rooms')
@@ -72,13 +75,16 @@ let w,
   dpr,
   baseX,
   baseY,
+  baseAspect,
+  cameraWidth,
   ground,
   roomAbove,
   zoom = 1,
   userZoom = 1,
   zoomMode = 'fit',
   reserve = 0,
-  qualityCap = 2,
+  qualityTier = 0,
+  plateDpr,
   sizedAt = 0
 let safeTop = 0
 // ... and lower while the banner is up: nothing is drawn under it.
@@ -111,9 +117,9 @@ export function setZoom(action) {
   }
   return getZoom()
 }
-let paintedRoom = '', paintedMood, paintedOfficeScale
+let paintedRestroom, paintedMood, paintedOfficeScale
 function changeRoom(index, level = lastGame?.level, titleFrame, officeScale) {
-  paintedRoom = ''
+  paintedRestroom = null
   paintedOfficeScale = officeScale
   paintRoom(background, index ? atlas : h > w * 1.19 ? upright : room, w, h, titleFrame?.ground ?? ground, officeScale ?? titleFrame?.sy ?? baseY, index)
   // Rain, snow, storm and humidity darken or veil the room once, on the static layer.
@@ -130,54 +136,70 @@ function changeRoom(index, level = lastGame?.level, titleFrame, officeScale) {
     paintGloom(darkness, w, h, Math.round(ground - baseY * 0.6))
   }
 }
+function resizeScene(nextDpr) {
+  dpr = nextDpr
+  sizedAt = performance.now()
+  canvas.width = Math.max(1, Math.round(w * dpr))
+  canvas.height = Math.max(1, Math.round(h * dpr))
+}
 // Re-measure the stage. The backing stores are only reallocated when the pixel size
 // changes, and the room is only repainted when its inputs (size, dpr, ground) change.
-// Layout-only changes (banner/HUD text reflowing) merely refresh cached numbers.
+// Warning chips update the overlay measurements without resizing the camera.
 function resize(repaint = false) {
-  const nextDpr = studio?.dpr || Math.min(window.devicePixelRatio, qualityCap)
   const nextW = studio?.w || canvas.clientWidth
   const nextH = studio?.h || canvas.clientHeight
   if (!nextW || !nextH) return
+  const deviceDpr = window.devicePixelRatio || 1
+  const quality = RENDER_QUALITY[qualityTier]
+  const nextDpr = studio?.dpr || renderDpr(nextW, nextH, deviceDpr, quality.dpr, quality.pixels)
+  const nextPlateDpr = studio?.dpr || renderDpr(nextW, nextH, deviceDpr, 2, 3_000_000)
   measureControls()
   const meterTop = studio ? nextH * 0.9 : deck.getBoundingClientRect().top
   const bannerBottom = studio ? nextH * 0.2 : banner.getBoundingClientRect().bottom
-  const nextGround = Math.round(meterTop - clamp(nextH * 0.017, 4, 20))
-  roomAbove = nextGround - bannerBottom - 12
-  reserve = envHud && !studio ? Math.max(0, envHud.getBoundingClientRect().bottom - bannerBottom) : 0
-  safeTop = bannerBottom + reserve + 4
-  const sized = nextDpr !== dpr || nextW !== w || nextH !== h
+  const nextGround = Math.max(1, Math.round(meterTop - clamp(nextH * 0.017, 4, 20)))
+  roomAbove = Math.max(1, nextGround - bannerBottom - 12)
+  const signs = studio ? null : envHud?.getBoundingClientRect()
+  const signsStyle = signs && getComputedStyle(envHud)
+  // Reserve a stable strip even while a warning chip is hidden or wraps onto a new line.
+  const signsHeight = signsStyle ? Math.max(parseFloat(signsStyle.getPropertyValue('--camera-hud-reserve')) || 0,
+    parseFloat(signsStyle.minHeight) || 0) : 0
+  reserve = signs ? clamp(signs.top + signsHeight - bannerBottom, 0, roomAbove - 1) : 0
+  if (studio) safeTop = bannerBottom + 4
+  const viewportChanged = nextW !== w || nextH !== h
+  const sized = nextDpr !== dpr || viewportChanged
+  const plateSized = nextPlateDpr !== plateDpr || viewportChanged
   const regrounded = nextGround !== ground
-  dpr = nextDpr
+  plateDpr = nextPlateDpr
   w = nextW
   h = nextH
+  cameraWidth = arenaWidth(w, h)
   ground = nextGround
-  if (sized) {
-    sizedAt = performance.now()
-    canvas.width = background.canvas.width = Math.round(w * dpr)
-    canvas.height = background.canvas.height = Math.round(h * dpr)
-    background.setTransform(dpr, 0, 0, dpr, 0, 0)
+  if (sized) resizeScene(nextDpr)
+  if (plateSized) {
+    background.canvas.width = Math.max(1, Math.round(w * plateDpr))
+    background.canvas.height = Math.max(1, Math.round(h * plateDpr))
+    background.setTransform(plateDpr, 0, 0, plateDpr, 0, 0)
   }
   proportions()
   const shown = attract?.game || lastGame
   const before = attract?.frame
   if (attract) attract.frame = measureAttract()
   const frame = attract?.frame
-  const repaintRoom = sized || repaint || (frame ? frame.ground !== before?.ground || frame.sy !== before?.sy : regrounded)
+  const repaintRoom = plateSized || repaint || (frame ? frame.ground !== before?.ground || frame.sy !== before?.sy : regrounded)
   if (shown) draw(shown, repaintRoom)
   else if (repaintRoom) changeRoom(0)
 }
 function proportions() {
-  const portrait = clamp((ground / w - 0.57) / 0.67, 0, 1)
-  baseX = Math.min(w / (WIDTH + portrait * 1.86), ground / 3.88)
-  // Cap camera stretch at the same limit as the targets, including the men's room.
-  baseY = Math.min(baseX * Math.min(MAX_TARGET_SCALE, 1.02 + portrait * 0.94), ground / 3.84)
+  const { x, y, aspect } = arcadeProjection(w, h, ground)
+  baseX = x
+  baseY = y
+  baseAspect = aspect
   if (!studio) return
   // The turn keeps the proportions it was played in: the drops were flown in them.
   baseY = Math.min(baseX * studio.aspect, ground / 3.84)
   baseX = baseY / studio.aspect
 }
-// ResizeObserver can fire dozens of times a second while HUD text changes width;
-// coalesce into at most one measurement per frame.
+// Coalesce viewport, control deck and room image changes into one measurement per frame.
 let pending = 0,
   pendingRepaint = false
 function scheduleResize(repaint = false) {
@@ -191,7 +213,8 @@ function scheduleResize(repaint = false) {
   })
 }
 const observer = new ResizeObserver(() => scheduleResize())
-for (const el of [canvas, deck, banner, envHud]) if (el) observer.observe(el)
+for (const el of [canvas, deck, banner]) observer.observe(el)
+window.addEventListener('resize', () => scheduleResize())
 
 const attractObserver = new ResizeObserver(() => scheduleResize())
 function measureAttract() {
@@ -239,6 +262,7 @@ let controls = []
 const controlEls = document.querySelectorAll('#srBadge, #runBadge, .stat.goal, #ranking, #sound, #hold, #pause, #lang, #zoom, #env-hud > *')
 function measureControls() {
   if (studio) return (controls = [])
+  safeTop = Math.max(banner.getBoundingClientRect().bottom, envHud?.getBoundingClientRect().bottom ?? 0) + 4
   // The field, not the canvas: the canvas is slid up while a result sheet is open.
   const o = canvas.closest('#field').getBoundingClientRect()
   controls = [...controlEls]
@@ -252,15 +276,19 @@ for (const el of [room, atlas, upright, bowl, family, ...document.querySelectorA
 onPicture((name) => lastGame && sceneNames(lastGame.level).includes(name) && scheduleResize(true))
 document.fonts.ready.then(() => resize())
 resize()
-// Lower the pixel-density ceiling (never raised again) when the device cannot keep up.
 export function resizedAt() {
   return sizedAt
 }
-export function setQualityCap(cap) {
-  if (cap >= qualityCap) return
-  qualityCap = cap
-  resize()
+export function setRenderQuality(tier) {
+  if (tier === qualityTier) return
+  qualityTier = tier
+  if (!studio && w && h) {
+    const { dpr: cap, pixels } = RENDER_QUALITY[tier]
+    const nextDpr = renderDpr(w, h, window.devicePixelRatio || 1, cap, pixels)
+    if (nextDpr !== dpr) resizeScene(nextDpr)
+  }
 }
+const currentQuality = () => RENDER_QUALITY[studio ? 0 : qualityTier]
 export function worldScale() {
   return baseX
 }
@@ -272,7 +300,7 @@ function realMetrics(g) {
   const left = originOf(g.level, 0).x - 1.25,
     right = g.level.x + 1,
     peak = 2.22 // his head and a little air; a very high lob may pass behind the read-outs
-  const fit = clamp(Math.min(w / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
+  const fit = clamp(Math.min(cameraWidth / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
   nearBlend = g.motion ? nearBlend + ((g.slowmo ? 1 : 0) - nearBlend) * 0.14 : 0
   if (nearBlend < 0.001) nearBlend = 0
   zoom = fit * framing() * (1 + 0.28 * nearBlend)
@@ -297,9 +325,9 @@ function urinalMetrics(g) {
     right = room.wallRight + 0.15,
     peak = 2.34
   // A trial's men's room keeps one scale both ways too.
-  const even = Math.min(w / (right - left), (roomAbove - reserve) / peak)
+  const even = Math.min(cameraWidth / (right - left), (roomAbove - reserve) / peak)
   const [baseX, baseY] = g.level.fixed ? [even, even] : stageBase()
-  const fit = clamp(Math.min(w / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
+  const fit = clamp(Math.min(cameraWidth / (baseX * (right - left)), (roomAbove - reserve) / (baseY * peak)), 0.46, 2.6)
   nearBlend = g.motion ? nearBlend + ((g.slowmo ? 1 : 0) - nearBlend) * 0.14 : 0
   if (nearBlend < 0.001) nearBlend = 0
   const still = fit * (g.level.fixed ? framing() : Math.max(ROOM_FIT_MIN, ROOM_FIT * framing())),
@@ -307,7 +335,7 @@ function urinalMetrics(g) {
   zoom = still * push
   const sx = baseX * zoom,
     sy = baseY * zoom
-  const centre = room.door + Math.min((g.level.x - room.door) * 0.55 * nearBlend, ((push - 1) * w) / 2 / sx)
+  const centre = room.door + Math.min((g.level.x - room.door) * 0.55 * nearBlend, ((push - 1) * cameraWidth) / 2 / sx)
   const X = (x) => w * 0.5 + (x - centre) * sx,
     Y = (y) => ground - y * sy
   // The camera at rest, which the static layer is painted for.
@@ -324,16 +352,24 @@ function urinalMetrics(g) {
 // The men's room is painted once on the static layer; a near-miss push-in just scales that layer.
 function restroom(m, g) {
   const { rest } = m
-  const key = [g.level.boss.variant, g.level.boss.look, g.level.urinal, g.level.x, g.level.drain, g.level.scale, g.level.mood, w, h, dpr, ground, rest.sx, rest.sy].join()
-  if (key !== paintedRoom) {
-    const grade = (c) => gradeMood(c, w, h, g.level.mood, g.level.boss.look, true)
-    paintedRoom = paintRestroom(background, rest, g.level, grade) ? key : ''
+  const { level } = g
+  const { variant, look } = level.boss
+  const { urinal, x, drain, scale, mood } = level
+  const last = paintedRestroom
+  if (!last || last.variant !== variant || last.look !== look || last.urinal !== urinal ||
+    last.x !== x || last.drain !== drain || last.scale !== scale || last.mood !== mood ||
+    last.ground !== ground || last.sx !== rest.sx || last.sy !== rest.sy) {
+    const grade = (c) => gradeMood(c, w, h, mood, look, true)
+    paintedRestroom = paintRestroom(background, rest, level, grade)
+      ? { variant, look, urinal, x, drain, scale, mood, ground, sx: rest.sx, sy: rest.sy }
+      : null
   }
   const transform = m.push > 1
     ? `matrix(${m.push}, 0, 0, ${m.push}, ${w / 2 - (w / 2) * m.push - m.shift}, ${ground * (1 - m.push)})`
     : ''
-  backdrop.style.transformOrigin = transform ? '0 0' : ''
-  backdrop.style.transform = transform
+  const origin = transform ? '0 0' : ''
+  if (backdrop.style.transformOrigin !== origin) backdrop.style.transformOrigin = origin
+  if (backdrop.style.transform !== transform) backdrop.style.transform = transform
 }
 
 // 3 AM: one scale both ways, so the picture is the collision geometry on every screen.
@@ -341,7 +377,7 @@ function silentMetrics(g) {
   const [left, right] = silentSpan(g.level)
   zoom = framing()
   // On its side the chips sit left of the room, not over it.
-  const s = Math.min(w / (right - left), (roomAbove - (w > h ? 0 : reserve)) / SILENT_HEIGHT) * framing()
+  const s = Math.min(cameraWidth / (right - left), (roomAbove - (w > h ? 0 : reserve)) / SILENT_HEIGHT) * framing()
   const X = (x) => w * 0.5 + (x - (left + right) / 2) * s,
     Y = (y) => ground - y * s
   return { w, h, ground, sx: s, sy: s, u: s, X, Y }
@@ -350,7 +386,7 @@ function silentMetrics(g) {
 // A trial's room, seen whole at one scale both ways, for the same reason. `view`: [left, right, height].
 function fixedMetrics(g) {
   const [left, right, height] = g.level.view
-  const s = Math.min(w / (right - left), (roomAbove - reserve) / height) * framing()
+  const s = Math.min(cameraWidth / (right - left), (roomAbove - reserve) / height) * framing()
   zoom = framing()
   const X = (x) => w * 0.5 + (x - (left + right) / 2) * s,
     Y = (y) => ground - y * s
@@ -396,8 +432,7 @@ const mirrorFade = stops(projection.createLinearGradient(0, 0, 0, 160), [
   [0.95, '#000f'],
   [1, '#000f'],
 ])
-function floorLight(img, light, shade) {
-  const [image, x, y, width, height, foot] = img
+function floorLight(image, x, y, width, height, foot, light, shade, reflection) {
   const s = projection
   // Soft edges without a per-frame CSS blur filter: shrink twice, then let the
   // bilinear upscale smear the silhouette.
@@ -419,6 +454,7 @@ function floorLight(img, light, shade) {
   c.globalAlpha = shade
   c.drawImage(s.canvas, 0, y - foot, width, height)
   c.restore()
+  if (!reflection) return
   s.clearRect(0, 0, 160, 160)
   s.drawImage(softened.canvas, 0, 0)
   s.globalCompositeOperation = 'destination-in'
@@ -432,7 +468,20 @@ function floorLight(img, light, shade) {
   c.drawImage(s.canvas, 0, y - foot, width, height)
   c.restore()
 }
-function drawActor(m, g, t, p, actorTime, bare = 0) {
+let contactSprite
+function stageContact(x, y, rx, ry, strength) {
+  if (studio) return contact(b, x, y, rx, ry, strength)
+  if (!contactSprite) {
+    const sprite = layer(96, 96)
+    contact(brushes(sprite), 48, 48, 48, 48, 1)
+    contactSprite = sprite.canvas
+  }
+  const alpha = c.globalAlpha
+  c.globalAlpha = alpha * strength
+  c.drawImage(contactSprite, x - rx, y - ry, 2 * rx, 2 * ry)
+  c.globalAlpha = alpha
+}
+function drawActor(m, g, t, p, actorTime, bare, quality) {
   const { X, Y, u } = m
   const layer = p.mop ? mopBody : body
   const top = layer.canvas.height / 2.5
@@ -444,21 +493,28 @@ function drawActor(m, g, t, p, actorTime, bare = 0) {
   const x = X(p.mop?.x ?? originOf(g.level, actorTime).x)
   const foot = Y(stand)
   const factor = u / 100
-  const img = [layer.canvas, x - factor * 200, foot - factor * top, factor * width, factor * top, foot]
+  const left = x - factor * 200
+  const high = factor * top
+  const wide = factor * width
+  const y = foot - high
   if (stand) {
     // Far above the floor: no mirror image, only a faint soft shadow down on the tiles.
-    contact(b, x - u * 0.1, Y(0), u * 0.8, u * 0.07, 0.2 * (1 - bare))
+    stageContact(x - u * 0.1, Y(0), u * 0.8, u * 0.07, 0.2 * (1 - bare))
   } else {
     // Nothing at all under him once his shadow has walked off.
     if (bare < 1) {
-      floorLight(img, 0.25 * (1 - bare), 0.27 * (1 - bare))
-      contact(b, x - u * 0.1, foot, u * 0.69, u * 0.085, 0.43 * (1 - bare))
-      for (const [fx, fy] of [p.backFoot, p.frontFoot])
-        contact(b, x + (fx + 6) * factor, foot, factor * 23, factor * 4, Math.min(0.85, 8.5 / -fy) * (1 - bare))
+      const shadow = 1 - bare
+      if (quality.projectedShadows) floorLight(layer.canvas, left, y, wide, high, foot, 0.25 * shadow, 0.27 * shadow, quality.reflections)
+      stageContact(x - u * 0.1, foot, u * 0.69, u * 0.085, 0.43 * shadow)
+      if (quality.projectedShadows) {
+        const [bx, by] = p.backFoot
+        const [fx, fy] = p.frontFoot
+        stageContact(x + (bx + 6) * factor, foot, factor * 23, factor * 4, Math.min(0.85, 8.5 / -by) * shadow)
+        stageContact(x + (fx + 6) * factor, foot, factor * 23, factor * 4, Math.min(0.85, 8.5 / -fy) * shadow)
+      }
     }
   }
-  c.drawImage(...img.slice(0, 5))
-  return p
+  c.drawImage(layer.canvas, left, y, wide, high)
 }
 // A comic speech bubble whose tail points down at (anchorX, anchorY). `lane` = [from, to] keeps it in
 // that part of the screen.
@@ -588,7 +644,7 @@ function drawBubble(b, m, g, speech, anchorX, anchorY, fill = '#fffffff2', timer
 
   // Drop shadow & comic speech bubble
   c.shadowColor = '#04121966'
-  c.shadowBlur = 10
+  c.shadowBlur = currentQuality().blurredShadows ? 10 : 0
   c.shadowOffsetY = 3
   if (whisper) c.setLineDash([4, 4])
   b.box(bx, by, bw, bh, 9, fill, '#10242c', 2)
@@ -882,7 +938,7 @@ function drawSoClose(m, g) {
 }
 const bowlLightCache = new WeakMap()
 let stopped // the picture held while he smiles
-function drawCachedFloorLight(sprite, x, y, width, height, foot, light, shade) {
+function drawCachedFloorLight(sprite, x, y, width, height, foot, light, shade, reflection) {
   let cached = bowlLightCache.get(sprite)
   if (!cached) {
     const shadowCv = document.createElement('canvas')
@@ -918,6 +974,7 @@ function drawCachedFloorLight(sprite, x, y, width, height, foot, light, shade) {
   c.globalAlpha = shade
   c.drawImage(cached.shadowCv, 0, y - foot, width, height)
   c.restore()
+  if (!reflection) return
   c.save()
   c.translate(x, foot)
   c.scale(1, -0.83)
@@ -925,7 +982,7 @@ function drawCachedFloorLight(sprite, x, y, width, height, foot, light, shade) {
   c.drawImage(cached.mirrorCv, 0, y - foot, width, height)
   c.restore()
 }
-function drawBowl(m, g, t, tx, lift) {
+function drawBowl(m, g, t, tx, lift, quality) {
   const level = g.level,
     toiletId = g.toilet
   const sprite = toiletSprite(toiletId, bowl, !!level.lid, hasPicture(toiletId) ? picture('toilet-' + toiletId) : null)
@@ -938,17 +995,21 @@ function drawBowl(m, g, t, tx, lift) {
   const k = (foot - rimY) / 248
   // A life-size bowl is the same porcelain, its width set by the opening in metres.
   const xfactor = k * (sx / u) * level.scale * (dims.kx / dims.ky)
-  const img = [sprite, X(tx) - 260 * xfactor, rimY - 342 * k, 640 * xfactor, 640 * k, foot]
-  if (!lift) {
-    drawCachedFloorLight(sprite, img[1], img[2], img[3], img[4], foot, 0.31, 0.24)
+  const x = X(tx)
+  const left = x - 260 * xfactor
+  const top = rimY - 342 * k
+  const width = 640 * xfactor
+  const height = 640 * k
+  if (!lift && quality.projectedShadows) {
+    drawCachedFloorLight(sprite, left, top, width, height, foot, 0.31, 0.24, quality.reflections)
   }
-  contact(b, X(tx) + 86 * xfactor, foot - 5 * k, 256 * xfactor, 47 * k, 0.56)
-  contact(b, X(tx) + 88 * xfactor, foot - 7 * k, 190 * xfactor, 21 * k, 0.92)
-  c.drawImage(...img.slice(0, 5))
+  stageContact(x + 86 * xfactor, foot - 5 * k, 256 * xfactor, 47 * k, 0.56)
+  stageContact(x + 88 * xfactor, foot - 7 * k, 190 * xfactor, 21 * k, 0.92)
+  c.drawImage(sprite, left, top, width, height)
   // Anything attached to the bowl is drawn in the sprite's own 640 px space.
   const inSprite = (paint) => {
     c.save()
-    c.translate(img[1], img[2])
+    c.translate(left, top)
     c.scale(xfactor, k)
     paint()
     c.restore()
@@ -960,7 +1021,7 @@ function drawBowl(m, g, t, tx, lift) {
   }
   if (level.ghost) return
   // Specular light on the surface stays inside the porcelain lip.
-  const waterX = X(tx)
+  const waterX = x
   const wide = sx * dims.kx * level.scale
   const highlightX = waterX + wide * (0.16 * Math.sin(t * 2) - 0.1)
   b.oval(highlightX, rimY + 2 * k, 0.106 * wide, 1.2 * k, '#e3ffffcf')
@@ -996,8 +1057,8 @@ function drawFixtureBack(m, g, f, tx, t) {
   const box = fixtureBox(m, level, f, tx)
   const foot = m.Y(level.lift || 0),
     mid = box[0] + box[2] / 2
-  contact(b, mid, foot - 2, box[2] * 0.62, m.u * 0.1, 0.56)
-  contact(b, mid, foot - 3, box[2] * 0.45, m.u * 0.045, 0.9)
+  stageContact(mid, foot - 2, box[2] * 0.62, m.u * 0.1, 0.56)
+  stageContact(mid, foot - 3, box[2] * 0.45, m.u * 0.045, 0.9)
   c.drawImage(sprite.back, ...box)
   if (!f.pool) return
   // The level in the pot, seen through its mouth and under the near lip: it creeps up as it fills.
@@ -1038,11 +1099,11 @@ function drawFixtureFront(m, g, f, tx, t) {
     c.restore()
   }
 }
-function mopSparkle(b, m, p, t) {
+function mopSparkle(b, m, p, t, density) {
   if (!p.mop?.contact) return
   const { X, Y, u } = m
   const x = X(p.mop.tipX)
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < Math.round(5 * density); i++) {
     const phase = (t * 2 + i * 0.23) % 1
     const dx = Math.sin(i * 5) * u * 0.11
     const y = Y(phase * 0.19)
@@ -1059,13 +1120,13 @@ export function setGhost(g) {
 const veil = layer(1, 1)
 const veilBrush = brushes(veil)
 function drawGhostStream(m) {
+  if (!ghost.drops.length) return
   if (veil.canvas.width !== Math.round(w) || veil.canvas.height !== Math.round(h)) {
     veil.canvas.width = Math.round(w)
     veil.canvas.height = Math.round(h)
   }
   veil.globalCompositeOperation = 'source-over'
   veil.clearRect(0, 0, w, h)
-  if (!ghost.drops.length) return
   veil.lineJoin = veil.lineCap = 'round'
   stream(veilBrush, m, ghost)
   veil.globalAlpha = 1
@@ -1077,9 +1138,7 @@ function drawGhostStream(m) {
   c.drawImage(veil.canvas, 0, 0, w, h)
   c.restore()
 }
-let cachedForecastKey = null,
-  cachedForecast = null,
-  cachedForecastGame = null
+const forecastAim = aimForecaster()
 // Where his head and the feet of the pair stand, in the canvas's CSS pixels: what a result sheet
 // must leave in view.
 let figure = null
@@ -1097,7 +1156,7 @@ export function draw(g, repaintRoom = false) {
   const moved = !!lastGame?.level.urinal !== !!g.level.urinal
   if (moved) backdrop.style.transformOrigin = backdrop.style.transform = ''
   if (!studio && !titleFrame) {
-    g.aspect = g.level.silent || g.level.fixed ? 1 : baseY / baseX
+    g.aspect = g.level.silent || g.level.fixed ? 1 : baseAspect
     g.level.scale = bowlScale(g.aspect, g.level)
   } else if (studio && studio.aspect !== g.aspect) {
     studio.aspect = g.aspect
@@ -1122,53 +1181,9 @@ export function draw(g, repaintRoom = false) {
   const special = level.specialRule || g.trial?.rule
   const over = g.silent && (g.silent.outcome || g.silent.met)
   const showAim = !studio && !g.demo && !g.ended && !over && g.spent < TANK && !g.mop && !g.shotBlock && (!g.firing || g.supportActive)
-  let forecast = null
-  // 3 AM shows the launch direction only, so skip the landing prediction.
-  if (showAim && !g.silent) {
-    const w = weatherOf(level)
-    const isStatic =
-      !level.move &&
-      !level.gust &&
-      !level.rope &&
-      !level.drunk &&
-      !level.quake &&
-      !level.ash && !level.wetGround && !level.encounter &&
-      !level.stagger &&
-      !level.shake &&
-      !level.brew &&
-      !level.events &&
-      !level.bidet &&
-      !level.lid &&
-      !level.fright &&
-      !level.club &&
-      !level.gossip &&
-      !level.snake &&
-      level.tremble == null &&
-      !w.swayAmp &&
-      !w.gustAdd &&
-      !(level.bumpers?.some(isMoving))
-    const key = isStatic
-      ? `${g.index}|${g.angle}|${g.power}|${g.stamina}|${level.windShift || 0}|${level.xShift || 0}|${g.activeSwayScale}|${g.activeSpeedBuff}|${g.activeWindShield}|${g.aspect}`
-      : null
-    if (key && key === cachedForecastKey && cachedForecastGame === g && cachedForecast) {
-      forecast = cachedForecast
-    } else {
-      forecast = predict(
-        level,
-        g.time,
-        g.angle,
-        g.power,
-        g.stamina,
-        bodyCollider(g),
-        g.activeSwayScale ?? g.evolution?.swayScale ?? 1,
-        g.activeSpeedBuff ?? 1,
-        g.activeWindShield ?? 1,
-      )
-      cachedForecastKey = key
-      cachedForecast = key ? forecast : null
-      cachedForecastGame = key ? g : null
-    }
-  }
+  // 3 AM shows the launch direction only.
+  const forecast = showAim && !g.silent ? forecastAim(g) : null
+  const quality = currentQuality()
   const act = g.cast ? hauntAt(level, g.time, g.motion, g.cast) : null
   // On the other side everything in the room is a touch slower.
   const t = !g.motion ? 0 : act?.act === 'other' && act.phase === 'turn' ? act.start + act.t * 0.6 : g.time
@@ -1224,11 +1239,11 @@ export function draw(g, repaintRoom = false) {
   // It holds still while an act plays: the act has its own light.
   const held = level.urinal || (g.cast && hauntAt(level, g.time, g.motion, g.cast))
   if (moodShade && level.mood === 'horror') moodShade.style.opacity = held ? '0' : shadeAlpha(level.mood, g.time, g.motion).toFixed(2)
-  drawMood(c, m, g, hush)
-  if (!g.silent) sunlight(b, m, t, level.room, level)
+  drawMood(c, m, g, hush, quality.particles)
+  if (!g.silent) sunlight(b, m, t, level.room, level, quality.particles)
   if (level.cabin) drawCabin(b, m)
   floorWater(b, m, g)
-  if (level.wild || level.encounter) landscapeFx(b, m, g, t)
+  if (level.wild || level.encounter) landscapeFx(b, m, g, t, quality.particles)
   if (g.silent) drawSilentRoom(b, m, g, family)
   // On elevated rooms the final fade cuts back to the wire under cover.
   const returning = g.mop?.done === MOP_PASSES
@@ -1249,7 +1264,7 @@ export function draw(g, repaintRoom = false) {
   if (lift) obstruction(b, m, tx + 0.16 * level.scale, 1.78 * level.scale, lift, false, level.room)
   if (level.urinal) drawRestroom(b, m, g, t)
   else if (fixture) drawFixtureBack(m, g, fixture, tx, t)
-  else drawBowl(m, g, t, tx, lift)
+  else drawBowl(m, g, t, tx, lift, quality)
   if (g.silent) drawSilentBowl(b, m, g, tx)
   if (special) drawSpecialsBack(b, m, g, t)
   if (level.quake) drawQuakeProps(b, m, level, g.time, g.motion)
@@ -1257,21 +1272,21 @@ export function draw(g, repaintRoom = false) {
   drawBoss(b, m, g)
   drawScareColour(c, m, g)
   if (!g.mop) drawSnake(b, m, g, p)
-  drawActor(m, g, t, p, actorTime, shadowGone(level, g.time, g.motion, g.cast))
-  mopSparkle(b, m, p, t)
+  drawActor(m, g, t, p, actorTime, shadowGone(level, g.time, g.motion, g.cast), quality)
+  mopSparkle(b, m, p, t, quality.particles)
   if (!studio && !titleFrame) {
     const stand = m.Y(standY(level))
     figure = { top: stand + ((p.head[1] - 36 * p.headScale) * m.u) / 100, bottom: Math.max(stand, m.Y(lift)) }
   }
   drawPests(b, m, g, t, picture)
-  foregroundWeather(b, m, t, level)
+  foregroundWeather(b, m, t, level, quality.particles)
   if (level.club && !g.mop) drawClubFront(b, m, g, t)
   // Her rush at the screen covers the room and everyone in it; the toilet goes back in front, and the
   // tag, the aim and the stream are drawn after, so the shot is still seen.
   const jumped = drawScareFront(c, m, g, p, safeTop, mouth)
   if (drawGhostLunge(c, m, g, safeTop) || jumped) {
     if (fixture) drawFixtureBack(m, g, fixture, tx, t)
-    else drawBowl(m, g, t, tx, lift)
+    else drawBowl(m, g, t, tx, lift, quality)
   }
   if (g.silent) drawSilentFront(b, m, g)
   ceiling = toast && !toast.hidden && !studio && !titleFrame ? Math.max(safeTop, toast.offsetTop + toast.offsetHeight + 4) : safeTop
@@ -1289,7 +1304,7 @@ export function draw(g, repaintRoom = false) {
     stream(b, m, g, fixture && (() => {
       films(b, m, g)
       drawFixtureFront(m, g, fixture, tx, t)
-    }))
+    }), quality.particles)
     if (alarm) c.globalAlpha = 1
   }
   if (!fixture && g.films.length) films(b, m, g)

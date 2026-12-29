@@ -1,13 +1,39 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/game.js'
-import { pose } from '../src/rig.js'
-import { ORIGIN, TANK, predict, targetX } from '../src/physics.js'
+import { bodyCollider, pose } from '../src/rig.js'
+import { ORIGIN, TANK, originOf, predict, standY, targetX } from '../src/physics.js'
 
 function span(a, b, expected) {
   const d = Math.hypot(a[0] - b[0], a[1] - b[1])
   assert.ok(Math.abs(d - expected) < 0.001, 'Limb length in cm: ' + d + ' vs ' + expected)
 }
+
+test('increasing wet-ground skid shows in the front foot and lean only with motion on', () => {
+  const g = new Game(0, true)
+  g.level.wetGround = true
+  const steady = pose(g, g.time)
+  const reduced = pose(g, g.time, false)
+  const hits = () => {
+    const collide = bodyCollider(g)
+    const origin = originOf(g.level, g.time)
+    return [0.1, 0.7, 1.55].map(height => collide(origin.x + 0.4, standY(g.level) + height, -1.2, 0))
+  }
+  const steadyHits = hits()
+  assert.deepEqual(steadyHits.map(hit => hit?.zone), ['leg', 'leg', 'head'])
+  g.level.skid = 0.3
+  const slight = pose(g, g.time)
+  g.level.skid = 0.85
+  const unsteady = pose(g, g.time)
+  assert.ok(slight.frontFoot[0] > steady.frontFoot[0])
+  assert.ok(unsteady.frontFoot[0] > slight.frontFoot[0])
+  assert.ok(unsteady.shoulders[0] < slight.shoulders[0])
+  assert.deepEqual(unsteady.backFoot, steady.backFoot)
+  assert.deepEqual(unsteady.grip, steady.grip)
+  assert.equal(unsteady.shotAngle, steady.shotAngle)
+  assert.deepEqual(pose(g, g.time, false), reduced)
+  assert.deepEqual(hits(), steadyHits)
+})
 
 test('feet stay planted, hands stay on target and the joints keep their lengths', () => {
   for (const angle of [0, 8, 33, 48, 65, 82])

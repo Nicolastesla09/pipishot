@@ -89,11 +89,16 @@
           <span id="clock" role="timer" aria-live="off"></span>
         </div>
         <div id="drunkTag" hidden></div>
-        <div id="quake" hidden></div>
-        <div id="sign" role="status" hidden></div>
-        <div id="wind" hidden></div>
+        <div id="quake" hidden><i data-icon="quake"></i><span></span></div>
+        <div id="sign" role="status" hidden><em aria-hidden="true"></em><i></i><span></span></div>
+        <div id="wind" hidden><i></i>
+          <svg class="wind-dir" viewBox="0 0 16 12" aria-hidden="true" hidden>
+            <path d="M1 6h12M9 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span></span><span class="wind-bars" aria-hidden="true" hidden><i></i><i></i><i></i></span>
+        </div>
         <div id="speed" hidden></div>
-        <div id="grav" hidden></div>
+        <div id="grav" hidden><span></span></div>
       </div>
       <div id="cam" aria-hidden="true"></div>
     </section>

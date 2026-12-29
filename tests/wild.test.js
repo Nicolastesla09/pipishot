@@ -41,14 +41,12 @@ test('new careers add ten landscapes without displacing the earlier 54 stages or
   assert.deepEqual(rooms, Array.from({ length: 10 }, (_, n) => WILD_FIRST + n))
 })
 
-test('wet stages without a clock display a translated hint and the goal without a timer', () => {
+test('wet stages without a clock display the plain goal', () => {
   const game = new Game(1, true, null, { ...opts, seed: 145 })
   assert.ok(game.level.wetGround)
   assert.equal(game.level.timeLimit, undefined)
   for (const lang of LANGS) {
-    const hint = trialGoal(game, lang)
-    assert.ok(hint.includes(game.level.goals[0] + '%'))
-    assert.doesNotMatch(hint, /[{}]|undefined|sg_/)
+    assert.equal(trialGoal(game, lang), game.level.goals[0] + '%')
   }
 })
 
@@ -119,7 +117,8 @@ test('a deep lean under fire on a wet roof gives time to recover before a slip',
   assert.equal(g.feats.slips, 0)
   g.tap(true)
   advance(g, 0.32)
-  assert.equal(signOf(g.level, g.time).key, 'footing')
+  assert.ok(g.level.skid > 0.2)
+  assert.equal(signOf(g.level, g.time), null)
   g.tap(false)
   advance(g, 0.5)
   assert.equal(g.level.skid, 0)
@@ -130,6 +129,7 @@ test('a deep lean under fire on a wet roof gives time to recover before a slip',
   g.angle = 85
   advance(g, 1)
   assert.equal(g.feats.slips, 1)
+  assert.equal(signOf(g.level, g.time).key, 'slipOn')
   const replay = new Player(g.tape)
   for (let i = 0; i < g.steps; i++) replay.step()
   assert.equal(replay.game.feats.slips, 1)

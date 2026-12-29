@@ -1,4 +1,4 @@
-import { brushes, contact } from './paint.js'
+import { brushes, contact, stops } from './paint.js'
 export { contact }
 import { windAt } from './physics.js'
 import { prng } from './paint.js'
@@ -8,6 +8,7 @@ import { picture, pictureRoom } from './scenes.js'
 import { glow, shade, block } from './materials.js'
 import { isOfficePlace } from './office.js'
 import { paintOffice } from './office-view.js'
+import { arenaWidth } from './camera.js'
 
 // Some rooms are pictures (2160 x 1200: the back wall above row 900, the floor below), loaded on
 // demand (pictureRoom in src/scenes.js). Until one arrives, or without the files, a painted room stands
@@ -68,6 +69,53 @@ function aquarium(b, w, seam) {
 // Each background has its own wall-floor junction.
 // Use the same vanishing line at every window size.
 export function paintRoom(c, img, w, h, floor, scale, room) {
+  const width = arenaWidth(w, h)
+  if (w - width < 1) return paintPlate(c, img, w, h, floor, scale, room)
+
+  // Keep the same composition as a 16:9 window. Extend only the static set,
+  // before the actors, UI, weather and lighting effects are composited.
+  const excess = (w - width) / 2
+  c.save()
+  c.translate(excess, 0)
+  c.beginPath()
+  c.rect(0, 0, width, h)
+  c.clip()
+  paintPlate(c, img, width, h, floor, scale, room)
+  c.restore()
+
+  // Read the central plate in backing pixels, even on fractional-DPR displays.
+  // A shallow strip of the scenery recedes into shadow on either side.
+  const { canvas } = c
+  const pixel = canvas.width / w
+  const span = Math.min(width * 0.18, excess)
+  const sample = Math.max(1, Math.round(span * pixel))
+  const inset = Math.ceil(excess * pixel)
+  // Defocus the peripheral scenery without a live CSS blur or a full-size extra layer.
+  const strip = document.createElement('canvas')
+  strip.width = Math.max(1, Math.ceil(sample / 8))
+  strip.height = Math.max(1, Math.ceil(canvas.height / 8))
+  const edge = strip.getContext('2d')
+  edge.imageSmoothingQuality = 'high'
+  for (const right of [false, true]) {
+    c.save()
+    c.translate(right ? w - excess : excess, 0)
+    if (!right) c.scale(-1, 1)
+    const source = right ? canvas.width - inset - sample : inset
+    edge.drawImage(canvas, source, 0, sample, canvas.height, 0, 0, strip.width, strip.height)
+    for (let x = 0, flip = right; x < excess; x += span, flip = !flip) {
+      c.save()
+      c.translate(x + (flip ? span : 0), 0)
+      if (flip) c.scale(-1, 1)
+      c.drawImage(strip, -0.5, 0, span + 1, h)
+      c.restore()
+    }
+    c.fillStyle = stops(c.createLinearGradient(-width * 0.055, 0, excess, 0), ['#060a1200', '#060a1266', '#060a12bd'])
+    c.fillRect(-width * 0.055, 0, excess + width * 0.055, h)
+    c.restore()
+  }
+}
+
+function paintPlate(c, img, w, h, floor, scale, room) {
   const b = brushes(c)
   b.c.fillStyle = '#245f5c'
   b.c.fillRect(0, 0, w, h)
@@ -125,7 +173,9 @@ export function paintRoom(c, img, w, h, floor, scale, room) {
   filmGrain(c, painted ? 0.016 : 0.022)
 }
 
-export function sunlight(b, m, t, room, level) {
+const FOLIAGE_ROOMS = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32, 40, 49, 55, 61, 63, 64, 65, 66])
+
+export function sunlight(b, m, t, room, level, density = 1) {
   if (!t) return
   const { w, ground } = m
   const weather = level?.weather || 'calm'
@@ -137,7 +187,7 @@ export function sunlight(b, m, t, room, level) {
     const pane = ground - 0.63 * m.u
     b.c.beginPath()
     const tilt = wind * 1.4
-    for (let i = 1; i < 90; i++) {
+    for (let i = 1; i < Math.round(90 * density); i++) {
       const x = w * ((i * 0.71245 + t * wind * 0.015) % 1 + 1) % w
       const y = pane * ((i * 0.357 + t * (0.14 + 0.09 * Math.sin(i))) % 1)
       b.c.moveTo(x, y)
@@ -147,7 +197,7 @@ export function sunlight(b, m, t, room, level) {
     b.c.lineWidth = 0.95
     b.c.stroke()
   } else if (room === 3) {
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < Math.round(28 * density); i++) {
       const x = w * ((i * 0.3131) % 1) + Math.sin(t + i) * 5
       const y = (ground - 0.66 * m.u) * (1 - ((t * (0.052 + 0.023 * Math.cos(i)) + i * 0.235) % 1))
       const r = Math.max(0.8, m.u * (0.016 + 0.01 * Math.cos(i)))
@@ -156,7 +206,7 @@ export function sunlight(b, m, t, room, level) {
     }
   } else if (room === 2) {
     // Drifting autumn leaves
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < Math.round(16 * density); i++) {
       const x = (w * ((i * 0.371 + t * (0.04 + 0.015 * wind)) % 1 + 1)) % w
       const y = (ground * ((i * 0.213 + t * 0.075) % 1))
       b.oval(x, y, 4.5, 2.3, i % 2 ? '#ff7c3a88' : '#ffb83888', t * 2 + i)
@@ -165,7 +215,7 @@ export function sunlight(b, m, t, room, level) {
     // Floating billiard chalk dust
     b.c.fillStyle = '#e8fff244'
     b.c.beginPath()
-    for (let i = 1; i < 24; i++) {
+    for (let i = 1; i < Math.round(24 * density); i++) {
       const x = w * (0.1 + ((i * 0.39) % 0.8)) + Math.sin(t * 0.6 + i) * 10
       const y = ground * (0.15 + ((i * 0.29) % 0.65)) + Math.cos(t * 0.5 + i) * 8
       b.c.moveTo(x + 1.3, y)
@@ -175,7 +225,7 @@ export function sunlight(b, m, t, room, level) {
   } else if (weather === 'calm' && !level?.space && !level?.ghost) {
     b.c.fillStyle = '#fff3b868'
     b.c.beginPath()
-    for (let i = 1; i < 32; i++) {
+    for (let i = 1; i < Math.round(32 * density); i++) {
       const phase = t * (0.44 + 0.11 * Math.sin(i)) + i * 582
       const x = w * (0.085 + ((0.39 * i * 1.71) % 0.47)) + Math.sin(phase) * 8
       const y = ground * (0.17 + ((i * 0.264) % 0.62)) + Math.sin(t * 0.35 + i) * 14
@@ -190,7 +240,7 @@ export function sunlight(b, m, t, room, level) {
   if (weather === 'sandstorm') {
     b.c.beginPath()
     const speed = Math.max(2.5, Math.abs(wind)) * 0.08
-    for (let i = 0; i < 85; i++) {
+    for (let i = 0; i < Math.round(85 * density); i++) {
       const x = ((w * (i * 0.273) + t * w * speed * dir) % w + w) % w
       const y = ground * ((i * 0.193 + t * 0.04) % 1)
       const len = 14 + (i % 5) * 8
@@ -203,7 +253,7 @@ export function sunlight(b, m, t, room, level) {
   } else if (weather === 'cold') {
     b.c.fillStyle = '#e8fbff95'
     b.c.beginPath()
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i < Math.round(55 * density); i++) {
       const x = ((w * ((i * 0.317) % 1) + Math.sin(t * 1.4 + i) * 18 + t * wind * 6) % w + w) % w
       const y = (ground * ((i * 0.231 + t * (0.08 + (i % 4) * 0.02)) % 1))
       const r = 1.4 + (i % 3) * 0.9
@@ -215,7 +265,7 @@ export function sunlight(b, m, t, room, level) {
     // Rising embers and warm shimmer lines
     b.c.fillStyle = '#ff9c3899'
     b.c.beginPath()
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < Math.round(32 * density); i++) {
       const x = w * ((i * 0.293) % 1) + Math.sin(t * 2.2 + i) * 10
       const y = ground * (1 - ((i * 0.17 + t * (0.12 + (i % 3) * 0.05)) % 1))
       const r = 1.3 + (i % 3) * 0.7
@@ -226,7 +276,7 @@ export function sunlight(b, m, t, room, level) {
     b.c.save()
     b.c.strokeStyle = '#ffd29a14'
     b.c.lineWidth = 2.5
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < Math.round(7 * density); i++) {
       const y0 = ground * (0.28 + i * 0.095)
       b.c.beginPath()
       for (let x = 0; x <= w; x += 28) {
@@ -248,22 +298,21 @@ export function sunlight(b, m, t, room, level) {
   if (absWind >= 0.35) {
     const c = b.c
     const strength = Math.min(1, absWind / 6)
-    const [r, gr, bl] =
+    const rgb =
       weather === 'sandstorm'
-        ? [234, 202, 152]
+        ? '234,202,152'
         : weather === 'heat'
-          ? [242, 214, 178]
+          ? '242,214,178'
           : weather === 'snow' || weather === 'cold'
-            ? [235, 247, 255]
-            : [226, 238, 246]
-    const rgb = `${r},${gr},${bl}`
+            ? '235,247,255'
+            : '226,238,246'
 
     c.save()
     c.lineCap = 'round'
     c.lineJoin = 'round'
 
     // Layer 1: Silky tapered sinusoidal air ribbons + occasional delicate wind curls
-    const ribbonCount = Math.min(10, Math.max(4, Math.round(3 + absWind * 1.15)))
+    const ribbonCount = Math.round(density * Math.min(10, Math.max(4, Math.round(3 + absWind * 1.15))))
     const ribbonSpeed = 0.22 + absWind * 0.085
     for (let i = 0; i < ribbonCount; i++) {
       const seed = i * 1.73 + 0.41
@@ -277,16 +326,17 @@ export function sunlight(b, m, t, room, level) {
       const amp = (5 + absWind * 1.6) * (i % 2 ? 1 : -0.85)
       const alpha = fade * (0.13 + strength * 0.24) * (i % 3 === 0 ? 1.15 : 0.78)
 
-      const grad = c.createLinearGradient(tailX, baseY, headX, baseY)
-      grad.addColorStop(0, `rgba(${rgb},0)`)
-      grad.addColorStop(0.28, `rgba(${rgb},${(alpha * 0.55).toFixed(3)})`)
-      grad.addColorStop(0.68, `rgba(${rgb},${alpha.toFixed(3)})`)
-      grad.addColorStop(1, `rgba(${rgb},0)`)
-
-      c.strokeStyle = grad
+      if (density > 0.5) {
+        const grad = c.createLinearGradient(tailX, baseY, headX, baseY)
+        grad.addColorStop(0, `rgba(${rgb},0)`)
+        grad.addColorStop(0.28, `rgba(${rgb},${(alpha * 0.55).toFixed(3)})`)
+        grad.addColorStop(0.68, `rgba(${rgb},${alpha.toFixed(3)})`)
+        grad.addColorStop(1, `rgba(${rgb},0)`)
+        c.strokeStyle = grad
+      } else c.strokeStyle = `rgba(${rgb},${(alpha * 0.52).toFixed(3)})`
       c.lineWidth = i % 3 === 0 ? 2.1 + strength * 1.1 : 1.2 + strength * 0.6
       c.beginPath()
-      const segs = 12
+      const segs = Math.round(12 * density)
       let lastX = tailX, lastY = baseY
       for (let s = 0; s <= segs; s++) {
         const u = s / segs
@@ -299,7 +349,7 @@ export function sunlight(b, m, t, room, level) {
         lastY = py
       }
       // Graceful spiral curl at the tail/wake on ~30% of wisps (classic Wind Waker eddy)
-      if (i % 3 === 0) {
+      if (density > 0.5 && i % 3 === 0) {
         const curlR = 6.5 + strength * 5.5
         const curlDir = i % 2 === 0 ? -1 : 1
         const cx = lastX - dir * len * 0.16
@@ -317,7 +367,7 @@ export function sunlight(b, m, t, room, level) {
     }
 
     // Layer 2: Parallax windborne dust micro-streaks (far faint + near sharper motion blur)
-    const streakCount = Math.min(48, Math.max(16, Math.round(12 + absWind * 6)))
+    const streakCount = Math.round(density * Math.min(48, Math.max(16, Math.round(12 + absWind * 6))))
     for (let near = 0; near < 2; near++) {
       c.beginPath()
       const sp = (0.34 + absWind * 0.12) * (near ? 1.35 : 0.72)
@@ -338,9 +388,9 @@ export function sunlight(b, m, t, room, level) {
     }
 
     // Layer 3: Tumbling windborne particles (leaves in outdoor rooms, sand in desert, lint indoors)
-    const outdoorFoliage = new Set([0, 2, 5, 11, 15, 21, 22, 27, 30, 32, 40, 49, 55, 61, 63, 64, 65, 66]).has(room)
+    const outdoorFoliage = FOLIAGE_ROOMS.has(room)
     const desert = room === 4 || room === 46 || room === 58 || room === 59 || weather === 'sandstorm'
-    const debrisCount = Math.min(10, Math.max(5, Math.round(4 + absWind * 1.1)))
+    const debrisCount = Math.round(density * Math.min(10, Math.max(5, Math.round(4 + absWind * 1.1))))
     for (let i = 0; i < debrisCount; i++) {
       const sp = 0.18 + absWind * 0.075
       const p = (((t * sp * (0.78 + 0.42 * frac(i * 0.71)) + frac(i * 0.29)) % 1.16) + 1.16) % 1.16 - 0.08
@@ -369,7 +419,7 @@ export function sunlight(b, m, t, room, level) {
     c.globalAlpha = 1
 
     // Layer 4: Low ground-skimming draft wisps right above the tiles
-    const lowCount = Math.min(5, Math.max(3, Math.round(2 + strength * 3)))
+    const lowCount = Math.round(density * Math.min(5, Math.max(3, Math.round(2 + strength * 3))))
     for (let i = 0; i < lowCount; i++) {
       const p = (((t * (0.28 + absWind * 0.09) + i * 0.31) % 1.35) + 1.35) % 1.35 - 0.17
       const fade = Math.sin(Math.max(0, Math.min(1, (p + 0.1) / 1.2)) * Math.PI)
@@ -378,11 +428,14 @@ export function sunlight(b, m, t, room, level) {
       const hx = dir > 0 ? p * w : (1 - p) * w
       const tx = hx - dir * len
       const ly = ground - 7 - (i % 3) * 7
-      const grad = c.createLinearGradient(tx, ly, hx, ly)
-      grad.addColorStop(0, `rgba(${rgb},0)`)
-      grad.addColorStop(0.5, `rgba(${rgb},${(fade * (0.09 + strength * 0.14)).toFixed(3)})`)
-      grad.addColorStop(1, `rgba(${rgb},0)`)
-      c.strokeStyle = grad
+      const alpha = fade * (0.09 + strength * 0.14)
+      if (density > 0.5) {
+        const grad = c.createLinearGradient(tx, ly, hx, ly)
+        grad.addColorStop(0, `rgba(${rgb},0)`)
+        grad.addColorStop(0.5, `rgba(${rgb},${alpha.toFixed(3)})`)
+        grad.addColorStop(1, `rgba(${rgb},0)`)
+        c.strokeStyle = grad
+      } else c.strokeStyle = `rgba(${rgb},${(alpha * 0.5).toFixed(3)})`
       c.lineWidth = 1.6
       c.beginPath()
       c.moveTo(tx, ly)
@@ -505,18 +558,24 @@ const TINTS = {
   lowgrav: 'rgba(110,90,190,0.1)',
 }
 export function weatherTint(ctx, w, h, weather) {
-  const tint = TINTS[weather]
+  let tint = TINTS[weather]
+  if (weather === 'cold') {
+    tint = stops(ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.35,
+      w * 0.5, h * 0.5, Math.max(w, h) * 0.72), ['#a8efff00', '#a8efff35'])
+  } else if (weather === 'sandstorm') {
+    tint = stops(ctx.createLinearGradient(0, 0, w, 0), ['#d9933c18', '#d9933c36', '#c27b2644'])
+  }
   if (!tint) return
   ctx.fillStyle = tint
   ctx.fillRect(0, 0, w, h)
 }
-function humidHaze(b, m, t) {
+function humidHaze(b, m, t, density) {
   const { w, ground } = m
   const c = b.c
   c.save()
   c.strokeStyle = 'rgba(238,255,250,0.1)'
   c.lineWidth = 3
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < Math.round(7 * density); i++) {
     const y0 = ground * (0.2 + i * 0.11)
     c.beginPath()
     for (let x = 0; x <= w + 40; x += 40) {
@@ -529,7 +588,7 @@ function humidHaze(b, m, t) {
   c.restore()
   c.fillStyle = 'rgba(240,255,252,0.18)'
   c.beginPath()
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < Math.round(28 * density); i++) {
     const x = w * frac(i * 0.37 + 0.05) + Math.sin(t * 0.5 + i) * 12
     const y = ground * (0.15 + 0.75 * frac(i * 0.61 + t * 0.02))
     c.moveTo(x + 2.2, y)
@@ -537,15 +596,15 @@ function humidHaze(b, m, t) {
   }
   c.fill()
 }
-function floaters(b, m, t, level) {
+function floaters(b, m, t, level, density) {
   // Low gravity: dust motes and droplets drift upwards, slowly. Space rooms keep their own sky.
   if (level.space) return
   const { w, ground } = m
   const c = b.c
-  for (const [col, par] of [['rgba(220,210,255,0.5)', 0], ['rgba(190,240,255,0.5)', 1]]) {
-    c.fillStyle = col
+  for (let par = 0; par < 2; par++) {
+    c.fillStyle = par ? 'rgba(190,240,255,0.5)' : 'rgba(220,210,255,0.5)'
     c.beginPath()
-    for (let i = par; i < 36; i += 2) {
+    for (let i = par; i < Math.round(36 * density); i += 2) {
       const x = w * frac(i * 0.7071 + 0.2) + Math.sin(t * 0.4 + i * 2) * 18
       const y = ground * (1 - frac(i * 0.4142 + t * (0.018 + 0.012 * (i % 4))))
       const r = 1.4 + (i % 3) * 0.9
@@ -556,17 +615,17 @@ function floaters(b, m, t, level) {
   }
 }
 
-export function foregroundWeather(b, m, t, level) {
+export function foregroundWeather(b, m, t, level, density = 1) {
   const weather = level?.weather || 'calm'
   const { w, h, ground } = m
   const c = b.c
   if (t) {
     if (weather === 'rain' || weather === 'storm') {
-      rainfall(c, m, t, level, weather === 'storm' ? 96 : 72, weather === 'storm')
+      rainfall(c, m, t, level, Math.round((weather === 'storm' ? 96 : 72) * density), weather === 'storm')
       if (weather === 'storm') lightning(c, m, t)
-    } else if (weather === 'snow') snowfall(c, m, t, level, 84)
-    else if (weather === 'humid') humidHaze(b, m, t)
-    else if (weather === 'lowgrav') floaters(b, m, t, level)
+    } else if (weather === 'snow') snowfall(c, m, t, level, Math.round(84 * density))
+    else if (weather === 'humid') humidHaze(b, m, t, density)
+    else if (weather === 'lowgrav') floaters(b, m, t, level, density)
   }
   if (weather === 'fog') {
     sprites()
@@ -578,12 +637,5 @@ export function foregroundWeather(b, m, t, level) {
       const ry = ground * 0.32
       c.drawImage(fogSprite, cx - rx, cy - ry, rx * 2, ry * 2)
     }
-  } else if (weather === 'sandstorm') {
-    c.fillStyle = b.linear(0, 0, w, 0, '#d9933c18', '#d9933c36', '#c27b2644')
-    c.fillRect(0, 0, w, h)
-  } else if (weather === 'cold') {
-    // Subtle frosty corner glow
-    c.fillStyle = b.radial(w * 0.5, h * 0.5, Math.min(w, h) * 0.35, w * 0.5, h * 0.5, Math.max(w, h) * 0.72, '#a8efff00', '#a8efff35')
-    c.fillRect(0, 0, w, h)
   }
 }

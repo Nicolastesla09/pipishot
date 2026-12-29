@@ -31,17 +31,31 @@ test('each landscape opens from its own Challenge card and loads matching art on
   }
 })
 
-test('the campaign warns before a fall in rain and a cough in the ash cloud', async () => {
-  for (const [round, warning, active] of [[22, 'Lower aim', 'Whoa!'], [34, 'Ash!', 'Cough!']]) {
+test('the rainy campaign keeps the fall reaction and the ash cloud still warns', async () => {
+  for (const [round, signs] of [[22, ['Whoa!']], [34, ['Ash!', 'Cough!']]]) {
     const save = { seed: 42, starter: 3, lang: 'en', sound: false, run: { round, orderVersion: WILD_ORDER } }
     const p = await open('', { opts: sized([360, 640]), save })
     try {
       const fire = await p.locator('#fire').boundingBox()
-      if (round === 22) await p.locator('#angle').fill('85')
+      if (round === 22) {
+        await p.locator('#angle').fill('85')
+        await p.evaluate(() => {
+          const sign = document.querySelector('#sign')
+          window.signs = []
+          new MutationObserver(() => {
+            if (!sign.hidden) window.signs.push(sign.textContent)
+          }).observe(sign, { subtree: true, childList: true, attributes: true })
+        })
+      }
       await p.mouse.move(fire.x + 10, fire.y + 12)
       await p.mouse.down()
-      for (const text of [warning, active]) {
+      for (const text of signs) {
         await p.locator('#sign').filter({ hasText: text }).waitFor({ timeout: 8000 })
+      }
+      if (round === 22) {
+        const seen = await p.evaluate(() => [...new Set(window.signs)])
+        assert.ok(seen.includes('Whoa!'))
+        assert.ok(seen.every(text => ['Slipping…', 'Whoa!'].includes(text)), seen.join(', '))
       }
       await p.waitForTimeout(245)
       await shot(p, 'event-' + round)
@@ -59,12 +73,20 @@ test('idle heat shows steam and stops consuming water while paused', async () =>
   try {
     await p.locator('#tank.evaporating .vapor').waitFor()
     const tank = p.locator('#tank')
+    await tank.evaluate(el => {
+      window.waterValues = [el.getAttribute('aria-valuenow')]
+      new MutationObserver(() => window.waterValues.push(el.getAttribute('aria-valuenow')))
+        .observe(el, { attributes: true, attributeFilter: ['aria-valuenow'] })
+    })
     await p.waitForFunction(() => Number(document.querySelector('#tank').getAttribute('aria-valuenow')) <= 96)
     await shot(p, 'evaporation')
     await p.locator('#pause').click()
     const paused = await tank.getAttribute('aria-valuenow')
     await p.waitForTimeout(1200)
     assert.equal(await tank.getAttribute('aria-valuenow'), paused)
+    const values = await p.evaluate(() => window.waterValues.map(Number))
+    assert.ok(values.length > 1)
+    assert.ok(values.slice(1).every((value, i) => value < values[i]), values.join(', '))
   } finally {
     await p.context().close()
   }
@@ -75,12 +97,17 @@ test('snow and space hazards announce their direction before taking effect', asy
     const save = { seed: 42, starter: 3, lang: 'en', sound: false, run: { round, orderVersion: WILD_ORDER } }
     const p = await open('', { opts: sized([360, 640]), save })
     try {
-      for (const state of ['warn', 'on'])
-        await p.locator('#sign[data-state=' + state + ']').filter({ hasText: text }).waitFor({ timeout: 10000 })
+      const sign = p.locator('#sign').filter({ hasText: text })
+      await sign.and(p.locator('[data-state=warn]')).waitFor({ timeout: 10000 })
+      await sign.evaluate(el => { window.signIcon = el.querySelector('svg') })
+      await p.locator('#wind').evaluate(el => { window.windIcon = el.querySelector('i svg') })
+      await sign.and(p.locator('[data-state=on]')).waitFor({ timeout: 10000 })
       await p.waitForFunction(() => {
         const sign = document.querySelector('#sign')
         return !sign.hidden && sign.dataset.state === 'on' && sign.querySelector('em').style.transform !== 'scaleX(1)'
       })
+      assert.equal(await sign.evaluate(el => el.querySelector('svg') === window.signIcon), true)
+      assert.equal(await p.locator('#wind').evaluate(el => el.querySelector('i svg') === window.windIcon), true)
       const gap = await p.evaluate(() => {
         const banner = document.querySelector('#realityBanner')
         const sign = document.querySelector('#sign')
