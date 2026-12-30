@@ -28,7 +28,7 @@ import { defaultToilet, toiletMaterial, toiletPool } from './toilets.js'
 import { isOldPlace } from './places.js'
 import { normalizeLang, roomName, t } from './i18n.js'
 import { BREWS, brewFactors, freshBrew, markDrop, pour, stepBrew } from './bar.js'
-import { characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
+import { EVOLUTIONS, characterLevel, bottleDrink, readBottles, MAX_ITEMS, START_ITEMS } from './ranking.js'
 
 // Evaporate one tank unit at a time so the last shot, burst lock and cooldown
 // keep the same integer accounting as a normal tank. One percent per game second.
@@ -76,7 +76,7 @@ export class Game {
     const trial = silent ? null : trialOf(opts.trial, opts.trialVersion)
     if (trial) {
       toilet = trial.toilet
-      opts = { lang: opts.lang, rand: opts.rand, lineRand: opts.lineRand, bottleTypes: trial.bottles, supports: trial.supports }
+      opts = { lang: opts.lang, rand: opts.rand, lineRand: opts.lineRand, bottleTypes: trial.bottles, supports: trial.supports, points: EVOLUTIONS[(trial.tier || 1) - 1].min }
       // At the open bar only the mystery bottle has luck in it, and that is new each time.
       if (trial.rule !== 'free') this.luck = trial.seed
     }
@@ -92,6 +92,7 @@ export class Game {
     this.lang = normalizeLang(opts.lang)
     this.rankPoints = opts.points || 0
     this.evolution = characterLevel(this.rankPoints, this.lang)
+    this.startingTier = this.evolution.level
     // A Starter stage stands in for the campaign's.
     this.starter = opts.starter
     const planned = silent

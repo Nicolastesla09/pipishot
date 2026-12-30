@@ -319,3 +319,39 @@ export function matchOf(rounds) {
   const done = rounds.length === ROUNDS.length || Math.max(...wins) === 2
   return { wins, done, winner: !done || wins[0] === wins[1] ? -1 : wins[0] > wins[1] ? 0 : 1 }
 }
+
+// Two five-bit key masks and one pause bit per physics step, under 6 KiB per round.
+// Re-simulate on demand so a highlight cannot spend water or award another win.
+export class DuelTape {
+  inputs = new Uint16Array(Math.ceil(ROUND_TIME / STEP))
+  end = 0
+  clash = -Infinity
+  interrupted = false
+
+  cut() {
+    this.interrupted = true
+  }
+  record(game, left, right) {
+    this.inputs[game.steps] = left | (right << 5) | (this.interrupted ? 1024 : 0)
+    this.interrupted = false
+    game.press(0, left)
+    game.press(1, right)
+    game.step()
+    if (game.events.some(event => event.type === 'clash')) this.clash = game.time
+    // Trim a quiet countdown after the last shot.
+    if (game.events.length || game.drops[0].length || game.drops[1].length) this.end = game.steps
+  }
+  advance(game) {
+    const input = this.inputs[game.steps]
+    if (input & 1024) game.halt()
+    game.press(0, input & 31)
+    game.press(1, (input >> 5) & 31)
+    game.step()
+  }
+  replay(round) {
+    const copy = new Duel(round)
+    const start = this.end - Math.round(3 / STEP)
+    while (!copy.over && copy.steps < start) this.advance(copy)
+    return copy
+  }
+}

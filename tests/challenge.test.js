@@ -526,3 +526,60 @@ test('a v9 endless special preserves its source card, layout and luck in replays
   assert.equal(ghost.luck, live.luck)
 })
 
+
+test('campaign links preserve initial supplies, physique and clock, including after a drink', async () => {
+  const { campaignCode, parseStageCode } = await import('../src/stage-codes.js')
+  const game = new Game(0, false, null, { orderVersion:11, seed:42, points:20500, supports:4, bottleTypes:['xl','classic','zen'] })
+  game.bottleTypes.shift()
+  game.supports--
+  const code = campaignCode(game)
+  assert.match(code, /-p34xcz-/)
+  assert.equal(parseStageCode('s-11-0-p10').seed, parseInt('p10', 36))
+  assert.equal(parseStageCode('s-11-0-p10-20261227').day, '2026-12-27')
+  const reply = new Game(0, false, null, { trial:code })
+  assert.deepEqual(reply.bottleTypes, ['xl','classic','zen'])
+  assert.equal(reply.evolution.level, 3)
+  assert.equal(reply.luck, game.luck)
+  assert.equal(reply.toilet, game.toilet)
+  assert.equal(reply.supports, 4)
+  assert.equal(reply.level.timeLimit, game.level.timeLimit)
+  assert.equal(trialOf('s-11-0-16').level.timeLimit, 30)
+  for (const suffix of ['-p70-q00', '-p16-q00', '-p22cccccc-q00', '-p12u-q00', '-p10-q0zzzzzzz', '-p11-q000']) assert.equal(parseStageCode('s-11-0-16' + suffix), null)
+  const empty = new Game(0, false, null, { seed:42, orderVersion:11, bottleTypes:[], supports:0 })
+  const zero = trialOf(campaignCode(empty))
+  assert.deepEqual([zero.bottles,zero.supports], [[],0])
+})
+
+test('a percentage challenge keeps both players and the goal visible, and offers a return dare', () => {
+  const game = new Game(0, false, null, {trial:'s-11-0-6qp7sj'})
+  game.ended = true
+  game.hits = 140
+  game.clearedAt = 4
+  game.clearedSpent = 166
+  for (const lang of LANGS) {
+    const html = trialCard(game, lang, { target:{ hit:12 } })
+    for (const value of ['70%', '12%', '58%']) assert.ok(html.includes(value))
+    assert.ok(html.indexOf('data-action="challenge"') < html.indexOf('data-action="retry"'))
+    assert.equal(html.match(/data-action="challenge"/g).length, 1)
+  }
+  assert.match(trialCard(game,'en',{target:{hit:70}}), /Dead even/)
+  assert.match(trialCard(game,'en',{target:{hit:71}}), /They still have it/)
+})
+
+test('campaign rematches preserve the actual setup across all 64 positions', async () => {
+  const { campaignCode } = await import('../src/stage-codes.js')
+  const { levelAt } = await import('../src/levels.js')
+  const { toiletForRoom } = await import('../src/toilets.js')
+  const day = '2026-12-27', orderVersion = 11
+  for (const seed of [1,42,78,317]) for (let index=0; index<64; index++) {
+    const level = levelAt(index, seed, 'en', orderVersion, day)
+    const seat = level.toiletId || toiletForRoom(level.room, null, () => 0.71)
+    const host = new Game(index, false, seat, { day, orderVersion, seed, luck: 400 + index, bottleTypes:['classic','zen'], supports:4, points:20003 })
+    const code = campaignCode(host)
+    const guest = new Game(0, false, null, { trial:code })
+    for (const key of ['room','goals','timeLimit','wind','weather','x','urinal','guide','minBurst','scale'])
+      assert.deepEqual(guest.level[key], host.level[key], code + ' ' + key)
+    for (const key of ['luck','toilet','supports','bottleTypes','power','angle','evolution'])
+      assert.deepEqual(guest[key], host[key], code + ' ' + key)
+  }
+})

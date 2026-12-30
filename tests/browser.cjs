@@ -2063,7 +2063,7 @@ async function starter(browser) {
     await p.clock.install()
     await p.goto(url)
     await p.evaluate(() => document.fonts.ready)
-    await p.clock.runFor(300)
+    await p.clock.runFor(1500) // 1200 ms launch, then 300 ms of play
     return p
   }
   const p = await fresh()
@@ -2079,7 +2079,7 @@ async function starter(browser) {
   const reload = async () => {
     await p.reload()
     await p.evaluate(() => document.fonts.ready)
-    await p.clock.runFor(300)
+    await p.clock.runFor(1500) // 1200 ms launch, then 300 ms of play
   }
   // Hold Fire until the card opens, resting while the boss looks.
   const fire = async (angle, power) => {
@@ -2190,6 +2190,10 @@ async function starter(browser) {
       assert.match(await note(), step === 1 ? /Wind bends/ : /Boss turns round/)
       await fits(step + 1)
     }
+    if (step === 1) {
+      assert.equal(await p.locator('#power.coach-power').inputValue(), '60')
+      assert.match(await note(), /68%/)
+    }
     if (step === 2) {
       // The men's room as it opens: the boss is named, no strip banner, the opening aim is set.
       await reload()
@@ -2280,11 +2284,14 @@ async function starter(browser) {
   // Skipping: never while the stream runs or just after, once however fast it is pressed.
   const q = await fresh()
   const button = q.locator('#skipStarter')
+  // Two Playwright clicks can take longer than the 600ms guard on a busy host.
+  // Advance only the simulation clock while testing this exact time window.
+  await q.clock.pauseAt(new Date(await q.evaluate(() => Date.now() + 2000)))
   await q.keyboard.down('Space')
   await q.clock.runFor(500)
-  await button.click()
+  await button.evaluate(el => el.click())
   await q.keyboard.up('Space')
-  await button.click()
+  await button.evaluate(el => el.click())
   await q.clock.runFor(100)
   assert.equal(await q.locator('#runScore').textContent(), 'Starter 1/3')
   await q.clock.runFor(800)

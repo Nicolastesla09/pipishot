@@ -108,3 +108,24 @@ test('clearing Starter gives one drink and one aim support, once; skipping gives
   finishStarter(skipper, { skipped: true })
   assert.deepEqual([skipper.starter, skipper.run.bottles, skipper.run.supports], [3, 3, 3])
 })
+
+test('practice teaches power and a release without changing the opening win', () => {
+  const hold = (starter, power, resume = false) => {
+    const g = new Game(starter, false, null, { starter, rand:()=>0.5 })
+    if (power) g.power = power
+    if (resume) g.angle = 58
+    g.tap(true)
+    for (let i=0; i<2400 && !g.ended; i++) {
+      if (resume && !g.shotBlock && !g.firing) g.tap(true)
+      g.step()
+    }
+    return g
+  }
+  assert.ok(hold(0).rating)
+  const short = hold(1)
+  assert.equal(short.rating, 0)
+  assert.ok(short.misses.short > short.misses.far)
+  assert.ok(hold(1, 68).rating)
+  assert.equal(hold(2).rating, 0)
+  assert.ok(hold(2, 68, true).rating)
+})

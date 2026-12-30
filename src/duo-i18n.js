@@ -49,6 +49,10 @@ export const DUO = {
   duelDraw: ['A draw', 'Empate', '平局', '引き分け', 'Empate', 'Seri'],
   knocked: ['{n} drops knocked away', '{n} gotas desviadas', '{n} 滴水被撞飞', '{n}滴がはじかれた', '{n} gotas desviadas', '{n} tetes terpental'],
   nextRound: ['Next round', 'Siguiente asalto', '下一局', '次のラウンド', 'Próxima rodada', 'Ronde berikutnya'],
+  releaseNow: ['Let go!', '¡Suelta!', '快松手！', '離して！', 'Solte!', 'Lepas!'],
+  shortAim: ['Too short. Raise power.', 'Te quedaste corto. Sube la potencia.', '太近了，加大力度。', '届かない！パワーを上げよう。', 'Ficou curto. Aumente a força.', 'Kurang jauh. Tambah tenaga.'],
+  farAim: ['Too far. Lower power.', 'Te pasaste. Baja la potencia.', '太远了，减小力度。', '飛びすぎ！パワーを下げよう。', 'Passou longe. Reduza a força.', 'Terlalu jauh. Kurangi tenaga.'],
+  sendResult: ['Send result', 'Enviar resultado', '发送战绩', '結果を送る', 'Enviar resultado', 'Kirim hasil'],
   rematch: ['Rematch', 'Revancha', '再来一场', '再戦', 'Revanche', 'Tanding ulang'],
   pausedT: ['Paused', 'En pausa', '已暂停', '一時停止', 'Pausado', 'Dijeda'],
   // Pass the phone

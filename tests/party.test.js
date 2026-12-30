@@ -59,3 +59,21 @@ test('server checks inputs, charges a start once, ranks tied replays, keeps best
   const results = await Promise.all([1,2,3].map(() => send(id, a, 'start', { turn:newPid() })))
   assert.equal(results.filter(([,status]) => status === 200).length, 1)
 })
+
+test('Party repairs only missing Party tables, even on direct invitations, and preserves existing seats', async () => {
+  const { db, DB } = localDB([])
+  const ready = new Request('https://test/api/party')
+  const secret = newPid()
+  const create = () => new Request(ready.url, { method:'POST', body:JSON.stringify({ secret, action:'create', name:'Alex' }) })
+  const [p, status] = await partyRequest(create(), DB)
+  assert.equal(status, 200)
+  db.exec('DROP TABLE party_turns')
+  assert.deepEqual(await partyRequest(ready, DB), [{ ready:true }, 200])
+  assert.equal(db.prepare('SELECT count(*) AS n FROM party_members WHERE party=?').get(p.id).n, 1)
+  assert.deepEqual(await partyRequest(ready, DB), [{ ready:true }, 200])
+  const { db: reference } = localDB(['migrations/0004_parties.sql'])
+  const schema = d => d.prepare("SELECT name, sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name").all()
+  assert.deepEqual(schema(db), schema(reference))
+  const unavailable = { prepare() { throw Error('D1 offline') }, batch() { assert.fail('unexpected migration') } }
+  await assert.rejects(partyRequest(ready, unavailable), /D1 offline/)
+})

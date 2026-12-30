@@ -1,11 +1,12 @@
 // Crossing Streams on the screen: a dialog of its own over the hub, with its own clock. The campaign
 // underneath stays paused and is never touched.
-import { AIM, DROPS, Duel, KEYS, lidAt, matchOf, POWER, ROUND_TIME, ROUNDS, share, winnerOf } from './duel.js'
+import { AIM, DROPS, Duel, DuelTape, KEYS, lidAt, matchOf, POWER, ROUND_TIME, ROUNDS, share, winnerOf } from './duel.js'
 import { DuelView } from './duelart.js'
 import { duo } from './duo-i18n.js'
 import { icon } from './icons.js'
 import { t } from './i18n.js'
 import { STEP, clamp } from './physics.js'
+import { rt } from './replay-i18n.js'
 import { tt } from './trial-i18n.js'
 
 // By place on the keyboard, not by letter. "More" is towards the bowl for both.
@@ -32,6 +33,7 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     '<div class="duel-hud">' + side(0) + '<div class="duel-mid"><b></b><span class="duel-clock" role="timer">' + ROUND_TIME + '</span><span class="duel-wins" aria-hidden="true"></span></div>' + side(1) + '</div>' +
     '<div class="duel-tools"><button type="button" class="tool" data-do="sound"></button><button type="button" class="tool" data-do="pause" aria-label="' + t(lang, 'menu') + '">' + icon('menu') + '</button></div>' +
     '<div class="duel-foot">' + keys(0) + keys(1) + '</div><div class="duel-count" aria-hidden="true" hidden></div>' +
+    '<button type="button" class="duel-skip" data-do="skip" hidden>' + icon('again') + rt(lang, 'watch') + ' · ' + rt(lang, 'back') + '</button>' +
     '<div class="duel-card"></div><p class="duel-said" role="status"></p>'
   document.body.append(el)
   document.body.classList.add('dueling') // the game and the hub are not painted under it
@@ -47,6 +49,8 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     clashes = 0,
     totals = [0, 0],
     duel = new Duel(0),
+    tape = new DuelTape(),
+    replay = null,
     mood = null,
     held = [new Set(), new Set()],
     raf = 0,
@@ -77,7 +81,9 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
   const title = (text) => '<h2>' + text + '</h2>'
   function intro() {
     phase = 'intro'
-    showCard(title(duo(lang, 'crossing')) + '<p>' + duo(lang, 'crossRules') + '</p><p class="duel-touch">' + duo(lang, 'crossTouch') + '</p>' +
+    const controls = matchMedia('(pointer: coarse)').matches ? duo(lang, 'crossTouch')
+      : 'W A S D + F &nbsp; · &nbsp; ↑ ← ↓ → + Enter'
+    showCard(title(duo(lang, 'crossing')) + '<p>' + duo(lang, 'crossRules') + '</p><p class="duel-touch">' + controls + '</p>' +
       btn('start', 'play', duo(lang, 'startDuel'), 'big') + btn('close', 'menu', tt(lang, 'allModes')))
   }
   function newMatch() {
@@ -88,6 +94,7 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
   }
   function newRound() {
     duel = new Duel(rounds.length)
+    tape = new DuelTape()
     mood = null
     view.reset()
     letGo()
@@ -106,24 +113,25 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     rounds.push(w)
     clashes += duel.sides[0].clashed
     duel.sides.forEach((s, i) => (totals[i] += share(s)))
-    mood = [0, 1].map((i) => (w < 0 ? '' : w === i ? 'smug' : 'crying'))
+    mood = [0, 1].map((i) => (w < 0 ? '' : w === i ? 'smug' : duel.sides[i].clashed ? 'angry' : 'crying'))
     letGo()
     sounds.flow(0)
     const match = matchOf(rounds)
     phase = match.done ? 'over' : 'between'
     hud()
+    const watchLast = tape.end ? btn('replay', 'again', rt(lang, 'watch')) : ''
     if (match.done) {
       sounds.play('win')
       const text = match.winner < 0 ? duo(lang, 'duelDraw') : duo(lang, 'duelWon', { name: name(match.winner) })
       say(text)
       showCard(title(text) + '<p class="duel-score">' + swatch(0) + match.wins[0] + ' : ' + match.wins[1] + swatch(1) + '</p>' + tally() +
         '<p class="duel-touch">' + duo(lang, 'knocked', { n: clashes }) + '</p>' +
-        btn('start', 'again', duo(lang, 'rematch'), 'big') + btn('close', 'menu', tt(lang, 'allModes')))
+        btn('start', 'again', duo(lang, 'rematch'), 'big') + watchLast + btn('close', 'menu', tt(lang, 'allModes')))
     } else {
       sounds.play('star')
       const text = w < 0 ? duo(lang, 'roundDraw') : duo(lang, 'roundWon', { name: name(w) })
       say(text)
-      showCard(title(text) + tally() + btn('next', 'play', duo(lang, 'nextRound'), 'big'))
+      showCard(title(text) + tally() + btn('next', 'play', duo(lang, 'nextRound'), 'big') + watchLast)
     }
     settle()
   }
@@ -132,7 +140,38 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     card.classList.add('settling')
     setTimeout(() => card.classList.remove('settling'), 700)
   }
+  function watchReplay() {
+    if (phase !== 'between' && phase !== 'over') return
+    before = phase
+    phase = 'replay'
+    replay = tape.replay(rounds.length - 1)
+    view.reset()
+    rest = 0
+    card.hidden = true
+    el.classList.remove('carded')
+    $('.duel-tools').hidden = true
+    $('.duel-skip').hidden = false
+    $('.duel-skip').focus({ preventScroll: true })
+    say(rt(lang, 'watch'))
+    go()
+  }
+  function endReplay() {
+    if (!replay) return
+    replay = null
+    phase = before
+    view.reset()
+    $('.duel-tools').hidden = false
+    $('.duel-skip').hidden = true
+    card.hidden = false
+    el.classList.add('carded')
+    card.querySelector('.big').focus({ preventScroll: true })
+    say(card.querySelector('h2').textContent)
+    hud()
+    measure()
+  }
   function pause() {
+    if (replay) return endReplay()
+    if (phase === 'play') tape.cut()
     if (phase !== 'play' && phase !== 'count') return
     before = phase
     phase = 'paused'
@@ -161,7 +200,7 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     el.remove()
     onClose?.()
   }
-  const act = { start: newMatch, next: newRound, resume, pause, close, sound: () => (sounds.toggle(), soundButton()) }
+  const act = { replay: watchReplay, skip: endReplay, start: newMatch, next: newRound, resume, pause, close, sound: () => (sounds.toggle(), soundButton()) }
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-do]')
     if (!b || b.closest('.settling')) return
@@ -170,7 +209,8 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
   })
   el.addEventListener('cancel', (e) => {
     e.preventDefault()
-    if (phase === 'paused') resume()
+    if (replay) endReplay()
+    else if (phase === 'paused') resume()
     else if (phase === 'play' || phase === 'count') pause()
     else close()
   })
@@ -241,6 +281,21 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     if (phase === 'play') view.sampleFrame(now, last)
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
+    if (replay) {
+      const slow = motion && Math.abs(replay.time - tape.clash) < 0.24
+      const elapsed = dt * (slow ? 0.4 : 1)
+      rest += elapsed
+      while (rest >= STEP && replay.steps < tape.end) {
+        tape.advance(replay)
+        view.note(replay.events, replay.time)
+        rest -= STEP
+      }
+      hud(replay)
+      view.draw(replay, { motion, dt: elapsed })
+      if (replay.steps >= tape.end) endReplay()
+      raf = requestAnimationFrame(frame)
+      return
+    }
     if (phase === 'count') {
       count += dt
       const left = COUNT - Math.floor(count / BEAT)
@@ -253,9 +308,7 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     } else if (phase === 'play') {
       rest += dt
       while (rest >= STEP && !duel.over) {
-        duel.press(0, hands(0))
-        duel.press(1, hands(1))
-        duel.step()
+        tape.record(duel, hands(0), hands(1))
         view.note(duel.events, duel.time)
         hear(now)
         rest -= STEP
@@ -282,8 +335,8 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
     }
     dripAt = now + 130
   }
-  function hud() {
-    duel.sides.forEach((s, i) => {
+  function hud(duelState = duel) {
+    duelState.sides.forEach((s, i) => {
       const box = $('.duel-side.s' + i),
         n = share(s) + '%',
         left = Math.ceil((100 * s.left) / DROPS),
@@ -297,12 +350,12 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
         tank.setAttribute('aria-valuenow', left)
         tank.firstChild.style.transform = 'scaleX(' + left / 100 + ')'
       }
-      box.classList.toggle('ahead', winnerOf(duel) === i)
+      box.classList.toggle('ahead', winnerOf(duelState) === i)
     })
-    const n = Math.min(rounds.length + (phase === 'between' || phase === 'over' ? 0 : 1), ROUNDS.length)
-    const head = duo(lang, 'roundN', { n }) + ' \u00b7 ' + duo(lang, 'rd_' + duel.rule.id)
+    const n = Math.min(rounds.length + (phase === 'between' || phase === 'over' || replay ? 0 : 1), ROUNDS.length)
+    const head = duo(lang, 'roundN', { n }) + ' \u00b7 ' + duo(lang, 'rd_' + duelState.rule.id)
     if ($('.duel-mid b').textContent !== head) $('.duel-mid b').textContent = head
-    const clock = String(Math.max(0, Math.ceil(ROUND_TIME - duel.time)))
+    const clock = String(Math.max(0, Math.ceil(ROUND_TIME - duelState.time)))
     if ($('.duel-clock').textContent !== clock) $('.duel-clock').textContent = clock
     const { wins } = matchOf(rounds)
     const pips = [0, 1].map((i) => '<span>' + [0, 1].map((k) => '<i class="' + (wins[i] > k ? 'on m' + i : '') + '"></i>').join('') + '</span>').join('')
@@ -313,7 +366,7 @@ export function openDuel({ lang, sounds, motion = true, onClose }) {
   }
   function measure() {
     view.resize(foot.offsetHeight)
-    view.draw(duel, { motion, mood })
+    view.draw(replay || duel, { motion, mood: replay ? null : mood })
   }
   const hidden = () => document.hidden && pause()
   const watch = new ResizeObserver(measure)

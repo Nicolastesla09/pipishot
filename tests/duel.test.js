@@ -196,3 +196,19 @@ test('duel enforces main-game burst lock, bladder curve, drag, anti-probe shifts
   for (let i = 0; i < 30; i++) h.step()
   assert.equal(h.sides[0].fired, 1)
 })
+
+test('a highlight reproduces both sides and a pause without changing the match', async () => {
+  const { DuelTape } = await import('../src/duel.js')
+  const game = new Duel(0)
+  const tape = new DuelTape()
+  while (!game.over) {
+    if (game.steps === 450) { tape.cut(); game.halt() }
+    tape.record(game, KEYS.fire, KEYS.fire | (game.steps < 40 ? KEYS.up : 0))
+  }
+  const copy = tape.replay(0)
+  assert.equal(copy.steps, tape.end - 360)
+  const final = structuredClone(game.sides)
+  while (copy.steps < game.steps) tape.advance(copy)
+  assert.deepEqual(copy.sides, final)
+  assert.deepEqual(game.sides, final)
+})

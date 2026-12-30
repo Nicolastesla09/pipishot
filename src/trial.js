@@ -160,6 +160,18 @@ function stageSpec(code, version) {
   if (!parsed) return null
   const { orderVersion, index, seed, day, card } = parsed
   const planned = levelAt(index, seed, 'en', orderVersion, day, card)
+  if (parsed.kit) {
+    // Campaign replies inherit the authored shot and camera. Only the old,
+    // standardized trial links below get a fixed frame and default timer.
+    const { tier, bottles, supports, seat, luck } = parsed.kit
+    const toilet = seat < 0 ? defaultToilet(baseStage(index, orderVersion) ?? index) : toiletPool(planned.room)[seat]
+    if (!toilet) return null
+    return {
+      rule: planned.specialRule || (planned.boss && planned.urinal ? 'boss' : ''),
+      toilet: planned.toiletId || toilet, tier, bottles, supports, seed: planned.specialLuck ?? luck,
+      level: { ...planned, trialVersion: version },
+    }
+  }
   const luck = stageLuck(seed, index, orderVersion)
   const toilet = planned.toiletId || (isOldPlace(planned.room) ? toiletPool(planned.room)[0] : defaultToilet(baseStage(index, orderVersion) ?? index))
   if (planned.specialRule || planned.wild) {
