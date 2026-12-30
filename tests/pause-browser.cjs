@@ -9,7 +9,7 @@ const save = { seed: 145, starter: 3, name: 'SNL', bestScore: 25308, lang: 'en',
 test.before(start)
 test.after(finish)
 
-test('pause puts the player first and all three play choices in view', async () => {
+test('pause puts the player first and all four play choices in view', async () => {
   for (const [width, height, lang] of [[320, 568, 'es'], [360, 640, 'en'], [568, 320, 'pt'], [844, 390, 'ja'], [1280, 720, 'id']]) {
     const p = await open('', { opts: sized([width, height]), save: { ...save, lang } })
     await p.route('**/api/**', r => r.fulfill({ json: { rank: 2, total: 4, top: [], myScore: 25308 } }))
@@ -22,9 +22,9 @@ test('pause puts the player first and all three play choices in view', async () 
       return { action: el.dataset.action, background: getComputedStyle(el).backgroundImage,
         visible: rect.height >= 44 && rect.top >= 0 && rect.bottom <= innerHeight }
     }))
-    assert.deepEqual(buttons.map(b => b.action), ['challenge', 'silent', 'modes'])
+    assert.deepEqual(buttons.map(b => b.action), ['challenge', 'silent', 'lobby', 'modes'])
     assert.ok(buttons.every(b => b.visible), JSON.stringify(buttons))
-    assert.equal(new Set(buttons.map(b => b.background)).size, 3)
+    assert.equal(new Set(buttons.map(b => b.background)).size, 4)
     assert.deepEqual(await spill(p), [], lang)
     await shot(p, lang + '-' + width)
     await press(p, 'resume')
@@ -69,5 +69,33 @@ test('the shared office uses the same red-tiled room as the playable stage', asy
   await press(p, 'dare-accept')
   await p.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/scenes/wc-4.webp')))
   await shot(p, 'office-stage')
+  await p.context().close()
+})
+
+test('campaign dare keeps the sender kit and sends a percentage rematch on the same stage', async () => {
+  const code = 's-11-0-6qp7sj-p14cccc-q3cbx3so'
+  const p = await open('?play=' + code + '&hit=12', { opts:sized([360,640]), save })
+  await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.lastCopy = text } } }))
+  await press(p, 'dare-accept')
+  assert.match(await p.locator('#support').innerText(), /4/)
+  assert.ok(!await p.locator('#wcSign').isVisible())
+  await p.locator('#power').fill('76')
+  await p.locator('#power').blur()
+  await p.keyboard.down('Space')
+  await p.locator('.matchup').waitFor()
+  await p.keyboard.up('Space')
+  const values = await p.locator('.matchup dd').allTextContents()
+  assert.equal(values[1], '12%')
+  assert.match(values[2], /58% ✓/)
+  assert.ok(parseInt(values[0]) >= 58)
+  await p.waitForTimeout(700)
+  await shot(p, 'campaign-reply')
+  assert.deepEqual(await spill(p), [])
+  assert.equal(await p.locator('.result-actions .big').getAttribute('data-action'), 'challenge')
+  await press(p, 'challenge')
+  await press(p, 'dare-copy')
+  const text = await p.evaluate(() => window.lastCopy)
+  assert.ok(text.includes(values[0]), text)
+  assert.ok(text.endsWith('?play=' + code + '&hit=' + parseInt(values[0])), text)
   await p.context().close()
 })

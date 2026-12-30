@@ -711,7 +711,10 @@ function starterResult(game, data, lang) {
   const won = game.rating > 0,
     done = data.starter >= STARTER_STAGES,
     n = game.starter + 1
-  const quote = game.endQuote ? '<p class="quote">“' + game.endQuote + '”</p>' : ''
+  const { short, far } = game.misses
+  const tip = !won && game.starter === 2 ? t(lang, 'starterCoach3')
+    : !won && Math.max(short, far) >= 20 && short !== far ? duo(lang, short > far ? 'shortAim' : 'farAim') : ''
+  const quote = tip ? '<p class="need">' + tip + '</p>' : game.endQuote ? '<p class="quote">“' + game.endQuote + '”</p>' : ''
   const points = won
     ? '<div class="score-hero"><p><strong>' + t(lang, 'starterPoints', { n: formatNumber(game.score?.points || 0, lang) }) + '</strong></p></div>'
     : ''

@@ -660,7 +660,7 @@ test('a paid scrub survives save/load and rejects other actions', () => {
   assert.equal(reviveRun(loaded, lost).ok, false)
 })
 
-test('a boss cuts a held stream and the deadline is exactly 1200 ticks', () => {
+test('a boss cuts a held stream and the deadline is exactly 15 seconds', () => {
   const index = Array.from({length: TOTAL_LEVELS}, (_, i) => i).find(i => levelAt(i).boss)
   const game = new Game(index, false)
   while (!game.bossState.looking) game.step()
@@ -674,7 +674,8 @@ test('a boss cuts a held stream and the deadline is exactly 1200 ticks', () => {
   game.step()
   assert.equal(game.firing, false)
   const idle = new Game(index, false)
-  advance(idle, 10 * 120 - 1)
+  assert.equal(idle.level.timeLimit, 15)
+  advance(idle, Math.round(15 / STEP) - 1)
   assert.equal(idle.timeUp, false)
   idle.step()
   assert.equal(idle.timeUp, true)

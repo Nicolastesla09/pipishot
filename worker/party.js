@@ -15,9 +15,39 @@ async function seatOf(secret) {
   return [...new Uint8Array(bytes)].map(n => n.toString(16).padStart(2, '0')).join('')
 }
 
+// Pages can be deployed before migration 0004 reaches its D1 binding. Only repair
+// absent Party tables. Never interpret permission, quota or schema errors as success.
+// The schema is compared with the standalone migration in party.test.js.
+const partySchema = `CREATE TABLE IF NOT EXISTS parties (
+  id TEXT PRIMARY KEY, mode TEXT NOT NULL, version INTEGER NOT NULL,
+  source TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS parties_expiry ON parties(expires);
+CREATE INDEX IF NOT EXISTS parties_rate ON parties(source, created);
+CREATE TABLE IF NOT EXISTS party_members (
+  party TEXT REFERENCES parties(id) ON DELETE CASCADE, seat TEXT NOT NULL,
+  name TEXT NOT NULL, joined INTEGER NOT NULL, PRIMARY KEY(party,seat)
+);
+CREATE TABLE IF NOT EXISTS party_turns (
+  party TEXT NOT NULL, seat TEXT NOT NULL, turn TEXT NOT NULL, score INTEGER,
+  PRIMARY KEY(party,seat,turn),
+  FOREIGN KEY(party,seat) REFERENCES party_members(party,seat) ON DELETE CASCADE
+);`.split(';').map(sql => sql.trim()).filter(Boolean)
+
+async function ensureParty(db) {
+  const probe = () => db.prepare('SELECT p.id, m.name, t.score FROM parties p JOIN party_members m ON m.party=p.id JOIN party_turns t ON t.party=p.id AND t.seat=m.seat LIMIT 0').first()
+  try {
+    await probe()
+  } catch (error) {
+    if (!/no such table: (?:main\.)?(?:parties|party_members|party_turns)\b/i.test(error.message)) throw error
+    await db.batch(partySchema.map(sql => db.prepare(sql)))
+    await probe()
+  }
+}
+
 export async function partyRequest(req, db, id, now = Date.now()) {
   if (req.method === 'GET' && !id) {
-    await db.prepare('SELECT score FROM party_turns LIMIT 1').first()
+    await ensureParty(db)
     return [{ ready: true }, 200]
   }
   if (req.method !== 'POST' || Number(req.headers.get('content-length')) > cap) return bad
@@ -29,6 +59,7 @@ export async function partyRequest(req, db, id, now = Date.now()) {
   const name = cleanName(b.name)
   if (!id) {
     if (b.action !== 'create' || name.length < 2) return bad
+    await ensureParty(db)
     id = newPid()
     const [seed, index] = crypto.getRandomValues(new Uint32Array(2))
     const mode = stageCode({ seed: seed >>> 1, index: index % 6, orderVersion: MOTION_ORDER })

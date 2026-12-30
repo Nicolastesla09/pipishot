@@ -4096,7 +4096,7 @@ body.on-title #env-hud {
 }
 #accountGate[data-mode=title] :is(.gate-tiles,.gate-links) button:active { transform: translateY(2px) }
 .gate-auth:empty { display:none }
-.menu-more .lobby-link {
+dialog[data-mode='pause'] .menu-more .stepped.lobby-link {
   min-height:44px;
   gap:8px;
   padding:8px;
@@ -5268,7 +5268,9 @@ dialog[data-mode='pause'] .campaign-head + .menu-col > .big {
     display: inline;
   }
 }
-@media (min-width: 560px) and (max-height: 360px) {
+@media (min-width: 560px) and (max-height: 390px) {
+  .campaign-head + .menu-col .play-choice small { display: none }
+  dialog[data-mode='pause'] .menu-more .stepped.play-choice { min-height: 44px }
   .campaign-head + .menu-col .menu-actions button {
     font-size: 11px;
   }
@@ -5382,7 +5384,9 @@ dialog[data-mode='result'] h2 {
   font-size: clamp(22px, 7.6vw, 28px);
   line-height: 1.15;
 }
+dialog[data-mode='result'] .compared h2,
 dialog[data-mode='result'] .consolation h2 {
+  padding-inline: 6px;
   color: #ffe07a;
   font-size: clamp(16px, 5.3vw, 22px);
   text-wrap: balance;
@@ -5960,3 +5964,24 @@ dialog[data-mode='pause'].more #panel::after {
   letter-spacing: 0.14em;
   font-weight: 800;
 }
+
+#power.coach-power {
+  outline: 2px solid #ffdc67;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.result-tiles.matchup > div:first-child dd { color: #75eadb }
+.result-tiles.matchup > div:last-child dd { color: #ffdb7b }
+
+.gate-versus canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+.gate-versus.show-crossing canvas { opacity: 1 }
+.gate-versus.show-crossing::before { background: linear-gradient(transparent 54%, #100a22ec 94%) }

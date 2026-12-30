@@ -6,15 +6,28 @@ import worker from './index.js'
 export function localDB(files) {
   const db = new DatabaseSync(':memory:')
   for (const file of files) db.exec(readFileSync(new URL(file, import.meta.url), 'utf8'))
-  const DB = { prepare(sql) {
-    const stmt = db.prepare(sql)
-    let args = []
-    const query = {
-      bind(...values) { args = values; return query },
-      first: () => stmt.get(...args), all: () => ({ results: stmt.all(...args) }), run: () => ({ meta: stmt.run(...args) }),
-    }
-    return query
-  } }
+  const DB = {
+    batch(queries) {
+      db.exec('BEGIN')
+      try {
+        const result = queries.map(q => q.run())
+        db.exec('COMMIT')
+        return result
+      } catch (err) {
+        db.exec('ROLLBACK')
+        throw err
+      }
+    },
+    prepare(sql) {
+      const stmt = () => db.prepare(sql)
+      let args = []
+      const query = {
+        bind(...values) { args = values; return query },
+        first: () => stmt().get(...args), all: () => ({ results: stmt().all(...args) }), run: () => ({ meta: stmt().run(...args) }),
+      }
+      return query
+    },
+  }
   return { db, DB }
 }
 

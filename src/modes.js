@@ -2,6 +2,7 @@
 import { badgeRow, button, clipRow, closeBtn, resultCard, title, toggle, versus } from './dialogs.js'
 import { icon } from './icons.js'
 import { formatNumber, LOCALE, normalizeLang, roomName, t } from './i18n.js'
+import { compareNights } from './nights.js'
 import { rt } from './replay-i18n.js'
 import { BREWS, DRINK_IDS } from './bar.js'
 import { dayCode, dayOf, FREE_COUNT, freeCode, freeRoom, isDareable, parseStageCode, runStage, trialResult } from './trial.js'
@@ -79,10 +80,19 @@ export function trialCard(game, lang, { dare, target, day, best, edit } = {}) {
   const need = { acc: r.acc, goal: game.level.goals[0] }
   // A verified ghost outranks any display-only percentage in the URL.
   const friend = dare ? dare.theirs.acc : target?.hit
+  const compared = !dare && Number.isInteger(friend)
+  const verdict = dare ? compareNights(dare.mine, dare.theirs) : compared ? Math.sign(r.acc - friend) : 0
+  const sendFirst = verdict > 0 && r.won && !day && !edit && isDareable(game.code)
+  const verdictKey = verdict > 0 ? 'beat' : verdict < 0 ? 'lost' : 'tie'
+  const comparison = compared
+    ? '<p class="duel ' + verdictKey + '">' + (r.won && verdict > 0 ? tt(lang, 'clearedT') : rt(lang, verdictKey)) + '</p>' +
+      '<dl class="result-tiles matchup">' + tile(rt(lang, 'yours'), r.acc + '%') + tile(rt(lang, 'theirs'), friend + '%') +
+      tile(duo(lang, 'f_goal'), need.goal + '% ' + (r.won ? '✓' : '×')) + '</dl>'
+    : ''
   const consolation = Number.isInteger(friend) && !r.won && r.acc < need.goal && r.acc > friend && !dare?.theirs.won
   const line = consolation ? tt(lang, 'roast' + (r.acc - friend) % 3) : game.endQuote
   const quote = line ? '<p class="quote">“' + line + '”</p>' : ''
-  const heading = consolation ? 'beatFriend' : r.won ? 'clearedT' : 'failedT'
+  const heading = consolation || (compared && r.won && verdict > 0) ? 'beatFriend' : r.won ? 'clearedT' : 'failedT'
   const reason = consolation ? 'missedGoal' : game.timeUp ? 'whyTime' : 'why'
   const status = day
     ? '<p class="day-row">' + (day.n >= 0 ? tt(lang, 'counted', { n: day.n + 1, of: day.of }) : tt(lang, 'practice')) +
@@ -94,16 +104,18 @@ export function trialCard(game, lang, { dare, target, day, best, edit } = {}) {
         ? '<p class="day-row">' + duo(lang, r.won ? 'makeProven' : 'makeProve') + '</p>'
         : ''
   const again = day && day.today && day.left <= 0 ? 'practise' : 'tryAgain'
-  return resultCard('silent-card trial-card ' + (consolation ? 'consolation' : r.won ? 'won' : 'lost'),
+  return resultCard('silent-card trial-card ' + (compared ? 'compared ' : '') + (consolation ? 'consolation' : r.won ? 'won' : 'lost'),
     title('<span>' + tt(lang, heading) + '</span>') +
     '<p class="trial-name">' + trialName(game.code, lang) + '</p>' + quote +
     (r.won ? '' : '<p class="need">' + tt(lang, reason, { ...need, friend }) + '</p>') + status,
     (dare
       ? versus(dare.mine, dare.theirs, lang)
-      : '<dl class="result-tiles">' + (game.bar
+      : compared ? comparison : '<dl class="result-tiles">' + (game.bar
         ? tile(tt(lang, 'inBowl'), r.acc + '%') + tile(tt(lang, 'barTab'), game.level.brew.poured)
         : tile(tt(lang, 'score'), formatNumber(r.score, lang)) + tile(tt(lang, 'waterLeft'), r.left + '%')) + tile(tt(lang, 'time'), seconds(r.time, lang)) + '</dl>') + badgeRow(game, lang),
-    (edit && r.won
+    (sendFirst
+      ? button('challenge', icon('link') + '<span class="lbl">' + duo(lang, 'sendResult') + '</span>', 'big')
+      : edit && r.won
       ? button('challenge', icon('link') + '<span class="lbl">' + duo(lang, 'makeLink') + '</span>', 'big')
       : button('retry', icon('again') + '<span class="lbl">' + tt(lang, again) + '</span>', 'big')) +
     (edit ? '<div class="secondary">' + (r.won ? button('retry', icon('again') + '<span>' + tt(lang, 'tryAgain') + '</span>') : '') +
@@ -111,7 +123,9 @@ export function trialCard(game, lang, { dare, target, day, best, edit } = {}) {
     (day ? '<div class="secondary">' + button('day-share', icon('more') + '<span>' + tt(lang, 'shareDay') + '</span>') +
       (day.today ? '' : button('play:today', icon('play') + '<span>' + tt(lang, 'today') + '</span>')) + '</div>' : '') +
     clipRow(game, lang) +
-    '<div class="secondary">' + (isDareable(game.code) && !edit && (!custom || r.won) ? button('challenge', icon('ghost') + '<span>' + rt(lang, dare ? 'challengeBack' : 'challenge') + '</span>') : '') +
+    '<div class="secondary">' + (sendFirst
+      ? button('retry', icon('again') + '<span>' + duo(lang, 'rematch') + '</span>')
+      : isDareable(game.code) && !edit && (!custom || r.won) ? button('challenge', icon('ghost') + '<span>' + rt(lang, dare ? 'challengeBack' : 'challenge') + '</span>') : '') +
     button('modes', icon('menu') + '<span>' + tt(lang, 'allModes') + '</span>') + '</div>' +
     '<p class="share-toast" role="status"></p>')
 }

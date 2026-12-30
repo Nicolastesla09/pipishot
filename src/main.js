@@ -23,8 +23,9 @@ import { loadStream, saveStream, shownBoard, shownName } from './streamer.js'
 import { activeBrews, BREWS, DRINK_IDS } from './bar.js'
 import { keepBest, loadProgress, saveProgress } from './progress.js'
 import { signOf } from './specials.js'
-import { dayAfter, dayCode, dayOf, isStageCode, stageCode, trialOf, trialResult } from './trial.js'
+import { dayAfter, dayCode, dayOf, isStageCode, trialOf, trialResult } from './trial.js'
 import { stageImage } from './challenge-scenes.js'
+import { campaignCode, parseStageCode } from './stage-codes.js'
 import { readStageResult, stagePointsText, stageResultOf, stageResultQuery, stageResultText, writeStageResult } from './stage-result.js'
 import { beginTry, bestOf, dailyText, loadBook, saveBook, settleTry, streakOf, TRIES, triesLeft, triesOf } from './daily.js'
 import { dayKey } from './reality.js'
@@ -355,6 +356,7 @@ function adjust(angle, power) {
   game.power = clamp(Math.round(power), +p.min, +p.max)
   a.value = game.angle
   p.value = game.power
+  p.classList.toggle('coach-power', game.starter === 1 && game.power < 64)
   for (const input of [a, p]) {
     const frac = (input.value - input.min) / (input.max - input.min)
     input.style.setProperty('--v', frac * 100 + '%')
@@ -529,11 +531,12 @@ function updateStageHUD() {
     game.noticeEnd = game.time + 3.8
   }
   const fireKey = waiting ? 'fireWait' : releaseToFire && active ? 'fireRelease' : 'fire'
-  const fireLabel = t(lang, fireKey)
+  const releaseCue = game.starter === 2 && active && trigger != null && (waiting || game.bossState?.warning)
+  const fireLabel = releaseCue ? duo(lang, 'releaseNow') : t(lang, fireKey)
   if (fireLabel !== lastFire) {
     $('fireText').textContent = fireLabel
     fire.setAttribute('aria-label', fireLabel)
-    fire.classList.toggle('waiting', fireKey !== 'fire')
+    fire.classList.toggle('waiting', releaseCue || fireKey !== 'fire')
     if (fireKey !== 'fire') fire.setAttribute('aria-disabled', 'true')
     else fire.removeAttribute('aria-disabled')
     setIcon(fire.querySelector('i'), waiting ? 'lock' : 'spray')
@@ -1138,7 +1141,7 @@ function practise() {
 }
 const inviteText = () => {
   if (!apart()) {
-    const code = made?.code || stageCode(game)
+    const code = made?.code || campaignCode(game)
     const name = code ? trialName(code, lang) : game.level.name
     if (game.ended && game.rating > 0) {
       const points = made?.result?.points
@@ -1149,6 +1152,12 @@ const inviteText = () => {
     }
     if (game.ended) return tt(lang, 'dareLoss', { name, acc: game.accuracy })
     return tt(lang, 'stageDarePlay', { name, goal: game.level.goals[0] })
+  }
+  if (made?.game === game && made.result && game.trial) {
+    const name = trialName(game.code, lang)
+    const friend = readStageResult(new URLSearchParams(location.search), game.code)?.hit
+    if (Number.isInteger(friend)) return name + ' · ' + game.accuracy + '% vs ' + friend + '% · ' + duo(lang, 'rematch') + '?'
+    return tt(lang, game.rating ? 'stageDareWin' : 'dareLoss', { name, acc: game.accuracy })
   }
   const night = nightOf(game)
   if (game.trial)
@@ -1172,7 +1181,7 @@ async function prepareDarePhoto(mine) {
 async function makeDare(again = false) {
   if (!apart()) {
     if (game.starter !== undefined) return
-    const code = stageCode(game)
+    const code = campaignCode(game)
     if (!code) return
     const result = stageResultOf(game)
     made = { game, state: 'ready', code, result, link: gameLink() + stageResultQuery(code, result, game.level) }
@@ -1181,6 +1190,14 @@ async function makeDare(again = false) {
     return
   }
   if (!game.ended || (isCustom(game.code) && !game.rating)) return
+  // Campaign rematches stay percentage contests, even on untimed maps.
+  // No unbounded replay log or score-based ghost is needed for these links.
+  if (!dare && parseStageCode(game.code)?.kit) {
+    const result = { hit: game.accuracy }
+    made = { game, state: 'ready', code: game.code, result, link: gameLink() + stageResultQuery(game.code, result, game.level) }
+    show('dare')
+    return
+  }
   const fresh = made?.game !== game || again
   if (fresh) made = { game, state: 'making' }
   show('dare')
@@ -1851,7 +1868,7 @@ async function clipAction(name) {
   const { file } = theatre
   if (!file) return
   const { trial, code, moment } = replayed
-  const shareCode = trial && !isCustom(code) ? code : !trial && !replayed.silent && replayed.starter === undefined ? stageCode(replayed) : ''
+  const shareCode = trial && !isCustom(code) ? code : !trial && !replayed.silent && replayed.starter === undefined ? campaignCode(replayed) : ''
   const result = shareCode && stageResultOf(replayed)
   const query = result ? stageResultQuery(shareCode, result, replayed.level) : shareCode ? modeQuery(shareCode) : ''
   const url = gameLink() + query

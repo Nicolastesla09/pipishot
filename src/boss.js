@@ -157,7 +157,9 @@ export function nextAsk(boss, time) {
   return starts.find((s) => s > time) ?? Infinity
 }
 
-export function bossSchedule({ variant, level = 1, sprint }) {
+export function bossSchedule({ variant, level = 1, sprint, practice }) {
+  // In the lesson, turn just after entering, before a single burst can clear it.
+  if (practice) return [[1.9, 3.2], [7.08, 7.8]]
   const key = (sprint ? 'short:' : '') + variant + ':' + level
   if (schedules.has(key)) return schedules.get(key).map(g => [...g])
   if (sprint) {
