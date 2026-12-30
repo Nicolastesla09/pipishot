@@ -60,11 +60,11 @@ import { quakeState } from './hazards.js'
 import { hauntAt, haunts, schedule, dealCast, countStage, meet, standIn, picturesOf, forcedCast } from './haunt.js'
 import { icon, logo, emblem, emblemDefs } from './icons.js'
 import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
-import { draw, setGhost, worldScale, setZoom, getZoom, setRenderQuality, resizedAt, figureSpan, setQuiet } from './stage.js'
+import { draw, challengeFrame, setGhost, worldScale, setZoom, getZoom, setRenderQuality, resizedAt, figureSpan, setQuiet } from './stage.js'
 import { renderGovernor } from './render-quality.js'
 import { pickChatter } from './character.js'
 import { langMenu } from './langmenu.js'
-import { preload, sceneNames, picture } from './scenes.js'
+import { preload, sceneNames, picture, loaded } from './scenes.js'
 import { starterLevel, finishStarter, STARTER_STAGES, STARTER_DONE, COACH_SECONDS } from './starter.js'
 import { detectLang, normalizeLang, t, weatherMeta, formatNumber, oneDecimal, fixtureName, HTML_LANG } from './i18n.js'
 import { part } from './lang/index.js'
@@ -1162,6 +1162,29 @@ const inviteText = () => {
   return rt(lang, night.won ? 'dareWin' : night.outcome === 'alarm' ? 'dareLoss' : 'dareShort', { n: night.peak, acc: night.acc })
 }
 const dareImage = (game) => game.silent || !game.trial || isStageCode(game.code) ? stageImage(game.level) : ''
+// Static cards also serve link crawlers. Inside the game we can render the
+// exact fixture, room, weather and seeded visitors once the art has loaded.
+function showStageFrame(img, source, code) {
+  const assets = sceneNames(source.level)
+  assets.forEach(preload)
+  const until = performance.now() + 4000
+  function render() {
+    if (!img.isConnected || game !== source) return
+    if (!assets.every(loaded)) {
+      if (performance.now() < until) setTimeout(render, 100)
+      return
+    }
+    // A scare can predate the last shot. Start from its deal so later
+    // splashes and stains cannot leak into the earlier frame.
+    const scene = source.level.pest ? new Game(0, true, null, { trial: code, luck: source.luck }) : source
+    const frame = challengeFrame(source, scene)
+    if (!frame) return
+    frame.className = img.className
+    frame.setAttribute('aria-hidden', 'true')
+    img.replaceWith(frame)
+  }
+  requestAnimationFrame(render)
+}
 const madeView = () => ({ state: made.state, invite: inviteText(), canShare: !!navigator.share, image: dareImage(made.game) })
 
 // Prepare the attachment while publishing, so opening the share sheet keeps the user's activation.
@@ -2006,7 +2029,13 @@ function show(mode, keep = false) {
   const opened = keep ? [...$('panel').querySelectorAll('details[open]')].map((el) => el.className) : []
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
   const preview = $('panel').querySelector('.stage-scene')
-  if (preview) preview.onerror = () => preview.remove()
+  if (preview) {
+    const code = mode === 'dare' ? made.code || game.code : mode === 'met' && game.level.pest ? game.code : null
+    if (isStageCode(code)) {
+      preview.onerror = () => { preview.hidden = true }
+      showStageFrame(preview, game, code)
+    } else preview.onerror = () => preview.remove()
+  }
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
   // The hub looks like the pause menu.
   modal.dataset.mode = mode === 'modes' ? 'pause' : ['pass', 'hand', 'room', 'maker', 'hold', 'party', 'versus', 'broadcast'].includes(mode) ? 'met' : mode

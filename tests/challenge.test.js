@@ -583,3 +583,22 @@ test('campaign rematches preserve the actual setup across all 64 positions', asy
       assert.deepEqual(guest[key], host[key], code + ' ' + key)
   }
 })
+
+test('only actual pest rounds get a roach preview, including cached Turbine Hall links', async () => {
+  const home = 'https://pew.example'
+  const { CLUB_PEST_ROOMS, pestState, pestPreviewTime } = await import('../src/pests.js')
+  const code = 's-11-3-ixlc1b'
+  const { level } = trialOf(code)
+  assert.equal(level.fixture, 'eggurinal')
+  assert.ok(pestState(level.pest, pestPreviewTime(level.pest)).active)
+  const query = stageResultQuery(code, { hit: 1 }, level)
+  assert.equal(query, '?play=s-11-3-ixlc1b&hit=1&scene=p38')
+  const meta = playMeta(new URLSearchParams(query.replace('p38', 'p9')), home)
+  assert.equal(meta.url, home + '/' + query)
+  assert.equal(meta.image, home + '/challenge-scenes/p38.jpg')
+  for (const room of Object.keys(CLUB_PEST_ROOMS).map(Number)) {
+    assert.equal(stageImage({room}), '/challenge-scenes/' + room + '.jpg')
+    assert.equal(stageImage({room, pest: level.pest}), '/challenge-scenes/p' + room + '.jpg')
+    assert.ok(sceneKeys.includes('p' + room))
+  }
+})

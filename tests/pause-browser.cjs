@@ -99,3 +99,54 @@ test('campaign dare keeps the sender kit and sends a percentage rematch on the s
   assert.ok(text.endsWith('?play=' + code + '&hit=' + parseInt(values[0])), text)
   await p.context().close()
 })
+
+test('Turbine Hall renders the pest round for both players and shares from one compact row', async () => {
+  const opts = sized([360,640])
+  const p = await open('', { opts, save: { ...save, seed: parseInt('ixlc1b',36),
+    run: { ...save.run, orderVersion: 11, round: 3 } } })
+  await p.evaluate(() => {
+    navigator.share = async data => { window.shared = data }
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: t => { window.copied = t } })
+  })
+  await p.locator('#pause').click()
+  await press(p, 'challenge')
+  // A newly reconstructed turn has no display scale until its first draw.
+  // Verify the white urinal is actually painted between the player and wall.
+  const checkFixture = async page => {
+    const bright = await page.locator('canvas.stage-scene').evaluate(canvas => {
+      const { width: w, height: h } = canvas
+      const pixels = canvas.getContext('2d').getImageData(w * .65, h * .64, w * .19, h * .25).data
+      let count = 0
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i] > 175 && pixels[i+1] > 175 && pixels[i+2] > 175) count++
+      return count
+    })
+    assert.ok(bright > 300, 'missing urinal in challenge frame')
+  }
+  await checkFixture(p)
+  await p.waitForTimeout(350)
+  assert.deepEqual(await spill(p), [])
+  assert.ok(await p.locator('.dare-actions').evaluate(row => {
+    const [a, b] = [...row.children].map(el => el.getBoundingClientRect())
+    return a.height >= 44 && b.height >= 44 && a.top === b.top && a.right <= b.left
+  }))
+  await shot(p, 'pest-outgoing')
+  await press(p, 'dare-share')
+  await press(p, 'dare-copy')
+  const [link, copied] = await p.evaluate(() => [window.shared, window.copied])
+  assert.equal(copied, link.text + '\n' + link.url)
+  assert.equal(new URL(link.url).searchParams.get('scene'), 'p38')
+  await press(p, 'replay-close')
+  await press(p, 'resume')
+  assert.equal(await screen(p), '')
+  await p.context().close()
+
+  const friend = await open(new URL(link.url).search, { opts, save })
+  await checkFixture(friend)
+  await friend.waitForTimeout(1400)
+  await shot(friend, 'pest-incoming')
+  assert.deepEqual(await spill(friend), [])
+  await press(friend, 'dare-accept')
+  assert.equal(await screen(friend), '')
+  await friend.context().close()
+})

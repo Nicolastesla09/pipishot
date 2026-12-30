@@ -305,15 +305,20 @@ export function metDialog(lang, { state, night, ghost, name, goal, image, result
     '<button class="stepped gate-ghost" data-action="dare-ghost" aria-pressed="' + ghost + '">' + icon(ghost ? 'check' : 'close') + '<span>' + rt(lang, 'ghostShow') + '</span></button></div>'
 }
 export function dareDialog(lang, { state, invite, canShare, image }) {
+  // The share text stays a single line. Give the stage and score their own line in the dialog.
+  const split = invite?.lastIndexOf(' — ')
+  const caption = split > 0 ? '<strong>' + invite.slice(0, split) + '</strong>' + invite.slice(split + 3) : invite
   const body = state === 'making'
     ? '<p role="status">' + rt(lang, 'making') + '</p>'
     : state === 'none'
       ? '<p role="alert">' + rt(lang, 'noLink') + '</p>' + button('dare-again', icon('again') + '<span class="lbl">' + rt(lang, 'retry') + '</span>', 'big')
-      : scenePreview(image) + '<p class="invite">' + invite + '</p>' + (state === 'sealed' ? '<p class="rules">' + rt(lang, 'offlineLink') + '</p>' : '') +
+      : scenePreview(image) + '<p class="invite">' + caption + '</p>' + (state === 'sealed' ? '<p class="rules">' + rt(lang, 'offlineLink') + '</p>' : '') +
+        '<div class="dare-actions">' +
         button('dare-copy', icon('link') + '<span class="lbl">' + rt(lang, 'copyLink') + '</span>', 'big') +
-        (canShare ? '<div class="secondary">' + button('dare-share', icon('more') + '<span>' + rt(lang, 'shareLink') + '</span>') + '</div>' : '')
-  return '<div class="met">' + title('<span>' + rt(lang, state === 'making' ? 'challenge' : state === 'none' ? 'challenge' : 'dareTitle') + '</span>') + body +
-    '<p class="share-toast" role="status"></p>' + button('replay-close', rt(lang, 'back'), 'gate-ghost') + '</div>'
+        (canShare ? button('dare-share', icon('more') + '<span>' + rt(lang, 'shareLink') + '</span>', 'tile') : '') + '</div>'
+  const close = '<button class="stepped tool" data-action="replay-close" aria-label="' + t(lang, 'close') + '">' + icon('close') + '</button>'
+  return '<div class="met dare-card"><div class="dare-head">' + title(rt(lang, 'challenge')) + close + '</div>' +
+    body + '<p class="share-toast" role="status"></p></div>'
 }
 
 // The morning after: why, how much, how loud, and the same room again.

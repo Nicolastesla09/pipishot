@@ -1,3 +1,4 @@
+import { pestScene } from './challenge-scenes.js'
 import { formatNumber, t } from './i18n.js'
 import { placeKey } from './places.js'
 import { parseStageCode } from './stage-codes.js'
@@ -36,9 +37,10 @@ export function writeStageResult(params, result) {
 
 export function stageResultQuery(code, result, level) {
   const params = writeStageResult(new URLSearchParams({ play: code }), result)
-  // Refresh chat previews that already cached the office's generic room image.
+  // Refresh chat previews that already cached the generic room image.
   // Only the stage code determines what actually renders.
-  if (level?.boss && level.urinal) params.set('scene', placeKey(level))
+  const scene = level && (level.boss && level.urinal ? placeKey(level) : pestScene(level))
+  if (scene) params.set('scene', scene)
   return '?' + params
 }
 

@@ -447,7 +447,7 @@ test('campaign invites tease the sender and keep the actual stage, percentage an
   const meta = hit => playMeta(new URLSearchParams({ play, hit }), 'https://pew.example')
   assert.equal(stageInvite('en', name, 30, room), 'Stage 4 · Turbine Hall · 30% — I blame the turbines. What’s your excuse?')
   assert.equal(meta(30).description, 'Beat 30% and give the mop a break.')
-  assert.equal(meta(30).image, 'https://pew.example/challenge-scenes/38.jpg')
+  assert.equal(meta(30).image, 'https://pew.example/challenge-scenes/p38.jpg')
   assert.equal(meta(30).url, 'https://pew.example/?play=' + play + '&hit=30')
   assert.match(meta(100).description, /perfect round/)
   assert.match(meta(0).description, /bar is on the floor/)

@@ -165,6 +165,12 @@ export function pestState(pest, time) {
 }
 
 export const scareWindows = (pest) => schedule(pest).filter((s) => s.active)
+// Frame a real scare rather than the calm opening or the empty room at time-out.
+export function pestPreviewTime(pest) {
+  const scare = scareWindows(pest)[0]
+  return scare ? (scare.start + scare.end) / 2 : 0
+}
+
 
 // Roaches walk stop-and-go. Each walk is worked out in advance, 60 samples a second, from its own seed:
 // the same seed, field and time always give the same place. Speeds are in body lengths (field.unit).
