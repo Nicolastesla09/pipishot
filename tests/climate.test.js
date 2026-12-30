@@ -98,16 +98,19 @@ test('wet footing does not add trial instructions or interrupt a snow gust sign'
   }
 })
 
-test('an adjacent boss gives 10 s and meters actual flow, walk-in conversations retain their time', () => {
+test('an adjacent boss gives 15 s and meters actual flow, walk-in conversations retain their time', () => {
   for (const g of [trial('t-boss'), trial('s-9-2-fveb79-20261227'), new Game(2, false, null, { seed: 1, orderVersion: 2 })]) {
-    assert.equal(g.timeLeft, 10)
-    assert.ok(bossSchedule(g.level.boss).every(([a, b]) => a < b && b < 10))
+    assert.equal(g.timeLeft, 15)
+    assert.ok(bossSchedule(g.level.boss).every(([a, b]) => a < b && b < g.level.timeLimit))
+    if (g.trial) for (const lang of LANGS) assert.match(trialGoal(g, lang), /15/, lang)
     g.tap(true)
     g.step()
     assert.ok(g.exitMps > 0 && g.exitMps <= V_MAX)
     assert.ok(Math.abs(g.spent * BOSS_VOLUME_ML / TANK - flowMlPerS(g.exitMps) * 2 * STEP) < 1e-8)
     g.tap(false)
     advance(g, 10)
+    assert.ok(!g.timeUp)
+    advance(g, 5)
     assert.ok(g.timeUp)
   }
   const visit = new Game(2, false, null, { orderVersion: 2, visit: true })
@@ -116,6 +119,12 @@ test('an adjacent boss gives 10 s and meters actual flow, walk-in conversations 
 })
 
 test('older trial logs retain their original rules, including the 25 s boss', () => {
+  const old = trial('t-boss', 4)
+  assert.equal(old.timeLeft, 10)
+  advance(old, 12)
+  assert.ok(old.timeUp)
+  assert.equal(dareOf(old).v, 4)
+  assert.deepEqual(settleDare(dareOf(old)), nightOf(old))
   assert.equal(trialOf('t-boss', 3).level.timeLimit, 25)
   assert.equal(trial('t-boss', 3).timeLeft, 25)
   const heat = trial('s-10-4-16', 3)

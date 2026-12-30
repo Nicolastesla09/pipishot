@@ -15,7 +15,7 @@ import { BOSS_LAYOUTS, URINALS, urinalLevel } from './urinal.js'
 import { clubOf, isClubPlace } from './club.js'
 import { gossipOf, isOfficePlace } from './office.js'
 
-export const TRIAL = { version: 4 }
+export const TRIAL = { version: 5 }
 const DAY = 86400_000
 
 // A short room seen whole on any screen, at one scale both ways. The bowl keeps its true width; version 1
@@ -209,8 +209,9 @@ function stageSpec(code, version) {
 
 // ---- Codes -----------------------------------------------------------------------------------------
 // Everything a turn needs, or null for a code that names nothing. `version` is the rules an old dare was
-// played by (1: the wide bowl; 2: minBurst 4, no anti-probe, 3: original footing and no evaporation); a new turn always takes the current ones.
-export const isTrialVersion = (v) => v === 1 || v === 2 || v === 3 || v === TRIAL.version
+// played by (1: the wide bowl; 2: minBurst 4, no anti-probe, 3: original footing and no evaporation,
+// 4: ten-second boss clock). A new turn always takes the current rules.
+export const isTrialVersion = (v) => Number.isInteger(v) && v >= 1 && v <= TRIAL.version
 export function trialOf(code, version = TRIAL.version) {
   if (!isTrialVersion(version)) version = TRIAL.version
   const day = dayOf(code),

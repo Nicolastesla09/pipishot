@@ -21,11 +21,12 @@ export const ENTRANCE_TIME = 1.7 // seconds to walk from the door to his urinal
 
 // A single person using the next urinal has a short clock. Walk-in visits
 // keep the original clock so dialogue and forced stops can run to completion.
-export const BOSS_SECONDS = 10
+export const BOSS_SECONDS = 15
 export const BOSS_VOLUME_ML = 170
 export function shortBoss(level) {
   if (!level.boss || level.boss.kind === 'visit') return
-  level.timeLimit = BOSS_SECONDS
+  // Version 4 ghosts and their challengers must finish on the original clock.
+  level.timeLimit = level.trialVersion === 4 ? 10 : BOSS_SECONDS
   level.boss = { ...level.boss, sprint: true }
 }
 const schedules = new Map()
