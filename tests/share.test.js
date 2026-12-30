@@ -386,7 +386,7 @@ test('stage, challenge, and 3 AM links rewrite Open Graph and Twitter metadata',
   const storm = await (await route('?play=s-7-0-1k7mav&pts=1383&hit=83&name=Nico')).text()
   for (const key of ['og:title', 'twitter:title'])
     assert.equal(tag(storm, key), 'Stage 1 · Storm Cargo Port · 1,383 pts · 83%')
-  assert.match(tag(storm, 'og:description'), /1,383 pts · 83% in the bowl/)
+  assert.equal(tag(storm, 'og:description'), 'The throne is up for grabs. Can you beat 83%?')
   assert.equal(tag(storm, 'og:image'), 'https://pew.example/challenge-scenes/31.jpg')
   assert.equal(tag(storm, 'og:url'), 'https://pew.example/?play=s-7-0-1k7mav&amp;pts=1383&amp;hit=83')
   assert.doesNotMatch(storm, /Nico/)
@@ -434,4 +434,33 @@ test('the stage preview names the source card from a v9 endless special link', a
   assert.equal(preview.image, origin + '/challenge-scenes/' + level.room + '.jpg')
   assert.notEqual(preview.title, playMeta(new URLSearchParams('play=s-9-1o-41-r0'), origin).title)
   assert.equal(playMeta(new URLSearchParams('play=s-9-1o-41'), origin), null)
+})
+
+test('campaign invites tease the sender and keep the actual stage, percentage and preview', async () => {
+  const { stageInvite } = await import('../src/trial-i18n.js')
+  const { playMeta } = await import('../src/playmeta.js')
+  const { trialName } = await import('../src/modes.js')
+  const { trialOf } = await import('../src/trial.js')
+  const play = 's-11-3-ixlc1b'
+  const room = trialOf(play).level.room
+  const name = trialName(play, 'en')
+  const meta = hit => playMeta(new URLSearchParams({ play, hit }), 'https://pew.example')
+  assert.equal(stageInvite('en', name, 30, room), 'Stage 4 · Turbine Hall · 30% — I blame the turbines. What’s your excuse?')
+  assert.equal(meta(30).description, 'Beat 30% and give the mop a break.')
+  assert.equal(meta(30).image, 'https://pew.example/challenge-scenes/38.jpg')
+  assert.equal(meta(30).url, 'https://pew.example/?play=' + play + '&hit=30')
+  assert.match(meta(100).description, /perfect round/)
+  assert.match(meta(0).description, /bar is on the floor/)
+  assert.doesNotMatch(meta(101).description, /101/)
+  for (const lang of LANGS) {
+    const lines = new Set()
+    for (const hit of [0, 30, 50, 80, 100]) {
+      const text = stageInvite(lang, name, hit, room)
+      assert.ok(text.includes(name) && text.includes(hit + '%'), text)
+      assert.doesNotMatch(text, /[{}]/)
+      lines.add(text.split(' — ')[1])
+    }
+    assert.equal(lines.size, 5, lang)
+    assert.notEqual(stageInvite(lang, name, 30, room), stageInvite(lang, name, 30, 31))
+  }
 })

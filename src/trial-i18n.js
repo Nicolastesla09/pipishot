@@ -30,7 +30,14 @@ const TEXT = {
     secs: '{n} s', tryAgain: 'Try again', practise: 'Practise', leave: 'Back to the campaign', shareDay: 'Share result', today: 'Today\u2019s puzzle',
     how: 'Leftover water & time add bonus points.',
     dareWin: '{name}: {score} pts. Beat it!', dareLoss: '{name}: {acc}%. Beat it!',
-    stageDareWin: '{name}: {acc}%. Your turn!', stageDarePlay: '{name} ({goal}%) — your turn!', stageDareAsk: 'Challenge a friend to this stage',
+    stageDareZero: '{name} · {acc}% — The bowl and I never met. Can you introduce us?',
+    stageDareMiss: '{name} · {acc}% — I swear the bowl moved. Can you do better?',
+    stageDareTurbine: '{name} · {acc}% — I blame the turbines. What’s your excuse?',
+    stageDareMop: '{name} · {acc}% — Loser grabs the mop. You in?',
+    stageDareWin: '{name} · {acc}% — I’m keeping the throne. Care to challenge me?',
+    stageDarePerfect: '{name} · {acc}% — Every drop. Can you match that?',
+    stageDarePlay: '{name} ({goal}%) — Loser mops. Deal?',
+    stageDareAsk: 'Challenge a friend to this stage',
     dareRules: 'Same room & water. Clear (+1000) + water & time left.',
     metRun: 'The run to beat in "{name}"', practiseThis: 'Practise this one', copied: 'Copied', allModes: 'All modes',
     specials: 'Special stages', best: 'Best {n}', fresh: 'New', soakWait: 'Soaked! Give him a second.',
@@ -81,7 +88,14 @@ const TEXT = {
     secs: '{n} s', tryAgain: 'Otra vez', practise: 'Practicar', leave: 'Volver a la campaña', shareDay: 'Compartir resultado', today: 'Reto de hoy',
     how: 'El agua y el tiempo sobrantes suman puntos.',
     dareWin: '{name}: {score} pts. ¡Supéralo!', dareLoss: '{name}: {acc}%. ¡Supéralo!',
-    stageDareWin: '{name}: {acc}%. ¡Te toca!', stageDarePlay: '{name} ({goal}%) — ¡te toca!', stageDareAsk: 'Reta a un amigo en este nivel',
+    stageDareZero: '{name} · {acc}% — El váter y yo ni nos vimos. ¿Nos presentas?',
+    stageDareMiss: '{name} · {acc}% — ¡El váter se movió! ¿Lo haces mejor?',
+    stageDareTurbine: '{name} · {acc}% — Yo culpo a las turbinas. ¿Y tú qué excusa tienes?',
+    stageDareMop: '{name} · {acc}% — Quien pierda, friega. ¿Te apuntas?',
+    stageDareWin: '{name} · {acc}% — El trono es mío. ¿Me lo quitas?',
+    stageDarePerfect: '{name} · {acc}% — ¡Ni una gota fuera! ¿Lo igualas?',
+    stageDarePlay: '{name} ({goal}%) — Quien pierda, friega. ¿Trato hecho?',
+    stageDareAsk: 'Reta a un amigo en este nivel',
     dareRules: 'Misma sala y agua. Superar (+1000) + agua y tiempo.',
     metRun: 'La partida a batir en "{name}"', practiseThis: 'Practicar este', copied: 'Copiado', allModes: 'Todos los modos',
     specials: 'Niveles especiales', best: 'Mejor {n}', fresh: 'Nuevo', soakWait: '¡Empapado! Dale un segundo.',
@@ -132,7 +146,14 @@ const TEXT = {
     secs: '{n} 秒', tryAgain: '再来一次', practise: '练习', leave: '回到主线', shareDay: '分享结果', today: '今天的谜题',
     how: '剩余水量和时间会加分。',
     dareWin: '{name}：{score} 分。来挑战！', dareLoss: '{name}：{acc}%。你来试试！',
-    stageDareWin: '{name}：{acc}%。轮到你了！', stageDarePlay: '{name}（目标 {goal}%）— 轮到你了！', stageDareAsk: '把这关发给朋友挑战',
+    stageDareZero: '{name} · {acc}% — 我跟马桶还没碰过面。你来介绍一下？',
+    stageDareMiss: '{name} · {acc}% — 我发誓马桶动了！你能比我准吗？',
+    stageDareTurbine: '{name} · {acc}% — 我怪涡轮。你打算怪谁？',
+    stageDareMop: '{name} · {acc}% — 谁输谁拖地，敢来吗？',
+    stageDareWin: '{name} · {acc}% — 宝座是我的了，来抢啊！',
+    stageDarePerfect: '{name} · {acc}% — 一滴不漏！你也能做到吗？',
+    stageDarePlay: '{name}（目标 {goal}%） — 谁输谁拖地，敢来吗？',
+    stageDareAsk: '把这关发给朋友挑战',
     dareRules: '同房间同水量：通关 +1000，再加余水和余时。',
     metRun: '“{name}”里要打败的那一局', practiseThis: '练习这一题', copied: '已复制', allModes: '全部玩法',
     specials: '特别关卡', best: '最佳 {n}', fresh: '新', soakWait: '湿透了！让他缓一缓。',
@@ -162,4 +183,14 @@ export const TRIAL_TEXT = Object.assign(TEXT, part('trial'))
 export function tt(lang, key, vars = {}) {
   const text = (TEXT[lang] || TEXT.en)[key] ?? TEXT.en[key] ?? key
   return text.replace(/\{(\w+)\}/g, (whole, name) => vars[name] ?? whole)
+}
+
+// Use the same line in the dialog, clipboard and native share sheet.
+export function stageInvite(lang, name, acc, room) {
+  let key = 'stageDareMop'
+  if (acc === 100) key = 'stageDarePerfect'
+  else if (acc >= 80) key = 'stageDareWin'
+  else if (acc === 0) key = 'stageDareZero'
+  else if (acc < 50) key = room === 38 ? 'stageDareTurbine' : 'stageDareMiss'
+  return tt(lang, key, { name, acc })
 }

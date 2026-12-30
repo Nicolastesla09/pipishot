@@ -10,6 +10,17 @@ import { readStageResult, readDisplayResult, stageResultQuery, stageResultText, 
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
+// The card title already carries the stage and score. Give the preview its own punchline.
+function stageDescription(result) {
+  if (!result) return 'Think you can aim under pressure? The floor is counting on you.'
+  const { hit } = result
+  if (hit === 100) return 'A perfect round. Can you keep the floor just as dry?'
+  if (hit === 0) return 'The bar is on the floor. Please step over it.'
+  if (hit < 50) return `Beat ${hit}% and give the mop a break.`
+  if (hit < 80) return `Can you top ${hit}%? The floor would appreciate it.`
+  return 'The throne is up for grabs. Can you beat ' + hit + '%?'
+}
+
 export function playMeta(params, origin) {
   const safeOrigin = /^https?:\/\//.test(origin || '') ? new URL(origin).origin : 'https://pipishot.pages.dev'
   const image = safeOrigin + PREVIEW_CARD_PATH
@@ -39,7 +50,7 @@ export function playMeta(params, origin) {
       const performance = result ? stageResultText(result, 'en') : ''
       return {
         title: performance ? title + ' · ' + performance : title,
-        description: performance ? performance + ' in the bowl. Same stage, same aim. Your turn.' : 'Same stage, same aim. Your turn.',
+        description: stageDescription(result),
         url: safeOrigin + '/' + stageResultQuery(play, result, params.has('scene') ? spec.level : null) + ghost,
         image: safeOrigin + stageImage(spec.level),
         imageType: 'image/jpeg',

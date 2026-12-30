@@ -10,7 +10,7 @@ import { dareLink, dareOf, dareRef, fetchDare, nightOf, publishDare, rivalOf } f
 import { Theatre } from './clip.js'
 import { rt } from './replay-i18n.js'
 import { modesDialog, trialCard, trialGoal, trialName, trialPause, trialShort } from './modes.js'
-import { tt } from './trial-i18n.js'
+import { stageInvite, tt } from './trial-i18n.js'
 import { openDuel } from './duelplay.js'
 import { duo } from './duo-i18n.js'
 import { bothDone, newPass, swapTurns, takeTurn, whoPlays } from './pass.js'
@@ -1143,21 +1143,18 @@ const inviteText = () => {
   if (!apart()) {
     const code = made?.code || campaignCode(game)
     const name = code ? trialName(code, lang) : game.level.name
-    if (game.ended && game.rating > 0) {
+    if (game.ended) {
       const points = made?.result?.points
-      return tt(lang, 'stageDareWin', {
-        name: points === undefined ? name : name + ' · ' + stagePointsText(points, lang),
-        acc: game.accuracy,
-      })
+      const label = points === undefined ? name : name + ' · ' + stagePointsText(points, lang)
+      return stageInvite(lang, label, game.accuracy, game.level.room)
     }
-    if (game.ended) return tt(lang, 'dareLoss', { name, acc: game.accuracy })
     return tt(lang, 'stageDarePlay', { name, goal: game.level.goals[0] })
   }
   if (made?.game === game && made.result && game.trial) {
     const name = trialName(game.code, lang)
     const friend = readStageResult(new URLSearchParams(location.search), game.code)?.hit
     if (Number.isInteger(friend)) return name + ' · ' + game.accuracy + '% vs ' + friend + '% · ' + duo(lang, 'rematch') + '?'
-    return tt(lang, game.rating ? 'stageDareWin' : 'dareLoss', { name, acc: game.accuracy })
+    return stageInvite(lang, name, game.accuracy, game.level.room)
   }
   const night = nightOf(game)
   if (game.trial)
