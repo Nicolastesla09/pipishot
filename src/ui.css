@@ -5049,12 +5049,6 @@ dialog .met p.rules {
   line-height: 1.45;
   color: #b9d6da;
 }
-.met .invite {
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: #0b1822;
-  font-weight: 700;
-}
 .met .stage-scene {
   display: block;
   width: 100%;
@@ -5079,9 +5073,6 @@ dialog .met p.rules {
   .met .stage-scene {
     max-width: min(260px, 38vh);
   }
-  .met .invite {
-    padding: 7px;
-  }
 }
 @media (min-width: 540px) and (max-height: 540px) {
   dialog:has(.stage-scene) {
@@ -5103,6 +5094,47 @@ dialog .met p.rules {
   .met:has(.stage-scene) h2 {
     font-size: 18px;
   }
+}
+/* A single action row leaves room for the actual stage on a small screen. */
+dialog[data-screen=dare] #panel { padding: 10px 14px 16px }
+.met.dare-card { gap: 10px }
+.dare-head, .dare-actions { display: flex; align-items: center; gap: 10px }
+.dare-head { justify-content: space-between; text-align: left }
+.dare-head h2 { font-size: clamp(17px, 4.8vw, 21px); margin-left: 3px }
+dialog .dare-head .tool { position: static; flex: 0 0 44px; width: 44px; height: 44px }
+.dare-card .stage-scene { max-width: min(100%, 54dvh); border-radius: 14px }
+.met .stage-scene[hidden] { display: none }
+dialog .dare-card p.invite {
+  padding: 1px 4px;
+  font-weight: 600;
+  font-size: clamp(13px, 3.6vw, 15px);
+  line-height: 1.42;
+  text-wrap: balance;
+}
+.dare-card .invite strong { display: block; margin-bottom: 3px; font-weight: 800; font-size: 1.07em }
+.dare-actions { align-items: stretch }
+dialog .dare-actions button {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 4px;
+  min-width: 0;
+  min-height: 46px;
+  border-radius: 13px;
+  padding: 9px 6px;
+  gap: 6px;
+  font-size: clamp(13px, 3.5vw, 15px);
+  line-height: 1.15;
+  white-space: normal;
+  text-transform: none;
+}
+dialog .dare-actions .big { flex-grow: 1.2; color: #281902; text-shadow: none }
+dialog .dare-actions button svg { filter: none; width: 18px; height: 18px; flex: none; margin: 0 }
+@media (min-width: 540px) and (max-height: 540px) {
+  .met.dare-card:has(.stage-scene) { grid-template-columns: 40% minmax(0, 1fr) }
+  .dare-card .stage-scene { max-width: 100%; grid-row: 1 / span 4 }
 }
 dialog .met .stage-target {
   padding: 10px;

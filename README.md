@@ -209,7 +209,7 @@ The game works offline; the world rank needs a tiny API in the same Pages projec
 
 ### Link previews
 
-Deploy `functions/index.js` with the built page, `dist/challenge-scenes/` and the default share cards. The Pages Function looks up the room from the stage code and sets Open Graph and Twitter tags. Check `/?play=s-7-0-1k7mav&pts=1383&hit=83` for Storm Cargo Port, 1,383 points and 83%, with a 1200 × 630 JPEG at `/challenge-scenes/31.jpg`. These are representative room images rendered by the game. Regenerate them with `node tools/challenge-scenes.cjs` using Playwright and Chromium before building.
+Deploy `functions/index.js` with the built page, `dist/challenge-scenes/` and the default share cards. The Pages Function looks up the room from the stage code and sets Open Graph and Twitter tags. Check `/?play=s-7-0-1k7mav&pts=1383&hit=83` for Storm Cargo Port, 1,383 points and 83%, with a 1200 × 630 JPEG at `/challenge-scenes/31.jpg`. These are representative room images rendered by the game. Pest rounds use separate cards such as `p38.jpg` for Turbine Hall. The game renders the first scare from the shared stage code for both players. Run `node tools/challenge-scenes.cjs p38` to regenerate just that social preview. Regenerate them with `node tools/challenge-scenes.cjs` using Playwright and Chromium before building.
 
 Stage wins share the points earned on that stage and hit percentage. Losses include only the percentage. Unplayed stages and old links still work without a score. The optional result is supplied by the sender for display only and never affects the recipient's progress or ranking.
 

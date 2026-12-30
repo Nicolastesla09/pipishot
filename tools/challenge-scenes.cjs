@@ -40,6 +40,7 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 const entry = `
   import { WILD_FIRST, MOTION_SLOTS } from './wild.js'
   import { MOTION_ORDER } from './stage-codes.js'
+  import { pestPreviewTime } from './pests.js'
   import { Game } from './game.js'
   import { draw, setZoom } from './stage.js'
   import { logo } from './icons.js'
@@ -74,12 +75,13 @@ const entry = `
     }
   }
 
-  window.drawChallengeRoom = async (room) => {
+  window.drawChallengeRoom = async ({room, code}) => {
     const brand = document.querySelector('#logo')
     brand.src = logo
     await Promise.all([...document.images].map((image) => image.decode()))
     let game
-    if (room === 'silent') game = new Game(0, true, null, { silent: true, lang: 'en' })
+    if (code) game = new Game(0, true, null, { trial: code, lang: 'en' })
+    else if (room === 'silent') game = new Game(0, true, null, { silent: true, lang: 'en' })
     else if (room.startsWith('w')) {
       game = new Game(0, true, null, { trial: 't-boss', lang: 'en' })
       game.level.boss.look = Number(room.slice(1))
@@ -97,7 +99,7 @@ const entry = `
     const { level } = game
     game.demo = true
     game.say = () => false
-    setZoom({ factor: game.silent ? 0.94 : level.urinal || level.wild ? 1 : 1.23 })
+    setZoom({ factor: code ? 1.03 : game.silent ? 0.94 : level.urinal || level.wild ? 1 : 1.23 })
 
     const assets = sceneNames(level)
     assets.forEach(preload)
@@ -108,6 +110,12 @@ const entry = `
     }
 
     draw(game) // Measure the target at the same scale used by physics.
+    if (code) {
+      if (!level.pest || 'p' + level.room !== room) throw new Error('Wrong pest stage ' + code)
+      game.time = pestPreviewTime(level.pest)
+      draw(game)
+      return
+    }
     if (level.wild) {
       const shots = [[42,50], [30,65], [46,72], [34,70], [50,67], [46,51], [58,88], [38,60], [46,57], [38,36], [40,58], [32,64], [50,66]]
       ;[game.angle, game.power] = shots[level.room - WILD_FIRST]
@@ -125,6 +133,22 @@ async function main() {
   const args = process.argv.slice(2)
   const rooms = args.length ? args : sceneKeys
   if (rooms.some((room) => !sceneKeys.includes(room))) throw new Error('Unknown challenge scene')
+
+  // Use one actual campaign deal per pest room for clients that only fetch static OG images.
+  const pestCodes = new Map([['p38', 's-11-3-ixlc1b']])
+  const missing = new Set(rooms.filter(key => key.startsWith('p') && !pestCodes.has(key)))
+  if (missing.size) {
+    const { levelAt, campaignLength, STAFF_ORDER } = await import('../src/levels.js')
+    const { stageCode } = await import('../src/stage-codes.js')
+    for (let seed = 1; seed <= 300 && missing.size; seed++) {
+      for (let index = 0; index < campaignLength(STAFF_ORDER); index++) {
+        const level = levelAt(index, seed, 'en', STAFF_ORDER)
+        const key = 'p' + level.room
+        if (level.pest && missing.delete(key)) pestCodes.set(key, stageCode({ index, seed, orderVersion: STAFF_ORDER }))
+      }
+    }
+    if (missing.size) throw new Error('No pest stage for ' + [...missing])
+  }
 
   const result = await build({
     stdin: { contents: entry, resolveDir: path.join(root, 'src') },
@@ -152,7 +176,7 @@ async function main() {
     await page.addScriptTag({ content: result.outputFiles[0].text })
     await mkdir(output, { recursive: true })
     for (const room of rooms) {
-      await page.evaluate((room) => window.drawChallengeRoom(room), room)
+      await page.evaluate(options => window.drawChallengeRoom(options), { room, code: pestCodes.get(room) })
       let quality = 86
       let image = await page.screenshot({ type: 'jpeg', quality, scale: 'css' })
       while (image.length > 105_000 && quality > 72) {

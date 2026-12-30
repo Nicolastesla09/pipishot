@@ -26,7 +26,7 @@ import { isOfficePlace } from './office.js'
 import { clubDizzy } from './club.js'
 import { drawClubBack, drawClubFront } from './clubart.js'
 import { gradeMood, drawMood, shadeAlpha } from './moods.js'
-import { drawPests } from './pests.js'
+import { drawPests, pestPreviewTime } from './pests.js'
 import { drawGhostBehind, drawGhostLunge } from './ghost.js'
 import { drawScareBehind, drawScareFront, drawScareColour, drawSmile } from './scares.js'
 import { quakeState, lidState, gloomAlpha } from './hazards.js'
@@ -186,7 +186,7 @@ function resize(repaint = false) {
   if (attract) attract.frame = measureAttract()
   const frame = attract?.frame
   const repaintRoom = plateSized || repaint || (frame ? frame.ground !== before?.ground || frame.sy !== before?.sy : regrounded)
-  if (shown) draw(shown, repaintRoom)
+  if (shown) return draw(shown, repaintRoom)
   else if (repaintRoom) changeRoom(0)
 }
 function proportions() {
@@ -1366,6 +1366,30 @@ export function closeStudio(g) {
   backdrop.style.transform = backdrop.style.transformOrigin = gloom.style.transform = ''
   resize(true)
 }
+// Render one wide still using the replay camera. No simulation ticks, live input
+// or changes to the player's aim. Restore the stage before the browser paints.
+export function challengeFrame(game, scene) {
+  if (studio || attract || !baseX) return null
+  const shot = Object.create(scene)
+  shot.level = { ...scene.level }
+  shot.level.scale ??= bowlScale(shot.aspect, shot.level)
+  shot.demo = true
+  if (shot.level.pest) shot.time = pestPreviewTime(shot.level.pest)
+  const previousZoom = zoom
+  const out = layer(960, 504)
+  try {
+    studio = { w: out.canvas.width, h: out.canvas.height, dpr: 1, aspect: shot.aspect }
+    lastGame = shot
+    zoom = 1
+    const frame = resize(true)
+    film(out, frame, {})
+    return out.canvas
+  } finally {
+    zoom = previousZoom
+    closeStudio(game)
+  }
+}
+
 // Copy what was just drawn into `out`, framed by a camera that moves in on (x, y), in the room's own
 // units, as `push` goes from 0 to 1. It never looks past the edge of the set.
 // `pair`: [left, right] of what must stay in the shot, him and the toilet, in metres.
