@@ -5,7 +5,7 @@ import { career } from '../src/ranking.js'
 import { Player } from '../src/replay.js'
 import { stageCode, trialOf } from '../src/trial.js'
 import { cardFor, finishTurn } from '../src/director.js'
-import { levelAt, MOTION_ORDER, WILD_ORDER, campaignLength } from '../src/levels.js'
+import { levelAt, STAFF_ORDER, MOTION_ORDER, WILD_ORDER, campaignLength } from '../src/levels.js'
 import { INSERTIONS } from '../src/wild.js'
 import { cabinG, cabinSign, RING_RATE, RING_RADIUS } from '../src/inertia.js'
 import { acceleration, G, STEP } from '../src/physics.js'
@@ -15,7 +15,7 @@ import { playMeta } from '../src/playmeta.js'
 
 const opts = { orderVersion: MOTION_ORDER, seed: 42 }
 test('new careers interleave three cabins with all 64 old stages and preserve v10 links', () => {
-  assert.equal(career().run.orderVersion, MOTION_ORDER)
+  assert.equal(career().run.orderVersion, STAFF_ORDER)
   assert.equal(campaignLength(MOTION_ORDER), 67)
   assert.equal(stageCode({ ...opts, index: 14 }), 's-11-e-16')
   for (const seed of [1, 42, 8574]) {

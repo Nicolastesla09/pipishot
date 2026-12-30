@@ -3,7 +3,7 @@ import test from 'node:test'
 import { cardFor, finishTurn, readDirector } from '../src/director.js'
 import { Game } from '../src/game.js'
 import {
-  MOTION_ORDER, ADAPTIVE_ORDER, campaignLength, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST,
+  STAFF_ORDER, ADAPTIVE_ORDER, campaignLength, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST,
   endlessCardRule, lastCampaignSpecial, levelAt, SPECIAL_ORDER,
 } from '../src/levels.js'
 import { predict, TANK } from '../src/physics.js'
@@ -217,7 +217,7 @@ test('a revived special keeps its card through a mid-cleaning save and a clear',
   assert.equal(data.run.round, first + 1)
   assert.ok(Object.values(cleared.weights).some((weight) => weight > 0))
   resetRun(data)
-  assert.equal(data.run.orderVersion, MOTION_ORDER)
+  assert.equal(data.run.orderVersion, STAFF_ORDER)
   assert.equal(data.run.round, 0)
   assert.equal(data.run.director, undefined)
 })

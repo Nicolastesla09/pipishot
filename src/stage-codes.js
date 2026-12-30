@@ -5,7 +5,12 @@ import { WILD_SLOTS, MOTION_SLOTS } from './wild.js'
 export const ADAPTIVE_ORDER = 9
 export const WILD_ORDER = 10
 export const MOTION_ORDER = 11
-export const slotsFor = version => version === MOTION_ORDER ? MOTION_SLOTS : version === WILD_ORDER ? WILD_SLOTS : null
+export const STAFF_ORDER = 12
+// Display indices, zero based. Keep landscape IDs in their original order, then the four office encounters.
+const encounters = [5, 17, 34, 50]
+const staffSlots = [...MOTION_SLOTS.map(i => encounters.reduce((n, slot) => n >= slot ? n + 1 : n, i)), ...encounters]
+export const slotsFor = version => version === STAFF_ORDER ? staffSlots
+  : version === MOTION_ORDER ? MOTION_SLOTS : version === WILD_ORDER ? WILD_SLOTS : null
 export const adaptive = version => version === ADAPTIVE_ORDER || !!slotsFor(version)
 export const directorIndex = (index, version) => index - (slotsFor(version)?.length || 0)
 export const ENDLESS_SPECIAL_FIRST = 60
@@ -24,7 +29,7 @@ export function stageCode(src) {
   if (!src || typeof src !== 'object') return ''
   const orderVersion = src.orderVersion ?? src.tape?.setup?.orderVersion ?? 1
   const { index, seed } = src
-  if (!Number.isInteger(orderVersion) || orderVersion < 1 || orderVersion > MOTION_ORDER) return ''
+  if (!Number.isInteger(orderVersion) || orderVersion < 1 || orderVersion > STAFF_ORDER) return ''
   if (!Number.isInteger(index) || index < 0 || index > 9999) return ''
   if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) return ''
   const base = 's-' + orderVersion + '-' + index.toString(36) + '-' + seed.toString(36)

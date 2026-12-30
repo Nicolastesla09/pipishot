@@ -13,9 +13,9 @@ import { TOILETS, toiletPool } from './toilets.js'
 import { compactRoom, specialLayout } from './special-levels.js'
 import { tt } from './trial-i18n.js'
 import { WILD_FIRST, wildLevel } from './wild.js'
-import { stageLuck, WILD_ORDER, MOTION_ORDER, slotsFor, adaptive, directorIndex, ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial } from './stage-codes.js'
+import { stageLuck, WILD_ORDER, MOTION_ORDER, STAFF_ORDER, slotsFor, adaptive, directorIndex, ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial } from './stage-codes.js'
 
-export { WILD_ORDER, MOTION_ORDER, slotsFor, adaptive, directorIndex, ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial }
+export { WILD_ORDER, MOTION_ORDER, STAFF_ORDER, slotsFor, adaptive, directorIndex, ADAPTIVE_ORDER, ENDLESS_CARD_COUNT, ENDLESS_SPECIAL_CYCLE, ENDLESS_SPECIAL_FIRST, isEndlessCard, isEndlessSpecial }
 
 // The original clock is part of saved layouts and visitClock. shortBoss sets the live urinal limit.
 export const BOSS_TIME_LIMIT = 25
@@ -133,11 +133,13 @@ export const campaignLength = (orderVersion) => TOTAL_LEVELS + (hasSpecials(orde
 
 function expedition(index, seed, orderVersion) {
   const slots = slotsFor(orderVersion)
+  // Endless already has frequent office visits. Only landscapes rotate in its expedition slot.
+  const landscapes = orderVersion === STAFF_ORDER ? slotsFor(MOTION_ORDER).length : slots.length
   const offset = index - campaignLength(orderVersion)
   // Rotate the introductory five so a new run can avoid the previous opening.
   // Keep the harder encounters later, and maintain the spacing across the Endless boundary.
   const position = offset < 0 ? slots.indexOf(index)
-    : offset % ENDLESS_SPECIAL_CYCLE === 2 ? Math.floor(offset / ENDLESS_SPECIAL_CYCLE) % slots.length : -1
+    : offset % ENDLESS_SPECIAL_CYCLE === 2 ? Math.floor(offset / ENDLESS_SPECIAL_CYCLE) % landscapes : -1
   return position >= 0 && position < 5 ? (position + (seed >>> 2)) % 5 : position
 }
 const priorIndex = (index, version) => index - slotsFor(version).filter(slot => slot < index).length
@@ -1138,14 +1140,19 @@ const dealOf = (seed, orderVersion) => hasClubs(orderVersion) ? clubDeal(seed)
   : orderVersion === OFFICE_ORDER ? officeDeal(seed)
   : isCurrent(orderVersion) ? groupDeal(seed, orderVersion) : campaignDeal(seed)
 
+function campaignDraw(seed) {
+  const random = makeRng(Math.imul(seed | 0, 2654435761) ^ 0x3c6ef372)
+  const looks = shuffled([...Array(LOOK_COUNT).keys()], random)
+  return { random, looks }
+}
+
 // Everything version 3 decides for the campaign, stage by stage; and version 5, with its old places.
 function campaignDeal(seed, orderVersion = PLACES_ORDER) {
   const key = `${orderVersion}:${seed}`
   const eras = orderVersion === ERAS_ORDER
   if (dealCache.has(key)) return dealCache.get(key)
   if (dealCache.size > 32) dealCache.clear()
-  const random = makeRng(Math.imul(seed | 0, 2654435761) ^ 0x3c6ef372)
-  const looks = shuffled([...Array(LOOK_COUNT).keys()], random)
+  const { random, looks } = campaignDraw(seed)
   const variants = shuffled([...Array(EARLY_VARIANTS).keys()], random)
   const { visits, special } = campaignVisits(random)
   const history = { eras, places: [], moods: [], fixtures: [], toilets: [], combos: new Set(), visits: [], sinceIdead: 0, sinceIt: 0 }
@@ -1217,24 +1224,33 @@ function campaignDeal(seed, orderVersion = PLACES_ORDER) {
   dealCache.set(key, dealt)
   return dealt
 }
+const openingKey = (d, index, seed) => d.look === undefined
+  ? `c:r${d.room}|${d.fixture || d.toiletId}|${d.layout}`
+  : `c:w${d.look}|${d.urinal || bossSpot(index, seed)[0]}|${d.layout}`
+
+// The two opening washrooms and first landscape come from small pools. Check
+// their keys before spending the new-run budget dealing the whole campaign.
+export function staffOpeningKeys(seed) {
+  const { looks } = campaignDraw(seed)
+  const washroom = k => openingKey({ look: looks[k], layout: 'b' + k }, MENS_STAGES[k], seed)
+  return [washroom(0), openingKey(levelAt(4, seed, 'en', STAFF_ORDER)), washroom(1)]
+}
+
 // What a new career shows in its first `count` stages, for the memory kept across runs.
 export function openingDeal(seed, count = 8, orderVersion = CLUB_ORDER) {
   const original = clubDeal(seed).deals
   const deals = Array.from({ length: campaignLength(orderVersion) }, (_, i) => i).slice(0, count).map((index) => {
     const base = baseStage(index, orderVersion)
-    return base === undefined
-      ? levelAt(index, seed, 'en', orderVersion)
-      : original[base]
+    if (base !== undefined) return original[base]
+    const level = levelAt(index, seed, 'en', orderVersion)
+    return level.boss ? { ...level, look: level.boss.look } : level
   })
   const arcade = deals.filter((d) => d.look === undefined)
   return {
     places: deals.map((d) => (d.look === undefined ? 'r' + d.room : 'w' + d.look)),
     layouts: arcade.map((d) => 'l:' + d.layout),
     targets: arcade.map((d) => (d.fixture ? 'f:' + d.fixture : 't:' + d.toiletId)),
-    stages: deals.map((d, i) =>
-      d.look === undefined
-        ? `c:r${d.room}|${d.fixture || d.toiletId}|${d.layout}`
-        : `c:w${d.look}|${bossSpot(baseStage(i, orderVersion), seed)[0]}|${d.layout}`),
+    stages: deals.map((d, i) => openingKey(d, baseStage(i, orderVersion), seed)),
   }
 }
 
@@ -1636,12 +1652,35 @@ function specialLevel(rule, index, seed, lang) {
   }
 }
 
+// Reuse four washrooms that the office deal replaced with gossip scenes.
+// Their looks and layouts are unused in this run. Keep the gossip scenes too.
+function staffLevel(n, seed, lang) {
+  const { deals } = clubDeal(seed)
+  const spare = MENS_STAGES.filter(i => deals[i].office)
+  const source = spare[[0, 1, 3, 4][n]]
+  const level = levelAt(source, seed, lang, ERAS_ORDER)
+  const { variant, look, level: difficulty } = level.boss
+  const colleague = 4
+  const manager = (deals[BOSS_STAGES[0]].who + 1) % 4
+  // If IT already visits by old stage 20, save his return for the middle.
+  // Otherwise introduce him early, avoiding two interruptions by the same person.
+  const earlyIT = MENS_STAGES.some(i => i <= 13 && deals[i].who === IT_MAN)
+  const cast = earlyIT ? [colleague, manager, IT_MAN, IDEAD]
+    : deals[BOSS_STAGES[1]].who === IDEAD ? [colleague, IT_MAN, manager, IDEAD]
+    : [IT_MAN, colleague, manager, IDEAD]
+  const who = cast[n]
+  level.boss = { variant, look, level: difficulty, who, ...(who !== manager && { kind: 'visit' }) }
+  return level
+}
+
 // Version 8 inserts stages before the original stage generator sees the index.
 // Boss stages are always life size (urinal.js). With `day` (a UTC date) that day's Reality Check stages
 // are served life size too.
 export function levelAt(index, seed = 0, lang = 'en', orderVersion = 1, day = null, card) {
   if (slotsFor(orderVersion)) {
     const n = expedition(index, seed, orderVersion)
+    if (orderVersion === STAFF_ORDER && n >= slotsFor(MOTION_ORDER).length)
+      return staffLevel(n - slotsFor(MOTION_ORDER).length, seed, lang)
     if (n >= 0) return { ...wildLevel(n, roomName(WILD_FIRST + n, lang), seed), specialLuck: stageLuck(seed, index, orderVersion) }
     const level = levelAt(priorIndex(index, orderVersion), seed, lang, ADAPTIVE_ORDER, day, card)
     if (level.weather === 'rain' || level.weather === 'storm') {

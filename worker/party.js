@@ -1,7 +1,7 @@
 import { sourceOf } from './challenge.js'
 import { newPid, validPid, cleanName } from '../src/world.js'
 import { TRIAL } from '../src/trial.js'
-import { stageCode, MOTION_ORDER } from '../src/stage-codes.js'
+import { stageCode, STAFF_ORDER } from '../src/stage-codes.js'
 import { DARE_MAX, validLog, unpackLog } from '../src/dare.js'
 import { settleDare } from '../src/challenge.js'
 
@@ -62,7 +62,7 @@ export async function partyRequest(req, db, id, now = Date.now()) {
     await ensureParty(db)
     id = newPid()
     const [seed, index] = crypto.getRandomValues(new Uint32Array(2))
-    const mode = stageCode({ seed: seed >>> 1, index: index % 6, orderVersion: MOTION_ORDER })
+    const mode = stageCode({ seed: seed >>> 1, index: index % 6, orderVersion: STAFF_ORDER })
     await db.prepare('DELETE FROM parties WHERE expires <= ?').bind(now).run()
     const added = await db.prepare(`INSERT INTO parties
       SELECT ?1,?2,?3,?4,?5,?6 WHERE
