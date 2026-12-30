@@ -1376,7 +1376,7 @@ export function challengeFrame(game, scene) {
   shot.demo = true
   if (shot.level.pest) shot.time = pestPreviewTime(shot.level.pest)
   const previousZoom = zoom
-  const out = layer(960, 504)
+  const out = layer(1200, 630)
   try {
     studio = { w: out.canvas.width, h: out.canvas.height, dpr: 1, aspect: shot.aspect }
     lastGame = shot

@@ -1,5 +1,6 @@
 import { partyRequest } from './party.js'
 import { accountSession, authRequired, authRoute, privateJson, sameOriginJson } from './auth.js'
+import { stageFrameResponse } from './stage-frame.js'
 import { loadChallenge, saveChallenge } from './challenge.js'
 import { openRoom, useRoom } from './room.js'
 import { cleanName } from '../src/nickname.js'
@@ -90,6 +91,7 @@ export default {
         return await authRoute(req, env || {}, url.pathname.slice('/api/auth/'.length))
       }
       // Challenges are open to guests, with sign-in on or off.
+      if (url.pathname === '/api/stage-frame') return await stageFrameResponse(req, env?.DB)
       const dare = url.pathname.match(/^\/api\/challenge(?:\/([^/]*))?$/)
       if (dare && req.method === (dare[1] === undefined ? 'POST' : 'GET')) {
         const respond = enabled ? privateJson : json

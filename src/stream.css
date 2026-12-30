@@ -110,10 +110,6 @@ dialog[data-screen='maker'] #panel {
 }
 
 /* ---- The hub's sections ---- */
-.hub-day.hub-make {
-  border-color: #8ee0c488;
-  background: #0c2a26;
-}
 .hub-day.hub-stream {
   border-color: #b79cff88;
   background: #1a1632;

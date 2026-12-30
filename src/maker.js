@@ -43,5 +43,3 @@ export function makerCard(code, lang) {
     button('maker-mix', icon('again') + '<span>' + duo(lang, 'makeMix') + '</span>') + '</div>' +
     '<p class="rules">' + duo(lang, 'makeProve') + '</p></div>'
 }
-export const makerSection = (lang) => '<section class="hub-day hub-make" aria-labelledby="hub-make"><div><h3 id="hub-make">' + duo(lang, 'makeTitle') + '</h3></div>' +
-  '<p>' + duo(lang, 'makeWhat') + '</p>' + button('maker', icon('pencil') + '<span class="lbl">' + duo(lang, 'makeOpen') + '</span>', 'big') + '</section>'

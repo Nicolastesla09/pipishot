@@ -96,7 +96,10 @@ test('campaign dare keeps the sender kit and sends a percentage rematch on the s
   await press(p, 'dare-copy')
   const text = await p.evaluate(() => window.lastCopy)
   assert.ok(text.includes(values[0]), text)
-  assert.ok(text.endsWith('?play=' + code + '&hit=' + parseInt(values[0])), text)
+  const reply = new URL(text.split('\n').at(-1))
+  assert.equal(reply.searchParams.get('play'), code)
+  assert.equal(reply.searchParams.get('hit'), String(parseInt(values[0])))
+  assert.match(reply.searchParams.get('frame'), /^[a-z2-7]{12}$/)
   await p.context().close()
 })
 
@@ -149,4 +152,57 @@ test('Turbine Hall renders the pest round for both players and shares from one c
   await press(friend, 'dare-accept')
   assert.equal(await screen(friend), '')
   await friend.context().close()
+})
+
+test('Tower Service Walk shares its own canvas, not another deal in room 28', async () => {
+  const code = 's-12-3-rc0fsc-p33zccc-q2fuaf2b'
+  const p = await open('?play=' + code + '&hit=59&scene=p28', { opts: sized([360, 640]), save })
+  await p.locator('canvas.stage-scene').waitFor()
+  assert.match(await p.locator('.met .trial-name').innerText(), /Tower Service Walk/)
+  assert.equal(await p.locator('.stage-target strong').innerText(), '59%')
+  await p.locator('#launch').waitFor({ state: 'detached' })
+  await shot(p, 'tower-original')
+  await press(p, 'dare-accept')
+  await shot(p, 'tower-playing')
+  await p.locator('#power').fill('10')
+  await p.locator('#power').blur()
+  await p.keyboard.down('Space')
+  await p.locator('.matchup').waitFor()
+  await p.keyboard.up('Space')
+  await press(p, 'challenge')
+  await press(p, 'dare-copy')
+  const link = new URL((await p.evaluate(() => window.copied)).split('\n').at(-1))
+  assert.equal(link.searchParams.get('play'), code)
+  const id = link.searchParams.get('frame')
+  assert.match(id, /^[a-z2-7]{12}$/)
+  const friend = await open(link.search, { opts: sized([390, 844]), save: { ...save, seed: 11 } })
+  const og = await friend.locator('meta[property="og:image"]').getAttribute('content')
+  assert.equal(og, link.origin + '/api/stage-frame?play=' + code + '&id=' + id)
+  assert.equal(await friend.locator('meta[name="twitter:image"]').getAttribute('content'), og)
+  const jpeg = await fetch(og)
+  assert.equal(jpeg.status, 200)
+  assert.equal(jpeg.headers.get('content-type'), 'image/jpeg')
+  const other = og.replace('rc0fsc', 'rc0fsd')
+  assert.equal((await fetch(other)).status, 404, 'another deal must not borrow the photo')
+  const error = await p.locator('canvas.stage-scene').evaluate(async (canvas, url) => {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const copy = document.createElement('canvas')
+    copy.width = image.naturalWidth
+    copy.height = image.naturalHeight
+    const ctx = copy.getContext('2d')
+    ctx.drawImage(image, 0, 0)
+    const a = canvas.getContext('2d').getImageData(0, 0, 1200, 630).data
+    const b = ctx.getImageData(0, 0, 1200, 630).data
+    let diff = 0
+    for (let i = 0; i < a.length; i++) diff += Math.abs(a[i] - b[i])
+    return diff / a.length
+  }, og)
+  assert.ok(error < 4, 'OG must match the sender canvas within JPEG tolerance: ' + error)
+  await friend.locator('canvas.stage-scene').waitFor()
+  await friend.locator('#launch').waitFor({ state: 'detached' })
+  await shot(friend, 'tower-return')
+  await friend.context().close()
+  await p.context().close()
 })
