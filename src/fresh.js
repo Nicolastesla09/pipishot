@@ -1,7 +1,7 @@
 // A new run should not look like the last ones. The memory is a flat list: '#seed' opens a run, and the
 // keys of the stages really played follow it: place ('r12', or 'w5' for a men's room), layout ('l:12'),
 // toilet or fixture ('t:squat', 'f:ice') and the three together ('c:r12|squat|12').
-import { openingDeal } from './levels.js'
+import { openingDeal, STAFF_ORDER, staffOpeningKeys } from './levels.js'
 import { placeKey } from './places.js'
 
 export const RUNS_KEPT = 8
@@ -69,16 +69,20 @@ export function freshSeed(history, random, { tries = 40, stages = 12, limit = 60
     return sum + (i < 8 ? 1 : 0.5) * (same + (room ? 10 : 2) * of(place) + aimed + 0.2 * of('l:' + layout))
   }, 0)
   const from = performance.now()
-  let best, least = Infinity
+  let best, fallback, least = Infinity
   for (let n = 0; n < tries; n++) {
     const seed = Math.floor(random() * 0x7fffffff) || 1
     if (recent.has(seed)) continue
     if (!weight.size) return seed
+    if (orderVersion === STAFF_ORDER && stages >= 6 && staffOpeningKeys(seed).some(key => of(key) >= 0.25)) {
+      fallback ??= seed
+      continue
+    }
     const c = cost(seed)
     if (c < least) [best, least] = [seed, c]
     if (performance.now() - from >= limit) break
   }
-  if (best) return best
+  if (best || fallback) return best || fallback
   let seed = 1
   while (recent.has(seed)) seed++
   return seed

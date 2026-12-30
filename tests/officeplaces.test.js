@@ -1,7 +1,7 @@
 // Order version 6: version 5 with office places in six of the men's-room stages, gossip and the snake boss.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelAt, openingDeal, MOTION_ORDER, ADAPTIVE_ORDER, OFFICE_ORDER, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
+import { levelAt, openingDeal, STAFF_ORDER, MOTION_ORDER, ADAPTIVE_ORDER, OFFICE_ORDER, ERAS_ORDER, TOTAL_LEVELS, BOSS_STAGES, RESTROOM_STAGES } from '../src/levels.js'
 import { WILD_FIRST, MOTION_SLOTS } from '../src/wild.js'
 import { OFFICE_PLACES, SNAKE, GOSSIPS, SNAKE_PHASES, HEAR_WARN, HEAR_TIME, snakeState, snakeAt, hearMoments,
   overhear, officeSway, company } from '../src/office.js'
@@ -30,7 +30,7 @@ const firstOffice = (seed, snake = false) => stages(seed).findIndex((l) => l.gos
 const until = (g, time) => { while (g.time < time && !g.ended) g.step() }
 
 test('version 6 deals six office places in men\'s-room stages, one of them early', () => {
-  assert.equal(career({}).run.orderVersion, MOTION_ORDER)
+  assert.equal(career({}).run.orderVersion, STAFF_ORDER)
   const met = new Set()
   for (const seed of SEEDS) {
     const levels = stages(seed)
