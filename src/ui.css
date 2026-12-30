@@ -5747,10 +5747,10 @@ dialog.settling .result-actions {
   }
 }
 /* A wide window can still have a narrow card when Streamer reserves a camera slot.
-   Size the action row against the space the card actually received. */
+   Size the controls against the space the card actually received. */
 @media (min-width: 960px) and (min-height: 561px) {
   dialog[data-mode='result'] {
-    width: min(94vw, 900px);
+    width: min(94vw, 780px);
   }
   .result {
     container: result / inline-size;
@@ -5777,15 +5777,15 @@ dialog.settling .result-actions {
   }
   .result-actions {
     justify-content: center;
-    gap: 10px;
-    padding: 16px 22px 20px;
+    gap: 20px 12px;
+    padding: 18px 22px 22px;
   }
   dialog[data-mode='result'] .result-actions .big {
-    flex: 1.4 1 0;
-    min-width: 210px;
-    max-width: 300px;
+    /* Keep a whole row for the primary action, with a compact clickable area. */
+    --primary-width: 300px;
+    flex: 0 0 var(--primary-width);
+    margin: 0 calc((100% - var(--primary-width)) / 2);
     min-height: 60px;
-    margin: 0;
   }
   dialog[data-mode='result'] .result-actions .secondary button {
     flex-direction: row;

@@ -657,13 +657,22 @@ async function scenes(browser) {
 async function bossRestroom(browser) {
   const p = await load(browser, { viewport: { width: 1280, height: 649 } })
   await p.clock.install()
+  // Seed after the outgoing page has finished saving its last attempt.
+  await p.addInitScript(day => {
+    localStorage.setItem('pipi-duck-1', JSON.stringify({
+      starter: 3, seed: 145, sound: false, lang: sessionStorage.getItem('bossLang'),
+      run: { orderVersion: 2, round: 2, day },
+    }))
+  }, DAY)
   const words = { en: 'BOSS IN THE RESTROOM', es: 'EL JEFE EN EL BAÑO', zh: '老板也在洗手间' }
   for (const [width, height] of [[320, 568], [360, 740], [568, 320], [1280, 649]]) {
     await p.setViewportSize({ width, height })
     for (const lang of ['es', 'zh', 'en']) {
-      await setSave(p, { seed: 145, sound: false, lang, run: { orderVersion: 2, round: 2, day: DAY } })
+      await p.evaluate(lang => sessionStorage.setItem('bossLang', lang), lang)
+      await p.reload()
       await p.evaluate(() => document.fonts.ready)
       await p.clock.runFor(700)
+      assert.match(await p.locator('#clock').innerText(), /15s$/)
       const banner = p.locator('#realityBanner')
       assert.equal(await banner.locator('b').innerText(), words[lang])
       const box = await banner.boundingBox()
@@ -673,7 +682,7 @@ async function bossRestroom(browser) {
     await p.clock.runFor(3300)
     assert.deepEqual(await overlaps(p), [])
     await capture(p, 'boss_turned_' + size)
-    await setSave(p, { seed: 145, sound: false, run: { orderVersion: 2, round: 2, day: DAY } })
+    await p.reload()
     await p.clock.runFor(2000)
     await p.keyboard.down('Space')
     await p.clock.runFor(600)
@@ -2418,11 +2427,20 @@ async function wideResults(browser) {
         button.scrollHeight > button.clientHeight + 1, font: parseFloat(getComputedStyle(button).fontSize) }
     }))
     assert.equal(boxes.length, count, label)
-    const [primary] = boxes
+    const [primary, ...secondary] = boxes
+    const panel = await p.locator('.result-actions').boundingBox()
+    const center = panel.x + panel.width / 2
     assert.ok(primary.width <= 300 && primary.width >= 200, label)
-    boxes.forEach((box, i) => {
-      assert.ok(Math.abs(box.y - primary.y) < 1 && box.height >= 54 && box.font >= 14 && !box.clipped, label + JSON.stringify(box))
-      if (i) assert.ok(box.x > boxes[i - 1].x + boxes[i - 1].width, label)
+    assert.ok(Math.abs(primary.x + primary.width / 2 - center) < 1, label + ' primary off center')
+    assert.ok(secondary[0].y >= primary.y + primary.height + 16, label + ' missing second row')
+    assert.ok(Math.abs((secondary[0].x + secondary.at(-1).x + secondary.at(-1).width) / 2 - center) < 1, label + ' row off center')
+    for (const box of boxes) {
+      assert.ok(box.height >= 54 && box.font >= 14 && !box.clipped, label + JSON.stringify(box))
+      assert.ok(box.y + box.height <= p.viewportSize().height, label + ' button off screen')
+    }
+    secondary.forEach((box, i) => {
+      assert.ok(Math.abs(box.y - secondary[0].y) < 1 && Math.abs(box.width - secondary[0].width) < 1, label)
+      if (i) assert.ok(box.x > secondary[i - 1].x + secondary[i - 1].width, label)
     })
   }
   await check('3 AM', 4)
