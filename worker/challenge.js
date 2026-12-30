@@ -22,14 +22,18 @@ export async function saveChallenge(req, db, now = Date.now()) {
   if (raw.length > DARE_MAX + 200) return [{ error: 'too large' }, 413]
   const dare = readDare(JSON.parse(raw))
   if (!dare) return [{ error: 'invalid' }, 400]
+  return storeChallenge(req, db, now, dare)
+}
+
+export async function storeChallenge(req, db, now, dare, prefix = '') {
   await db.prepare('DELETE FROM challenges WHERE expires_at <= ?').bind(now).run()
   const id = newId(),
-    source = await sourceOf(req, now)
+    source = prefix + await sourceOf(req, now)
   const result = await db.prepare(`
     INSERT INTO challenges (id, version, mode, log, source, created_at, expires_at)
     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
     WHERE (SELECT COUNT(*) FROM challenges WHERE source = ?5 AND created_at > ?8) < ?9
-  `).bind(id, dare.v, dare.mode, dare.log, source, now, now + KEEP_MS, now - 3600_000, PER_HOUR).run()
+  `).bind(prefix + id, dare.v, dare.mode, dare.log, source, now, now + KEEP_MS, now - 3600_000, PER_HOUR).run()
   return result.meta?.changes ? [{ id }, 200] : [{ error: 'slow down' }, 429]
 }
 

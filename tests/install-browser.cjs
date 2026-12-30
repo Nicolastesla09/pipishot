@@ -1,5 +1,5 @@
 // The installable app in a real browser: the Starter hint stays clear of Fire in every language, the
-// menu's Install button, and a reload with no network. Needs a build, not `npm start`:
+// absence of in-game install prompts, and a reload with no network. Needs a build, not `npm start`:
 //   node tests/install-browser.cjs        (DIST=path for another build, SCREENSHOT_DIR for pictures)
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -69,41 +69,20 @@ async function hint(browser) {
   console.log('Starter hint clear of Fire: ' + checked + ' cases (6 languages, 3 steps, ' + sizes.length + ' sizes)')
 }
 
-async function button(browser) {
-  const save = { starter: 3, seed: 145, sound: false }
-  let { context, page } = await open(browser, save, { viewport: { width: 390, height: 844 } })
-  await page.locator('#pause').click()
-  const install = page.locator('[data-action=install]')
-  assert.equal(await install.count(), 0, 'no button before the browser offers')
-  const offer = () => page.evaluate(() => {
-    const event = new Event('beforeinstallprompt', { cancelable: true })
-    event.prompt = async () => (window.prompted = true)
-    dispatchEvent(event)
-    return event.defaultPrevented
-  })
-  assert.equal(await offer(), true)
-  assert.equal(await install.count(), 0, 'pause stays compact even when installation is available')
-  await page.locator('#panel [data-action=modes]').click()
-  await install.waitFor()
-  await install.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: out + 'install-menu.png' })
-  await install.click()
-  await install.waitFor({ state: 'detached' })
-  assert.equal(await page.evaluate(() => window.prompted), true)
-  await offer()
-  await install.waitFor()
-  await page.evaluate(() => dispatchEvent(new Event('appinstalled')))
-  await install.waitFor({ state: 'detached' })
-  await context.close()
-  ;({ context, page } = await open(browser, save, { viewport: { width: 390, height: 844 }, userAgent: IPHONE, hasTouch: true, isMobile: true }))
-  await page.locator('#pause').click()
-  assert.equal(await page.locator('[data-action=install]').count(), 0)
-  await page.locator('#panel [data-action=modes]').click()
-  await page.locator('[data-action=install]').click()
-  assert.match(await page.locator('#panel .share-toast').innerText(), /Add to Home Screen/)
-  await page.screenshot({ path: out + 'install-menu-ios.png' })
-  await context.close()
-  console.log('Install button appears, prompts, leaves, and tells iPhone how')
+async function nativeInstall(browser) {
+  for (const options of [{}, { userAgent: IPHONE, hasTouch: true, isMobile: true }]) {
+    const { context, page } = await open(browser, { starter: 3, seed: 145, sound: false },
+      { viewport: { width: 390, height: 844 }, ...options })
+    await page.locator('#pause').click()
+    const install = page.locator('[data-action=install]')
+    assert.equal(await page.evaluate(() => dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }))), true)
+    assert.equal(await install.count(), 0)
+    await page.locator('#panel [data-action=modes]').click()
+    await page.locator('#hub-day').waitFor()
+    assert.equal(await install.count(), 0)
+    await context.close()
+  }
+  console.log('Installation stays in the browser menu')
 }
 
 async function offline(browser) {
@@ -156,7 +135,7 @@ async function offline(browser) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined })
   try {
     await hint(browser)
-    await button(browser)
+    await nativeInstall(browser)
     await offline(browser)
     assert.deepEqual(errors, [])
   } finally {

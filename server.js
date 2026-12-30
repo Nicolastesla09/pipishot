@@ -19,7 +19,7 @@ const APP = new Map([
 const challengeScenes = new Set(sceneKeys.map((key) => '/challenge-scenes/' + key + '.jpg'))
 createServer(async (req, res) => {
   const path = req.url.split('?')[0]
-  if (/^\/api\/(party|room)(?:\/|$)/.test(path)) {
+  if (/^\/api\/(party|room|stage-frame)(?:\/|$)/.test(path)) {
     try {
       const { socialAPI } = await import('./worker/local.js')
       return await socialAPI(req, res)

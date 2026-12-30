@@ -279,8 +279,9 @@ export function versus(mine, theirs, lang) {
   const key = verdict > 0 ? 'beat' : verdict < 0 ? 'lost' : 'tie'
   return '<p class="duel ' + key + '">' + rt(lang, key) + '</p>' + nightTable([mine, theirs], [rt(lang, 'yours'), rt(lang, 'theirs')], lang)
 }
-const scenePreview = (image) => image
-  ? '<img class="stage-scene" alt="" width="1200" height="630" src="' + image + '">' : ''
+const scenePreview = (image) => image === 'frame'
+  ? '<div class="stage-scene" style="aspect-ratio:1200/630" aria-hidden="true"></div>'
+  : image ? '<img class="stage-scene" alt="" width="1200" height="630" src="' + image + '">' : ''
 // What a dare link opens: what there is to beat and how it is judged, one press from playing.
 // `name`: the puzzle it is about, when it is not 3 AM.
 export function metDialog(lang, { state, night, ghost, name, goal, image, result }) {

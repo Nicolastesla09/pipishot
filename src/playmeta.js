@@ -47,13 +47,18 @@ export function playMeta(params, origin) {
     }
     if (stage) {
       const result = readStageResult(params, play)
+      // Resolve only an opaque, stage-bound photo id. No user-supplied image URLs.
+      const frame = stage.kit && params.get('frame')
+      const id = validId(frame) ? frame : null
       const performance = result ? stageResultText(result, 'en') : ''
       return {
         title: performance ? title + ' · ' + performance : title,
         description: stageDescription(result),
-        url: safeOrigin + '/' + stageResultQuery(play, result, params.has('scene') ? spec.level : null) + ghost,
-        image: safeOrigin + stageImage(spec.level),
-        imageType: 'image/jpeg',
+        url: safeOrigin + '/' + stageResultQuery(play, result, params.has('scene') ? spec.level : null) +
+          (id ? '&frame=' + id : frame === 'none' ? '&frame=none' : '') + ghost,
+        image: id ? safeOrigin + '/api/stage-frame?play=' + play + '&id=' + id :
+          frame === 'none' ? image : safeOrigin + stageImage(spec.level),
+        imageType: frame === 'none' ? 'image/png' : 'image/jpeg',
       }
     }
     const url = safeOrigin + '/?play=' + encodeURIComponent(play)

@@ -339,14 +339,6 @@ body.dueling main {
     line-height: 1.35;
   }
 }
-/* The hub's own section for two. */
-.hub-day.hub-duo {
-  border-color: #45c8ff88;
-  background: #0b2433;
-}
-.hub-duo .hub-list {
-  margin: 0;
-}
 /* A room whose line is down. */
 #line {
   max-width: 100%;

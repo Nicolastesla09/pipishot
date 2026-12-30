@@ -4,8 +4,6 @@ import { t } from './i18n.js'
 import { button, closeBtn, title } from './dialogs.js'
 import { streamSection } from './streamer.js'
 
-const moon = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M21 15a10 10 0 0 1-12-13A10 10 0 1 0 21 15Z"/><path d="m17 2 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/></svg>'
-
 const tile = (action, image, label, description) =>
   '<button type="button" class="gate-' + image + '" data-auth="' + action + '" aria-label="' + label + ' · ' + description +
   '"><img src="' + document.getElementById(image + 'Shot').src + '" alt=""><b>' + label + '</b></button>'
@@ -22,7 +20,7 @@ export function lobbyControls(lang, stream, ready, continuing, footer) {
     '<span>' + (continuing ? duo(lang, 'continueRun') : t(lang, 'playNow')) + '</span></button>' +
     '<div class="gate-tiles">' + tile('versus', 'versus', '1 VS 1', duo(lang, 'duo')) +
     groupTile(lang, ready) + '</div>' +
-    '<div class="gate-links"><button type="button" data-auth="silent">' + moon + '<b>' + t(lang, 'silentMode') +
+    '<div class="gate-links"><button type="button" data-auth="silent">' + icon('moon') + '<b>' + t(lang, 'silentMode') +
     '</b></button><button type="button" data-auth="modes">' + icon('grid') + '<b>' + duo(lang, 'moreShort') + '</b></button></div>' +
     '<div class="gate-auth">' + footer + '</div></div>'
 }

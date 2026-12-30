@@ -135,7 +135,7 @@ async function main() {
   if (rooms.some((room) => !sceneKeys.includes(room))) throw new Error('Unknown challenge scene')
 
   // Use one actual campaign deal per pest room for clients that only fetch static OG images.
-  const pestCodes = new Map([['p38', 's-11-3-ixlc1b']])
+  const pestCodes = new Map([['p38', 's-11-3-ixlc1b'], ['p28', 's-12-3-rc0fsc-p33zccc-q2fuaf2b']])
   const missing = new Set(rooms.filter(key => key.startsWith('p') && !pestCodes.has(key)))
   if (missing.size) {
     const { levelAt, campaignLength, STAFF_ORDER } = await import('../src/levels.js')

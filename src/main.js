@@ -25,6 +25,7 @@ import { keepBest, loadProgress, saveProgress } from './progress.js'
 import { signOf } from './specials.js'
 import { dayAfter, dayCode, dayOf, isStageCode, trialOf, trialResult } from './trial.js'
 import { stageImage } from './challenge-scenes.js'
+import { validId } from './dare.js'
 import { campaignCode, parseStageCode } from './stage-codes.js'
 import { readStageResult, stagePointsText, stageResultOf, stageResultQuery, stageResultText, writeStageResult } from './stage-result.js'
 import { beginTry, bestOf, dailyText, loadBook, saveBook, settleTry, streakOf, TRIES, triesLeft, triesOf } from './daily.js'
@@ -69,7 +70,7 @@ import { starterLevel, finishStarter, STARTER_STAGES, STARTER_DONE, COACH_SECOND
 import { detectLang, normalizeLang, t, weatherMeta, formatNumber, oneDecimal, fixtureName, HTML_LANG } from './i18n.js'
 import { part } from './lang/index.js'
 import { setFont } from './fonts.js'
-import { canInstall, install, onInstallChange } from './install.js'
+import './install.js'
 import { rasterise } from './plates.js'
 import { startAttract, stopAttract } from './attract.js'
 
@@ -1161,29 +1162,62 @@ const inviteText = () => {
     return tt(lang, night.won ? 'dareWin' : 'dareLoss', { name: trialName(game.code, lang), score: formatNumber(night.score, lang), acc: night.acc })
   return rt(lang, night.won ? 'dareWin' : night.outcome === 'alarm' ? 'dareLoss' : 'dareShort', { n: night.peak, acc: night.acc })
 }
-const dareImage = (game) => game.silent || !game.trial || isStageCode(game.code) ? stageImage(game.level) : ''
-// Static cards also serve link crawlers. Inside the game we can render the
-// exact fixture, room, weather and seeded visitors once the art has loaded.
-function showStageFrame(img, source, code) {
-  const assets = sceneNames(source.level)
+function dareImage(game) {
+  if (game.silent) return stageImage(game.level)
+  if (!game.trial || parseStageCode(game.code)?.kit || (game.level.pest && isStageCode(game.code))) return 'frame'
+  return isStageCode(game.code) ? stageImage(game.level) : ''
+}
+// Never briefly flash a different deal while the actual scene's assets load.
+async function showStageFrame(img, source, code) {
+  const scene = new Game(0, true, null, { trial: code, lang: source.lang })
+  const assets = sceneNames(scene.level)
   assets.forEach(preload)
   const until = performance.now() + 4000
-  function render() {
-    if (!img.isConnected || game !== source) return
-    if (!assets.every(loaded)) {
-      if (performance.now() < until) setTimeout(render, 100)
-      return
-    }
-    // A scare can predate the last shot. Start from its deal so later
-    // splashes and stains cannot leak into the earlier frame.
-    const scene = source.level.pest ? new Game(0, true, null, { trial: code, luck: source.luck }) : source
-    const frame = challengeFrame(source, scene)
-    if (!frame) return
-    frame.className = img.className
-    frame.setAttribute('aria-hidden', 'true')
-    img.replaceWith(frame)
+  await new Promise(requestAnimationFrame)
+  while (!assets.every(loaded)) {
+    if (!img.isConnected || game !== source || performance.now() >= until) return
+    await new Promise(resolve => setTimeout(resolve, 100))
   }
-  requestAnimationFrame(render)
+  if (!img.isConnected || game !== source) return
+  const frame = challengeFrame(source, scene)
+  if (!frame) return
+  frame.className = img.className
+  frame.setAttribute('aria-hidden', 'true')
+  img.replaceWith(frame)
+  return frame
+}
+
+// Copy and native share must see the same completed URL, even on a slow connection.
+// Only the game canvas goes to the server. The account, dialog and HUD are outside it.
+async function prepareStageLink(mine, rendering) {
+  const actions = $('panel').querySelector('.dare-actions')
+  const buttons = actions.querySelectorAll('button')
+  buttons.forEach(button => { button.disabled = true })
+  actions.setAttribute('aria-busy', 'true')
+  const status = $('panel').querySelector('.share-toast')
+  status.textContent = rt(lang, 'making')
+  let id = 'none'
+  try {
+    const frame = await rendering
+    if (!frame || !frame.isConnected || made !== mine) return
+    const encode = quality => new Promise(resolve => frame.toBlob(resolve, 'image/jpeg', quality))
+    let photo = await encode(0.8)
+    if (photo?.size > 128 * 1024) photo = await encode(0.62)
+    if (!photo || photo.size > 128 * 1024 || !frame.isConnected || made !== mine) return
+    const res = await fetch('/api/stage-frame?play=' + mine.code, {
+      method: 'POST', credentials: 'omit', body: photo, signal: AbortSignal.timeout(3500),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (validId(data.id)) id = data.id
+    }
+  } catch {} // Offline or rate limited: the code still plays, without a misleading room photo.
+  finally {
+    mine.link += '&frame=' + id
+    status.textContent = ''
+    actions.removeAttribute('aria-busy')
+    buttons.forEach(button => { button.disabled = false })
+  }
 }
 const madeView = () => ({ state: made.state, invite: inviteText(), canShare: !!navigator.share, image: dareImage(made.game) })
 
@@ -1582,7 +1616,6 @@ const hubView = () => {
   const key = dayKey()
   return {
     stream,
-    install: canInstall(),
     day: { key, of: TRIES, left: triesLeft(book, key), tries: triesOf(book, key), best: dayBest(key), streak: streakOf(book),
       past: Array.from({ length: 6 }, (_, i) => dayAfter(key, -1 - i)).map((past) => ({ key: past, best: dayBest(past) })) },
   }
@@ -2030,10 +2063,14 @@ function show(mode, keep = false) {
   $('panel').innerHTML = (screen[mode] || screen.ranking)()
   const preview = $('panel').querySelector('.stage-scene')
   if (preview) {
-    const code = mode === 'dare' ? made.code || game.code : mode === 'met' && game.level.pest ? game.code : null
-    if (isStageCode(code)) {
-      preview.onerror = () => { preview.hidden = true }
-      showStageFrame(preview, game, code)
+    const outgoing = mode === 'dare'
+    const code = outgoing ? made.code || game.code : mode === 'met' ? game.code : null
+    const campaign = parseStageCode(code)?.kit
+    if (campaign || (isStageCode(code) && (outgoing || game.level.pest))) {
+      const rendering = showStageFrame(preview, game, code).catch(() => null)
+      rendering.then(frame => { if (!frame) preview.remove() })
+      if (outgoing && campaign && made.link && !made.preparing)
+        made.preparing = prepareStageLink(made, rendering)
     } else preview.onerror = () => preview.remove()
   }
   for (const el of $('panel').querySelectorAll('details')) el.open ||= opened.includes(el.className)
@@ -2168,13 +2205,6 @@ function action(name) {
   if (/^stream\b/.test(name)) return streamAction(name)
   if (name === 'sound' && !$('sound').matches(':focus-visible')) $('sound').blur()
   switch (name) {
-    case 'install':
-      // iPhone and iPad can only be told how; elsewhere the browser asks.
-      if (install() === 'ios') {
-        shareToast(t(lang, 'installIos'))
-        $('panel').querySelector('.share-toast')?.scrollIntoView({ block: 'nearest' })
-      }
-      break
     case 'sound':
       audio.toggle()
       save()
@@ -2409,8 +2439,7 @@ $('support').onpointerdown = (e) => {
 $('support').onclick = (e) => {
   if (!e.detail && !e.pointerType) triggerSupport()
 }
-// The button comes and goes with the browser's offer, also while the menu is open.
-onInstallChange(() => modal.open && currentDialog === 'modes' && show('modes', true))
+
 for (const id of ['ranking', 'sound', 'hold', 'pause']) $(id).onclick = () => action(id)
 $('mop').onclick = pressMop
 $('skipStarter').onclick = skipStarter

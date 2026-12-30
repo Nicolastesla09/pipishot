@@ -8,7 +8,7 @@ Players can switch between six languages during play — English, Spanish, Chine
 
 The game installs to a phone's home screen and then opens without a network.
 
-- **Android (Chrome)**: open the site, then menu → **Install app** (or **Add to Home screen**), or **Pause → More ways to play → Install the game**.
+- **Android (Chrome)**: open the site, then menu → **Install app** (or **Add to Home screen**).
 - **iPhone and iPad (Safari)**: **Share** → **Add to Home Screen**.
 
 The page is taken from the network first and from the last copy when there is none. Pictures are kept as stages use them; the installed game also fetches the rest ahead, unless the browser is saving data. The world rank and the other server features still need a connection. To try the service worker on localhost, open `http://localhost:3000/#sw` (`src/sw.js`, `src/install.js`; icons come from `node tools/icons.cjs`, the manifest's screenshots from `node tools/screenshots.cjs`). `node tests/install-browser.cjs` checks all of it after a build. `OUT_DIR=path npm run build` builds elsewhere, and `DIST=path npm start` serves that.
@@ -209,7 +209,9 @@ The game works offline; the world rank needs a tiny API in the same Pages projec
 
 ### Link previews
 
-Deploy `functions/index.js` with the built page, `dist/challenge-scenes/` and the default share cards. The Pages Function looks up the room from the stage code and sets Open Graph and Twitter tags. Check `/?play=s-7-0-1k7mav&pts=1383&hit=83` for Storm Cargo Port, 1,383 points and 83%, with a 1200 × 630 JPEG at `/challenge-scenes/31.jpg`. These are representative room images rendered by the game. Pest rounds use separate cards such as `p38.jpg` for Turbine Hall. The game renders the first scare from the shared stage code for both players. Run `node tools/challenge-scenes.cjs p38` to regenerate just that social preview. Regenerate them with `node tools/challenge-scenes.cjs` using Playwright and Chromium before building.
+Campaign invitations and rematches generated in the game use a 1200 × 630 JPEG of the shared stage. Opening Challenge prepares a public still without the HUD or profile. The same-origin `/api/stage-frame` endpoint stores it in the existing D1 challenges table (`0002_challenges.sql`) for up to 30 days. Each photo is limited to 128 KiB and served only with its stage code and random id. It is a client-supplied illustration. It cannot set the level, alter scores or select a replay. When storage is unavailable, the link still works with the general game card.
+
+Deploy `functions/index.js` and `functions/api/` with the built page, `dist/challenge-scenes/` and the default share cards. The Pages Function looks up the room from the stage code and sets Open Graph and Twitter tags. Check `/?play=s-7-0-1k7mav&pts=1383&hit=83` for Storm Cargo Port, 1,383 points and 83%, with a 1200 × 630 JPEG at `/challenge-scenes/31.jpg`. These are representative room images rendered by the game. Pest rounds use separate cards such as `p38.jpg` for Turbine Hall. The game renders the first scare from the shared stage code for both players. Run `node tools/challenge-scenes.cjs p38` to regenerate just that social preview. Regenerate them with `node tools/challenge-scenes.cjs` using Playwright and Chromium before building.
 
 Stage wins share the points earned on that stage and hit percentage. Losses include only the percentage. Unplayed stages and old links still work without a score. The optional result is supplied by the sender for display only and never affects the recipient's progress or ranking.
 

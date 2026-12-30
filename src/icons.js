@@ -8,6 +8,9 @@ function bottleShape(mark) {
 }
 
 const shapes = {
+  moon: '<path d="M21 15a10 10 0 0 1-12-13A10 10 0 1 0 21 15Z" fill="currentColor" stroke="none"/><path d="m17 2 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="currentColor" stroke="none"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 15h3m4 0h3"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
   target:
     '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
   trophy:

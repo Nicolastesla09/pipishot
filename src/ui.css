@@ -4442,16 +4442,6 @@ dialog .big.guest-cta {
   color: #ead696;
   border-color: rgba(217, 180, 74, 0.38);
 }
-.menu-install {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.menu-install svg {
-  width: 18px;
-  height: 18px;
-}
 @media (max-height: 560px) and (orientation: landscape) {
   #accountGate {
     padding: 14px 18px;

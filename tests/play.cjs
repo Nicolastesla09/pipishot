@@ -46,6 +46,7 @@ exports.open = async (path = '', { opts = exports.UPRIGHT, save, at, down = fals
   await p.route('**/api/**', async (r) => {
     if (p.down) return r.abort()
     const req = r.request()
+    if (new URL(req.url()).pathname === '/api/stage-frame') return r.continue()
     const res = await worker.fetch(new Request(req.url(), { method: req.method(), headers: { 'content-type': 'application/json', ...(req.headers()['x-seat'] && { 'x-seat': req.headers()['x-seat'] }) },
       body: req.postData() || undefined }), { DB })
     return r.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() })

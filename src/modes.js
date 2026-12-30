@@ -10,7 +10,6 @@ import { levelAt } from './levels.js'
 import { tt } from './trial-i18n.js'
 import { duo } from './duo-i18n.js'
 import { decode, isCustom } from './custom.js'
-import { makerSection } from './maker.js'
 import { streamSection } from './streamer.js'
 
 export const dayName = (day, lang, month = 'short') =>
@@ -130,33 +129,40 @@ export function trialCard(game, lang, { dare, target, day, best, edit } = {}) {
     '<p class="share-toast" role="status"></p>')
 }
 
-export function modesDialog(lang, { day, stream, install }) {
-  const bar = '<section class="hub-day hub-bar" aria-labelledby="hub-bar"><div><h3 id="hub-bar">' + tt(lang, 'name_free') + '</h3></div>' +
-    '<p>' + tt(lang, 'do_free') + '</p><div class="hub-past">' + Array.from({ length: FREE_COUNT }, (_, i) =>
-      button('play:' + freeCode(i + 1), '<b>' + tt(lang, 'free' + (i + 1)) + '</b>')).join('') + '</div></section>'
-  const two = '<section class="hub-day hub-duo" aria-labelledby="hub-duo"><div><h3 id="hub-duo">' + duo(lang, 'duo') + '</h3></div>' +
-    '<p>' + duo(lang, 'duoWhat') + '</p><div class="hub-list">' +
-    button('duel', '<b>' + duo(lang, 'crossing') + '</b><span>' + duo(lang, 'crossingDo') + '</span>') +
-    button('pass', '<b>' + duo(lang, 'passName') + '</b><span>' + duo(lang, 'passDo') + '</span>') +
-    button('room', '<b>' + duo(lang, 'roomName') + '</b><span>' + duo(lang, 'roomDo') + '</span>') + '</div></section>'
+function dailySection(lang, day) {
   const pips = Array.from({ length: day.of }, (_, i) => {
     const go = day.tries[i]
     return '<i class="' + (go === undefined ? '' : go?.won ? 'won' : 'lost') + '"></i>'
   }).join('')
-  const today = '<section class="hub-day" aria-labelledby="hub-day"><div><h3 id="hub-day">' + tt(lang, 'dailyTitle') + '</h3><b>' + dayName(day.key, lang, 'long') + '</b></div>' +
-    '<p class="pips"><span aria-hidden="true">' + pips + '</span>' + (day.left ? tt(lang, 'leftToday', { n: day.left }) : tt(lang, 'noneLeft')) + '</p>' +
-    '<p class="hub-facts">' + (day.best ? tt(lang, 'bestOfDay', { n: formatNumber(day.best, lang) }) : tt(lang, 'noBest')) +
-    (day.streak > 1 ? ' \u00b7 ' + tt(lang, 'streak', { n: day.streak }) : '') + '</p>' +
-    button('play:today', icon('play') + '<span class="lbl">' + tt(lang, day.left ? 'playToday' : 'practiseToday') + '</span>', 'big') +
-    '<p class="hub-note">' + tt(lang, 'dailyWhat') + ' ' + tt(lang, 'local') + '</p>' +
-    '<h4>' + tt(lang, 'earlier') + '</h4><div class="hub-past">' + day.past.map(({ key, best }) =>
-      button('play:' + dayCode(key), '<b>' + dayName(key, lang) + '</b><small>' + (best ? formatNumber(best, lang) : '\u2013') + '</small>')).join('') + '</div></section>'
-  const night = button('silent', '<b>' + t(lang, 'silentMode') + '</b><span>' + t(lang, 'silentAsk') + '</span>', 'menu-3am')
-  const installButton = install
-    ? button('install', icon('save') + '<span>' + t(lang, 'installApp') + '</span>', 'menu-signin menu-install') +
-      '<p class="share-toast" role="status"></p>'
-    : ''
-  return '<div class="menu-head">' + title('<span>' + tt(lang, 'modes') + '</span>') + closeBtn(lang) + '</div>' +
-    '<div class="menu-col">' + today + bar + night + '</div><div class="menu-col">' +
-    two + makerSection(lang) + streamSection(stream, lang) + installButton + '</div>'
+  const facts = [
+    day.best && tt(lang, 'bestOfDay', { n: formatNumber(day.best, lang) }),
+    day.streak > 1 && tt(lang, 'streak', { n: day.streak }),
+  ].filter(Boolean).join(' · ')
+  const past = day.past.map(({ key, best }) =>
+    button('play:' + dayCode(key), '<b>' + dayName(key, lang) + '</b>' +
+      (best ? '<small>' + formatNumber(best, lang) + '</small>' : ''))).join('')
+  return '<section class="hub-today" aria-labelledby="hub-day"><div class="hub-round"><div>' +
+    '<h3 id="hub-day">' + tt(lang, 'dailyTitle') + ' <small>' + dayName(day.key, lang) + '</small></h3>' +
+    '<p class="pips"><span aria-hidden="true">' + pips + '</span>' + tt(lang, day.left ? 'leftToday' : 'noneLeft', { n: day.left }) + '</p>' +
+    '</div>' +
+    button('play:today', icon('play') + '<span class="lbl">' + tt(lang, day.left ? 'playToday' : 'practise') + '</span>', 'big') + '</div>' +
+    (facts ? '<p class="hub-facts">' + facts + '</p>' : '') +
+    '<details class="hub-history"><summary>' + icon('calendar') + tt(lang, 'earlier') + icon('down') + '</summary>' +
+    '<div class="hub-past">' + past + '</div><p>' + tt(lang, 'dailyWhat') + ' · ' + tt(lang, 'local') + '</p></details></section>'
+}
+
+export function modesDialog(lang, { day, stream }) {
+  const bar = '<section class="hub-bar" aria-labelledby="hub-bar"><h3 id="hub-bar">' + tt(lang, 'name_free') + '</h3>' +
+    '<div class="hub-weather">' + Array.from({ length: FREE_COUNT }, (_, i) =>
+      button('play:' + freeCode(i + 1), icon(['drop', 'wind', 'heat'][i]) + tt(lang, 'free' + (i + 1)))).join('') + '</div></section>'
+  const choice = (action, symbol, label, hint = '') => button(action, icon(symbol) + '<b>' + label + '</b>' +
+    (hint ? '<small>' + hint + '</small>' : '') + icon('down'), 'hub-choice')
+  const two = '<section class="hub-duo" aria-labelledby="hub-duo"><h3 id="hub-duo">' + duo(lang, 'duo') + '</h3>' +
+    choice('duel', 'bolt', duo(lang, 'crossing'), duo(lang, 'simultaneous')) +
+    choice('pass', 'phone', duo(lang, 'passName'), duo(lang, 'turns')) +
+    choice('room', 'globe', duo(lang, 'roomName'), duo(lang, 'online')) + '</section>'
+  return '<div class="menu-head">' + title('<span>' + tt(lang, 'allModes') + '</span>') + closeBtn(lang) + '</div>' +
+    '<div class="menu-col">' + dailySection(lang, day) + bar +
+    choice('silent', 'moon', t(lang, 'silentMode'), duo(lang, 'quiet')) + '</div>' +
+    '<div class="menu-col">' + two + choice('maker', 'pencil', duo(lang, 'makeTitle')) + streamSection(stream, lang) + '</div>'
 }

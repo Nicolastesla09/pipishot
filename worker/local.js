@@ -33,18 +33,18 @@ export function localDB(files) {
 
 let env
 export async function socialAPI(req, res) {
-  env ||= localDB(['migrations/0003_rooms.sql', 'migrations/0004_parties.sql'])
+  env ||= localDB(['migrations/0002_challenges.sql', 'migrations/0003_rooms.sql', 'migrations/0004_parties.sql'])
   const chunks = []
   let length = 0
   for await (const chunk of req) {
     length += chunk.length
-    if (length > 26000) return res.writeHead(413).end()
+    if (length > (req.url.startsWith('/api/stage-frame?') ? 128 * 1024 : 26000)) return res.writeHead(413).end()
     chunks.push(chunk)
   }
-  const request = new Request('http://localhost' + req.url, {
-    method: req.method, headers: { 'cf-connecting-ip': req.socket.remoteAddress },
+  const request = new Request('http://' + req.headers.host + req.url, {
+    method: req.method, headers: { ...req.headers, 'cf-connecting-ip': req.socket.remoteAddress },
     body: req.method === 'POST' ? Buffer.concat(chunks) : undefined,
   })
   const result = await worker.fetch(request, env)
-  res.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text())
+  res.writeHead(result.status, Object.fromEntries(result.headers)).end(Buffer.from(await result.arrayBuffer()))
 }
