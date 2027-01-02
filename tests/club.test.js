@@ -76,7 +76,7 @@ test('every v7 campaign has 3 spaced club rooms, boosted dogs/pests, and many cu
   assert.ok(endless.filter((l) => URINAL_FIXTURES.includes(l.fixture)).length >= 10, 'endless includes urinals')
 })
 
-test('Mr. Sleep appears in 100% of v7 campaigns and asks "How am I?" in all 6 languages', () => {
+test('Mr. Sleep appears in 100% of v7 campaigns and asks "How am I?" in all 3 languages', () => {
   const mens = [...BOSS_STAGES, ...RESTROOM_STAGES]
   for (const seed of SLEEP_SEEDS) {
     const levels = stages(seed)
@@ -86,9 +86,6 @@ test('Mr. Sleep appears in 100% of v7 campaigns and asks "How am I?" in all 6 la
     en: /how am i/i,
     es: /c[oó]mo estoy/i,
     zh: /我.*怎么样/,
-    ja: /僕[、は]?どう|元気/,
-    pt: /como eu estou|como estou/i,
-    id: /apa kabarku|bagaimana kabarku/i,
   }
   for (const lang of LANGS) {
     const lines = VISIT[lang].sleeperAsk

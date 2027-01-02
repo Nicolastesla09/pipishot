@@ -8,9 +8,6 @@ export const wildNames = {
   en: ['Saguaro Sunset', 'Fault Line Ruins', 'Snowman Summit', 'Monsoon Roof', 'Jade Falls', 'Ashfall Crater', 'Midnight Reef', 'Aftershock City', 'Knife Edge Pass', 'Beyond the Milky Way', 'Bullet Train', 'Free Fall Lift', 'Spin Station'],
   es: ['Ocaso entre cactus', 'Ruinas sísmicas', 'Cumbre del muñeco de nieve', 'Azotea del monzón', 'Cascada de jade', 'Cráter de ceniza', 'Arrecife nocturno', 'Ciudad de réplicas', 'Paso del abismo', 'Más allá de la Vía Láctea', 'Tren bala', 'Ascensor en caída libre', 'Estación giratoria'],
   zh: ['仙人掌落日', '断层遗迹', '雪人峰', '暴雨天台', '翡翠瀑布', '火山灰之谷', '午夜珊瑚礁', '余震之城', '悬崖索道', '银河之外', '急刹快车', '失重电梯', '旋转空间站'],
-  ja: ['サボテンの夕暮れ', '断層の遺跡', '雪だるまの峰', '豪雨の屋上', '翡翠の滝', '火山灰の火口', '真夜中のサンゴ礁', '余震の街', '断崖の綱渡り', '銀河の彼方', '急ブレーキ特急', '自由落下エレベーター', '回転宇宙ステーション'],
-  pt: ['Pôr do sol entre cactos', 'Ruínas sísmicas', 'Pico do boneco de neve', 'Terraço da monção', 'Cachoeira de jade', 'Cratera de cinzas', 'Recife da meia-noite', 'Cidade dos tremores', 'Passagem do abismo', 'Além da Via Láctea', 'Trem-bala', 'Elevador em queda livre', 'Estação giratória'],
-  id: ['Senja Kaktus', 'Reruntuhan Sesar', 'Puncak Manusia Salju', 'Atap Musim Hujan', 'Air Terjun Giok', 'Kawah Abu', 'Karang Tengah Malam', 'Kota Gempa Susulan', 'Tebing Terjal', 'Di Luar Bima Sakti', 'Kereta Cepat', 'Lift Jatuh Bebas', 'Stasiun Berputar'],
 }
 
 const maps = [

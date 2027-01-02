@@ -3,12 +3,9 @@ import { createPicker } from './picker.js'
 import * as en from './lines-en.js'
 import * as es from './lines-es.js'
 import * as zh from './lines-zh.js'
-import * as ja from './lines-ja.js'
-import * as pt from './lines-pt.js'
-import * as id from './lines-id.js'
 import { OFFICE_LINES } from './officelines.js'
 
-const LINES = { en, es, zh, ja, pt, id }
+const LINES = { en, es, zh }
 const each = (name) => Object.fromEntries(Object.entries(LINES).map(([code, lines]) => [code, lines[name]]))
 
 export const WIN_MOODS = [
@@ -46,11 +43,11 @@ export const CHATTER_CATEGORIES = Object.keys(CHATTER.en)
 export const VISIT = each('visit')
 for (const [code, lines] of Object.entries(OFFICE_LINES)) Object.assign(VISIT[code], lines)
 
-// Seconds a bubble needs: a moment to notice it, then each word (each character in Chinese and Japanese).
-const PACE = { zh: 0.22, ja: 0.16 }
+// Seconds a bubble needs: a moment to notice it, then each word (each character in Chinese).
+const PACE = { zh: 0.22 }
 export function readTime(text, lang = 'en') {
   const code = normalizeLang(lang)
-  const units = (PACE[code] || 0.38) * (code === 'zh' || code === 'ja'
+  const units = (PACE[code] || 0.38) * (code === 'zh'
     ? [...String(text).replace(/\s/g, '')].length
     : String(text).split(/\s+/).filter(Boolean).length)
   return Math.min(6.5, Math.max(3.2, 1 + units))

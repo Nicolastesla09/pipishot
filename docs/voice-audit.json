@@ -1,21 +1,18 @@
 {
-  "generatedAt": "2027-01-02T10:53:31.580Z",
+  "generatedAt": "2027-01-02T14:51:18.815Z",
   "languages": [
     "en",
     "es",
-    "zh",
-    "ja",
-    "pt",
-    "id"
+    "zh"
   ],
   "totals": {
-    "baseCore": 8894,
-    "chatter": 3817,
-    "speech": 1351,
-    "visit": 3726,
-    "scareLines": 84,
-    "specialLines": 6,
-    "grandTotal": 8984,
+    "baseCore": 4474,
+    "chatter": 1925,
+    "speech": 683,
+    "visit": 1866,
+    "scareLines": 42,
+    "specialLines": 3,
+    "grandTotal": 4519,
     "groupCount": 92,
     "chatterGroupCount": 29,
     "speechGroupCount": 8,
@@ -24,27 +21,24 @@
   "byLang": {
     "en": 1512,
     "es": 1497,
-    "zh": 1510,
-    "ja": 1489,
-    "pt": 1487,
-    "id": 1489
+    "zh": 1510
   },
   "bySpeaker": {
-    "stickman": 6177,
-    "boss.0": 485,
-    "colleague.4": 444,
-    "idead.6": 360,
-    "boss.2": 258,
-    "dev.8": 240,
-    "dev.9": 180,
-    "snake.15": 156,
-    "ideas.14": 144,
-    "elder.13": 108,
-    "kind.12": 108,
-    "sleeper.11": 96,
-    "dev.10": 84,
-    "voice.dark": 84,
-    "it.7": 60
+    "stickman": 3115,
+    "boss.0": 243,
+    "colleague.4": 222,
+    "idead.6": 180,
+    "boss.2": 129,
+    "dev.8": 120,
+    "dev.9": 90,
+    "snake.15": 78,
+    "ideas.14": 72,
+    "elder.13": 54,
+    "kind.12": 54,
+    "sleeper.11": 48,
+    "dev.10": 42,
+    "voice.dark": 42,
+    "it.7": 30
   },
   "unmappedCategories": [],
   "groups": {
@@ -54,12 +48,9 @@
       "counts": {
         "en": 22,
         "es": 22,
-        "zh": 20,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 20
       },
-      "total": 127
+      "total": 64
     },
     "boss": {
       "source": "chatter",
@@ -67,12 +58,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 22,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 22
       },
-      "total": 127
+      "total": 64
     },
     "bossAsk": {
       "source": "chatter",
@@ -80,12 +68,9 @@
       "counts": {
         "en": 24,
         "es": 24,
-        "zh": 24,
-        "ja": 23,
-        "pt": 24,
-        "id": 24
+        "zh": 24
       },
-      "total": 143
+      "total": 72
     },
     "bossBlock": {
       "source": "chatter",
@@ -93,12 +78,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 124
+      "total": 64
     },
     "confused": {
       "source": "chatter",
@@ -106,12 +88,9 @@
       "counts": {
         "en": 22,
         "es": 22,
-        "zh": 20,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 20
       },
-      "total": 127
+      "total": 64
     },
     "dog": {
       "source": "chatter",
@@ -119,12 +98,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 124
+      "total": 64
     },
     "dogBlock": {
       "source": "chatter",
@@ -132,12 +108,9 @@
       "counts": {
         "en": 20,
         "es": 20,
-        "zh": 21,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 21
       },
-      "total": 121
+      "total": 61
     },
     "drink": {
       "source": "chatter",
@@ -145,12 +118,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 21,
-        "ja": 20,
-        "pt": 21,
-        "id": 21
+        "zh": 21
       },
-      "total": 125
+      "total": 63
     },
     "drunk": {
       "source": "chatter",
@@ -158,12 +128,9 @@
       "counts": {
         "en": 23,
         "es": 23,
-        "zh": 22,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 22
       },
-      "total": 131
+      "total": 68
     },
     "drunkHeavy": {
       "source": "chatter",
@@ -171,12 +138,9 @@
       "counts": {
         "en": 21,
         "es": 22,
-        "zh": 22,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 22
       },
-      "total": 128
+      "total": 65
     },
     "ghost": {
       "source": "chatter",
@@ -184,12 +148,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 22,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 22
       },
-      "total": 127
+      "total": 64
     },
     "hard": {
       "source": "chatter",
@@ -197,12 +158,9 @@
       "counts": {
         "en": 23,
         "es": 23,
-        "zh": 22,
-        "ja": 23,
-        "pt": 23,
-        "id": 23
+        "zh": 22
       },
-      "total": 137
+      "total": 68
     },
     "hurry": {
       "source": "chatter",
@@ -210,12 +168,9 @@
       "counts": {
         "en": 20,
         "es": 20,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 122
+      "total": 62
     },
     "idle": {
       "source": "chatter",
@@ -223,12 +178,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 21,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 21
       },
-      "total": 126
+      "total": 63
     },
     "leak": {
       "source": "chatter",
@@ -236,12 +188,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 124
+      "total": 64
     },
     "lid": {
       "source": "chatter",
@@ -249,12 +198,9 @@
       "counts": {
         "en": 20,
         "es": 20,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 122
+      "total": 62
     },
     "lowWater": {
       "source": "chatter",
@@ -262,12 +208,9 @@
       "counts": {
         "en": 22,
         "es": 22,
-        "zh": 22,
-        "ja": 22,
-        "pt": 22,
-        "id": 22
+        "zh": 22
       },
-      "total": 132
+      "total": 66
     },
     "moodCalm": {
       "source": "chatter",
@@ -275,12 +218,9 @@
       "counts": {
         "en": 25,
         "es": 25,
-        "zh": 25,
-        "ja": 25,
-        "pt": 25,
-        "id": 25
+        "zh": 25
       },
-      "total": 150
+      "total": 75
     },
     "moodComic": {
       "source": "chatter",
@@ -288,12 +228,9 @@
       "counts": {
         "en": 26,
         "es": 26,
-        "zh": 26,
-        "ja": 25,
-        "pt": 26,
-        "id": 26
+        "zh": 26
       },
-      "total": 155
+      "total": 78
     },
     "moodHorror": {
       "source": "chatter",
@@ -301,12 +238,9 @@
       "counts": {
         "en": 25,
         "es": 25,
-        "zh": 25,
-        "ja": 25,
-        "pt": 25,
-        "id": 25
+        "zh": 25
       },
-      "total": 150
+      "total": 75
     },
     "moodOld": {
       "source": "chatter",
@@ -314,12 +248,9 @@
       "counts": {
         "en": 24,
         "es": 24,
-        "zh": 24,
-        "ja": 24,
-        "pt": 24,
-        "id": 24
+        "zh": 24
       },
-      "total": 144
+      "total": 72
     },
     "moodSad": {
       "source": "chatter",
@@ -327,12 +258,9 @@
       "counts": {
         "en": 25,
         "es": 25,
-        "zh": 25,
-        "ja": 25,
-        "pt": 25,
-        "id": 25
+        "zh": 25
       },
-      "total": 150
+      "total": 75
     },
     "mop": {
       "source": "chatter",
@@ -340,12 +268,9 @@
       "counts": {
         "en": 20,
         "es": 20,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 122
+      "total": 62
     },
     "pest": {
       "source": "chatter",
@@ -353,12 +278,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 22,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 22
       },
-      "total": 127
+      "total": 64
     },
     "pestBlock": {
       "source": "chatter",
@@ -366,12 +288,9 @@
       "counts": {
         "en": 20,
         "es": 20,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 122
+      "total": 62
     },
     "quake": {
       "source": "chatter",
@@ -379,12 +298,9 @@
       "counts": {
         "en": 20,
         "es": 20,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 122
+      "total": 62
     },
     "revive": {
       "source": "chatter",
@@ -392,12 +308,9 @@
       "counts": {
         "en": 20,
         "es": 20,
-        "zh": 22,
-        "ja": 20,
-        "pt": 20,
-        "id": 20
+        "zh": 22
       },
-      "total": 122
+      "total": 62
     },
     "tauntAim": {
       "source": "chatter",
@@ -405,12 +318,9 @@
       "counts": {
         "en": 24,
         "es": 24,
-        "zh": 22,
-        "ja": 25,
-        "pt": 25,
-        "id": 25
+        "zh": 22
       },
-      "total": 145
+      "total": 70
     },
     "tauntSelf": {
       "source": "chatter",
@@ -418,12 +328,9 @@
       "counts": {
         "en": 24,
         "es": 24,
-        "zh": 22,
-        "ja": 23,
-        "pt": 24,
-        "id": 24
+        "zh": 22
       },
-      "total": 141
+      "total": 70
     },
     "speech.bank": {
       "source": "speech",
@@ -431,12 +338,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 22,
-        "ja": 22,
-        "pt": 21,
-        "id": 21
+        "zh": 22
       },
-      "total": 128
+      "total": 64
     },
     "speech.barely": {
       "source": "speech",
@@ -444,12 +348,9 @@
       "counts": {
         "en": 25,
         "es": 23,
-        "zh": 24,
-        "ja": 24,
-        "pt": 23,
-        "id": 23
+        "zh": 24
       },
-      "total": 142
+      "total": 72
     },
     "speech.bossBeaten": {
       "source": "speech",
@@ -457,12 +358,9 @@
       "counts": {
         "en": 21,
         "es": 21,
-        "zh": 21,
-        "ja": 21,
-        "pt": 21,
-        "id": 21
+        "zh": 21
       },
-      "total": 126
+      "total": 63
     },
     "speech.lose": {
       "source": "speech",
@@ -470,12 +368,9 @@
       "counts": {
         "en": 42,
         "es": 39,
-        "zh": 41,
-        "ja": 41,
-        "pt": 40,
-        "id": 41
+        "zh": 41
       },
-      "total": 244
+      "total": 122
     },
     "speech.nearMiss": {
       "source": "speech",
@@ -483,12 +378,9 @@
       "counts": {
         "en": 23,
         "es": 22,
-        "zh": 22,
-        "ja": 22,
-        "pt": 22,
-        "id": 22
+        "zh": 22
       },
-      "total": 133
+      "total": 67
     },
     "speech.perfect": {
       "source": "speech",
@@ -496,12 +388,9 @@
       "counts": {
         "en": 34,
         "es": 31,
-        "zh": 33,
-        "ja": 33,
-        "pt": 32,
-        "id": 33
+        "zh": 33
       },
-      "total": 196
+      "total": 98
     },
     "speech.streak": {
       "source": "speech",
@@ -509,12 +398,9 @@
       "counts": {
         "en": 22,
         "es": 21,
-        "zh": 22,
-        "ja": 22,
-        "pt": 21,
-        "id": 21
+        "zh": 22
       },
-      "total": 129
+      "total": 65
     },
     "speech.win": {
       "source": "speech",
@@ -522,12 +408,9 @@
       "counts": {
         "en": 49,
         "es": 43,
-        "zh": 40,
-        "ja": 41,
-        "pt": 40,
-        "id": 40
+        "zh": 40
       },
-      "total": 253
+      "total": 132
     },
     "visit.curlyAsk": {
       "source": "visit",
@@ -535,12 +418,9 @@
       "counts": {
         "en": 14,
         "es": 14,
-        "zh": 14,
-        "ja": 14,
-        "pt": 14,
-        "id": 14
+        "zh": 14
       },
-      "total": 84
+      "total": 42
     },
     "visit.curlyBye": {
       "source": "visit",
@@ -548,12 +428,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.devsAsk": {
       "source": "visit",
@@ -561,12 +438,9 @@
       "counts": {
         "en": 12,
         "es": 12,
-        "zh": 12,
-        "ja": 12,
-        "pt": 12,
-        "id": 12
+        "zh": 12
       },
-      "total": 72
+      "total": 36
     },
     "visit.devsMeet": {
       "source": "visit",
@@ -574,12 +448,9 @@
       "counts": {
         "en": 16,
         "es": 16,
-        "zh": 16,
-        "ja": 16,
-        "pt": 16,
-        "id": 16
+        "zh": 16
       },
-      "total": 96
+      "total": 48
     },
     "visit.devsReply": {
       "source": "visit",
@@ -587,12 +458,9 @@
       "counts": {
         "en": 8,
         "es": 8,
-        "zh": 8,
-        "ja": 8,
-        "pt": 8,
-        "id": 8
+        "zh": 8
       },
-      "total": 48
+      "total": 24
     },
     "visit.elderAsk": {
       "source": "visit",
@@ -600,12 +468,9 @@
       "counts": {
         "en": 12,
         "es": 12,
-        "zh": 12,
-        "ja": 12,
-        "pt": 12,
-        "id": 12
+        "zh": 12
       },
-      "total": 72
+      "total": 36
     },
     "visit.elderBye": {
       "source": "visit",
@@ -613,12 +478,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.elderReply": {
       "source": "visit",
@@ -626,12 +488,9 @@
       "counts": {
         "en": 10,
         "es": 10,
-        "zh": 10,
-        "ja": 10,
-        "pt": 10,
-        "id": 10
+        "zh": 10
       },
-      "total": 60
+      "total": 30
     },
     "visit.flatColleague": {
       "source": "visit",
@@ -639,12 +498,9 @@
       "counts": {
         "en": 8,
         "es": 8,
-        "zh": 8,
-        "ja": 8,
-        "pt": 8,
-        "id": 8
+        "zh": 8
       },
-      "total": 48
+      "total": 24
     },
     "visit.flatLeader": {
       "source": "visit",
@@ -652,12 +508,9 @@
       "counts": {
         "en": 8,
         "es": 8,
-        "zh": 8,
-        "ja": 8,
-        "pt": 8,
-        "id": 8
+        "zh": 8
       },
-      "total": 48
+      "total": 24
     },
     "visit.flatReply": {
       "source": "visit",
@@ -665,12 +518,9 @@
       "counts": {
         "en": 10,
         "es": 10,
-        "zh": 10,
-        "ja": 10,
-        "pt": 10,
-        "id": 10
+        "zh": 10
       },
-      "total": 60
+      "total": 30
     },
     "visit.gossipFlatter": {
       "source": "visit",
@@ -678,12 +528,9 @@
       "counts": {
         "en": 14,
         "es": 14,
-        "zh": 14,
-        "ja": 14,
-        "pt": 14,
-        "id": 14
+        "zh": 14
       },
-      "total": 84
+      "total": 42
     },
     "visit.gossipPlain": {
       "source": "visit",
@@ -691,12 +538,9 @@
       "counts": {
         "en": 14,
         "es": 14,
-        "zh": 14,
-        "ja": 14,
-        "pt": 14,
-        "id": 14
+        "zh": 14
       },
-      "total": 84
+      "total": 42
     },
     "visit.gossipReply": {
       "source": "visit",
@@ -704,12 +548,9 @@
       "counts": {
         "en": 8,
         "es": 8,
-        "zh": 8,
-        "ja": 8,
-        "pt": 8,
-        "id": 8
+        "zh": 8
       },
-      "total": 48
+      "total": 24
     },
     "visit.gossipSnake": {
       "source": "visit",
@@ -717,12 +558,9 @@
       "counts": {
         "en": 14,
         "es": 14,
-        "zh": 14,
-        "ja": 14,
-        "pt": 14,
-        "id": 14
+        "zh": 14
       },
-      "total": 84
+      "total": 42
     },
     "visit.gossipTold": {
       "source": "visit",
@@ -730,12 +568,9 @@
       "counts": {
         "en": 14,
         "es": 14,
-        "zh": 14,
-        "ja": 14,
-        "pt": 14,
-        "id": 14
+        "zh": 14
       },
-      "total": 84
+      "total": 42
     },
     "visit.gossipWait": {
       "source": "visit",
@@ -743,12 +578,9 @@
       "counts": {
         "en": 14,
         "es": 14,
-        "zh": 14,
-        "ja": 14,
-        "pt": 14,
-        "id": 14
+        "zh": 14
       },
-      "total": 84
+      "total": 42
     },
     "visit.greetBoss": {
       "source": "visit",
@@ -756,12 +588,9 @@
       "counts": {
         "en": 8,
         "es": 8,
-        "zh": 8,
-        "ja": 8,
-        "pt": 8,
-        "id": 8
+        "zh": 8
       },
-      "total": 48
+      "total": 24
     },
     "visit.greetCaretaker": {
       "source": "visit",
@@ -769,12 +598,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.greetColleague": {
       "source": "visit",
@@ -782,12 +608,9 @@
       "counts": {
         "en": 8,
         "es": 8,
-        "zh": 8,
-        "ja": 8,
-        "pt": 8,
-        "id": 8
+        "zh": 8
       },
-      "total": 48
+      "total": 24
     },
     "visit.greetDevs": {
       "source": "visit",
@@ -795,12 +618,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.greetElder": {
       "source": "visit",
@@ -808,12 +628,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.greetFlat": {
       "source": "visit",
@@ -821,12 +638,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.greetIdead": {
       "source": "visit",
@@ -834,12 +648,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.greetIdeas": {
       "source": "visit",
@@ -847,12 +658,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.greetIt": {
       "source": "visit",
@@ -860,12 +668,9 @@
       "counts": {
         "en": 1,
         "es": 1,
-        "zh": 1,
-        "ja": 1,
-        "pt": 1,
-        "id": 1
+        "zh": 1
       },
-      "total": 6
+      "total": 3
     },
     "visit.greetKind": {
       "source": "visit",
@@ -873,12 +678,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.greetSleeper": {
       "source": "visit",
@@ -886,12 +688,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.greetSnake": {
       "source": "visit",
@@ -899,12 +698,9 @@
       "counts": {
         "en": 4,
         "es": 4,
-        "zh": 4,
-        "ja": 4,
-        "pt": 4,
-        "id": 4
+        "zh": 4
       },
-      "total": 24
+      "total": 12
     },
     "visit.ideadAsk": {
       "source": "visit",
@@ -912,12 +708,9 @@
       "counts": {
         "en": 47,
         "es": 47,
-        "zh": 47,
-        "ja": 47,
-        "pt": 47,
-        "id": 47
+        "zh": 47
       },
-      "total": 282
+      "total": 141
     },
     "visit.ideadBye": {
       "source": "visit",
@@ -925,12 +718,9 @@
       "counts": {
         "en": 7,
         "es": 7,
-        "zh": 7,
-        "ja": 7,
-        "pt": 7,
-        "id": 7
+        "zh": 7
       },
-      "total": 42
+      "total": 21
     },
     "visit.ideadFamily": {
       "source": "visit",
@@ -938,12 +728,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.ideadReply": {
       "source": "visit",
@@ -951,12 +738,9 @@
       "counts": {
         "en": 16,
         "es": 16,
-        "zh": 16,
-        "ja": 16,
-        "pt": 16,
-        "id": 16
+        "zh": 16
       },
-      "total": 96
+      "total": 48
     },
     "visit.ideasAsk": {
       "source": "visit",
@@ -964,12 +748,9 @@
       "counts": {
         "en": 18,
         "es": 18,
-        "zh": 18,
-        "ja": 18,
-        "pt": 18,
-        "id": 18
+        "zh": 18
       },
-      "total": 108
+      "total": 54
     },
     "visit.ideasBye": {
       "source": "visit",
@@ -977,12 +758,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.ideasReply": {
       "source": "visit",
@@ -990,12 +768,9 @@
       "counts": {
         "en": 10,
         "es": 10,
-        "zh": 10,
-        "ja": 10,
-        "pt": 10,
-        "id": 10
+        "zh": 10
       },
-      "total": 60
+      "total": 30
     },
     "visit.itSet": {
       "source": "visit",
@@ -1003,12 +778,9 @@
       "counts": {
         "en": 10,
         "es": 10,
-        "zh": 10,
-        "ja": 10,
-        "pt": 10,
-        "id": 10
+        "zh": 10
       },
-      "total": 60
+      "total": 30
     },
     "visit.kindAsk": {
       "source": "visit",
@@ -1016,12 +788,9 @@
       "counts": {
         "en": 12,
         "es": 12,
-        "zh": 12,
-        "ja": 12,
-        "pt": 12,
-        "id": 12
+        "zh": 12
       },
-      "total": 72
+      "total": 36
     },
     "visit.kindBye": {
       "source": "visit",
@@ -1029,12 +798,9 @@
       "counts": {
         "en": 6,
         "es": 6,
-        "zh": 6,
-        "ja": 6,
-        "pt": 6,
-        "id": 6
+        "zh": 6
       },
-      "total": 36
+      "total": 18
     },
     "visit.kindReply": {
       "source": "visit",
@@ -1042,12 +808,9 @@
       "counts": {
         "en": 10,
         "es": 10,
-        "zh": 10,
-        "ja": 10,
-        "pt": 10,
-        "id": 10
+        "zh": 10
       },
-      "total": 60
+      "total": 30
     },
     "visit.plotAsk": {
       "source": "visit",
@@ -1055,12 +818,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.plotCalm": {
       "source": "visit",
@@ -1068,12 +828,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.plotNo": {
       "source": "visit",
@@ -1081,12 +838,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.plotOT": {
       "source": "visit",
@@ -1094,12 +848,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.plotYes": {
       "source": "visit",
@@ -1107,12 +858,9 @@
       "counts": {
         "en": 5,
         "es": 5,
-        "zh": 5,
-        "ja": 5,
-        "pt": 5,
-        "id": 5
+        "zh": 5
       },
-      "total": 30
+      "total": 15
     },
     "visit.sleeperAsk": {
       "source": "visit",
@@ -1120,12 +868,9 @@
       "counts": {
         "en": 16,
         "es": 16,
-        "zh": 16,
-        "ja": 16,
-        "pt": 16,
-        "id": 16
+        "zh": 16
       },
-      "total": 96
+      "total": 48
     },
     "visit.snakeAsk": {
       "source": "visit",
@@ -1133,12 +878,9 @@
       "counts": {
         "en": 16,
         "es": 16,
-        "zh": 16,
-        "ja": 16,
-        "pt": 16,
-        "id": 16
+        "zh": 16
       },
-      "total": 96
+      "total": 48
     },
     "visit.snakeBye": {
       "source": "visit",
@@ -1146,12 +888,9 @@
       "counts": {
         "en": 10,
         "es": 10,
-        "zh": 10,
-        "ja": 10,
-        "pt": 10,
-        "id": 10
+        "zh": 10
       },
-      "total": 60
+      "total": 30
     },
     "visit.snakeReply": {
       "source": "visit",
@@ -1159,12 +898,9 @@
       "counts": {
         "en": 12,
         "es": 12,
-        "zh": 12,
-        "ja": 12,
-        "pt": 12,
-        "id": 12
+        "zh": 12
       },
-      "total": 72
+      "total": 36
     },
     "visit.visitBossAsk": {
       "source": "visit",
@@ -1172,12 +908,9 @@
       "counts": {
         "en": 42,
         "es": 42,
-        "zh": 42,
-        "ja": 42,
-        "pt": 42,
-        "id": 42
+        "zh": 42
       },
-      "total": 252
+      "total": 126
     },
     "visit.visitBye": {
       "source": "visit",
@@ -1185,12 +918,9 @@
       "counts": {
         "en": 14,
         "es": 14,
-        "zh": 14,
-        "ja": 14,
-        "pt": 14,
-        "id": 14
+        "zh": 14
       },
-      "total": 84
+      "total": 42
     },
     "visit.visitColleagueAsk": {
       "source": "visit",
@@ -1198,12 +928,9 @@
       "counts": {
         "en": 42,
         "es": 42,
-        "zh": 42,
-        "ja": 42,
-        "pt": 42,
-        "id": 42
+        "zh": 42
       },
-      "total": 252
+      "total": 126
     },
     "visit.visitReply": {
       "source": "visit",
@@ -1211,12 +938,9 @@
       "counts": {
         "en": 44,
         "es": 44,
-        "zh": 44,
-        "ja": 42,
-        "pt": 42,
-        "id": 42
+        "zh": 44
       },
-      "total": 258
+      "total": 132
     },
     "scare.lines": {
       "source": "scare",
@@ -1224,12 +948,9 @@
       "counts": {
         "en": 14,
         "es": 14,
-        "zh": 14,
-        "ja": 14,
-        "pt": 14,
-        "id": 14
+        "zh": 14
       },
-      "total": 84,
+      "total": 42,
       "repliesCount": 4
     },
     "trial.bossFinal": {
@@ -1238,12 +959,9 @@
       "counts": {
         "en": 1,
         "es": 1,
-        "zh": 1,
-        "ja": 1,
-        "pt": 1,
-        "id": 1
+        "zh": 1
       },
-      "total": 6
+      "total": 3
     }
   }
 }

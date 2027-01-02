@@ -1,4 +1,4 @@
-// Schema builder for the 36-page / 900-line new dialogue library (Phase 04).
+// Schema builder for the 18-page / 450-line new dialogue library (EN, ES, ZH).
 import { voiceIdOf } from '../voice-profiles.js'
 
 export const TOPICS = [

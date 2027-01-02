@@ -1,4 +1,4 @@
-// Phase 04: Build 36 standalone Markdown pages, canonical dialogue-index.json,
+// Phase 04: Build 18 standalone Markdown pages, canonical dialogue-index.json,
 // and self-contained offline HTML viewer (docs/dialogue-viewer.html) from one source of truth.
 // Run: npm run dialogue:docs
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -129,7 +129,7 @@ const indexObj = {
 }
 writeFileSync(join(OUT_DOCS, 'dialogue-index.json'), JSON.stringify(indexObj, null, 2))
 
-// Generate 36 standalone Markdown pages (6 languages x 6 topics).
+// Generate 18 standalone Markdown pages (3 languages x 6 topics).
 const mdCell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' / ')
 let pageCount = 0
 for (const lang of LANGS) {
@@ -204,7 +204,7 @@ const viewerHtml = `<!doctype html>
   <div class="filters">
     <input id="q" type="search" placeholder="Search text or ID...">
     <select id="fLang"><option value="">All languages</option></select>
-    <select id="fSource"><option value="">All sources</option><option value="new">New (900)</option><option value="legacy">Legacy</option></select>
+    <select id="fSource"><option value="">All sources</option><option value="new">New (450)</option><option value="legacy">Legacy</option></select>
     <select id="fSpeaker"><option value="">All speakers</option></select>
     <select id="fRegion"><option value="">All regions</option></select>
     <select id="fEmotion"><option value="">All emotions</option></select>
@@ -244,7 +244,7 @@ fillSelect('fEvent', uniq('event'));
 $('stats').textContent = DATA.length + ' total · ' + DATA.filter(r => r.source === 'new').length + ' new · ' + DATA.filter(r => r.audio.status === 'ready').length + ' audio ready';
 
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-const speechLang = { en: 'en-US', es: 'es-ES', zh: 'zh-CN', ja: 'ja-JP', pt: 'pt-BR', id: 'id-ID' };
+const speechLang = { en: 'en-US', es: 'es-ES', zh: 'zh-CN' };
 
 function speak(row) {
   if (row.audio?.url) {

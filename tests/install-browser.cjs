@@ -44,7 +44,7 @@ const apart = (a, b) => a.bottom <= b.top || a.top >= b.bottom || a.right <= b.l
 async function hint(browser) {
   const sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [844, 390]]
   let checked = 0
-  for (const lang of ['en', 'es', 'zh', 'ja', 'pt', 'id']) {
+  for (const lang of ['en', 'es', 'zh']) {
     for (const step of [0, 1, 2]) {
       for (const [width, height] of sizes) {
         const { context, page } = await open(browser, { lang, starter: step, seed: 145, sound: false },
@@ -66,7 +66,7 @@ async function hint(browser) {
       }
     }
   }
-  console.log('Starter hint clear of Fire: ' + checked + ' cases (6 languages, 3 steps, ' + sizes.length + ' sizes)')
+  console.log('Starter hint clear of Fire: ' + checked + ' cases (3 languages, 3 steps, ' + sizes.length + ' sizes)')
 }
 
 async function nativeInstall(browser) {

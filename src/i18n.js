@@ -19,7 +19,6 @@ export function detectLang(preferred) {
   for (const tag of list || []) {
     const prefix = String(tag || '').toLowerCase().slice(0, 2)
     if (LANGS.includes(prefix)) return prefix
-    if (prefix === 'in') return 'id' // Indonesian, as old Android phones still say it
   }
   return 'en'
 }
@@ -1571,7 +1570,7 @@ export function weatherMeta(weather, lang = 'en') {
 }
 
 // One decimal, with the comma where that is the custom.
-export const oneDecimal = (n, lang) => (['es', 'pt', 'id'].includes(lang) ? n.toFixed(1).replace('.', ',') : n.toFixed(1))
+export const oneDecimal = (n, lang) => (lang === 'es' ? n.toFixed(1).replace('.', ',') : n.toFixed(1))
 
 export function formatNumber(n, lang = 'en') {
   return n.toLocaleString(LOCALE[normalizeLang(lang)])

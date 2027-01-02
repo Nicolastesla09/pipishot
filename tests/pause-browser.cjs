@@ -10,7 +10,7 @@ test.before(start)
 test.after(finish)
 
 test('pause puts the player first and all four play choices in view', async () => {
-  for (const [width, height, lang] of [[320, 568, 'es'], [360, 640, 'en'], [568, 320, 'pt'], [844, 390, 'ja'], [1280, 720, 'id']]) {
+  for (const [width, height, lang] of [[320, 568, 'es'], [360, 640, 'en'], [568, 320, 'zh'], [844, 390, 'es'], [1280, 720, 'en']]) {
     const p = await open('', { opts: sized([width, height]), save: { ...save, lang } })
     await p.route('**/api/**', r => r.fulfill({ json: { rank: 2, total: 4, top: [], myScore: 25308 } }))
     await p.locator('#pause').click()

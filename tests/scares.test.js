@@ -35,7 +35,7 @@ test('every act has a script, its pictures and its sounds', () => {
   for (const [cue, name] of Object.entries(CUES)) assert.ok(ACT_SOUNDS[cue.split('.')[0]].includes(name), cue)
   for (const path of Object.values(SCARE_FILES)) assert.ok(statSync(new URL('../art/' + path, import.meta.url)).size < 30 * 1024, path)
   const lines = Object.values(SCARE_LINES)
-  assert.equal(lines.length, 6)
+  assert.equal(lines.length, 3)
   for (const list of lines) assert.equal(new Set(list).size, 14)
   assert.equal(forcedCast('nothing'), undefined)
   assert.deepEqual(forcedCast('arm'), ['@', 'hands+'])

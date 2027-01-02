@@ -14,7 +14,7 @@ import { Game } from '../src/game.js'
 import { CHATTER } from '../src/character.js'
 
 const SEEDS = Array.from({ length: 300 }, (_, n) => Math.imul(n + 1, 2654435761) >>> 1)
-const LANGS = ['en', 'es', 'zh', 'ja', 'pt', 'id']
+const LANGS = ['en', 'es', 'zh']
 const stagesOf = (seed, to) => Array.from({ length: to }, (_, i) => levelAt(i, seed, 'en', ERAS_ORDER))
 
 test('version 5 has the fourteen old places besides the others', () => {

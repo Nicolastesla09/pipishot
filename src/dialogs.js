@@ -1,4 +1,5 @@
 import { duo } from './duo-i18n.js'
+import { REGIONS_BY_LANG } from './comedy.js'
 import { STARTER_STAGES } from './starter.js'
 import { TANK } from './physics.js'
 import { icon, starsRow, emblem } from './icons.js'
@@ -430,6 +431,28 @@ export function pauseMenu(game, hapticsOn = true, lang = game.lang || 'en', data
       button('sign-out', view.account.logout) +
       button('delete-account', view.account.delete) + '</div>' : '') +
     (view.guestAuth ? button('sign-in', t(lang, 'signInGoogle'), 'menu-signin') : '') +
+    '<details class="fold-card audio-mix"><summary><span>' +
+    duo(lang, 'audioMix') +
+    '</span></summary>' +
+    (() => {
+      const prefs = view.audioPrefs || { voice: 1, env: 0.75, sfx: 0.85 }
+      const slider = (key, label, val) =>
+        '<label class="mix-row"><span>' + duo(lang, label) + '</span>' +
+        '<input type="range" min="0" max="100" value="' + Math.round(val * 100) + '" data-audio-bus="' + key + '" aria-label="' + duo(lang, label) + '">' +
+        '<b>' + Math.round(val * 100) + '%</b></label>'
+      const regions = REGIONS_BY_LANG[lang] || ['STD']
+      const cur = view.slangRegion || 'AUTO'
+      const opts = ['AUTO', ...regions].map((r) =>
+        '<option value="' + r + '"' + (r === cur ? ' selected' : '') + '>' + (r === 'AUTO' ? duo(lang, 'regionAuto') : r) + '</option>').join('')
+      return slider('voice', 'volVoice', prefs.voice) +
+        slider('env', 'volEnv', prefs.env) +
+        slider('sfx', 'volSfx', prefs.sfx) +
+        '<label class="mix-row"><span>' + duo(lang, 'slangRegion') + '</span>' +
+        '<select data-slang-region="' + lang + '" aria-label="' + duo(lang, 'slangRegion') + '">' + opts + '</select></label>' +
+        button('voice-dl', icon('save') + '<span>' + duo(lang, 'voiceOffline') + '</span>', 'gate-ghost mix-dl') +
+        (view.voiceNote ? '<p class="mix-note" role="status">' + view.voiceNote + '</p>' : '')
+    })() +
+    '</details>' +
     '<details class="fold-card howto"><summary><span>' +
     t(lang, 'howToPlay') +
     '</span></summary>' +

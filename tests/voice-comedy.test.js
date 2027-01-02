@@ -1,5 +1,5 @@
 // Comprehensive unit tests for Phases 01-07:
-// - Dialogue library (36 pages, 900 unique lines, 6 langs, metadata, replyTo, zero Vietnam refs)
+// - Dialogue library (18 pages, 450 unique lines, 3 langs, metadata, replyTo, zero Vietnam refs)
 // - Voice profiles & casting (all 21 roles, 17 Stickman emotional variants, 0 unmapped)
 // - Adaptive Comedy Director (Physarum formula, 10,000-selection simulation, slang cap, loss streak, replay isolation)
 // - VoiceCue, tape.voices compatibility, VoiceBank lazy loading, Sounds mixer/ducking/spatial fallback, SW rules
@@ -36,8 +36,8 @@ function memStorage() {
   }
 }
 
-test('dialogue library has 36 Markdown pages, 900 genuinely distinct lines, valid metadata, and zero Vietnam references', () => {
-  assert.equal(ALL_NEW_LINES.length, 900)
+test('dialogue library has 18 Markdown pages, 450 genuinely distinct lines, valid metadata, and zero Vietnam references', () => {
+  assert.equal(ALL_NEW_LINES.length, 450)
   const forbidden = /\bviet\s*nam\b|\bha\s*noi\b|\bsai\s*gon\b|\bpho\b|\bbanh\s*mi\b|\bnon\s*la\b|\bho\s*chi\s*minh\b/i
   for (const lang of LANGS) {
     const rows = NEW_BY_LANG[lang]
@@ -210,6 +210,25 @@ test('VoiceCue, VoiceBank, Sounds mixer/ducking/spatial fallback, and SW isolati
   assert.ok(Math.abs(s.sfxBus.gain.value - s.prefs.sfx * 0.708) < 0.01)
   s.setDuck(false)
   assert.ok(Math.abs(s.envBus.gain.value - s.prefs.env) < 0.01)
+
+  // Verify exact text-to-MP3 lookup via manifest byText.
+  const bank2 = new VoiceBank({
+    fetcher: async (url) => {
+      if (url.endsWith('manifest.json')) {
+        return new Response(JSON.stringify({
+          version: 1,
+          entries: { 'legacy.en.chatter.accurate.001': { url: '/voices/en/stickman/legacy.en.chatter.accurate.001.mp3', bytes: 20 } },
+          byText: { 'en|Great great. Clean arc.': 'legacy.en.chatter.accurate.001' },
+        }), { status: 200 })
+      }
+      return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 })
+    },
+  })
+  await bank2.loadManifest()
+  assert.equal(bank2.entryFor('en.accurate', 'en', 'Great great. Clean arc.')?.url, '/voices/en/stickman/legacy.en.chatter.accurate.001.mp3')
+  const fakeCtx = { decodeAudioData: (buf, done) => done({ duration: 1.5, bytes: buf.byteLength }) }
+  const decoded = await bank2.getBufferForCue({ id: 'en.accurate', lang: 'en', text: 'Great great. Clean arc.' }, fakeCtx)
+  assert.equal(decoded?.duration, 1.5)
 
   // Service worker must not auto-download /voices/ inside fill().
   const swSrc = readFileSync('src/sw.js', 'utf8')

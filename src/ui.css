@@ -4537,14 +4537,8 @@ dialog .big.guest-cta {
 
 /* Chinese: tracking tuned for Latin capitals only spreads CJK glyphs apart. */
 :lang(zh-CN),
-:lang(zh-CN) *,
-:lang(ja),
-:lang(ja) * {
+:lang(zh-CN) * {
   letter-spacing: normal !important;
-}
-/* Japanese has its own shapes for characters it shares with Chinese. */
-:lang(ja) {
-  font-family: 'Plus Jakarta Sans', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
 }
 /* Reality Check and boss stages: a slim toast under the HUD (main.js sets its top). */
 #realityBanner {

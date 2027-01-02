@@ -46,7 +46,7 @@ test('both play the same room, and the ghost is the first turn over again', () =
   const best = solve('t-bell')
   const first = kept(best.game)
   assert.equal(JSON.stringify(turn('t-bell').level), JSON.stringify(turn('t-bell').level))
-  const ghost = rivalOf(first.dare, 'pt')
+  const ghost = rivalOf(first.dare, 'es')
   for (let i = 0; i < 9000 && !ghost.game.ended; i++) ghost.step()
   assert.deepEqual(nightOf(ghost.game), first.night)
   assert.deepEqual(settleDare(first.dare), first.night)
@@ -74,7 +74,7 @@ test('every saying for two players is there in all supported languages', () => {
     // Not one of the long ones was left in English.
     if (row[0].length > 14) for (let i = 1; i < row.length; i++) assert.notEqual(row[i], row[0], key + ' ' + LANGS[i])
   }
-  assert.equal(duo('pt', 'roundN', { n: 2 }), 'Rodada 2')
+  assert.equal(duo('es', 'roundN', { n: 2 }), 'Asalto 2')
   assert.equal(duo('xx', 'roundN', { n: 2 }), 'Round 2')
 })
 

@@ -1417,14 +1417,13 @@ async function langMenu(browser) {
       assert.equal(await p.locator('dialog').isVisible(), false)
     }
     await p.keyboard.press('Enter')
-    for (const code of ['ja', 'pt', 'id', 'en']) {
+    for (const code of ['es', 'zh', 'en']) {
       await p.keyboard.press('ArrowDown')
       assert.equal(await focused(), code)
     }
     await p.keyboard.press('ArrowUp')
-    assert.equal(await focused(), 'id')
-    await p.keyboard.press('ArrowDown')
-    await p.keyboard.press('ArrowDown')
+    assert.equal(await focused(), 'zh')
+    await p.keyboard.press('ArrowUp')
     assert.equal(await focused(), 'es')
     await p.keyboard.press('Enter')
     assert.equal(await expanded(), 'false')
@@ -1623,7 +1622,7 @@ async function weatherRow(browser) {
   const p = await load(browser, { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true })
   for (const [width, height, lang, round] of [
     [360, 640, 'en', 0], [320, 568, 'es', 46], [360, 634, 'es', 16],
-    [375, 667, 'pt', 16], [390, 844, 'id', 46], [320, 568, 'ja', 0], [412, 915, 'zh', 0],
+    [375, 667, 'zh', 16], [390, 844, 'en', 46], [320, 568, 'es', 0], [412, 915, 'zh', 0],
   ]) {
     const label = width + 'x' + height + '-' + lang
     await p.setViewportSize({ width, height })
@@ -1647,7 +1646,7 @@ async function weatherRow(browser) {
     await capture(p, 'weather-' + label)
   }
   await p.close()
-  console.log('Weather and zoom aligned in portrait across six languages and after rotation')
+  console.log('Weather and zoom aligned in portrait across three languages and after rotation')
 }
 async function compactHUD(browser) {
   // Guard-dog stages give a timed shot lock, released by key or by touch.
@@ -2373,7 +2372,7 @@ async function pauseButton(browser) {
   await p.close()
   for (const [width, height] of [[320, 568], [360, 640], [390, 844], [568, 320], [667, 375], [1280, 720]]) {
     const page = await load(browser, { viewport: { width, height } })
-    for (const lang of ['en', 'es', 'zh', 'ja', 'pt', 'id']) {
+    for (const lang of ['en', 'es', 'zh']) {
       await setSave(page, { seed: 1, sound: false, lang, run: { orderVersion: 4, round: 2, day: DAY } })
       await page.waitForTimeout(150)
       const label = width + 'x' + height + ' ' + lang
@@ -2466,7 +2465,7 @@ async function wideResults(browser) {
   for (const game of [g, trial]) Object.assign(game, { ended: true, moment: { kind: 'clean' } })
   for (const [width, height] of [[960, 600], [1366, 768], [2560, 1080]]) {
     await p.setViewportSize({ width, height })
-    for (const lang of ['en', 'es', 'zh', 'ja', 'pt', 'id']) {
+    for (const lang of ['en', 'es', 'zh']) {
       const cases = [
         [results(g, { run: { bottles: 3 } }, lang), 5],
         [trialCard(trial, lang, { day: { n: -1, today: false } }), 6],
@@ -2479,7 +2478,7 @@ async function wideResults(browser) {
     }
   }
   await p.close()
-  console.log('Desktop result actions, six languages and phone resize OK')
+  console.log('Desktop result actions, three languages and phone resize OK')
 }
 
 // A result on an upright phone is a sheet along the bottom: every control whole, the rows without
@@ -2526,7 +2525,7 @@ async function resultSheet(browser) {
     say(head >= 0 && head < edge - 30, 'head ' + head + ' against the sheet at ' + edge)
     return faults
   }, [label, most])
-  for (const [width, height, lang] of [[360, 634, 'en'], [390, 740, 'ja'], [320, 568, 'es']]) {
+  for (const [width, height, lang] of [[360, 634, 'en'], [390, 740, 'zh'], [320, 568, 'es']]) {
     const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
     p.on('pageerror', (e) => errors.push(e.message))
     await p.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'application/javascript',

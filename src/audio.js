@@ -144,7 +144,7 @@ export class Sounds {
         prev.source.stop(this.ctx.currentTime + 0.08)
       } catch {}
     }
-    const buffer = await this.voiceBank.getBuffer(cue.id, this.ctx)
+    const buffer = await this.voiceBank.getBufferForCue(cue, this.ctx)
     if (!buffer || token !== this.voiceToken || !this.on || this.ctx.state !== 'running') {
       if (token === this.voiceToken) this.setDuck(false)
       return false

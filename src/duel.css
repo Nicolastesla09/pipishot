@@ -590,3 +590,57 @@ dialog[data-mode='result'] .result-actions .room-choices .big.room-random-btn,
     gap: 4px;
   }
 }
+
+/* ---- Voice & Audio Mixer fold card ---- */
+.audio-mix .mix-row {
+  display: grid;
+  grid-template-columns: minmax(76px, auto) minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #cfe6ea;
+}
+.audio-mix .mix-row select {
+  grid-column: span 2;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid #427080;
+  border-radius: 8px;
+  background: #0b1822;
+  color: #fff;
+  font: inherit;
+}
+.audio-mix .mix-row input[type='range'] {
+  width: 100%;
+  accent-color: #ffd45c;
+}
+.audio-mix .mix-row b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: #ffd45c;
+}
+.audio-mix .mix-dl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.audio-mix .mix-dl svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.audio-mix .mix-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #8ee0c4;
+  text-align: center;
+}

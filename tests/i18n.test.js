@@ -9,13 +9,14 @@ const { detectLang, normalizeLang, UI, LANGS, LANG_NAMES } = i18n
 
 test('detectLang picks the first supported browser language, else English', () => {
   assert.equal(detectLang(['vi-VN']), 'en')
-  assert.equal(detectLang(['vi-VN', 'ja-JP']), 'ja')
+  assert.equal(detectLang(['vi-VN', 'ja-JP']), 'en')
   assert.equal(detectLang(['en-US', 'vi-VN']), 'en')
-  assert.equal(detectLang(['pt-BR']), 'pt')
-  assert.equal(detectLang(['pt-PT', 'en']), 'pt')
-  assert.equal(detectLang(['id-ID']), 'id')
-  assert.equal(detectLang(['in-ID']), 'id')
-  assert.equal(detectLang(['ko', 'ja-JP']), 'ja')
+  assert.equal(detectLang(['pt-BR']), 'en')
+  assert.equal(detectLang(['pt-PT', 'en']), 'en')
+  assert.equal(detectLang(['id-ID']), 'en')
+  assert.equal(detectLang(['in-ID']), 'en')
+  assert.equal(detectLang(['ko', 'ja-JP']), 'en')
+  assert.equal(detectLang(['ko', 'zh-CN']), 'zh')
   assert.equal(detectLang(['fr-FR', 'es-MX', 'en']), 'es')
   assert.equal(detectLang(['en-GB']), 'en')
   assert.equal(detectLang(['de', 'fr']), 'en')
@@ -30,17 +31,20 @@ test('menu strings exist in every language', () => {
   }
 })
 
-test('six languages ship and obsolete settings fall back to English', () => {
-  assert.deepEqual(LANGS, ['en', 'es', 'zh', 'ja', 'pt', 'id'])
+test('three languages ship and obsolete settings fall back to English', () => {
+  assert.deepEqual(LANGS, ['en', 'es', 'zh'])
   assert.deepEqual(Object.keys(LANG_NAMES), LANGS)
   for (const code of LANGS) assert.equal(normalizeLang(code), code)
   assert.equal(normalizeLang('vi'), 'en')
+  assert.equal(normalizeLang('pt'), 'en')
+  assert.equal(normalizeLang('id'), 'en')
+  assert.equal(normalizeLang('ja'), 'en')
   assert.equal(normalizeLang('fr'), 'en')
   assert.equal(normalizeLang(undefined), 'en')
-  assert.equal(i18n.HTML_LANG.pt, 'pt-BR')
-  assert.equal(i18n.oneDecimal(3.14, 'pt'), '3,1')
-  assert.equal(i18n.oneDecimal(3.14, 'ja'), '3.1')
-  assert.equal(i18n.formatNumber(12345, 'pt'), '12.345')
+  assert.equal(i18n.HTML_LANG.zh, 'zh-CN')
+  assert.equal(i18n.oneDecimal(3.14, 'es'), '3,1')
+  assert.equal(i18n.oneDecimal(3.14, 'zh'), '3.1')
+  assert.equal(i18n.formatNumber(12345, 'es'), '12.345')
 })
 
 test('every Chinese browser locale picks zh', () => {

@@ -13,8 +13,8 @@ import { LANGS, t } from '../src/i18n.js'
 
 const words = (s) => s.split(/\s+/).filter(Boolean).length
 const chars = (s) => [...s.replace(/\s/g, '')].length
-// Characters in Chinese and Japanese, words elsewhere.
-const short = (s, lang) => ({ zh: chars(s) <= 13, ja: chars(s) <= 18 })[lang] ?? words(s) <= 7
+// Characters in Chinese, words elsewhere.
+const short = (s, lang) => ({ zh: chars(s) <= 13 })[lang] ?? words(s) <= 7
 // A game on a men's-room stage; BOSS_STAGES[4] is boss level 5, so two visits.
 const make = (opts = {}, index = BOSS_STAGES[0]) => new Game(index, false, null, { seed: 1, orderVersion: 2, ...opts })
 const run = (g, until, each = () => {}) => {
@@ -47,7 +47,7 @@ test('visit lines: enough of them, all short enough to read within the block, in
     for (const set of VISIT[lang].itSet) {
       const lines = set.split('|')
       assert.equal(lines.length, 4, set)
-      for (const line of lines) assert.ok({ zh: chars(line) <= 8, ja: chars(line) <= 10 }[lang] ?? words(line) <= 3, `${lang}: ${line}`)
+      for (const line of lines) assert.ok({ zh: chars(line) <= 8 }[lang] ?? words(line) <= 3, `${lang}: ${line}`)
     }
   }
   assert.deepEqual(VISIT.en.itSet[0].split('|'), ['Block AI.', 'Block Skynet.', 'Block all.', 'Block me.'])

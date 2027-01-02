@@ -87,7 +87,7 @@ test('the places have six names and can be built, and the pictures are asked for
   assert.ok(names.includes('man-15') && names.includes('snake-peek'), String(names))
 })
 
-test('every line is there in the six languages, and the snake hisses', () => {
+test('every line is there in the three languages, and the snake hisses', () => {
   const count = { gossipPlain: 14, gossipTold: 14, gossipFlatter: 14, gossipWait: 14, gossipSnake: 14,
     gossipReply: 8, greetSnake: 4, snakeAsk: 16, snakeBye: 10, snakeReply: 12 }
   for (const lang of LANGS)
@@ -95,7 +95,7 @@ test('every line is there in the six languages, and the snake hisses', () => {
       const pool = OFFICE_LINES[lang][key]
       assert.equal(new Set(pool).size, n, `${lang}.${key}`)
     }
-  const hiss = { en: /sss/i, es: /sss|zzz|ss/i, zh: /嘶/, ja: /シャー/, pt: /sss|cc|ss/i, id: /sss/i }
+  const hiss = { en: /sss/i, es: /sss|zzz|ss/i, zh: /嘶/ }
   for (const lang of LANGS) for (const line of OFFICE_LINES[lang].snakeAsk) assert.match(line, hiss[lang], lang)
 })
 

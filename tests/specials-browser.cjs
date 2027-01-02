@@ -43,7 +43,7 @@ const ruleText = (level, lang) => tt(lang, 'rule_' + level.specialRule, { goal: 
 
 test('Modes shows the remaining modes in both columns and leaves stored gauntlet progress alone', async () => {
   for (const [i, size] of SIZES.entries()) {
-    const lang = ['es', 'zh', 'pt', 'en'][i]
+    const lang = ['es', 'zh', 'en', 'es'][i]
     const p = await campaignPage(1, { opts: sized(size), save: saveAt(1, lang) })
     await write(p, MODES_KEY, legacyProgress)
     await p.reload()

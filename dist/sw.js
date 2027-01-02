@@ -71,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   // The API, score links and score pictures are always the server's.
   if (url.pathname.startsWith('/api/') || url.pathname === '/s' || url.pathname === '/score-card') return
-  // Voice packs are cached strictly on demand (never auto-fetched across all 6 languages by fill()).
+  // Voice packs are cached strictly on demand (never auto-fetched across all languages by fill()).
   if (url.pathname.startsWith('/voices/')) {
     event.respondWith((async () => {
       const hit = await held(VOICES, url.pathname)

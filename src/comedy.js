@@ -21,9 +21,6 @@ export const REGIONS_BY_LANG = {
   en: ['STD', 'US', 'UK', 'AU'],
   es: ['STD', 'ES', 'MX', 'AR'],
   zh: ['STD', 'NORTH', 'NET'],
-  ja: ['STD', 'KANSAI', 'YOUTH'],
-  pt: ['STD', 'SP', 'RJ', 'NE'],
-  id: ['STD', 'JKT', 'JV', 'NET'],
 }
 
 const clamp = (v, lo = 0, hi = MAX_WEIGHT) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0)
@@ -42,18 +39,6 @@ export function detectRegion(lang, locales) {
       if (l.startsWith('es-ar') || l.startsWith('es-uy')) return 'AR'
       if (l.startsWith('es-mx')) return 'MX'
       if (l.startsWith('es-es')) return 'ES'
-    }
-  } else if (lang === 'pt') {
-    for (const l of raw) {
-      if (l.includes('br')) return 'SP'
-    }
-  } else if (lang === 'id') {
-    for (const l of raw) {
-      if (l.startsWith('id') || l.startsWith('in')) return 'JKT'
-    }
-  } else if (lang === 'ja') {
-    for (const l of raw) {
-      if (l.startsWith('ja')) return 'KANSAI'
     }
   } else if (lang === 'zh') {
     for (const l of raw) {
@@ -207,7 +192,7 @@ export function createComedyDirector(storage = () => {
     save()
   }
 
-  // Pick a structured line from the 900-line new library (or return null if none match).
+  // Pick a structured line from the 450-line new library (or return null if none match).
   function pickLine(event, lang = 'en', {
     speaker = null,
     emotion = null,

@@ -45,17 +45,17 @@ test('the language changes in the middle of a turn and between turns, and the tu
     // The rule goes by itself after 6 s, which the first of these switches is well within.
     if (code === LANGS[1]) assert.match(await p.locator('#realityBanner:not([hidden])').innerText(), new RegExp(tt(code, 'name_bell'), 'i'))
   }
-  await inPlay(p, 'pt')
+  await inPlay(p, 'es')
   await shot(p, 'mid-turn')
   await p.keyboard.down('Space')
   await result(p)
   await p.keyboard.up('Space')
   await p.waitForFunction(() => !document.querySelector('dialog.settling'))
   const said = async () => (await p.locator('#panel').innerText()).replace(/\s+/g, ' ')
-  assert.match(await said(), new RegExp(rt('pt', 'b_selfService')))
+  assert.match(await said(), new RegExp(rt('es', 'b_selfService')))
   // The card has no picker of its own: the next turn's language is chosen in the menu.
   assert.equal(await p.locator('#panel .lang-btn').count(), 0)
-  for (const code of ['ja', 'es']) {
+  for (const code of ['zh', 'es']) {
     await press(p, 'retry')
     await p.locator('dialog').waitFor({ state: 'hidden' })
     await inPlay(p, code)
@@ -74,7 +74,7 @@ test('the language changes in the middle of a turn and between turns, and the tu
 })
 
 test('hub, stage, menu and rules fit every size in the new languages', async () => {
-  await Promise.all(['ja', 'pt', 'id'].map(async (lang) => {
+  await Promise.all(['en', 'es', 'zh'].map(async (lang) => {
     for (const size of SIZES) {
       const name = lang + '-' + size.join('x')
       const p = await open('', { opts: sized(size), save: { ...career, lang }, down: true, more: { reducedMotion: 'reduce' } })
@@ -90,7 +90,7 @@ test('hub, stage, menu and rules fit every size in the new languages', async () 
         return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth
       }, root)
       assert.ok(list, 'the list stays on screen: ' + name)
-      if (lang === 'pt') await shot(p, 'list-' + name)
+      if (lang === 'es') await shot(p, 'list-' + name)
       await p.keyboard.press('Escape')
       if (hud) await p.keyboard.press('Escape')
       await shot(p, 'pause-' + name)
@@ -114,7 +114,7 @@ test('hub, stage, menu and rules fit every size in the new languages', async () 
 
 // No recorder, so "Save clip" ends in the picture: the longest things written on it, looked at by eye.
 test('the clip picture and the score card are written in the new languages', async () => {
-  for (const lang of ['ja', 'pt', 'id']) {
+  for (const lang of ['en', 'es', 'zh']) {
     const p = await open('?play=t-bell', { save: { ...career, lang }, down: true })
     await p.evaluate(() => delete window.MediaRecorder)
     await aim(p, 92, 40)
@@ -140,10 +140,10 @@ test('a previous Vietnamese save keeps its run and opens in English', async () =
   assert.equal(await p.locator('html').getAttribute('lang'), 'en')
   assert.equal(await p.title(), t('en', 'pageTitle'))
   assert.deepEqual(await p.locator('#lang [data-lang]').evaluateAll((items) => items.map((el) => el.dataset.lang)), LANGS)
-  await inPlay(p, 'ja')
+  await inPlay(p, 'zh')
   await p.reload()
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('pipi-duck-1')))
-  assert.equal(saved.lang, 'ja')
+  assert.equal(saved.lang, 'zh')
   assert.equal(saved.run.round, career.run.round)
   assert.equal(saved.run.score, career.run.score)
   await p.context().close()

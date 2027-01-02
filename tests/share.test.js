@@ -139,10 +139,10 @@ test('publish dialog separates saving from sharing in every state', () => {
 
 test('score links carry only bounded numbers and a language', () => {
   const top = TITLES.length - 1
-  const link = scoreLink({ score: 4761, rank: 2, index: top - 1, name: 'Nico', pid: 'a'.repeat(32) }, 'ja', 'https://pew.example/')
+  const link = scoreLink({ score: 4761, rank: 2, index: top - 1, name: 'Nico', pid: 'a'.repeat(32) }, 'zh', 'https://pew.example/')
   const url = new URL(link)
   assert.equal(url.origin + url.pathname, 'https://pew.example/s')
-  assert.deepEqual(Object.fromEntries(url.searchParams), { p: '4761', r: '2', t: String(top - 1), l: 'ja' })
+  assert.deepEqual(Object.fromEntries(url.searchParams), { p: '4761', r: '2', t: String(top - 1), l: 'zh' })
   assert.doesNotMatch(link, /Nico|aaaa/)
   // No rank: no r, and a podium title falls back to the score band.
   const plain = new URL(scoreLink({ score: 4761, rank: 0, index: top }, 'xx', 'https://pew.example'))
@@ -159,7 +159,10 @@ test('score links carry only bounded numbers and a language', () => {
 test('reading a score link distrusts every value', () => {
   const read = (q) => readScoreLink(new URLSearchParams(q))
   assert.deepEqual(read('p=4761&r=2&t=28&l=zh'), { lang: 'zh', info: { score: 4761, rank: 2, index: 28 } })
-  assert.deepEqual(read('l=pt'), { lang: 'pt', info: null })
+  assert.deepEqual(read('l=es'), { lang: 'es', info: null })
+  assert.equal(read('p=1&l=pt').lang, 'en', 'Portuguese is not shipped')
+  assert.equal(read('p=1&l=id').lang, 'en', 'Indonesian is not shipped')
+  assert.equal(read('p=1&l=ja').lang, 'en', 'Japanese is not shipped')
   for (const p of ['abc', '-1', '1.5', '5000001', '1e3', '99999999999']) assert.equal(read('p=' + p).info, null, p)
   assert.equal(read('p=10&r=-3').info.rank, 0)
   assert.equal(read('p=10&r=x').info.rank, 0)

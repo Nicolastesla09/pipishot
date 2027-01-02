@@ -1561,7 +1561,21 @@ function makerAction(name) {
   currentDialog = null
   resume()
 }
+let voiceNote = ''
+modal.addEventListener('input', (e) => {
+  const bus = e.target.dataset?.audioBus
+  if (!bus) return
+  const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0))
+  audio.setVolumes({ [bus]: pct / 100 })
+  const out = e.target.parentNode?.querySelector('b')
+  if (out) out.textContent = pct + '%'
+})
 modal.addEventListener('change', (e) => {
+  const targetLang = e.target.dataset?.slangRegion
+  if (targetLang) {
+    director.setRegion(targetLang, e.target.value)
+    return
+  }
   const { field } = e.target.dataset
   if (!field || currentDialog !== 'maker') return
   openMaker(encode({ ...decode(building), [field]: Number(e.target.value) }))
@@ -2041,6 +2055,7 @@ function show(mode, keep = false) {
     pause: () => game.silent ? silentPause(lang, audio.on, audio.haptics) : game.trial ? trialPause(game, lang, audio.on, audio.haptics, party?.playing ? { who: duo(lang, 'party'), party: true } : roomOn() ? { who: duo(lang, 'roomName'), note: duo(lang, 'roomPause') } : pass && { who: player(lang, whoPlays(pass)), again: 'pass-over' }, ownStage()) : pauseMenu(game, audio.haptics, lang, displayData(), audio.on, {
       rule: game.level.specialRule || game.level.wild || game.level.wetGround || game.evaporates ? trialGoal(game, lang) : null,
       board: pauseBoard, cache: rankCache(), party: partyReady,
+      audioPrefs: audio.prefs, slangRegion: director.snapshot().regionOverride[lang] || 'AUTO', voiceNote,
       account: AUTH_REQUIRED && account ? { logout: authText('logout'), delete: authText('delete') } : null,
       guestAuth: AUTH_REQUIRED && !account,
     }),
@@ -2230,6 +2245,14 @@ function action(name) {
       audio.toggleHaptics()
       save()
       show('pause', true)
+      break
+    case 'voice-dl':
+      voiceNote = duo(lang, 'connecting')
+      show('pause', true)
+      audio.voiceBank.preloadLanguage(lang).then((res) => {
+        voiceNote = res.total > 0 ? duo(lang, 'voiceSaved', { n: res.done }) : duo(lang, 'voiceNone')
+        if (currentDialog === 'pause') show('pause', true)
+      })
       break
     case 'reset':
     case 'retry':

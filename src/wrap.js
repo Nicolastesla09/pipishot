@@ -1,5 +1,5 @@
-// Greedy wrap: between words for Latin text, between characters for Chinese and Japanese. A line never
-// starts with closing punctuation or a small kana, nor ends with an opening bracket.
+// Greedy wrap: between words for Latin text, between characters for Chinese. A line never
+// starts with closing punctuation, nor ends with an opening bracket.
 export function wrapSpeech(text, max, measure) {
   if (measure(text) <= max) return [text]
   const tokens = text.match(/[「『（“]*[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f“”…][，。！？、：；”…）～」』ーぁぃぅぇぉっゃゅょァィゥェォッャュョ]*|[^\s\u2e80-\u9fff\uff00-\uffef\u3000-\u303f“”…]+[，。！？、：；”…）～]*\s*|\s+/g) || [text]

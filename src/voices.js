@@ -1,5 +1,5 @@
 // Phase 03/06/07: VoiceCue schema + on-demand voice pack manifest & buffer cache.
-// Never auto-downloads all 6 languages. Falls back cleanly to subtitles when audio is absent.
+// Never auto-downloads all languages. Falls back cleanly to subtitles when audio is absent.
 import { VOICE_CAST, emotionForCategory, speakerForCategory, voiceIdOf } from './voice-profiles.js'
 
 export const VOICE_MANIFEST_URL = '/voices/manifest.json'
@@ -101,8 +101,29 @@ export class VoiceBank {
     return this.manifestPromise
   }
 
-  entryFor(id) {
-    return this.manifest?.entries?.[id] || null
+  entryFor(id, lang, text) {
+    const entries = this.manifest?.entries
+    if (!entries) return null
+    if (id && entries[id]) return entries[id]
+    if (lang && text && this.manifest?.byText) {
+      const key = `${lang}|${String(text).trim().replace(/\s+/g, ' ')}`
+      const mapped = this.manifest.byText[key]
+      if (mapped && entries[mapped]) return entries[mapped]
+    }
+    return null
+  }
+
+  async getBufferForCue(cue, ctx) {
+    if (!cue || !ctx) return null
+    const manifest = await this.loadManifest()
+    const entries = manifest.entries || {}
+    let resolvedId = cue.id && entries[cue.id] ? cue.id : ''
+    if (!resolvedId && cue.lang && cue.text && manifest.byText) {
+      const key = `${cue.lang}|${String(cue.text).trim().replace(/\s+/g, ' ')}`
+      resolvedId = manifest.byText[key] || ''
+    }
+    if (!resolvedId) return null
+    return this.getBuffer(resolvedId, ctx)
   }
 
   async getBuffer(id, ctx) {
@@ -124,7 +145,7 @@ export class VoiceBank {
     }
   }
 
-  // Explicit single-language offline download (never downloads all 6 languages at once).
+  // Explicit single-language offline download (never downloads all languages at once).
   async preloadLanguage(lang, onProgress) {
     const manifest = await this.loadManifest()
     const prefix = '/' + lang + '/'

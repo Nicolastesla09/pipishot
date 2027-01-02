@@ -1,7 +1,7 @@
 {
   "model": "openbmb/VoxCPM2",
   "ggufRepo": "tc-mb/llama.cpp-omni",
-  "languages": ["en", "es", "zh", "ja", "pt", "id"],
+  "languages": ["en", "es", "zh"],
   "sourceWavDir": "voice-work/wav",
   "refWavDir": "voice-work/refs",
   "cacheDb": "voice-work/cache.json",
@@ -14,6 +14,14 @@
   "channels": 1,
   "maxPackBytes": 24117248,
   "previewCast": ["stickman", "boss.0", "it.7", "snake.15", "ghost", "voice.dark"],
+  "castPrompts": {
+    "stickman": "Young adult male voice, warm bright midrange, conversational slightly cheeky comedic timing, flexible delivery.",
+    "boss.0": "Deep authoritative male boss voice, slow crisp articulation, calm corporate intimidation.",
+    "it.7": "Flat monotone cold male IT technician voice, zero emotion, crisp short sentences.",
+    "snake.15": "Low intimate close-mic male voice with subtly stretched sibilant s-sounds, menacingly polite.",
+    "ghost": "Distant breathy ethereal female whisper, airy haunting delivery.",
+    "voice.dark": "Calm gender-neutral cold slow voice emerging from darkness."
+  },
   "previewSamples": {
     "en": {
       "stickman": "Great great. The floor needed a drink.",
@@ -35,27 +43,6 @@
       "it.7": "权限被拒绝。",
       "snake.15": "别紧张，嘶，这不是绩效考核。",
       "ghost": "你听见了吗？你也听见了？"
-    },
-    "ja": {
-      "stickman": "そこ狙ってどうすんねん！",
-      "boss.0": "ちょっといいか。報告書、まだか。",
-      "it.7": "アクセス拒否。",
-      "snake.15": "落ち着け。これは査定ではないぞシャー。",
-      "ghost": "聞こえた？あなたにも聞こえた？"
-    },
-    "pt": {
-      "stickman": "Oxente, o vaso mudou de lugar?",
-      "boss.0": "Pergunta rápida. Cadê o relatório?",
-      "it.7": "Acesso negado.",
-      "snake.15": "Relaxa. Issso não é avaliação.",
-      "ghost": "Você ouviu isso? Você também?"
-    },
-    "id": {
-      "stickman": "Lah, kok lantainya yang kena?",
-      "boss.0": "Tanya sebentar. Laporannya mana?",
-      "it.7": "Akses ditolak.",
-      "snake.15": "Santai. Ini bukan evaluasi kinerja, sss.",
-      "ghost": "Kamu dengar itu? Kamu juga dengar?"
     }
   },
   "dogSources": [

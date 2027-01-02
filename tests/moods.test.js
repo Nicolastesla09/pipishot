@@ -15,7 +15,7 @@ test('every mood has its own lines in every language, short enough for a bubble'
     for (const key of Object.values(MOOD_LINES)) {
       const lines = CHATTER[lang][key]
       assert.ok(lines.length >= 24, `${lang}.${key}: ${lines.length}`)
-      for (const line of lines) assert.ok([...line].length <= (['zh', 'ja'].includes(lang) ? 24 : 44), line)
+      for (const line of lines) assert.ok([...line].length <= (lang === 'zh' ? 24 : 44), line)
       all.push(...lines)
     }
     assert.equal(new Set(all).size, all.length, lang + ' shares a line between moods')
