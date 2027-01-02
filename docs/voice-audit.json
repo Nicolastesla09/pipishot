@@ -1,0 +1,1249 @@
+{
+  "generatedAt": "2027-01-02T10:53:31.580Z",
+  "languages": [
+    "en",
+    "es",
+    "zh",
+    "ja",
+    "pt",
+    "id"
+  ],
+  "totals": {
+    "baseCore": 8894,
+    "chatter": 3817,
+    "speech": 1351,
+    "visit": 3726,
+    "scareLines": 84,
+    "specialLines": 6,
+    "grandTotal": 8984,
+    "groupCount": 92,
+    "chatterGroupCount": 29,
+    "speechGroupCount": 8,
+    "visitGroupCount": 53
+  },
+  "byLang": {
+    "en": 1512,
+    "es": 1497,
+    "zh": 1510,
+    "ja": 1489,
+    "pt": 1487,
+    "id": 1489
+  },
+  "bySpeaker": {
+    "stickman": 6177,
+    "boss.0": 485,
+    "colleague.4": 444,
+    "idead.6": 360,
+    "boss.2": 258,
+    "dev.8": 240,
+    "dev.9": 180,
+    "snake.15": 156,
+    "ideas.14": 144,
+    "elder.13": 108,
+    "kind.12": 108,
+    "sleeper.11": 96,
+    "dev.10": 84,
+    "voice.dark": 84,
+    "it.7": 60
+  },
+  "unmappedCategories": [],
+  "groups": {
+    "accurate": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 22,
+        "es": 22,
+        "zh": 20,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 127
+    },
+    "boss": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 22,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 127
+    },
+    "bossAsk": {
+      "source": "chatter",
+      "speaker": "boss.0",
+      "counts": {
+        "en": 24,
+        "es": 24,
+        "zh": 24,
+        "ja": 23,
+        "pt": 24,
+        "id": 24
+      },
+      "total": 143
+    },
+    "bossBlock": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 124
+    },
+    "confused": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 22,
+        "es": 22,
+        "zh": 20,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 127
+    },
+    "dog": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 124
+    },
+    "dogBlock": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 20,
+        "es": 20,
+        "zh": 21,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 121
+    },
+    "drink": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 21,
+        "ja": 20,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 125
+    },
+    "drunk": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 23,
+        "es": 23,
+        "zh": 22,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 131
+    },
+    "drunkHeavy": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 22,
+        "zh": 22,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 128
+    },
+    "ghost": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 22,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 127
+    },
+    "hard": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 23,
+        "es": 23,
+        "zh": 22,
+        "ja": 23,
+        "pt": 23,
+        "id": 23
+      },
+      "total": 137
+    },
+    "hurry": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 20,
+        "es": 20,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 122
+    },
+    "idle": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 21,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 126
+    },
+    "leak": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 124
+    },
+    "lid": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 20,
+        "es": 20,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 122
+    },
+    "lowWater": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 22,
+        "es": 22,
+        "zh": 22,
+        "ja": 22,
+        "pt": 22,
+        "id": 22
+      },
+      "total": 132
+    },
+    "moodCalm": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 25,
+        "es": 25,
+        "zh": 25,
+        "ja": 25,
+        "pt": 25,
+        "id": 25
+      },
+      "total": 150
+    },
+    "moodComic": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 26,
+        "es": 26,
+        "zh": 26,
+        "ja": 25,
+        "pt": 26,
+        "id": 26
+      },
+      "total": 155
+    },
+    "moodHorror": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 25,
+        "es": 25,
+        "zh": 25,
+        "ja": 25,
+        "pt": 25,
+        "id": 25
+      },
+      "total": 150
+    },
+    "moodOld": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 24,
+        "es": 24,
+        "zh": 24,
+        "ja": 24,
+        "pt": 24,
+        "id": 24
+      },
+      "total": 144
+    },
+    "moodSad": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 25,
+        "es": 25,
+        "zh": 25,
+        "ja": 25,
+        "pt": 25,
+        "id": 25
+      },
+      "total": 150
+    },
+    "mop": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 20,
+        "es": 20,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 122
+    },
+    "pest": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 22,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 127
+    },
+    "pestBlock": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 20,
+        "es": 20,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 122
+    },
+    "quake": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 20,
+        "es": 20,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 122
+    },
+    "revive": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 20,
+        "es": 20,
+        "zh": 22,
+        "ja": 20,
+        "pt": 20,
+        "id": 20
+      },
+      "total": 122
+    },
+    "tauntAim": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 24,
+        "es": 24,
+        "zh": 22,
+        "ja": 25,
+        "pt": 25,
+        "id": 25
+      },
+      "total": 145
+    },
+    "tauntSelf": {
+      "source": "chatter",
+      "speaker": "stickman",
+      "counts": {
+        "en": 24,
+        "es": 24,
+        "zh": 22,
+        "ja": 23,
+        "pt": 24,
+        "id": 24
+      },
+      "total": 141
+    },
+    "speech.bank": {
+      "source": "speech",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 22,
+        "ja": 22,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 128
+    },
+    "speech.barely": {
+      "source": "speech",
+      "speaker": "stickman",
+      "counts": {
+        "en": 25,
+        "es": 23,
+        "zh": 24,
+        "ja": 24,
+        "pt": 23,
+        "id": 23
+      },
+      "total": 142
+    },
+    "speech.bossBeaten": {
+      "source": "speech",
+      "speaker": "stickman",
+      "counts": {
+        "en": 21,
+        "es": 21,
+        "zh": 21,
+        "ja": 21,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 126
+    },
+    "speech.lose": {
+      "source": "speech",
+      "speaker": "stickman",
+      "counts": {
+        "en": 42,
+        "es": 39,
+        "zh": 41,
+        "ja": 41,
+        "pt": 40,
+        "id": 41
+      },
+      "total": 244
+    },
+    "speech.nearMiss": {
+      "source": "speech",
+      "speaker": "stickman",
+      "counts": {
+        "en": 23,
+        "es": 22,
+        "zh": 22,
+        "ja": 22,
+        "pt": 22,
+        "id": 22
+      },
+      "total": 133
+    },
+    "speech.perfect": {
+      "source": "speech",
+      "speaker": "stickman",
+      "counts": {
+        "en": 34,
+        "es": 31,
+        "zh": 33,
+        "ja": 33,
+        "pt": 32,
+        "id": 33
+      },
+      "total": 196
+    },
+    "speech.streak": {
+      "source": "speech",
+      "speaker": "stickman",
+      "counts": {
+        "en": 22,
+        "es": 21,
+        "zh": 22,
+        "ja": 22,
+        "pt": 21,
+        "id": 21
+      },
+      "total": 129
+    },
+    "speech.win": {
+      "source": "speech",
+      "speaker": "stickman",
+      "counts": {
+        "en": 49,
+        "es": 43,
+        "zh": 40,
+        "ja": 41,
+        "pt": 40,
+        "id": 40
+      },
+      "total": 253
+    },
+    "visit.curlyAsk": {
+      "source": "visit",
+      "speaker": "boss.2",
+      "counts": {
+        "en": 14,
+        "es": 14,
+        "zh": 14,
+        "ja": 14,
+        "pt": 14,
+        "id": 14
+      },
+      "total": 84
+    },
+    "visit.curlyBye": {
+      "source": "visit",
+      "speaker": "boss.2",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.devsAsk": {
+      "source": "visit",
+      "speaker": "dev.8",
+      "counts": {
+        "en": 12,
+        "es": 12,
+        "zh": 12,
+        "ja": 12,
+        "pt": 12,
+        "id": 12
+      },
+      "total": 72
+    },
+    "visit.devsMeet": {
+      "source": "visit",
+      "speaker": "dev.9",
+      "counts": {
+        "en": 16,
+        "es": 16,
+        "zh": 16,
+        "ja": 16,
+        "pt": 16,
+        "id": 16
+      },
+      "total": 96
+    },
+    "visit.devsReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 8,
+        "es": 8,
+        "zh": 8,
+        "ja": 8,
+        "pt": 8,
+        "id": 8
+      },
+      "total": 48
+    },
+    "visit.elderAsk": {
+      "source": "visit",
+      "speaker": "elder.13",
+      "counts": {
+        "en": 12,
+        "es": 12,
+        "zh": 12,
+        "ja": 12,
+        "pt": 12,
+        "id": 12
+      },
+      "total": 72
+    },
+    "visit.elderBye": {
+      "source": "visit",
+      "speaker": "elder.13",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.elderReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 10,
+        "es": 10,
+        "zh": 10,
+        "ja": 10,
+        "pt": 10,
+        "id": 10
+      },
+      "total": 60
+    },
+    "visit.flatColleague": {
+      "source": "visit",
+      "speaker": "colleague.4",
+      "counts": {
+        "en": 8,
+        "es": 8,
+        "zh": 8,
+        "ja": 8,
+        "pt": 8,
+        "id": 8
+      },
+      "total": 48
+    },
+    "visit.flatLeader": {
+      "source": "visit",
+      "speaker": "boss.2",
+      "counts": {
+        "en": 8,
+        "es": 8,
+        "zh": 8,
+        "ja": 8,
+        "pt": 8,
+        "id": 8
+      },
+      "total": 48
+    },
+    "visit.flatReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 10,
+        "es": 10,
+        "zh": 10,
+        "ja": 10,
+        "pt": 10,
+        "id": 10
+      },
+      "total": 60
+    },
+    "visit.gossipFlatter": {
+      "source": "visit",
+      "speaker": "colleague.4",
+      "counts": {
+        "en": 14,
+        "es": 14,
+        "zh": 14,
+        "ja": 14,
+        "pt": 14,
+        "id": 14
+      },
+      "total": 84
+    },
+    "visit.gossipPlain": {
+      "source": "visit",
+      "speaker": "dev.8",
+      "counts": {
+        "en": 14,
+        "es": 14,
+        "zh": 14,
+        "ja": 14,
+        "pt": 14,
+        "id": 14
+      },
+      "total": 84
+    },
+    "visit.gossipReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 8,
+        "es": 8,
+        "zh": 8,
+        "ja": 8,
+        "pt": 8,
+        "id": 8
+      },
+      "total": 48
+    },
+    "visit.gossipSnake": {
+      "source": "visit",
+      "speaker": "dev.8",
+      "counts": {
+        "en": 14,
+        "es": 14,
+        "zh": 14,
+        "ja": 14,
+        "pt": 14,
+        "id": 14
+      },
+      "total": 84
+    },
+    "visit.gossipTold": {
+      "source": "visit",
+      "speaker": "dev.10",
+      "counts": {
+        "en": 14,
+        "es": 14,
+        "zh": 14,
+        "ja": 14,
+        "pt": 14,
+        "id": 14
+      },
+      "total": 84
+    },
+    "visit.gossipWait": {
+      "source": "visit",
+      "speaker": "dev.9",
+      "counts": {
+        "en": 14,
+        "es": 14,
+        "zh": 14,
+        "ja": 14,
+        "pt": 14,
+        "id": 14
+      },
+      "total": 84
+    },
+    "visit.greetBoss": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 8,
+        "es": 8,
+        "zh": 8,
+        "ja": 8,
+        "pt": 8,
+        "id": 8
+      },
+      "total": 48
+    },
+    "visit.greetCaretaker": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.greetColleague": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 8,
+        "es": 8,
+        "zh": 8,
+        "ja": 8,
+        "pt": 8,
+        "id": 8
+      },
+      "total": 48
+    },
+    "visit.greetDevs": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.greetElder": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.greetFlat": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.greetIdead": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.greetIdeas": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.greetIt": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 1,
+        "es": 1,
+        "zh": 1,
+        "ja": 1,
+        "pt": 1,
+        "id": 1
+      },
+      "total": 6
+    },
+    "visit.greetKind": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.greetSleeper": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.greetSnake": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 4,
+        "es": 4,
+        "zh": 4,
+        "ja": 4,
+        "pt": 4,
+        "id": 4
+      },
+      "total": 24
+    },
+    "visit.ideadAsk": {
+      "source": "visit",
+      "speaker": "idead.6",
+      "counts": {
+        "en": 47,
+        "es": 47,
+        "zh": 47,
+        "ja": 47,
+        "pt": 47,
+        "id": 47
+      },
+      "total": 282
+    },
+    "visit.ideadBye": {
+      "source": "visit",
+      "speaker": "idead.6",
+      "counts": {
+        "en": 7,
+        "es": 7,
+        "zh": 7,
+        "ja": 7,
+        "pt": 7,
+        "id": 7
+      },
+      "total": 42
+    },
+    "visit.ideadFamily": {
+      "source": "visit",
+      "speaker": "idead.6",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.ideadReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 16,
+        "es": 16,
+        "zh": 16,
+        "ja": 16,
+        "pt": 16,
+        "id": 16
+      },
+      "total": 96
+    },
+    "visit.ideasAsk": {
+      "source": "visit",
+      "speaker": "ideas.14",
+      "counts": {
+        "en": 18,
+        "es": 18,
+        "zh": 18,
+        "ja": 18,
+        "pt": 18,
+        "id": 18
+      },
+      "total": 108
+    },
+    "visit.ideasBye": {
+      "source": "visit",
+      "speaker": "ideas.14",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.ideasReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 10,
+        "es": 10,
+        "zh": 10,
+        "ja": 10,
+        "pt": 10,
+        "id": 10
+      },
+      "total": 60
+    },
+    "visit.itSet": {
+      "source": "visit",
+      "speaker": "it.7",
+      "counts": {
+        "en": 10,
+        "es": 10,
+        "zh": 10,
+        "ja": 10,
+        "pt": 10,
+        "id": 10
+      },
+      "total": 60
+    },
+    "visit.kindAsk": {
+      "source": "visit",
+      "speaker": "kind.12",
+      "counts": {
+        "en": 12,
+        "es": 12,
+        "zh": 12,
+        "ja": 12,
+        "pt": 12,
+        "id": 12
+      },
+      "total": 72
+    },
+    "visit.kindBye": {
+      "source": "visit",
+      "speaker": "kind.12",
+      "counts": {
+        "en": 6,
+        "es": 6,
+        "zh": 6,
+        "ja": 6,
+        "pt": 6,
+        "id": 6
+      },
+      "total": 36
+    },
+    "visit.kindReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 10,
+        "es": 10,
+        "zh": 10,
+        "ja": 10,
+        "pt": 10,
+        "id": 10
+      },
+      "total": 60
+    },
+    "visit.plotAsk": {
+      "source": "visit",
+      "speaker": "boss.2",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.plotCalm": {
+      "source": "visit",
+      "speaker": "boss.2",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.plotNo": {
+      "source": "visit",
+      "speaker": "colleague.4",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.plotOT": {
+      "source": "visit",
+      "speaker": "boss.2",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.plotYes": {
+      "source": "visit",
+      "speaker": "colleague.4",
+      "counts": {
+        "en": 5,
+        "es": 5,
+        "zh": 5,
+        "ja": 5,
+        "pt": 5,
+        "id": 5
+      },
+      "total": 30
+    },
+    "visit.sleeperAsk": {
+      "source": "visit",
+      "speaker": "sleeper.11",
+      "counts": {
+        "en": 16,
+        "es": 16,
+        "zh": 16,
+        "ja": 16,
+        "pt": 16,
+        "id": 16
+      },
+      "total": 96
+    },
+    "visit.snakeAsk": {
+      "source": "visit",
+      "speaker": "snake.15",
+      "counts": {
+        "en": 16,
+        "es": 16,
+        "zh": 16,
+        "ja": 16,
+        "pt": 16,
+        "id": 16
+      },
+      "total": 96
+    },
+    "visit.snakeBye": {
+      "source": "visit",
+      "speaker": "snake.15",
+      "counts": {
+        "en": 10,
+        "es": 10,
+        "zh": 10,
+        "ja": 10,
+        "pt": 10,
+        "id": 10
+      },
+      "total": 60
+    },
+    "visit.snakeReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 12,
+        "es": 12,
+        "zh": 12,
+        "ja": 12,
+        "pt": 12,
+        "id": 12
+      },
+      "total": 72
+    },
+    "visit.visitBossAsk": {
+      "source": "visit",
+      "speaker": "boss.0",
+      "counts": {
+        "en": 42,
+        "es": 42,
+        "zh": 42,
+        "ja": 42,
+        "pt": 42,
+        "id": 42
+      },
+      "total": 252
+    },
+    "visit.visitBye": {
+      "source": "visit",
+      "speaker": "boss.0",
+      "counts": {
+        "en": 14,
+        "es": 14,
+        "zh": 14,
+        "ja": 14,
+        "pt": 14,
+        "id": 14
+      },
+      "total": 84
+    },
+    "visit.visitColleagueAsk": {
+      "source": "visit",
+      "speaker": "colleague.4",
+      "counts": {
+        "en": 42,
+        "es": 42,
+        "zh": 42,
+        "ja": 42,
+        "pt": 42,
+        "id": 42
+      },
+      "total": 252
+    },
+    "visit.visitReply": {
+      "source": "visit",
+      "speaker": "stickman",
+      "counts": {
+        "en": 44,
+        "es": 44,
+        "zh": 44,
+        "ja": 42,
+        "pt": 42,
+        "id": 42
+      },
+      "total": 258
+    },
+    "scare.lines": {
+      "source": "scare",
+      "speaker": "voice.dark",
+      "counts": {
+        "en": 14,
+        "es": 14,
+        "zh": 14,
+        "ja": 14,
+        "pt": 14,
+        "id": 14
+      },
+      "total": 84,
+      "repliesCount": 4
+    },
+    "trial.bossFinal": {
+      "source": "trial",
+      "speaker": "boss.0",
+      "counts": {
+        "en": 1,
+        "es": 1,
+        "zh": 1,
+        "ja": 1,
+        "pt": 1,
+        "id": 1
+      },
+      "total": 6
+    }
+  }
+}

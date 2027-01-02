@@ -23,7 +23,7 @@ import { loadStream, saveStream, shownBoard, shownName } from './streamer.js'
 import { activeBrews, BREWS, DRINK_IDS } from './bar.js'
 import { keepBest, loadProgress, saveProgress } from './progress.js'
 import { signOf } from './specials.js'
-import { dayAfter, dayCode, dayOf, isStageCode, trialOf, trialResult } from './trial.js'
+import { dayAfter, dayCode, dayOf, isStageCode, randomStage, trialOf, trialResult } from './trial.js'
 import { stageImage } from './challenge-scenes.js'
 import { validId } from './dare.js'
 import { campaignCode, parseStageCode } from './stage-codes.js'
@@ -64,6 +64,8 @@ import { clampZoom, wheelZoom, ZOOM_MIN, ZOOM_MAX } from './zoom.js'
 import { draw, challengeFrame, setGhost, worldScale, setZoom, getZoom, setRenderQuality, resizedAt, figureSpan, setQuiet } from './stage.js'
 import { renderGovernor } from './render-quality.js'
 import { pickChatter } from './character.js'
+import { director } from './comedy.js'
+import { cueForCategory } from './voices.js'
 import { langMenu } from './langmenu.js'
 import { preload, sceneNames, picture, loaded } from './scenes.js'
 import { starterLevel, finishStarter, STARTER_STAGES, STARTER_DONE, COACH_SECONDS } from './starter.js'
@@ -331,6 +333,7 @@ function setLanguage(next) {
   const code = normalizeLang(next)
   if (code === lang && game) return
   lang = code
+  audio.cancelVoices()
   if (game) game.setLang(lang)
   save()
   applyLangUI()
@@ -674,11 +677,13 @@ function drink() {
   }
   const dInfo = game.lastDrink
   const notice = $('notice')
+  const drinkLine = used ? pickChatter('drink', lang) : ''
   notice.textContent = used
-    ? '“' + pickChatter('drink', lang) + '” ' + dInfo.effect
+    ? '“' + drinkLine + '” ' + dInfo.effect
     : game.bottles
       ? t(lang, 'drinkFull')
       : t(lang, 'drinkEmpty')
+  if (used && drinkLine) audio.playVoiceCue(cueForCategory('drink', drinkLine, lang, { priority: 2 }))
   game.noticeEnd = game.time + 1.8
   if (used && game.motion) {
     $('tank').animate?.([{ filter: 'brightness(1.75)' }, { filter: 'brightness(1)' }], {
@@ -1028,6 +1033,7 @@ function start(index, keepToilet = false, mop = false, startPaused = false, star
   game.feedback = (event) => {
     audio.play(event)
   }
+  game.onVoice = (cue) => audio.playVoiceCue(cue)
   stage = { supports0: game.supports, retried: !!data.run.retried }
   if (!practice) {
     rememberStage(data, game.level, toilet)
@@ -1110,6 +1116,7 @@ function startApart(code, startPaused = false, keep = false) {
   const how = code === NIGHT ? { silent: true, silentVersion: dare?.dare.v, lang } : { trial: code, trialVersion: party?.playing ? party.data.v : dare?.dare.mode === code ? dare.dare.v : undefined, lang }
   game = new Game(0, !matchMedia('(prefers-reduced-motion: reduce)').matches, null, how)
   game.feedback = (event) => audio.play(event)
+  game.onVoice = (cue) => audio.playVoiceCue(cue)
   for (const name of sceneNames(game.level)) preload(name)
   // The ghost starts when he does, and plays by the step, never by the clock.
   rival = roomOn() ? rivalOf({ mode: code, log: '' }, lang) : dare && rivalOf(dare.dare, lang)
@@ -1407,6 +1414,10 @@ function passAction(name) {
     pass.turns = []
     pass.on = false
   } else if (name === 'pass-swap') swapTurns(pass)
+  else if (name === 'pass-random') {
+    swapTurns(pass)
+    pass.code = randomStage([pass.code])
+  }
   else if (trialOf(name.slice(5))) pass = newPass(name.slice(5))
   show('hand')
 }
@@ -1512,6 +1523,8 @@ async function roomAction(name) {
   }
   if (!room?.id) return
   if (name === 'room-ready') return room.ready()
+  if (name === 'room-random') return room.pick(randomStage([room.state?.mode, room.state?.next]), roomOver())
+  if (name === 'room-same') return room.state?.mode && room.pick(room.state.mode, true)
   if (name.startsWith('room-pick:')) return room.pick(name.slice(10))
   const text = duo(lang, 'roomInvite'),
     url = roomLink(gameLink(), room.id)
@@ -2097,6 +2110,7 @@ function show(mode, keep = false) {
   else ($('panel').querySelector('.big:not(:disabled)') ||
     $('panel').querySelector('[data-action]:not(:disabled)'))?.focus({ preventScroll: true })
   modal.scrollTop = scroll
+  if (mode === 'pause' || mode === 'hold') audio.cancelVoices()
   if (mode === 'pause' && !keep && !apart()) loadPauseRank()
   if (mode === 'result' && !keep) countUp()
 }
@@ -2182,7 +2196,7 @@ function action(name) {
   if (accountGate.open) return
   if ((name === 'sign-out' || name === 'delete-account') && !account) return
   if (['result', 'hand', 'room'].includes(currentDialog) && modal.classList.contains('settling') &&
-    ['pass', 'pass-go', 'pass-swap', 'room-ready', 'room-leave', 'next', 'revive', 'newrun', 'ranking', 'challenge', 'leave-silent', 'modes', 'play:today', ...(game.starter === undefined && !apart() ? [] : ['retry'])].includes(name)) return
+    ['pass', 'pass-go', 'pass-swap', 'pass-random', 'room-ready', 'room-random', 'room-same', 'room-leave', 'next', 'revive', 'newrun', 'ranking', 'challenge', 'leave-silent', 'modes', 'play:today', ...(game.starter === undefined && !apart() ? [] : ['retry'])].includes(name)) return
   audio.play('click')
   if (name.startsWith('lang:')) {
     setLanguage(name.slice(5))
@@ -2776,6 +2790,14 @@ function finish() {
   }
   if (game.starter !== undefined) return finishPractice()
   finishTurn(data.run, data.seed, game, supportsUsed())
+  director.recordOutcome({
+    won: !!game.rating,
+    bossCaught: !!game.feats?.caught,
+    misses: game.missRun || 0,
+    selfHit: !!(game.said?.selfHead || game.said?.selfBody || game.said?.selfLeg),
+    chaotic: (game.feats?.dodges || 0) + (game.feats?.parries || 0) >= 2,
+    memory: game.feats?.caught ? 'bossCaught' : game.level?.dog ? 'dogVisit' : game.rating ? null : 'toughMiss',
+  })
   data.run.active = false
   data.attempt = null
   attemptDirty = false

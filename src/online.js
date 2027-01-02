@@ -169,8 +169,8 @@ export class Room {
     return this.poll({ do: 'ready', round: (this.state?.round || 0) + 1 })
   }
   // Only the one who opened the room may choose the next challenge.
-  pick(mode) {
-    return this.poll({ do: 'pick', mode })
+  pick(mode, ready = false) {
+    return this.poll({ do: 'pick', mode, ...(ready && { ready: true }) })
   }
   // The turn he is playing. `game` is read each time something is sent.
   playing(round, game) {

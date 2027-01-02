@@ -29,7 +29,27 @@ const offline = (room, lang) => (room.offline ? status(duo(lang, 'err_offline'),
 const picker = (s, lang, day) => (s.you === 'a'
   ? '<details class="room-pick"><summary>' + duo(lang, 'pickOther') + '</summary>' + challenges(lang, day, 'room-pick') + '</details>'
   : '<p class="rules">' + duo(lang, 'roomHost') + '</p>')
+const randomLobbyBtn = (s, lang) => (s.you === 'a' && !s.left
+  ? button('room-random', icon('shuffle') + '<span>' + duo(lang, 'randomStage') + '</span>', 'gate-ghost room-rand') : '')
 const readyButton = (s, lang, text) => (s.left ? '' : s.me.ready > s.round ? status(duo(lang, 'roomReadied')) : s.them ? lead('room-ready', 'check', text) : '')
+function nextControls(s, lang) {
+  if (s.left || !s.them) return ''
+  const changed = s.next !== s.mode
+  if (s.you !== 'a') return readyButton(s, lang, duo(lang, changed ? 'playNext' : 'replayStage'))
+  if (s.me.ready > s.round) {
+    return status(duo(lang, 'roomReadied')) + '<div class="room-switch">' +
+      button('room-random', icon('shuffle') + '<span>' + duo(lang, 'randomStage') + '</span>', 'gate-ghost') +
+      (changed ? button('room-same', icon('again') + '<span>' + duo(lang, 'replayStage') + '</span>', 'gate-ghost') : '') + '</div>'
+  }
+  if (!changed) {
+    return '<div class="room-choices">' +
+      lead('room-ready', 'again', duo(lang, 'replayStage')) +
+      button('room-random', icon('shuffle') + '<span class="lbl">' + duo(lang, 'randomStage') + '</span>', 'big room-random-btn') + '</div>'
+  }
+  return lead('room-ready', 'check', duo(lang, 'playNext')) + '<div class="room-switch">' +
+    button('room-random', icon('shuffle') + '<span>' + duo(lang, 'randomStage') + '</span>', 'gate-ghost') +
+    button('room-same', icon('again') + '<span>' + duo(lang, 'replayStage') + '</span>', 'gate-ghost') + '</div>'
+}
 
 // `seconds` to the start, while a round is about to begin; `sent`: his own turn is over.
 export function roomCard(room, lang, { busy, error, code, canShare, seconds, sent, day }) {
@@ -46,7 +66,7 @@ export function roomCard(room, lang, { busy, error, code, canShare, seconds, sen
     (s.them ? '' : lead('room-copy', 'link', duo(lang, 'roomLinkCopy')) + (canShare ? small('room-share', rt(lang, 'shareLink')) : ''))) +
     '<p class="share-toast" role="status"></p>' + tally(room, lang) + them(s, lang) + offline(room, lang) +
     '<p class="trial-name">' + duo(lang, 'roomNext', { name: trialName(s.next, lang) }) + '</p>' +
-    readyButton(s, lang, duo(lang, 'roomReady')) + (s.left ? lead('room-open', 'link', duo(lang, 'roomOpen')) : picker(s, lang, day)) +
+    readyButton(s, lang, duo(lang, 'roomReady')) + randomLobbyBtn(s, lang) + (s.left ? lead('room-open', 'link', duo(lang, 'roomOpen')) : picker(s, lang, day)) +
     small('room-leave', duo(lang, 'roomLeave')))
 }
 
@@ -60,8 +80,8 @@ export function roomResult(room, game, lang, { day }) {
     title('<span>' + duo(lang, key) + '</span>') +
     '<p class="trial-name">' + trialName(r.mode || s.mode, lang) + '</p>' + (why ? '<p class="need">' + why + '</p>' : '') + tally(room, lang),
     (nights.length ? nightTable(nights.map(([night]) => night), nights.map(([, name]) => name), lang) : '') +
-    (s.next !== s.mode ? '<p class="rules">' + duo(lang, 'roomNext', { name: trialName(s.next, lang) }) + '</p>' : '') + (s.left ? '' : picker(s, lang, day)),
-    them(s, lang) + offline(room, lang) + readyButton(s, lang, duo(lang, 'rematch')) + (game.ended ? clipRow(game, lang) : '') +
+    (s.next !== s.mode ? '<p class="room-next-stage">' + duo(lang, 'roomNext', { name: trialName(s.next, lang) }) + '</p>' : '') + (s.left ? '' : picker(s, lang, day)),
+    them(s, lang) + offline(room, lang) + nextControls(s, lang) + (game.ended ? clipRow(game, lang) : '') +
     '<div class="secondary">' + button('room-leave', icon('flag') + '<span>' + duo(lang, 'roomLeave') + '</span>') +
     button('modes', icon('menu') + '<span>' + tt(lang, 'allModes') + '</span>') + '</div><p class="share-toast" role="status"></p>')
 }

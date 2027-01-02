@@ -96,7 +96,21 @@ for (const room of sceneKeys)
   copyFileSync('art/challenge-scenes/' + room + '.jpg', out + '/challenge-scenes/' + room + '.jpg')
 copyFileSync('src/manifest.json', out + '/manifest.webmanifest')
 files.static['/manifest.webmanifest'] = short(readFileSync('src/manifest.json'))
-const worker = read('src/sw.js').replace('const FILES = { scenes: {}, static: {} }', () => 'const FILES = ' + JSON.stringify(files))
+// Runtime voice packs (MP3 + manifest.json only; NEVER source WAVs or AI models).
+if (existsSync('art/voices/manifest.json')) {
+  mkdirSync(out + '/voices', { recursive: true })
+  const copyVoices = (src, dst) => {
+    mkdirSync(dst, { recursive: true })
+    for (const entry of readdirSync(src, { withFileTypes: true })) {
+      const from = src + '/' + entry.name
+      const to = dst + '/' + entry.name
+      if (entry.isDirectory()) copyVoices(from, to)
+      else if (entry.name.endsWith('.mp3') || entry.name === 'manifest.json') copyFileSync(from, to)
+    }
+  }
+  copyVoices('art/voices', out + '/voices')
+}
+const worker = read('src/sw.js').replace('const FILES = { scenes: {}, static: {}, sound: {}, voices: {} }', () => 'const FILES = ' + JSON.stringify({ ...files, voices: {} }))
 writeFileSync(out + '/sw.js', worker)
 copyFileSync('src/_headers', out + '/_headers')
 // Serve the same preview image under the new cache key and the original filename.

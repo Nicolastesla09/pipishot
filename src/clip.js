@@ -153,6 +153,7 @@ export class Theatre {
     this.run++
     this.audio.flow(0)
     this.audio.stage(null)
+    this.audio.cancelVoices?.()
     const { recorder } = this
     this.recorder = null
     this.since = 0
@@ -216,6 +217,8 @@ export class Theatre {
     if (!(await this.wind(run))) return false
     const { replay, audio } = this
     replay.game.feedback = (event) => audio.play(event)
+    // Keep natural speech speed even during slow-motion replay moments.
+    replay.game.onVoice = (cue) => audio.playVoiceCue?.(cue, { rate: 1 })
     this.paint()
     begin?.()
     let last = await this.frame()

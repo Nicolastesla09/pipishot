@@ -8,7 +8,9 @@ import { AWAY_MS, LEAD_MS, openRoom, ROOM_MS, ROOMS_PER_HOUR, ROUND_MS, useRoom 
 import { cleanRoom, hearRival, Room, ROOM_KEY, rivalMay, roomRef, roundOf } from '../src/online.js'
 import { nightOf, rivalOf } from '../src/challenge.js'
 import { packLog as packed } from '../src/dare.js'
-import { TRIAL } from '../src/trial.js'
+import { randomStage, TRIAL, trialOf } from '../src/trial.js'
+import { roomCard, roomResult } from '../src/roomcards.js'
+import { validMode } from '../src/dare.js'
 import { solve, steady } from './trial-bot.js'
 
 // One clock for the server and both players, moved by hand.
@@ -283,4 +285,104 @@ test('rounds are judged from the logs, and codes are read as people type them', 
   assert.equal(cleanRoom(' AB-c2 3d '), 'abc23d')
   assert.equal(roomRef({ search: '?room=ABC234' }), 'abc234')
   assert.equal(roomRef({ search: '' }), null)
+})
+
+test('randomStage produces valid playable codes, respects exclude, and covers specials and campaign stages', () => {
+  const seen = new Set()
+  let hasSpecial = false
+  let hasCampaign = false
+  for (let i = 0; i < 60; i++) {
+    const code = randomStage(['t-bell', 't-fan'])
+    assert.ok(validMode(code), 'validMode: ' + code)
+    assert.ok(code !== '3am' && !code.startsWith('t-free'), 'playable in room: ' + code)
+    assert.ok(code !== 't-bell' && code !== 't-fan', 'excluded: ' + code)
+    assert.ok(trialOf(code), 'trialOf: ' + code)
+    if (code.startsWith('t-')) hasSpecial = true
+    if (code.startsWith('s-')) hasCampaign = true
+    seen.add(code)
+  }
+  assert.ok(hasSpecial, 'should include special stages')
+  assert.ok(hasCampaign, 'should include campaign stages')
+  assert.ok(seen.size > 10, 'should vary across draws')
+})
+
+test('host can pick next stage with ready:true, switch back to replay, and guest cannot pick', async () => {
+  const all = await meet('t-bell')
+  const { w, a, b } = all
+  await start(all)
+  a.room.playing(1, won)
+  b.room.playing(1, lost)
+  await a.room.finished()
+  await b.room.finished()
+  await a.room.poll()
+  assert.equal(a.room.state.over, true)
+  // Guest pre-readies for rematch on the old stage.
+  await b.room.ready()
+  await a.room.poll()
+  assert.equal(a.room.state.them.ready, 2)
+  // Guest still cannot pick with ready:true.
+  await b.room.pick('t-fan', true)
+  assert.equal(b.room.state.next, 't-bell')
+  // Host rolls a new stage with ready:true -> host is ready, guest's prior ready is reset.
+  await a.room.pick('t-fan', true)
+  await b.room.poll()
+  assert.equal(a.room.state.round, 1)
+  assert.equal(a.room.state.next, 't-fan')
+  assert.equal(a.room.state.me.ready, 2)
+  assert.equal(a.room.state.them.ready, 1)
+  assert.equal(b.room.state.me.ready, 1)
+  // Guest confirms the new stage -> round 2 starts on t-fan.
+  await b.room.ready()
+  await a.room.poll()
+  assert.equal(a.room.state.round, 2)
+  assert.equal(a.room.state.mode, 't-fan')
+  // Finish round 2, pick t-slip with ready:true, then switch back to replay t-fan with ready:true.
+  w.now += LEAD_MS
+  a.room.playing(2, won)
+  b.room.playing(2, lost)
+  await a.room.finished()
+  await b.room.finished()
+  await a.room.poll()
+  await a.room.pick('t-slip', true)
+  assert.equal(a.room.state.next, 't-slip')
+  assert.equal(a.room.state.me.ready, 3)
+  await a.room.pick('t-fan', true)
+  assert.equal(a.room.state.next, 't-fan')
+  assert.equal(a.room.state.me.ready, 3)
+  // If guest is ready for replay t-fan and host picks same stage with ready:true, round 3 starts immediately.
+  await a.room.pick('t-fan', false)
+  await b.room.poll()
+  await b.room.ready()
+  await a.room.pick('t-fan', true)
+  assert.equal(a.room.state.round, 3)
+  assert.equal(a.room.state.mode, 't-fan')
+})
+
+test('roomCard and roomResult show replay and random choices for host and appropriate buttons for guest', () => {
+  const baseState = {
+    room: 'abc234', v: TRIAL.version, now: 1000, you: 'a', round: 1, mode: 't-bell', next: 't-bell',
+    startsAt: 0, deadline: 80000, over: true, left: false,
+    me: { ready: 1, done: 1, upto: 10, log: '' },
+    them: { ready: 1, done: 1, upto: 10, log: '', away: false },
+  }
+  const makeRoom = (state) => ({ state, results: [{ round: 1, mode: 't-bell', mine: null, theirs: null, by: 0, void: true }], wins: [0, 0], offline: false, now: 1000 })
+  // Host lobby shows random shortcut.
+  const lobbyHost = roomCard(makeRoom({ ...baseState, round: 0, over: false }), 'en', { day: '2027-01-02' })
+  assert.match(lobbyHost, /data-action="room-random"/)
+  // Guest lobby does not.
+  const lobbyGuest = roomCard(makeRoom({ ...baseState, you: 'b', round: 0, over: false }), 'en', { day: '2027-01-02' })
+  assert.doesNotMatch(lobbyGuest, /data-action="room-random"/)
+  // Host result right after round shows Replay stage (room-ready) + Random stage (room-random).
+  const resHost = roomResult(makeRoom(baseState), { ended: false }, 'en', { day: '2027-01-02' })
+  assert.match(resHost, /data-action="room-ready"[^>]*>[\s\S]*Replay stage/)
+  assert.match(resHost, /data-action="room-random"[^>]*>[\s\S]*Random stage/)
+  // Host result after choosing random and readying shows roomNext, room-random (re-roll) and room-same.
+  const resHostPicked = roomResult(makeRoom({ ...baseState, next: 't-fan', me: { ...baseState.me, ready: 2 } }), { ended: false }, 'en', { day: '2027-01-02' })
+  assert.match(resHostPicked, /room-next-stage/)
+  assert.match(resHostPicked, /data-action="room-random"/)
+  assert.match(resHostPicked, /data-action="room-same"/)
+  // Guest result after host chose random shows Play next and no room-random.
+  const resGuestPicked = roomResult(makeRoom({ ...baseState, you: 'b', next: 't-fan', them: { ...baseState.them, ready: 2 } }), { ended: false }, 'en', { day: '2027-01-02' })
+  assert.match(resGuestPicked, /data-action="room-ready"[^>]*>[\s\S]*Play next/)
+  assert.doesNotMatch(resGuestPicked, /data-action="room-random"/)
 })

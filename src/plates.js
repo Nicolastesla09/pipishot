@@ -9,7 +9,7 @@ const PLATES = {
   red: ['#ff7a86', '#e0455a', '#b92d42'],
   blue: ['#a5dbea', '#6cb3c9', '#478ea6'],
 }
-const kindOf = (b) => (b.classList.contains('revive') ? 'green' : b.classList.contains('danger') ? 'red' : b.id === 'mop' ? 'blue' : 'gold')
+const kindOf = (b) => (b.classList.contains('revive') ? 'green' : b.classList.contains('danger') ? 'red' : (b.id === 'mop' || b.classList.contains('room-random-btn')) ? 'blue' : 'gold')
 
 const gradient = (c, stops, x1, y1) => {
   const g = c.createLinearGradient(0, 0, x1, y1)

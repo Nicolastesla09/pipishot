@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bothDone, newPass, nightsOf, swapTurns, takeTurn, verdictOf, whoPlays } from '../src/pass.js'
+import { passResult } from '../src/duocards.js'
 import { dareOf, nightOf, rivalOf, settleDare } from '../src/challenge.js'
 import { DUO, ORDER, duo } from '../src/duo-i18n.js'
 import { LANGS } from '../src/i18n.js'
@@ -75,4 +76,16 @@ test('every saying for two players is there in all supported languages', () => {
   }
   assert.equal(duo('pt', 'roundN', { n: 2 }), 'Rodada 2')
   assert.equal(duo('xx', 'roundN', { n: 2 }), 'Round 2')
+})
+
+test('passResult offers both replay (pass-swap) and random stage (pass-random)', () => {
+  const p = newPass('t-bell')
+  const night = (score) => ({ dare: null, night: { score, won: score >= 1000, acc: 65, left: 40, time: 12.3 } })
+  takeTurn(p, night(1200))
+  takeTurn(p, night(1100))
+  const html = passResult(p, { ended: false }, 'en')
+  assert.match(html, /data-action="pass-swap"/)
+  assert.match(html, /data-action="pass-random"/)
+  assert.match(html, /Replay stage/)
+  assert.match(html, /Random stage/)
 })

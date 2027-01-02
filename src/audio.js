@@ -3,6 +3,10 @@
 import { MOTIFS } from './moods.js'
 import { hauntAt, actOf } from './haunt.js'
 import { isHaunted } from './hazards.js'
+import { VoiceBank, loadAudioPrefs, saveAudioPrefs } from './voices.js'
+
+const DUCK_ENV = 0.501 // -6 dB
+const DUCK_SFX = 0.708 // -3 dB
 
 // The horror stages' recorded sound (tools/horror_sound.py), fetched only when one begins.
 export const HORROR_FILES = { bed: 'sound/horror-bed.mp3', near: 'sound/ghost-near.mp3', lunge: 'sound/ghost-lunge.mp3' }
@@ -45,6 +49,128 @@ export class Sounds {
     this.bedAt = BED_LOOP[0] // where in its loop the bed goes on from
     this.shots = new Set()
     this.hauntKey = ''
+    this.prefs = loadAudioPrefs()
+    this.voiceBank = new VoiceBank()
+    this.activeVoice = null // { source, gain, panner, cue, token }
+    this.voiceToken = 0
+    this.ducking = false
+  }
+  setVolumes(next = {}) {
+    this.prefs = {
+      voice: Number.isFinite(next.voice) ? Math.max(0, Math.min(1, next.voice)) : this.prefs.voice,
+      env: Number.isFinite(next.env) ? Math.max(0, Math.min(1, next.env)) : this.prefs.env,
+      sfx: Number.isFinite(next.sfx) ? Math.max(0, Math.min(1, next.sfx)) : this.prefs.sfx,
+    }
+    saveAudioPrefs(this.prefs)
+    this.applyBusGains()
+  }
+  applyBusGains() {
+    if (!this.ctx) return
+    const t = this.ctx.currentTime
+    if (this.voiceBus) this.voiceBus.gain.setTargetAtTime(this.prefs.voice, t, 0.03)
+    if (this.envBus) this.envBus.gain.setTargetAtTime(this.prefs.env * (this.ducking ? DUCK_ENV : 1), t, this.ducking ? 0.04 : 0.18)
+    if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(this.prefs.sfx * (this.ducking ? DUCK_SFX : 1), t, this.ducking ? 0.04 : 0.18)
+  }
+  setDuck(on) {
+    if (!!on === this.ducking) return
+    this.ducking = !!on
+    this.applyBusGains()
+  }
+  // Spatial panner node: HRTF PannerNode when supported, StereoPannerNode fallback.
+  createSpatial(pos = { x: 0, y: 0, z: 0 }) {
+    const c = this.ctx
+    if (!c) return null
+    const x = Math.max(-1, Math.min(1, pos?.x || 0))
+    const y = Math.max(-1, Math.min(1, pos?.y || 0))
+    const z = Math.max(-1, Math.min(1, pos?.z ?? 0))
+    if (typeof c.createPanner === 'function') {
+      const p = c.createPanner()
+      p.panningModel = 'HRTF'
+      p.distanceModel = 'inverse'
+      p.refDistance = 1
+      p.maxDistance = 8
+      p.rolloffFactor = 1.2
+      if (p.positionX) {
+        p.positionX.value = x
+        p.positionY.value = y
+        p.positionZ.value = z
+      } else if (p.setPosition) p.setPosition(x, y, z)
+      return p
+    }
+    if (typeof c.createStereoPanner === 'function') {
+      const sp = c.createStereoPanner()
+      sp.pan.value = x
+      return sp
+    }
+    return null
+  }
+  updateSpatial(node, pos) {
+    if (!node || !this.ctx || !pos) return
+    const t = this.ctx.currentTime
+    const x = Math.max(-1, Math.min(1, pos.x || 0))
+    const y = Math.max(-1, Math.min(1, pos.y || 0))
+    const z = Math.max(-1, Math.min(1, pos.z ?? 0))
+    if (node.positionX) {
+      node.positionX.setTargetAtTime(x, t, 0.05)
+      node.positionY.setTargetAtTime(y, t, 0.05)
+      node.positionZ.setTargetAtTime(z, t, 0.05)
+    } else if (node.pan) {
+      node.pan.setTargetAtTime(x, t, 0.05)
+    }
+  }
+  setVoicePosition(pos) {
+    if (this.activeVoice?.panner) this.updateSpatial(this.activeVoice.panner, pos)
+  }
+  cancelVoices() {
+    this.voiceToken++
+    if (!this.activeVoice) return this.setDuck(false)
+    const { source, gain } = this.activeVoice
+    this.activeVoice = null
+    try {
+      gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
+      source.stop(this.ctx.currentTime + 0.08)
+    } catch {}
+    this.setDuck(false)
+  }
+  // Single main voice channel: cancels any overlapping voice, ducks env (-6 dB) and sfx (-3 dB).
+  async playVoiceCue(cue, { rate = 1 } = {}) {
+    if (!cue || !this.on || !this.ctx || this.ctx.state !== 'running') return false
+    const token = ++this.voiceToken
+    if (this.activeVoice) {
+      const prev = this.activeVoice
+      this.activeVoice = null
+      try {
+        prev.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
+        prev.source.stop(this.ctx.currentTime + 0.08)
+      } catch {}
+    }
+    const buffer = await this.voiceBank.getBuffer(cue.id, this.ctx)
+    if (!buffer || token !== this.voiceToken || !this.on || this.ctx.state !== 'running') {
+      if (token === this.voiceToken) this.setDuck(false)
+      return false
+    }
+    const c = this.ctx
+    const source = c.createBufferSource()
+    source.buffer = buffer
+    // Keep natural speech speed even during slow motion replays (clamped gently).
+    source.playbackRate.value = Math.max(0.85, Math.min(1.15, rate))
+    const gain = c.createGain()
+    gain.gain.value = 1
+    const panner = this.createSpatial(cue.pos)
+    source.connect(gain)
+    if (panner) gain.connect(panner).connect(this.voiceBus || this.output)
+    else gain.connect(this.voiceBus || this.output)
+    const active = { source, gain, panner, cue, token }
+    this.activeVoice = active
+    this.setDuck(true)
+    source.onended = () => {
+      if (this.activeVoice === active) {
+        this.activeVoice = null
+        this.setDuck(false)
+      }
+    }
+    source.start(c.currentTime)
+    return true
   }
   // Fetch and decode a horror file, once. A failure is tried again when a horror stage next begins.
   load(name) {
@@ -325,7 +451,31 @@ export class Sounds {
         const c = (this.ctx = new AudioContext())
         this.output = c.createGain()
         this.output.gain.value = 0.76
-        this.output.connect(c.destination)
+        // Mixing bus: voice / env / sfx -> output -> limiter (-1 dBTP) -> destination (+ tap for video clips).
+        this.limiter = typeof c.createDynamicsCompressor === 'function' ? c.createDynamicsCompressor() : null
+        if (this.limiter) {
+          this.limiter.threshold.value = -1
+          this.limiter.knee.value = 0
+          this.limiter.ratio.value = 20
+          this.limiter.attack.value = 0.003
+          this.limiter.release.value = 0.15
+          this.output.connect(this.limiter)
+          this.limiter.connect(c.destination)
+        } else {
+          this.output.connect(c.destination)
+        }
+        this.voiceBus = c.createGain()
+        this.envBus = c.createGain()
+        this.sfxBus = c.createGain()
+        this.voiceBus.connect(this.output)
+        this.envBus.connect(this.output)
+        this.sfxBus.connect(this.output)
+        this.applyBusGains()
+        // Listener anchored at player's viewpoint facing forward.
+        const L = c.listener
+        if (L?.positionX) {
+          L.positionX.value = 0; L.positionY.value = 0; L.positionZ.value = 0
+        }
         this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
         const data = this.noise.getChannelData(0)
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -340,7 +490,7 @@ export class Sounds {
     if (!this.on || !this.output || this.ctx?.state !== 'running') return null
     try {
       this.side ||= this.ctx.createMediaStreamDestination()
-      this.output.connect(this.side)
+      ;(this.limiter || this.output).connect(this.side)
       return this.side.stream.getAudioTracks()[0] || null
     } catch {
       return null
@@ -348,7 +498,7 @@ export class Sounds {
   }
   untap() {
     try {
-      this.output.disconnect(this.side)
+      ;(this.limiter || this.output).disconnect(this.side)
     } catch {}
   }
   toggle() {
@@ -361,6 +511,7 @@ export class Sounds {
       this.ambientWeather('calm', 0)
       this.mood('')
       this.stopClub()
+      this.cancelVoices()
     }
   }
   toggleHaptics() {
@@ -380,7 +531,7 @@ export class Sounds {
       /* Haptics are optional. */
     }
   }
-  filtered(center, q) {
+  filtered(center, q, bus = null) {
     const c = this.ctx,
       source = c.createBufferSource(),
       filter = c.createBiquadFilter(),
@@ -389,8 +540,49 @@ export class Sounds {
     filter.Q.value = q
     filter.frequency.value = center
     source.buffer = this.noise
-    source.connect(filter).connect(gain).connect(this.output)
+    source.connect(filter).connect(gain).connect(bus || this.sfxBus || this.output)
     return { source, filter, gain: gain.gain }
+  }
+  // Spatial procedural foley helpers (footsteps, dog panting, 3 AM snoring).
+  footstep(pos = { x: 0.6, y: -0.6, z: 0.2 }) {
+    if (!this.on || !this.ctx || this.ctx.state !== 'running' || !this.noise) return
+    const t = this.ctx.currentTime
+    const step = this.filtered(260 + Math.random() * 140, 1.4, this.sfxBus || this.output)
+    const pan = this.createSpatial(pos)
+    if (pan) {
+      step.gain.value = 0
+      step.source.disconnect()
+      step.source.connect(step.filter).connect(pan)
+      const g = this.ctx.createGain()
+      pan.connect(g).connect(this.sfxBus || this.output)
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.08, t + 0.008)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
+    } else {
+      step.gain.setValueAtTime(0.0001, t)
+      step.gain.exponentialRampToValueAtTime(0.08, t + 0.008)
+      step.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
+    }
+    step.source.start(t, Math.random() * 1.5, 0.1)
+  }
+  snore(pos = { x: 0, y: 0.15, z: 1 }) {
+    if (!this.on || !this.ctx || this.ctx.state !== 'running' || !this.noise) return
+    const t = this.ctx.currentTime
+    const s = this.filtered(150, 2.2, this.envBus || this.output)
+    const pan = this.createSpatial(pos)
+    if (pan) {
+      s.source.disconnect()
+      const g = this.ctx.createGain()
+      s.source.connect(s.filter).connect(g).connect(pan).connect(this.envBus || this.output)
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.025, t + 0.35)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95)
+    } else {
+      s.gain.setValueAtTime(0.0001, t)
+      s.gain.exponentialRampToValueAtTime(0.025, t + 0.35)
+      s.gain.exponentialRampToValueAtTime(0.0001, t + 0.95)
+    }
+    s.source.start(t, 0, 1.0)
   }
   ambientWeather(weather = 'calm', windStrength = 0) {
     if (!this.output || !this.on || this.ctx?.state !== 'running') {
@@ -431,7 +623,7 @@ export class Sounds {
       calm: [460, 2.2, 0.015],
     }[weather] || [460, 2.2, 0.015]
     if (!this.ambient) {
-      this.ambient = this.filtered(cfg[0], cfg[1])
+      this.ambient = this.filtered(cfg[0], cfg[1], this.envBus || this.output)
       this.ambient.gain.value = 0
       this.ambient.source.loop = true
       this.ambient.source.start()

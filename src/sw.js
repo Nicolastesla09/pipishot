@@ -1,8 +1,9 @@
 // The service worker: the game opens and plays without a network. build.js writes the list of files,
 // each with a short hash of its bytes, over the empty one below.
-const FILES = { scenes: {}, static: {} }
+const FILES = { scenes: {}, static: {}, sound: {}, voices: {} }
 const PAGE = 'pipi-page' // the one page, under '/'
 const HELD = 'pipi-files' // pictures, icons and the manifest, each under its path and hash
+const VOICES = 'pipi-voices' // on-demand voice audio cache (never bulk-downloaded by fill)
 const WAIT = 4000 // a network slower than this and the held page opens instead
 
 // Path to cache key. A changed file has another hash, so another key; an unchanged one is kept over releases.
@@ -70,6 +71,18 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   // The API, score links and score pictures are always the server's.
   if (url.pathname.startsWith('/api/') || url.pathname === '/s' || url.pathname === '/score-card') return
+  // Voice packs are cached strictly on demand (never auto-fetched across all 6 languages by fill()).
+  if (url.pathname.startsWith('/voices/')) {
+    event.respondWith((async () => {
+      const hit = await held(VOICES, url.pathname)
+      if (hit) return hit
+      const res = await fetch(event.request)
+      const okType = url.pathname.endsWith('.json') ? 'application/json' : 'audio/'
+      if (good(res, okType)) await keep(VOICES, url.pathname, res.clone())
+      return res
+    })())
+    return
+  }
   if (request.mode === 'navigate') {
     if (url.pathname === '/' || url.pathname === '/index.html') event.respondWith(page(event))
   } else if (keys.has(url.pathname)) event.respondWith(file(url.pathname))

@@ -784,6 +784,8 @@ function words(c, m, g, h, top) {
     const pick = unit(Math.floor((g.level.x || 0) * 1000) + h.round * 5 + g.index)
     said = { from: h.from, text: lines[answer ? Math.floor(pick * REPLIES) : REPLIES + Math.floor(pick * (lines.length - REPLIES))] }
     spoken.set(g, said)
+    // Emit VoiceCue once per scare event (never per render frame).
+    g.emitVoice?.(answer ? 'scareReply' : 'scare', said.text, { speaker: 'voice.dark', emotion: 'horror', priority: 4, pos: { x: 0, y: 0.1, z: 0.7 } })
   }
   const letters = [...said.text]
   const shown = Math.floor(clamp(h.t - 0.5, 0, 99) * (g.motion ? 11 : 999))

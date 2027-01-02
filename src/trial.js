@@ -4,10 +4,10 @@
 import { shortBoss } from './boss.js'
 import { hashUnit } from './hazards.js'
 import { isOldPlace, placesFor } from './places.js'
-import { baseStage, levelAt } from './levels.js'
+import { baseStage, campaignLength, levelAt } from './levels.js'
 import { ROOM, SPECIAL_RULES, compactRoom, specialLayout } from './special-levels.js'
 import { defaultToilet, toiletPool } from './toilets.js'
-import { stageLuck, isRealDay, isStageCode, parseStageCode } from './stage-codes.js'
+import { stageLuck, isRealDay, isStageCode, parseStageCode, stageCode, STAFF_ORDER } from './stage-codes.js'
 import { bowlScale, bumperTop, ORIGIN, originOf, REAL_M, standY, WIDTH } from './physics.js'
 import { levelFixture } from './fixtures.js'
 import { CLIMATES, recipe } from './custom.js'
@@ -96,6 +96,21 @@ function bossSpec(k, version) {
     level: { ...urinalLevel(planned, k, urinal, layout, 77, REAL_M, ORIGIN.x), fixed: true, minBurst: minBurstOf(version), aim: [40, 45], trialVersion: version } }
 }
 export const SPECIALS = ['boss', ...SPECIAL_RULES]
+
+// Pick a random playable trial (special or campaign stage) not in `exclude`.
+export function randomStage(exclude = [], rand = Math.random) {
+  const skip = new Set(exclude.filter(Boolean))
+  const specials = SPECIALS.map((name) => 't-' + name).filter((code) => !skip.has(code))
+  const total = campaignLength(STAFF_ORDER)
+  for (let i = 0; i < 8; i++) {
+    const pickSpecial = specials.length > 0 && rand() < 0.35
+    const code = pickSpecial
+      ? specials[Math.floor(rand() * specials.length)]
+      : stageCode({ seed: 1 + Math.floor(rand() * 0x7ffffffe), index: Math.floor(rand() * total), orderVersion: STAFF_ORDER })
+    if (code && !skip.has(code)) return code
+  }
+  return specials[0] || stageCode({ seed: 1, index: 0, orderVersion: STAFF_ORDER })
+}
 
 // ---- The open bar ----------------------------------------------------------------------------------
 // Free mode: no clock, no score kept, no dares. Fill the bowl whatever it takes (see bar.js), in a calm

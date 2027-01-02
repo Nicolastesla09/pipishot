@@ -14,6 +14,8 @@ import { spill, stepLiquid, stepParticles, readPuddles } from './liquid.js'
 import { adaptive, baseStage, campaignLength, endlessCardAt, levelAt } from './levels.js'
 import { absurdAim, TAUNT_COOLDOWN, BACKWARD_DEG } from './taunt.js'
 import { pickMood, pickSpeech, pickChatter, pickFamilyTurn, pickItSet, readTime } from './character.js'
+import { cueForCategory } from './voices.js'
+import { speakerOfRole } from './voice-profiles.js'
 import { rainyScene, MOOD_LINES, MOOD_FIRST, MOOD_EVERY } from './moods.js'
 import { encounterOf } from './encounters.js'
 import { shortBoss, BOSS_VOLUME_ML, bossState, visitOf, visitClock, visitSchedule, nextAsk, personOf, roleOf, talkOf, groupVisit, IDEAD, IT_MAN, IT_SILENCE, IT_STEP,
@@ -60,7 +62,9 @@ export class Game {
     this.replayed = tape || null
     this.lineAt = 0
     this.steps = 0
-    this.tape = tape || { index, motion, toilet, setup: structuredClone(setup), luck: this.luck, inputs: [], lines: [] }
+    this.tape = tape || { index, motion, toilet, setup: structuredClone(setup), luck: this.luck, inputs: [], lines: [], voicesVersion: 1, voices: [] }
+    this.voiceAt = 0
+    this.onVoice = null
     this.moment = null
     this.lastLanding = null
     // 3 AM: a fixed room, toilet and physique, and nothing taken from the career.
@@ -337,6 +341,26 @@ export class Game {
     else if (this.angle === angle && this.power === power) return
     this.sampled = [this.angle, this.power, this.aspect, this.level.scale]
   }
+  // Emit a VoiceCue for live playback, record it to tape.voices (versioned), or replay the recorded cue.
+  emitVoice(category, text, opts = {}) {
+    if (!text) return null
+    if (this.replayed?.voices?.length) {
+      const rec = this.replayed.voices[this.voiceAt]
+      if (rec) {
+        this.voiceAt++
+        this.onVoice?.(rec)
+        return rec
+      }
+    }
+    const cue = cueForCategory(category, text, this.lang, { at: this.time, ...opts })
+    if (!this.replayed) {
+      this.tape.voicesVersion ||= 1
+      this.tape.voices ||= []
+      this.tape.voices.push(cue)
+    }
+    this.onVoice?.(cue)
+    return cue
+  }
   // A line is chosen once. A replay reads it back, and leaves the memory of what was said alone.
   choose(pick) {
     if (this.replayed?.lines) return this.replayed.lines[this.lineAt++]
@@ -465,6 +489,7 @@ export class Game {
     if (this.askUp) this.ask.until = this.talk
     this.speech = { text, until: this.talk + duration, priority, started: this.talk }
     this.lastSay = this.talk
+    this.emitVoice(category, text, { duration, priority })
     return true
   }
   // His question, goodbye or idead.
@@ -473,6 +498,8 @@ export class Game {
     const text = this.choose(() => category === 'bossFinal' ? tt(this.lang, category) : pickChatter(category, this.lang, this.lineRand))
     const length = Math.max(least, readTime(text, this.lang))
     this.ask = { kind, text, started: this.talk, until: this.talk + length }
+    const person = this.level.boss ? personOf(this.level.boss) : undefined
+    this.emitVoice(category, text, { duration: length, priority: 3, person })
   }
   // Visit stages: the door, the question, the goodbye, and who follows Mr. Idead in.
   stepVisit() {
@@ -520,6 +547,8 @@ export class Game {
         ask.text = ask.lines.slice(0, n).join('\n')
         // Once the last line is out, the whole of it stays long enough to read.
         if (n === 4) ask.until = this.talk + readTime(ask.lines.join(' '), this.lang)
+        // IT Man: emit each beat separately at exact 0.9s cadence with speaker it.7.
+        this.emitVoice('itSet', ask.lines[n - 1], { speaker: 'it.7', priority: 4, id: `${this.lang}.itSet.${n}` })
       }
     }
     if (!group && this.time >= v.free && !this.visit.parted) {
@@ -726,6 +755,10 @@ export class Game {
     this.ask = this.later = null
     this.wantAsk = false
     this.speech = { text: this.endQuote, until: this.talk + Math.max(6, readTime(this.endQuote, this.lang)), priority: 5, started: this.talk }
+    // Defer voice until final rating resolves when a clear could still upgrade to perfect.
+    if (this.ended || !this.rating) {
+      this.emitVoice('speech.' + category, this.endQuote, { duration: Math.max(6, readTime(this.endQuote, this.lang)), priority: 5, speaker: 'stickman' })
+    }
   }
   // Which pool the end-of-stage quote comes from. It is still one quote per stage.
   get winKind() {
@@ -1445,6 +1478,8 @@ export class Game {
     this.whisper = { text, by: this.whispers++ % this.level.gossip.who.length, started: this.talk, until: this.talk + length }
     this.nextWhisper = this.time + length + 2.5
     this.feedback('murmur')
+    const whoId = this.level.gossip.who[this.whisper.by]
+    this.emitVoice(this.gossipKind, text, { speaker: speakerOfRole(whoId), duration: length, priority: 2 })
   }
   stepOffice() {
     const { level } = this
@@ -1456,6 +1491,7 @@ export class Game {
         this.hush()
         const text = this.choose(() => pickChatter('snakeAsk', this.lang, this.lineRand))
         this.snakeLine = { text, until: this.talk + 3.1 }
+        this.emitVoice('snakeAsk', text, { speaker: 'snake.15', duration: 3.1, priority: 4 })
       }
       this.snakePhase = phase
     }

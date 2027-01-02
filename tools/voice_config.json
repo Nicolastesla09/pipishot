@@ -1,0 +1,66 @@
+{
+  "model": "openbmb/VoxCPM2",
+  "ggufRepo": "tc-mb/llama.cpp-omni",
+  "languages": ["en", "es", "zh", "ja", "pt", "id"],
+  "sourceWavDir": "voice-work/wav",
+  "refWavDir": "voice-work/refs",
+  "cacheDb": "voice-work/cache.json",
+  "reportPath": "voice-work/report.json",
+  "outDir": "art/voices",
+  "targetLufs": -18.0,
+  "truePeakDbtp": -1.0,
+  "sampleRate": 24000,
+  "mp3Bitrate": "64k",
+  "channels": 1,
+  "maxPackBytes": 24117248,
+  "previewCast": ["stickman", "boss.0", "it.7", "snake.15", "ghost", "voice.dark"],
+  "previewSamples": {
+    "en": {
+      "stickman": "Great great. The floor needed a drink.",
+      "boss.0": "Quick question. Why are you enjoying lunch?",
+      "it.7": "Access denied.",
+      "snake.15": "Relax. This is not a performance review.",
+      "ghost": "Did you hear that? You did too?"
+    },
+    "es": {
+      "stickman": "Che, genial. El suelo tenía sed.",
+      "boss.0": "Pregunta rápida. ¿Ya está listo el informe?",
+      "it.7": "Acceso denegado.",
+      "snake.15": "Tranquilo. Esssto no es una evaluación.",
+      "ghost": "¿Oíste eso? ¿Tú también?"
+    },
+    "zh": {
+      "stickman": "这波操作，地板都看懵了。",
+      "boss.0": "问个小问题，报告怎么还没交？",
+      "it.7": "权限被拒绝。",
+      "snake.15": "别紧张，嘶，这不是绩效考核。",
+      "ghost": "你听见了吗？你也听见了？"
+    },
+    "ja": {
+      "stickman": "そこ狙ってどうすんねん！",
+      "boss.0": "ちょっといいか。報告書、まだか。",
+      "it.7": "アクセス拒否。",
+      "snake.15": "落ち着け。これは査定ではないぞシャー。",
+      "ghost": "聞こえた？あなたにも聞こえた？"
+    },
+    "pt": {
+      "stickman": "Oxente, o vaso mudou de lugar?",
+      "boss.0": "Pergunta rápida. Cadê o relatório?",
+      "it.7": "Acesso negado.",
+      "snake.15": "Relaxa. Issso não é avaliação.",
+      "ghost": "Você ouviu isso? Você também?"
+    },
+    "id": {
+      "stickman": "Lah, kok lantainya yang kena?",
+      "boss.0": "Tanya sebentar. Laporannya mana?",
+      "it.7": "Akses ditolak.",
+      "snake.15": "Santai. Ini bukan evaluasi kinerja, sss.",
+      "ghost": "Kamu dengar itu? Kamu juga dengar?"
+    }
+  },
+  "dogSources": [
+    { "role": "claws_running", "license": "CC0", "ref": "https://freesound.org/people/luckylittleraven/sounds/208654/" },
+    { "role": "bark_growl", "license": "CC0", "ref": "https://freesound.org/people/qubodup/sounds/823544/" },
+    { "role": "panting", "license": "CC0", "ref": "https://freesound.org/people/Primitv094/sounds/784915/" }
+  ]
+}

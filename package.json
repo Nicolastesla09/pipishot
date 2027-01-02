@@ -6,7 +6,14 @@
   "scripts": {
     "test": "node --test tests/*.test.js",
     "build": "node build.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "dialogue:audit": "node tools/dialogue_audit.mjs",
+    "dialogue:docs": "node tools/dialogue_docs.mjs",
+    "voice:doctor": "node tools/voice_doctor.mjs",
+    "voice:preview": "python tools/voice_pipeline.py preview",
+    "voice:generate": "python tools/voice_pipeline.py generate",
+    "voice:verify": "python tools/voice_pipeline.py verify --strict",
+    "voice:pack": "python tools/voice_pipeline.py pack"
   },
   "devDependencies": {
     "@fontsource/plus-jakarta-sans": "6.0.0",

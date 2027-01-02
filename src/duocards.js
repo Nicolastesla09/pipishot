@@ -44,7 +44,9 @@ export function passResult(p, game, lang) {
     title('<span>' + (w < 0 ? duo(lang, 'duelDraw') : duo(lang, 'duelWon', { name: player(lang, w) })) + '</span>') +
     '<p class="trial-name">' + trialName(p.code, lang) + '</p>' + (w < 0 ? '<p class="need">' + duo(lang, 'tieWhy') + '</p>' : '') + tally(p, lang),
     nightTable(nightsOf(p), [player(lang, 0), player(lang, 1)], lang),
-    lead('pass-swap', 'again', duo(lang, 'rematch')) +
+    '<div class="room-choices">' +
+      lead('pass-swap', 'again', duo(lang, 'replayStage')) +
+      button('pass-random', icon('shuffle') + '<span class="lbl">' + duo(lang, 'randomStage') + '</span>', 'big room-random-btn') + '</div>' +
     '<p class="rules">' + duo(lang, 'swapNote', { name: player(lang, 1 - p.first) }) + '</p>' + clipRow(game, lang) +
     '<div class="secondary">' + button('pass', icon('target') + '<span>' + duo(lang, 'pickOther') + '</span>') +
     button('modes', icon('menu') + '<span>' + tt(lang, 'allModes') + '</span>') + '</div><p class="share-toast" role="status"></p>')

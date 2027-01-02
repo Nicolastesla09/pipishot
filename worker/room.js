@@ -102,8 +102,20 @@ export async function useRoom(id, req, db, now = Date.now()) {
   } else if (body.do === 'pick') {
     // The one who opened the room picks what is played next. Whoever was ready was ready for the old one.
     if (you !== 'a' || !playable(body.mode)) return INVALID
-    if (!row.round || isOver(row, now))
-      await db.prepare('UPDATE rooms SET next_mode = ?1, ready_a = round, ready_b = round WHERE id = ?2 AND round = ?3 AND next_mode <> ?1').bind(body.mode, id, row.round).run()
+    if (!row.round || isOver(row, now)) {
+      const readyA = body.ready === true && row.seat_b && !row.gone ? row.round + 1 : row.round
+      if (row.next_mode !== body.mode) {
+        await db.prepare('UPDATE rooms SET next_mode = ?1, ready_a = ?2, ready_b = ?3 WHERE id = ?4 AND round = ?3 AND next_mode <> ?1')
+          .bind(body.mode, readyA, row.round, id).run()
+      } else if (body.ready === true && row.seat_b && !row.gone) {
+        await db.prepare('UPDATE rooms SET ready_a = ?1 WHERE id = ?2 AND round = ?3').bind(row.round + 1, id, row.round).run()
+        await db.prepare(`
+          UPDATE rooms SET round = round + 1, mode = next_mode, starts_at = ?1, deadline = ?2, expires_at = ?3,
+            log_a = '', log_b = '', upto_a = 0, upto_b = 0, done_a = 0, done_b = 0
+          WHERE id = ?4 AND ready_a = round + 1 AND ready_b = round + 1 AND gone = ''
+        `).bind(now + LEAD_MS, now + LEAD_MS + ROUND_MS, now + ROOM_MS, id).run()
+      }
+    }
   } else if (body.do === 'log') {
     const { log, upto, done, round } = body
     if (!whole(round, 9999) || !whole(upto, 99999) || ![0, 1, 2].includes(done) || !validLog(log)) return INVALID
